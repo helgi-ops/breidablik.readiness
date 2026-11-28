@@ -65,6 +65,7 @@ const Bodies = {
   decel: nextDynamic(() => import("../decel-intelligence/page"), { ssr: false, loading: TabLoading }),
   heartRate: nextDynamic(() => import("../heart-rate-intelligence/page"), { ssr: false, loading: TabLoading }),
   ima: nextDynamic(() => import("../ima-intelligence/page"), { ssr: false, loading: TabLoading }),
+  movement: nextDynamic(() => import("../movement-profile/page"), { ssr: false, loading: TabLoading }),
 } as const;
 
 type TabKey = keyof typeof Bodies;
@@ -82,6 +83,8 @@ const TABS: Array<{ key: TabKey; href: string; label: { EN: string; IS: string }
   { key: "decel", href: "/coach/decel-intelligence", label: { EN: "Decel", IS: "Hraðaminnkun" } },
   { key: "heartRate", href: "/coach/heart-rate-intelligence", label: { EN: "Heart Rate", IS: "Púls" } },
   { key: "ima", href: "/coach/ima-intelligence", label: { EN: "IMA", IS: "IMA" } },
+  // Football Movement Profile — Vector Pro football only (Lite and basketball have no FMP). Hub-only, no sidebar link.
+  { key: "movement", href: "/coach/movement-profile", label: { EN: "Movement profile", IS: "Hreyfiprófíll" } },
 ];
 
 type Flags = { tier: "full" | "lite"; noGps: boolean; noHr: boolean; basketball: boolean; kinexon: boolean };
@@ -159,6 +162,7 @@ function Hub() {
     return TABS.filter((t) => {
       // Squad Intelligence is readiness-based (no GPS) — always visible, never gated.
       if (t.key === "squad") return true;
+      if (t.key === "movement") return !isLite && !basketball;
       if (isLite) {
         if (LITE_HIDDEN_HREFS.has(t.href) && !(basketball && BASKETBALL_KEEP_LITE_HREFS.has(t.href))) return false;
       } else if (FULL_HIDDEN_HREFS.has(t.href)) {

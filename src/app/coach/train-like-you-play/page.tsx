@@ -21,7 +21,7 @@ import TlypMovementShapeCard from "@/components/coach/TlypMovementShapeCard";
 import { DEFAULT_MD_MICROCYCLE, TACTICAL_PERIODIZATION_MORPHOCYCLE, type MdDaySpec } from "@/lib/micropulse/periodization/periodizationModel";
 
 type MetricKey =
-  | "top_speed" | "fmp_run_high" | "fmp_dyn_high" | "fmp_dyn_med"
+  | "top_speed" | "fmp_run_high" | "fmp_run_med" | "fmp_dyn_high" | "fmp_dyn_med"
   | "ima_accel" | "ima_decel" | "ima_cod" | "ima_jumps"
   | "decel_eff" | "sprint_eff" | "hsr_dist"
   | "player_load" | "pl_per_min";
@@ -163,6 +163,7 @@ export default function TrainLikeYouPlayPage() {
   const META = useMemo<Record<MetricKey, { en: string; is: string }>>(() => ({
     top_speed: { en: "Top speed", is: "Hámarkshraði" },
     fmp_run_high: { en: "Running High", is: "Hlaup há" },
+    fmp_run_med: { en: "Running Med", is: "Hlaup miðl." },
     fmp_dyn_high: { en: "Dynamic High", is: "Dýnamísk há" },
     fmp_dyn_med: { en: "Dynamic Med", is: "Dýnamísk miðl." },
     ima_accel: { en: "IMA Accel", is: "IMA hröðun" },
@@ -253,6 +254,7 @@ export default function TrainLikeYouPlayPage() {
     const metricTip: Record<MetricKey, { en: string; is: string }> = {
       top_speed: { en: "Top sprint speed vs match (Djaoui 2017).", is: "Hámarks-sprett­hraði m.v. leik (Djaoui 2017)." },
       fmp_run_high: { en: "High-intensity running exposure — Catapult Football Movement Profile, running-high zone (Catapult's category).", is: "Háákefðar-hlaup — Catapult Football Movement Profile, hlaup-há flokkur (flokkun Catapult)." },
+      fmp_run_med: { en: "Moderate-pace running in a line — Catapult Football Movement Profile, running-medium zone (Catapult's category).", is: "Miðlungshratt hlaup í beinni línu — Catapult Football Movement Profile, hlaup-miðl. flokkur (flokkun Catapult)." },
       fmp_dyn_high: { en: "High-intensity dynamic (multi-directional) movement — FMP dynamic-high zone (Catapult's category).", is: "Háákefðar dýnamísk (fjölátta) hreyfing — FMP dýnamísk-há flokkur (flokkun Catapult)." },
       fmp_dyn_med: { en: "Medium-intensity dynamic movement — FMP dynamic-medium zone (Catapult's category).", is: "Miðlungs-ákefðar dýnamísk hreyfing — FMP dýnamísk-miðl. flokkur (flokkun Catapult)." },
       ima_accel: { en: "Acceleration events — inertial movement analysis (Gabbett 2016).", is: "Hröðunar-atburðir — inertial movement analysis (Gabbett 2016)." },

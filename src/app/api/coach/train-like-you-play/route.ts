@@ -49,7 +49,7 @@ const MIN_MATCH_MIN = 20;
 const MIN_TRAIN_SEC = 1200; // 20 min — a real session
 
 type MetricKey =
-  | "top_speed" | "fmp_run_high" | "fmp_dyn_high" | "fmp_dyn_med"
+  | "top_speed" | "fmp_run_high" | "fmp_run_med" | "fmp_dyn_high" | "fmp_dyn_med"
   | "ima_accel" | "ima_decel" | "ima_cod" | "ima_jumps"
   | "decel_eff" | "sprint_eff" | "hsr_dist"
   | "player_load" | "pl_per_min";
@@ -59,7 +59,7 @@ type MetricKind = "per90" | "max" | "rate";
 // Superset of metrics computed once; the MODES below pick which to display.
 const METRICS: Array<{ key: MetricKey; kind: MetricKind }> = [
   { key: "top_speed", kind: "max" },
-  { key: "fmp_run_high", kind: "per90" }, { key: "fmp_dyn_high", kind: "per90" }, { key: "fmp_dyn_med", kind: "per90" },
+  { key: "fmp_run_high", kind: "per90" }, { key: "fmp_run_med", kind: "per90" }, { key: "fmp_dyn_high", kind: "per90" }, { key: "fmp_dyn_med", kind: "per90" },
   { key: "ima_accel", kind: "per90" }, { key: "ima_decel", kind: "per90" }, { key: "ima_cod", kind: "per90" }, { key: "ima_jumps", kind: "per90" },
   // Core / Lite (no FMP, no IMA): GPS + Gen2 effort signals every Catapult tier has.
   { key: "decel_eff", kind: "per90" }, { key: "sprint_eff", kind: "per90" }, { key: "hsr_dist", kind: "per90" },
@@ -71,13 +71,13 @@ const METRICS: Array<{ key: MetricKey; kind: MetricKind }> = [
 // FMP/IMA needed) — for Lengjudeild/Core clubs. The page picks whichever mode the
 // club actually has data for.
 const MODES: Record<"fmp" | "ima" | "core", MetricKey[]> = {
-  fmp: ["top_speed", "fmp_run_high", "fmp_dyn_high", "fmp_dyn_med", "ima_decel", "ima_cod", "player_load", "pl_per_min"],
+  fmp: ["top_speed", "fmp_run_high", "fmp_run_med", "fmp_dyn_high", "fmp_dyn_med", "ima_decel", "ima_cod", "player_load", "pl_per_min"],
   ima: ["ima_accel", "ima_decel", "ima_cod", "ima_jumps"],
   core: ["top_speed", "hsr_dist", "sprint_eff", "decel_eff", "player_load", "pl_per_min"],
 };
 
 const LOAD_COLS =
-  "player_id, date, max_velocity, fmp_total_duration_s, fmp_running_high_s, fmp_dynamic_high_s, fmp_dynamic_medium_s, " +
+  "player_id, date, max_velocity, fmp_total_duration_s, fmp_running_high_s, fmp_running_medium_s, fmp_dynamic_high_s, fmp_dynamic_medium_s, " +
   "ima_accel, ima_decel, jumps, " +
   "ima_cod_left_high, ima_cod_left_medium, ima_cod_left_low, ima_cod_right_high, ima_cod_right_medium, ima_cod_right_low, " +
   "accel_decel_efforts, velocity_band6_total_efforts_gen2, high_speed_distance, total_player_load, player_load_per_minute, session_duration_minutes";
@@ -86,6 +86,7 @@ function rawMetric(r: Record<string, unknown>, key: MetricKey): number {
   switch (key) {
     case "top_speed": return plausibleKmh(num(r.max_velocity));
     case "fmp_run_high": return num(r.fmp_running_high_s);
+    case "fmp_run_med": return num(r.fmp_running_medium_s);
     case "fmp_dyn_high": return num(r.fmp_dynamic_high_s);
     case "fmp_dyn_med": return num(r.fmp_dynamic_medium_s);
     case "ima_accel": return num(r.ima_accel);

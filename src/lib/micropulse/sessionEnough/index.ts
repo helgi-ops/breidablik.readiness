@@ -147,7 +147,7 @@ export type FmpCompare = { key: FmpBand; actualS: number | null; matchS: number 
 /** Squad medians of the players in the team pool who have the bands. */
 export type MovementProfile = { bands: FmpCompare[]; players: number };
 
-const compareFmp = (key: FmpBand, actual: number | null, match: number | null): FmpCompare => ({
+export const compareFmp = (key: FmpBand, actual: number | null, match: number | null): FmpCompare => ({
   key,
   actualS: actual == null ? null : Math.round(actual),
   matchS: match == null ? null : Math.round(match),
@@ -372,16 +372,19 @@ export function emptyEnough(state: Exclude<EnoughState, "ok">, opts?: { sessionD
  * The squad's Football Movement Profile for the session: medians over the same pool as the team bars (full sessions,
  * not recovering starters), players with at least one band against a match only. Null under MIN_FMP_PLAYERS. Pure.
  */
-function movementProfileOf(pool: PlayerEnough[]): MovementProfile | null {
-  const withFmp = pool.filter((p) => p.fmp?.some((b) => b.pctOfMatch != null));
+/** Squad movement profile: medians over the players who have a % of a match in any band (≥ MIN_FMP_PLAYERS).
+ *  One rule for the session card and the Load Intelligence movement-profile page. */
+export function squadMovementProfile(lists: Array<FmpCompare[] | null | undefined>): MovementProfile | null {
+  const withFmp = lists.filter((l): l is FmpCompare[] => !!l?.some((b) => b.pctOfMatch != null));
   if (withFmp.length < MIN_FMP_PLAYERS) return null;
   const bands = FMP_BANDS.map((key) => {
     const pick = (sel: (c: FmpCompare) => number | null) =>
-      median(withFmp.map((p) => { const c = p.fmp!.find((b) => b.key === key); return c ? sel(c) : null; }).filter((x): x is number => x != null));
+      median(withFmp.map((l) => { const c = l.find((b) => b.key === key); return c ? sel(c) : null; }).filter((x): x is number => x != null));
     return { key, actualS: r0(pick((c) => c.actualS)), matchS: r0(pick((c) => c.matchS)), pctOfMatch: r0(pick((c) => c.pctOfMatch)) };
   });
   return bands.some((b) => b.pctOfMatch != null) ? { bands, players: withFmp.length } : null;
 }
+const movementProfileOf = (pool: PlayerEnough[]): MovementProfile | null => squadMovementProfile(pool.map((p) => p.fmp));
 
 export function buildSessionEnough(input: EnoughInput): SessionEnough {
   const { mdLabel, sessionDate } = input;

@@ -10,13 +10,13 @@
  * is a fixed lookup, deterministic; nothing here is generated.
  *
  * Keys mirror the Train-like-you-Play metric keys (route.ts METRICS): top_speed,
- * fmp_run_high, fmp_dyn_high, fmp_dyn_med, ima_accel, ima_decel, ima_cod, ima_jumps.
+ * fmp_run_high, fmp_run_med, fmp_dyn_high, fmp_dyn_med, ima_accel, ima_decel, ima_cod, ima_jumps.
  */
 
 import { FLYING_RUN_PHRASE, FLYING_SPRINT_DOSE, range } from "@/lib/micropulse/speedMethods/flyingDose";
 
 export type PrescriptionKey =
-  | "top_speed" | "fmp_run_high" | "fmp_dyn_high" | "fmp_dyn_med"
+  | "top_speed" | "fmp_run_high" | "fmp_run_med" | "fmp_dyn_high" | "fmp_dyn_med"
   | "ima_accel" | "ima_decel" | "ima_cod" | "ima_jumps"
   // Core / Lite (GPS + Gen2 efforts) keys — same training methods, different signal.
   | "decel_eff" | "sprint_eff" | "hsr_dist"
@@ -50,6 +50,16 @@ export const PRESCRIPTIONS: Record<PrescriptionKey, Prescription> = {
       IS: "Byggðu upp háhraðahlaup — endurtekin hlaup yfir háhraðaþröskuld (t.d. 4–6 × 30–40 m), tempo-hlaup og leiki á stærri velli.",
     },
     cite: "Malone 2018",
+  },
+  // Running Medium (coach asked 2026-11-28). No study isolates this vendor band, so the cite is the
+  // train-to-be-exposed principle the whole board rests on, not a dose study.
+  fmp_run_med: {
+    quality: { EN: "Moderate-pace running", IS: "Miðlungshröðu hlaupi" },
+    method: {
+      EN: "Add moderate-pace running in a line — games and possession on a larger pitch, and tempo runs between drills, so players cover ground at match pace.",
+      IS: "Bættu við miðlungshröðu hlaupi í beinni línu — leiki og boltahald á stærri velli og tempo-hlaup milli æfinga, svo leikmenn hlaupi vegalengdir á leikhraða.",
+    },
+    cite: "Gabbett 2016",
   },
   fmp_dyn_high: {
     quality: { EN: "High-intensity multidirectional work", IS: "Háákefðar fjölátta vinnu" },

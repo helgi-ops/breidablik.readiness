@@ -11,7 +11,7 @@ import "server-only";
  *  - Day-type: Meso activation/top-up label → Week-setup pitch stimulus → Meso stimulus → MD+1 default
  *    (decides WHAT is judged, and sizes Acc/Dec/CoD from the calendar's standard).
  *  - Session: one effective row per player (manual overrides pod), previous-club rows excluded.
- *  - Football Movement Profile (3 bands, seconds): read beside the verdict, same match reference rule, never judged.
+ *  - Football Movement Profile (4 bands, seconds): read beside the verdict, same match reference rule, never judged.
  *
  * READ-ONLY / descriptive — never the readiness colour.
  */
@@ -112,6 +112,61 @@ async function resolveDayTypes(
   return out;
 }
 
+type MRow = { date: string; minutes: number | null; v: VarValues; fmp: FmpValues };
+
+/**
+ * Fixtures, minutes and the near-full match pools as of a date — ONE rule for the session card and the Load Intelligence
+ * movement-profile page: own near-full matches (selectNearFullMatches) before `asOf`, the team pool = everyone's.
+ */
+export async function loadMatchPools(sb: SupabaseClient, teamId: string, playerIds: string[], asOf: string) {
+  const from = addDays(asOf, -LOOKBACK_DAYS);
+  const [{ data: sched }, { data: mins }] = await Promise.all([
+    sb.from("match_schedule").select("match_date").eq("team_id", teamId).gte("match_date", from).lte("match_date", addDays(asOf, 21)),
+    sb.from("match_player_minutes").select("player_id, match_date, minutes_played, is_dnp").eq("team_id", teamId).gte("match_date", from).lte("match_date", asOf),
+  ]);
+  const matchSet = new Set<string>();
+  for (const s of (sched ?? []) as Array<{ match_date: string }>) matchSet.add(s.match_date);
+  const minutesByKey = new Map<string, number>();
+  for (const m of (mins ?? []) as Array<{ player_id: string; match_date: string; minutes_played: number | null; is_dnp: boolean | null }>) {
+    matchSet.add(m.match_date);
+    minutesByKey.set(`${m.player_id}|${m.match_date}`, m.is_dnp ? 0 : (m.minutes_played ?? 0));
+  }
+  const allMatches = [...matchSet].sort();
+  const pastMatches = allMatches.filter((d) => d < asOf);
+  const matchRows = pastMatches.length ? await fetchRows(sb, playerIds, { dates: pastMatches }) : ([] as Row[]);
+  const matchByPlayer = new Map<string, MRow[]>();
+  for (const r of matchRows) {
+    const key = `${r.player_id}|${r.date}`;
+    const minutes = minutesByKey.has(key) ? minutesByKey.get(key)! : (num(r.session_duration_minutes) ?? null);
+    if (!matchByPlayer.has(r.player_id)) matchByPlayer.set(r.player_id, []);
+    matchByPlayer.get(r.player_id)!.push({ date: r.date, minutes, v: varsOf(r), fmp: fmpOf(r) });
+  }
+  const asOfMs = Date.parse(`${asOf}T00:00:00Z`);
+  const ownSel = new Map<string, MRow[]>();
+  const teamPool: MRow[] = [];
+  for (const [pid, rows] of matchByPlayer) {
+    const sel = selectNearFullMatches(rows, { asOfMs });
+    ownSel.set(pid, sel.use);
+    teamPool.push(...sel.use);
+  }
+  return { matchSet, allMatches, pastMatches, minutesByKey, matchRows, ownSel, teamPool };
+}
+
+/** Movement profile match medians: same matches, and "a 0 in a near-full match is a missing reading". */
+export const fmpMedOf = (rows: Array<{ fmp: FmpValues }>): FmpValues => {
+  const o = {} as FmpValues;
+  for (const b of FMP_BANDS) o[b] = median(rows.map((r) => r.fmp[b]).filter((x): x is number => x != null && x > 0));
+  return o;
+};
+/** A player's FMP match reference: own ≥ OWN_REF_MIN near-full matches, else the team's — per band. */
+export function fmpRefFor(own: Array<{ fmp: FmpValues }> | undefined, teamFmpRef: FmpValues): { ref: FmpValues; source: "own" | "team"; matches: number } {
+  const useOwn = (own?.length ?? 0) >= OWN_REF_MIN;
+  const ownFmp = useOwn ? fmpMedOf(own!) : null;
+  const ref = {} as FmpValues;
+  for (const b of FMP_BANDS) ref[b] = ownFmp?.[b] ?? teamFmpRef[b];
+  return { ref, source: useOwn ? "own" : "team", matches: own?.length ?? 0 };
+}
+
 export async function loadSessionEnough(sb: SupabaseClient, teamId: string, sessionDate: string | null): Promise<SessionEnough> {
   if (!sessionDate) return emptyEnough("no_session");
   const [sport, tier] = await Promise.all([resolveTeamSport(sb, teamId), getCatapultDataTier(sb, teamId)]);
@@ -123,21 +178,8 @@ export async function loadSessionEnough(sb: SupabaseClient, teamId: string, sess
   if (!playerIds.length) return emptyEnough("no_session", { sessionDate });
   const nameOf = new Map(players.map((p) => [p.id, p.full_name ?? "—"]));
 
-  // ── Fixtures + minutes ─────────────────────────────────────────────────────
-  const from = addDays(sessionDate, -LOOKBACK_DAYS);
-  const [{ data: sched }, { data: mins }] = await Promise.all([
-    sb.from("match_schedule").select("match_date").eq("team_id", teamId).gte("match_date", from).lte("match_date", addDays(sessionDate, 21)),
-    sb.from("match_player_minutes").select("player_id, match_date, minutes_played, is_dnp").eq("team_id", teamId).gte("match_date", from).lte("match_date", sessionDate),
-  ]);
-  const matchSet = new Set<string>();
-  for (const s of (sched ?? []) as Array<{ match_date: string }>) matchSet.add(s.match_date);
-  const minutesByKey = new Map<string, number>();
-  for (const m of (mins ?? []) as Array<{ player_id: string; match_date: string; minutes_played: number | null; is_dnp: boolean | null }>) {
-    matchSet.add(m.match_date);
-    minutesByKey.set(`${m.player_id}|${m.match_date}`, m.is_dnp ? 0 : (m.minutes_played ?? 0));
-  }
-  const allMatches = [...matchSet].sort();
-  const pastMatches = allMatches.filter((d) => d < sessionDate);
+  // ── Fixtures + minutes + near-full match pools (shared with the movement-profile page) ──
+  const { matchSet, allMatches, pastMatches, minutesByKey, matchRows, ownSel, teamPool } = await loadMatchPools(sb, teamId, playerIds, sessionDate);
   const md = await resolveMdContext(sb, teamId, sessionDate).catch(() => ({ mdDay: null, dayType: null, focus: null }));
   const isMatchDay = matchSet.has(sessionDate) || String(md.dayType ?? "").toUpperCase() === "GAME" || mdOffset(md.mdDay) === 0;
   if (isMatchDay) return emptyEnough("match_day", { sessionDate, mdLabel: "MD", squad: playerIds.length });
@@ -163,28 +205,9 @@ export async function loadSessionEnough(sb: SupabaseClient, teamId: string, sess
   // ── Load rows: match days (reference) + the training block since the last match ─
   const lastMatch = pastMatches[pastMatches.length - 1] ?? null;
   const weekFrom = lastMatch && Date.parse(`${sessionDate}T00:00:00Z`) - Date.parse(`${lastMatch}T00:00:00Z`) <= 10 * DAY ? addDays(lastMatch, 1) : sessionDate;
-  const [matchRows, blockRows] = await Promise.all([
-    pastMatches.length ? fetchRows(sb, playerIds, { dates: pastMatches }) : Promise.resolve([] as Row[]),
-    fetchRows(sb, playerIds, { from: weekFrom, to: sessionDate }),
-  ]);
+  const blockRows = await fetchRows(sb, playerIds, { from: weekFrom, to: sessionDate });
 
   // Match reference — own near-full matches, else the team's.
-  type MRow = { date: string; minutes: number | null; v: VarValues; fmp: FmpValues };
-  const matchByPlayer = new Map<string, MRow[]>();
-  for (const r of matchRows) {
-    const key = `${r.player_id}|${r.date}`;
-    const minutes = minutesByKey.has(key) ? minutesByKey.get(key)! : (num(r.session_duration_minutes) ?? null);
-    if (!matchByPlayer.has(r.player_id)) matchByPlayer.set(r.player_id, []);
-    matchByPlayer.get(r.player_id)!.push({ date: r.date, minutes, v: varsOf(r), fmp: fmpOf(r) });
-  }
-  const asOfMs = Date.parse(`${sessionDate}T00:00:00Z`);
-  const ownSel = new Map<string, MRow[]>();
-  const teamPool: MRow[] = [];
-  for (const [pid, rows] of matchByPlayer) {
-    const sel = selectNearFullMatches(rows, { asOfMs });
-    ownSel.set(pid, sel.use);
-    teamPool.push(...sel.use);
-  }
   const medOf = (rows: MRow[]): VarValues => {
     const o = {} as VarValues;
     for (const k of ENOUGH_VARS) o[k] = median(rows.map((r) => r.v[k]).filter((x): x is number => x != null && x > 0));
@@ -192,11 +215,6 @@ export async function loadSessionEnough(sb: SupabaseClient, teamId: string, sess
   };
   const teamRef = medOf(teamPool);
   // Movement profile reference: same matches, same "a 0 in a near-full match is a missing reading" rule.
-  const fmpMedOf = (rows: MRow[]): FmpValues => {
-    const o = {} as FmpValues;
-    for (const b of FMP_BANDS) o[b] = median(rows.map((r) => r.fmp[b]).filter((x): x is number => x != null && x > 0));
-    return o;
-  };
   const teamFmpRef = fmpMedOf(teamPool);
 
   // ── Session rows → per-player input ─────────────────────────────────────────
@@ -229,9 +247,7 @@ export async function loadSessionEnough(sb: SupabaseClient, teamId: string, sess
     const ownMed = useOwn ? medOf(own) : null;
     const ref = {} as VarValues;
     for (const k of ENOUGH_VARS) ref[k] = ownMed?.[k] ?? teamRef[k];
-    const ownFmp = useOwn ? fmpMedOf(own) : null;
-    const fmpRef = {} as FmpValues;
-    for (const b of FMP_BANDS) fmpRef[b] = ownFmp?.[b] ?? teamFmpRef[b];
+    const fmpRef = fmpRefFor(own, teamFmpRef).ref;
     let weekActual: VarValues | null = null;
     if (weekDays) {
       const mine = blockRows.filter((b) => b.player_id === r.player_id && weekDates.includes(b.date)).map(varsOf);
