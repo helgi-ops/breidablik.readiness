@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  upcomingPreseason, preseasonWeekOf, preseasonMeso, preseasonSettingsFrom, preseasonSettingsForPlan,
+  upcomingPreseason, preseasonWeekOf, preseasonMeso, preseasonSettingsFrom, preseasonSettingsForPlan, plansNextSeason, preseasonSeasonYear,
   preseasonForDate, preseasonAnchor, preseasonRamp, PRESEASON_DEFAULT_SESSIONS, PRESEASON_DEFAULT_WEEK1, clampTaperPct,
 } from "../preseasonWindow";
 import { planWeeklyTarget } from "../planWeeklyTarget";
@@ -81,8 +81,25 @@ describe("preseasonSettingsFrom", () => {
   });
   it("the upcoming pre-season reads the next season's row", () => {
     const cur = { preseasonSessions: 3 }, next = { preseasonSessions: 6 };
-    expect(preseasonSettingsForPlan({ seasonYear: 2026, nextSeasonYear: 2027 }, cur, next).sessionsPerWeek).toBe(6);
-    expect(preseasonSettingsForPlan({ seasonYear: 2026, nextSeasonYear: 2026 }, cur, next).sessionsPerWeek).toBe(3);
+    expect(preseasonSettingsForPlan({ seasonYear: 2026, nextSeasonYear: 2027, phases: PHASES }, "2026-11-25", cur, next).sessionsPerWeek).toBe(6);
+    expect(preseasonSettingsForPlan({ seasonYear: 2026, nextSeasonYear: 2026, phases: PHASES }, "2026-11-25", cur, next).sessionsPerWeek).toBe(3);
+  });
+  // The 2028-row bug (2026-11-28): the hub viewing 2027 in Nov 2026 shows 2027's OWN pre-season, so it must
+  // read and write the 2027 row, not 2028 (its nextSeasonYear) — else the edit is gone after a refresh.
+  it("a season viewed before its off-season keeps its own pre-season in its own row", () => {
+    const P2027: SeasonPhase[] = [
+      phase("preseason", "2026-11-30", "2027-04-05", 18),
+      phase("competitive", "2027-04-05", "2027-10-24", 29),
+      phase("offseason", "2027-10-24", "2027-11-29", 5),
+    ];
+    const plan = { seasonYear: 2027, nextSeasonYear: 2028, phases: P2027 };
+    expect(upcomingPreseason(P2027, "2026-11-28", "2028-04-03")?.start).toBe("2026-11-30"); // its own window
+    expect(plansNextSeason(plan, "2026-11-28")).toBe(false);
+    expect(preseasonSeasonYear(plan, "2026-11-28")).toBe(2027);
+    // Once 2027's off-season starts, the next pre-season (2028) is the one shown → the 2028 row.
+    expect(preseasonSeasonYear(plan, "2027-10-30")).toBe(2028);
+    // Viewed from 2026 (season over) the same pre-season is the upcoming one → also the 2027 row.
+    expect(preseasonSeasonYear({ seasonYear: 2026, nextSeasonYear: 2027, phases: PHASES }, "2026-11-28")).toBe(2027);
   });
 });
 
@@ -111,7 +128,7 @@ describe("one pre-season week, one number", () => {
 
   // Hub: upcoming window + the next row's settings (psSess / psW1 / week1KpiOv) → ramp row.
   const up = upcomingPreseason(PHASES, today, NEXT_OPENER)!;
-  const hubSettings = preseasonSettingsForPlan({ seasonYear: 2026, nextSeasonYear: 2027 }, savedWindow, savedWindowNext);
+  const hubSettings = preseasonSettingsForPlan({ seasonYear: 2026, nextSeasonYear: 2027, phases: PHASES }, today, savedWindow, savedWindowNext);
   const hubRow = preseasonRamp(preseasonAnchor({ matchUnits: [UNIT], matchLoad: 1000, matchSrpe: null, loadSource: "gps" }), null, up.weeks, hubSettings)[1];
 
   it("Week Setup card resolves the same week + settings", () => {

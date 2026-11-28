@@ -154,24 +154,34 @@ export function preseasonSettingsFrom(row: PreseasonSavedRow): PreseasonSettings
   };
 }
 
-/** True when the pre-season being planned belongs to the NEXT season row (the hub's `upcomingYear`). */
-export function plansNextSeason(plan: { seasonYear: number; nextSeasonYear?: number | null }): boolean {
-  return plan.nextSeasonYear != null && plan.nextSeasonYear !== plan.seasonYear;
+type PlanYears = { seasonYear: number; nextSeasonYear?: number | null; phases: PhaseLike[] };
+
+/** True when the pre-season being planned belongs to the NEXT season row (the hub's `upcomingYear`).
+ *  That is only the case when the window shown IS the next one: `upcomingPreseason` returns the off-season →
+ *  next-opener window once today is in or past the viewed season's off-season. Before that (a season viewed
+ *  ahead of time, e.g. 2027 in Nov 2026) the shown pre-season is that season's OWN, so its choices live in its
+ *  own row. Read and write must pick the same row, or an edit is saved where the page never reads it back
+ *  (the 2028-row bug, 2026-11-28). */
+export function plansNextSeason(plan: PlanYears, todayIso: string): boolean {
+  if (plan.nextSeasonYear == null || plan.nextSeasonYear === plan.seasonYear) return false;
+  const off = plan.phases.find((p) => p.key === "offseason");
+  return !!off && todayIso >= off.start;
 }
 
 /** The season row whose overrides hold the planned pre-season's choices. */
-export function preseasonSeasonYear(plan: { seasonYear: number; nextSeasonYear?: number | null }): number {
-  return plansNextSeason(plan) ? plan.nextSeasonYear! : plan.seasonYear;
+export function preseasonSeasonYear(plan: PlanYears, todayIso: string): number {
+  return plansNextSeason(plan, todayIso) ? plan.nextSeasonYear! : plan.seasonYear;
 }
 
 /** The planned pre-season's settings from the periodization API echo (savedWindow = loaded season,
  *  savedWindowNext = the season the upcoming pre-season opens). Mirrors the hub's psSess / psW1 pick. */
 export function preseasonSettingsForPlan(
-  plan: { seasonYear: number; nextSeasonYear?: number | null },
+  plan: PlanYears,
+  todayIso: string,
   savedWindow: PreseasonSavedRow,
   savedWindowNext: PreseasonSavedRow,
 ): PreseasonSettings {
-  return preseasonSettingsFrom(plansNextSeason(plan) ? savedWindowNext : savedWindow);
+  return preseasonSettingsFrom(plansNextSeason(plan, todayIso) ? savedWindowNext : savedWindow);
 }
 
 export type PreseasonForDate = {
@@ -206,7 +216,7 @@ export function preseasonForDate(input: {
   }
   return {
     window: up,
-    settings: preseasonSettingsForPlan({ seasonYear: input.seasonYear, nextSeasonYear: input.nextSeasonYear }, input.savedWindow, input.savedWindowNext),
+    settings: preseasonSettingsForPlan({ seasonYear: input.seasonYear, nextSeasonYear: input.nextSeasonYear, phases: input.phases }, input.today, input.savedWindow, input.savedWindowNext),
     weekIndex: preseasonWeekOf(input.date, up),
     which: "upcoming",
   };

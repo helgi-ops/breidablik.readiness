@@ -202,7 +202,7 @@ export function mesoSeedFromEcho(j: PeriodizationEcho, o: { teamBreaks: Breaks; 
   const plan = j.plan;
   const sw = j.savedWindow ?? {};
   const swn = j.savedWindowNext ?? {};
-  const upcoming = plansNextSeason(plan);
+  const upcoming = plansNextSeason(plan, o.today);
   const c = Number(j.deloadCadence);
   const cadence = c === 4 || c === 5 || c === 6 ? c : 4;
   const stepPct = sw.stepPct != null && Number.isFinite(sw.stepPct) ? Math.max(0, Math.min(15, sw.stepPct)) : 5;
@@ -226,6 +226,6 @@ export function mesoSeedFromEcho(j: PeriodizationEcho, o: { teamBreaks: Breaks; 
   const preProp = buildPreseasonProposal(preInput);
   return {
     ctx: { plan, preProp, mesoBlocks, blockGoals, cadence, unit, baseOverloadPct, stepPct, savedPlans, teamBreaks: o.teamBreaks, camps: o.camps },
-    preInput, preYear: preseasonSeasonYear(plan), assumedGames: pre.assumedGames,
+    preInput, preYear: preseasonSeasonYear(plan, o.today), assumedGames: pre.assumedGames,
   };
 }

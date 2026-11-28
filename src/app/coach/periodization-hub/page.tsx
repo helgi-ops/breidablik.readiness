@@ -52,7 +52,7 @@ import PlanIntentCard from "@/components/coach/PlanIntentCard";
 import { CiteRefs } from "@/components/coach/CiteRefs";
 import { WEEKLY_LOAD_LABELS, type WeeklyLoadMetricKey } from "@/lib/micropulse/externalLoad/weeklyLoadTypes";
 import { kpiAvgFromUnit as kpiAvgFromUnitLib, teamKpiAvg as teamKpiAvgLib } from "@/lib/micropulse/periodization/preseasonKpiMap";
-import { cleanAssumedGames, GAMES_FROM_NONE, upcomingPreseason, preseasonMeso, preseasonAnchor, preseasonRamp, PRE_MIN_BLOCK, PRESEASON_DEFAULT_WEEK1, PRESEASON_DEFAULT_TAPER_PCT, PRESEASON_TAPER_RESEARCH, clampTaperPct } from "@/lib/micropulse/periodization/preseasonWindow";
+import { cleanAssumedGames, GAMES_FROM_NONE, plansNextSeason, upcomingPreseason, preseasonMeso, preseasonAnchor, preseasonRamp, PRE_MIN_BLOCK, PRESEASON_DEFAULT_WEEK1, PRESEASON_DEFAULT_TAPER_PCT, PRESEASON_TAPER_RESEARCH, clampTaperPct } from "@/lib/micropulse/periodization/preseasonWindow";
 import { buildPreseasonProposal } from "@/lib/micropulse/periodization/preseasonProposal";
 import { weekConfirmLabel, type WeekConfirmStatus } from "@/lib/micropulse/weekSetup/confirmation";
 import { NO_PROGRAMME, programmeCovers, programmeTitle } from "@/lib/micropulse/strengthProgramming/deliveryView";
@@ -331,6 +331,14 @@ export default function PeriodizationHubPage() {
   const [phaseOverride, setPhaseOverride] = React.useState<"preseason" | "inseason" | null>(null);
 
   const authHeader = React.useCallback(async () => `Bearer ${(await supabase.auth.getSession()).data.session?.access_token ?? ""}`, [supabase]);
+  // The current header, kept up to date, so a save still pending when the page closes can go out at once.
+  const lastAuthRef = React.useRef("");
+  React.useEffect(() => {
+    let alive = true;
+    void supabase.auth.getSession().then(({ data }) => { if (alive) lastAuthRef.current = `Bearer ${data.session?.access_token ?? ""}`; });
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => { lastAuthRef.current = `Bearer ${session?.access_token ?? ""}`; });
+    return () => { alive = false; sub.subscription.unsubscribe(); };
+  }, [supabase]);
 
   // Sport — the athlete-axis "Build Target" card (StatsBomb/GPS/VALD) is hidden for basketball.
   const [isBasketball, setIsBasketball] = React.useState(false);
@@ -643,21 +651,29 @@ export default function PeriodizationHubPage() {
 
   // Fire-and-forget (debounced) persist of a single overrides key — used by the meso/pre-season tuning
   // inputs so the coach's choice sticks across visits and reaches the server-side plan target.
+  // Edits wait here per season row and MERGE (two quick edits of different keys both stick); a refresh, tab close or
+  // leaving the page sends what is still waiting instead of dropping it (the "back to the old value" bug, 2026-11-28).
   const tuningTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  React.useEffect(() => () => { if (tuningTimer.current) clearTimeout(tuningTimer.current); }, []);
+  const pendingPatch = React.useRef<Record<number, Record<string, unknown>>>({});
+  const flushOverridePatch = React.useCallback((onUnload = false) => {
+    if (tuningTimer.current) { clearTimeout(tuningTimer.current); tuningTimer.current = null; }
+    const all = pendingPatch.current; pendingPatch.current = {};
+    for (const [yr, patch] of Object.entries(all)) {
+      const body = JSON.stringify({ seasonYear: Number(yr), overrides: patch });
+      if (onUnload) {
+        try { void fetch("/api/coach/periodization", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", Authorization: lastAuthRef.current }, body }); } catch { /* best-effort */ }
+      } else {
+        void (async () => { try { await fetch("/api/coach/periodization", { method: "POST", headers: { "Content-Type": "application/json", Authorization: await authHeader() }, body }); } catch { /* best-effort persist */ } })();
+      }
+    }
+  }, [authHeader]);
   const persistOverridePatch = React.useCallback((patch: Record<string, unknown>, year?: number) => {
     if (!plan) return;
     const yr = year ?? plan.seasonYear;
+    pendingPatch.current[yr] = { ...(pendingPatch.current[yr] ?? {}), ...patch };
     if (tuningTimer.current) clearTimeout(tuningTimer.current);
-    tuningTimer.current = setTimeout(async () => {
-      try {
-        await fetch("/api/coach/periodization", {
-          method: "POST", headers: { "Content-Type": "application/json", Authorization: await authHeader() },
-          body: JSON.stringify({ seasonYear: yr, overrides: patch }),
-        });
-      } catch { /* best-effort persist */ }
-    }, 600);
-  }, [plan, authHeader]);
+    tuningTimer.current = setTimeout(() => flushOverridePatch(), 600);
+  }, [plan, flushOverridePatch]);
 
   // Change the block length AND persist it immediately, so it reads back next visit without
   // needing a manual Save. Fire-and-forget; the value is the source for the meso re-flow.
@@ -1087,7 +1103,8 @@ export default function PeriodizationHubPage() {
   // Set (x) or clear (null) one variable of a block's standard week; k = null clears the whole block. The whole map
   // is sent (debounced) so the server's shallow merge replaces it cleanly; the server logs every change.
   const blockKpiTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  React.useEffect(() => () => { if (blockKpiTimer.current) clearTimeout(blockKpiTimer.current); }, []);
+  // The block map still waiting for its debounced save — sent at once if the page closes first.
+  const pendingBlockKpi = React.useRef<{ yr: number; next: BlockKpiMap } | null>(null);
   const setBlockKpiFor = React.useCallback((start: string, k: WeeklyLoadMetricKey | null, x: number | null) => {
     if (!plan) return;
     const yr = plan.seasonYear;
@@ -1098,8 +1115,10 @@ export default function PeriodizationHubPage() {
     const next = { ...blockKpi };
     if (Object.keys(cur).length) next[start] = cur; else delete next[start];
     setBlockKpi(next);
+    pendingBlockKpi.current = { yr, next };
     if (blockKpiTimer.current) clearTimeout(blockKpiTimer.current);
     blockKpiTimer.current = setTimeout(async () => {
+      blockKpiTimer.current = null; pendingBlockKpi.current = null;
       try {
         const r = await fetch("/api/coach/periodization", { method: "POST", headers: { "Content-Type": "application/json", Authorization: await authHeader() }, body: JSON.stringify({ seasonYear: yr, overrides: { blockKpi: next } }) });
         if (!r.ok) return;
@@ -1111,6 +1130,21 @@ export default function PeriodizationHubPage() {
       } catch { /* best-effort persist */ }
     }, 600);
   }, [plan, authHeader, blockKpi]);
+  // A refresh / tab close / leaving the hub sends the saves still waiting on their debounce (keepalive), so
+  // the coach's last − / + or typed value is what reads back next time.
+  React.useEffect(() => {
+    const flushAll = () => {
+      flushOverridePatch(true);
+      const p = pendingBlockKpi.current;
+      if (blockKpiTimer.current) { clearTimeout(blockKpiTimer.current); blockKpiTimer.current = null; }
+      pendingBlockKpi.current = null;
+      if (p) {
+        try { void fetch("/api/coach/periodization", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", Authorization: lastAuthRef.current }, body: JSON.stringify({ seasonYear: p.yr, overrides: { blockKpi: p.next } }) }); } catch { /* best-effort */ }
+      }
+    };
+    window.addEventListener("pagehide", flushAll);
+    return () => { window.removeEventListener("pagehide", flushAll); flushAll(); };
+  }, [flushOverridePatch]);
   // All length edits write STABLE block-START (ISO) keys (migrating any legacy index keys first), so a
   // resize/split/merge never shifts another block's override onto the wrong block.
   const setBlockLength = React.useCallback((blockStart: string, weeks: number | null) => {
@@ -1145,7 +1179,9 @@ export default function PeriodizationHubPage() {
   // When a distinct NEXT season exists (the coach has entered next year's first competitive game), the
   // Pre-season tab + the off-season ramp plan THAT season and persist to its own row (plan.nextSeasonYear).
   // In-season (no distinct next year) `upcomingYear` is false and everything falls back to the current store.
-  const upcomingYear = plan != null && plan.nextSeasonYear != null && plan.nextSeasonYear !== plan.seasonYear;
+  // Only when the pre-season SHOWN is next season's (today is in or past the viewed season's off-season): a season
+  // viewed ahead of time shows its own pre-season, so it reads and writes its own row (plansNextSeason).
+  const upcomingYear = plan != null && plansNextSeason(plan, new Date().toISOString().slice(0, 10));
   const preYear = upcomingYear ? plan!.nextSeasonYear! : (plan?.seasonYear ?? 0);
   const psW1 = upcomingYear ? prePsWeek1Mult : psWeek1Mult;   // week-1 ×match for the upcoming pre-season
   const psSess = upcomingYear ? prePsSessions : psSessions;   // sessions/wk for the upcoming pre-season
