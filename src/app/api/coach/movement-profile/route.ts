@@ -29,8 +29,11 @@ export async function GET(req: NextRequest) {
   if (raw && !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return NextResponse.json({ error: "date=YYYY-MM-DD" }, { status: 400 });
 
   try {
-    const page = await loadMovementProfile(sb, teamId, raw || null);
-    return NextResponse.json({ ok: true, page });
+    const [page, { data: team }] = await Promise.all([
+      loadMovementProfile(sb, teamId, raw || null),
+      sb.from("teams").select("name").eq("id", teamId).maybeSingle(),
+    ]);
+    return NextResponse.json({ ok: true, page, teamName: (team as { name?: string | null } | null)?.name ?? "" });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Failed" }, { status: 500 });
   }

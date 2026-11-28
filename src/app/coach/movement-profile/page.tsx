@@ -18,6 +18,7 @@ import { useLang } from "@/lib/lang";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { FMP_BANDS, FMP_LABEL, FMP_TECH, type FmpBand } from "@/lib/micropulse/sessionEnough";
 import type { MovementPage } from "@/lib/micropulse/fmpWeek";
+import { dayHeadline, dayLabel, weekCountText } from "@/lib/micropulse/fmpWeek/text";
 
 type Bi = { en: string; is: string };
 
@@ -28,15 +29,22 @@ export default function MovementProfilePage() {
   const [lang] = useLang();
   const IS = lang === "IS";
   const L = (b: Bi) => (IS ? b.is : b.en);
-  const locale = IS ? "is-IS" : "en-GB";
-  const dayName = (iso: string, opts: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "short" }) => {
-    const s = new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale, { ...opts, timeZone: "UTC" });
-    return s.charAt(0).toUpperCase() + s.slice(1);
-  };
+  const dayName = (iso: string, opts?: Intl.DateTimeFormatOptions) => dayLabel(iso, IS ? "IS" : "EN", opts);
 
   const [date, setDateRaw] = React.useState<string | null>(null);
   const [page, setPage] = React.useState<MovementPage | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [teamName, setTeamName] = React.useState("");
+  const [pdfBusy, setPdfBusy] = React.useState(false);
+  const downloadPdf = async () => {
+    if (!page || page.state !== "ok") return;
+    setPdfBusy(true);
+    try {
+      // react-pdf is heavy — load it only when the coach asks for the PDF.
+      const { downloadMovementProfilePdf } = await import("@/components/coach/MovementProfilePdf");
+      await downloadMovementProfilePdf(page, teamName, IS ? "IS" : "EN");
+    } finally { setPdfBusy(false); }
+  };
   const [loading, setLoading] = React.useState(true);
 
   const setDate = (next: string | null) => {
@@ -59,6 +67,7 @@ export default function MovementProfilePage() {
         if (!alive) return;
         if (!res.ok) { setError(json.error ?? (IS ? "Tókst ekki að sækja gögn." : "Could not load data.")); setLoading(false); return; }
         setPage(json.page as MovementPage);
+        setTeamName(String(json.teamName ?? ""));
         setLoading(false);
       } catch {
         if (alive) { setError(IS ? "Tókst ekki að sækja gögn." : "Could not load data."); setLoading(false); }
@@ -81,6 +90,11 @@ export default function MovementProfilePage() {
           <button type="button" disabled={!page.nav.prev} onClick={() => page.nav.prev && setDate(page.nav.prev)} className="rounded-md border border-slate-300 px-2 py-1 text-slate-700 disabled:opacity-40" aria-label={L({ en: "Previous day with data", is: "Fyrri dagur með gögnum" })}>←</button>
           <input type="date" value={page.date} max={page.nav.latest ?? undefined} onChange={(e) => e.target.value && setDate(e.target.value)} className="rounded-md border border-slate-300 px-2 py-1 text-slate-800" />
           <button type="button" disabled={!page.nav.next} onClick={() => page.nav.next && setDate(page.nav.next)} className="rounded-md border border-slate-300 px-2 py-1 text-slate-700 disabled:opacity-40" aria-label={L({ en: "Next day with data", is: "Næsti dagur með gögnum" })}>→</button>
+          {page.state === "ok" && (
+            <button type="button" onClick={() => void downloadPdf()} disabled={pdfBusy} className="ml-1 rounded-md bg-[var(--primary,#2740e6)] px-3 py-1 text-xs font-semibold text-white disabled:opacity-50">
+              {pdfBusy ? "…" : L({ en: "Download PDF", is: "Sækja PDF" })}
+            </button>
+          )}
           {page.nav.latest && page.nav.latest !== page.date && (
             <button type="button" onClick={() => setDate(page.nav.latest)} className="ml-1 rounded-md px-2 py-1 text-xs font-medium text-[var(--primary,#2740e6)] hover:underline">{L({ en: "Latest", is: "Nýjast" })}</button>
           )}
@@ -104,24 +118,10 @@ export default function MovementProfilePage() {
   const d = page.date;
   const weekday = dayName(d, { weekday: "long" }).replace(/^./, (c) => (IS ? c.toLowerCase() : c));
 
-  // (0) One sentence for the day: where it came closest to a match, and where it was furthest.
-  const dayBands = (day.profile?.bands ?? []).filter((b) => b.pctOfMatch != null);
-  const hi = dayBands.length ? dayBands.reduce((a, b) => (b.pctOfMatch! > a.pctOfMatch! ? b : a)) : null;
-  const lo = dayBands.length ? dayBands.reduce((a, b) => (b.pctOfMatch! < a.pctOfMatch! ? b : a)) : null;
+  // (0) One sentence for the day (shared with the PDF): where it came closest to a match, and where it was furthest.
   const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-  const headline = day.isMatch
-    ? L({ en: `${dayName(d)} was a match day.`, is: `${dayName(d)} var leikdagur.` })
-    : hi && lo
-      ? L({
-        en: `${dayName(d)}: closest to a match in ${lower(FMP_LABEL[hi.key].en)} (${hi.pctOfMatch}%), furthest in ${lower(FMP_LABEL[lo.key].en)} (${lo.pctOfMatch}%).`,
-        is: `${dayName(d)}: næst leik í ${lower(FMP_LABEL[hi.key].is)} (${hi.pctOfMatch}%), fjærst í ${lower(FMP_LABEL[lo.key].is)} (${lo.pctOfMatch}%).`,
-      })
-      : L({ en: `${dayName(d)}: fewer than 3 players with a full session, so no squad picture.`, is: `${dayName(d)}: færri en 3 leikmenn með fulla æfingu, svo engin mynd af hópnum.` });
-
-  const weekCount = L({
-    en: `${week.sessions} ${week.sessions === 1 ? "session" : "sessions"}${week.matches ? ` and ${week.matches} ${week.matches === 1 ? "match" : "matches"}` : ""}`,
-    is: `${week.sessions} ${week.sessions === 1 ? "æfing" : "æfingar"}${week.matches ? ` og ${week.matches} ${week.matches === 1 ? "leikur" : "leikir"}` : ""}`,
-  });
+  const headline = dayHeadline(page, IS ? "IS" : "EN");
+  const weekCount = weekCountText(week.sessions, week.matches, IS ? "IS" : "EN");
   const scale = Math.max(2, Math.ceil(Math.max(...week.bands.flatMap((b) => [b.soFarX ?? 0, b.usualWeekX ?? 0, b.usualByNowX ?? 0]))));
   const hasUsual = week.bands.some((b) => b.usualByNowX != null);
 
