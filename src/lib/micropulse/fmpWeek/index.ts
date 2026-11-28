@@ -20,11 +20,26 @@ import {
   type FmpBand, type FmpCompare, type FmpValues, type MovementProfile,
 } from "@/lib/micropulse/sessionEnough";
 import { median, MIN_TRAIN_MIN, PARTIAL_SHARE } from "@/lib/micropulse/sessionEnough/dayRows";
+import { mdOffsetForDate } from "@/lib/micropulse/readinessOutlook/assemble";
+import { CAL_SHARE_HI, CAL_SHARE_HI_REF, CAL_SHARE_IMA, CAL_SHARE_IMA_REF, type HiEvidence } from "@/lib/micropulse/periodization/imaStandard";
 
 const DAY = 86_400_000;
 export const PRIOR_WEEKS = 4;
 /** Fewer previous weeks with data than this = no "usual" comparison (one week is an anecdote). */
 export const MIN_PRIOR_WEEKS = 2;
+/** The MD table looks back this far (the same window the match reference is drawn from). */
+export const MD_LOOKBACK_DAYS = 200;
+/** The lead-in days the MD table shows. */
+export const MD_ROWS = [-6, -5, -4, -3, -2, -1] as const;
+/** Fewer training days than this on an MD-day = no "usual" value for it (too few to call usual). */
+export const MIN_MD_DAYS = 3;
+
+/**
+ * The day type the calendar plans on each lead-in day of a one-game in-season week (buildCalendarBlock: MD-4 Mechanical,
+ * MD-3 Locomotive, MD-1 Activation; MD-2, MD-5 and MD-6 carry no session there, MD-6 being the last game's MD+1). A test
+ * pins this to the calendar so the two cannot drift. Only these MD-days get a research line in the MD table.
+ */
+export const MD_CALENDAR_TYPE: Partial<Record<number, "mechanical" | "locomotive" | "activation">> = { [-4]: "mechanical", [-3]: "locomotive", [-1]: "activation" };
 
 export type MpPlayerRef = { playerId: string; name: string; matchRef: FmpValues; refSource: "own" | "team" };
 export type MpRow = { playerId: string; date: string; fmp: FmpValues; durationMin: number };
@@ -37,6 +52,21 @@ export type MpWeekBand = { key: FmpBand; soFarX: number | null; usualByNowX: num
 export type MpPlayerWeek = { playerId: string; name: string; sessions: number; matches: number; x: BandX };
 export type MpPriorWeek = { weekStart: string; sessions: number; matches: number; byNowX: BandX; weekX: BandX };
 
+/** A related GPS measure's research share of a match for one day type — a DIFFERENT measure from the bands (counts and
+ *  distance, not seconds in a movement class), shown beside the team's numbers as the nearest research, never as their target. */
+export type MdResearchLine = { pct: number; range: [number, number]; evidence: HiEvidence | "measured" | "framework"; source: string };
+export type MdResearch = { dayType: "mechanical" | "locomotive" | "activation"; accDec: MdResearchLine; hsr: MdResearchLine };
+export type MpMdRow = {
+  md: number;
+  /** Training days on this MD-day with at least MIN_FMP_PLAYERS full sessions. */
+  days: number;
+  playerDays: number;
+  /** The team's usual: median % of own match over those player-days; null under MIN_MD_DAYS days. */
+  pct: Record<FmpBand, number | null>;
+  research: MdResearch | null;
+};
+export type MpMdTable = { from: string; to: string; rows: MpMdRow[]; selectedMd: number | null; citations: string[] };
+
 export type MovementPage = {
   state: "ok" | "no_data" | "not_available";
   date: string | null;
@@ -48,6 +78,8 @@ export type MovementPage = {
     days: MpDay[]; sessions: number; matches: number; players: number;
     bands: MpWeekBand[]; perPlayer: MpPlayerWeek[]; prior: MpPriorWeek[];
   } | null;
+  /** The team's usual per lead-in day (MD-6 … MD-1) over the last MD_LOOKBACK_DAYS, with the related research beside it. */
+  md?: MpMdTable | null;
   citations: string[];
 };
 
@@ -111,6 +143,84 @@ function weekX(from: string, to: string, rows: MpRow[], refs: Map<string, MpPlay
   };
 }
 
+/** A training day's lead-in MD (−1 … −6) from the fixtures, the same rule as the rest of the app (mdOffsetForDate: a day
+ *  just after a match reads MD+1 / MD+2 and is left out). Null for match days, MD+ days and days with no game within 6 days. */
+export function leadInMd(date: string, matchDates: string[]): number | null {
+  const off = mdOffsetForDate(date, matchDates);
+  if (off >= 0 || off < -6) return null;
+  // mdOffsetForDate falls back to −5 when no game is near; keep only a real next game exactly −off days ahead.
+  return matchDates.includes(addDays(date, -off)) ? off : null;
+}
+
+const r0 = (n: number) => Math.round(n);
+
+function researchFor(md: number): MdResearch | null {
+  const t = MD_CALENDAR_TYPE[md];
+  if (!t) return null;
+  const ima = CAL_SHARE_IMA_REF[t], hi = CAL_SHARE_HI_REF[t].hsr;
+  const pctR = (r: [number, number]): [number, number] => [r0(r[0] * 100), r0(r[1] * 100)];
+  return {
+    dayType: t,
+    // A framework value is not a study, so it names no source (the evidence tag says what it is).
+    accDec: { pct: r0(CAL_SHARE_IMA[t].accel * 100), range: pctR(ima.range), evidence: ima.evidence, source: ima.evidence === "framework" ? "" : ima.source },
+    // HSR (>19.8 km/h) per day type: Stevens 2017 + Martín-García 2018's MD-day figures; Activation = Stevens' MD-1;
+    // the Mechanical value is derived (tight small-sided games give little HSR — Lacome 2018). See imaStandard.ts.
+    hsr: { pct: r0(CAL_SHARE_HI[t].hsr * 100), range: pctR(hi.range), evidence: hi.evidence, source: t === "activation" ? "Stevens 2017" : t === "mechanical" ? "Stevens 2017; Martín-García 2018; Lacome 2018" : "Stevens 2017; Martín-García 2018" },
+  };
+}
+
+/**
+ * The team's usual per lead-in day: every training day in [date − MD_LOOKBACK_DAYS, date] labelled MD-1 … MD-6, full
+ * sessions only (≥ MIN_TRAIN_MIN and not under PARTIAL_SHARE of that day's median length), each player's time ÷ own match,
+ * median over the player-days. Each player's match is the one as of the chosen day (the same one the page uses). A
+ * comparison of what the team does, not a target. Pure.
+ */
+export function buildMdTable(date: string, rows: MpRow[], refs: Map<string, MpPlayerRef>, matchDates: string[]): MpMdTable {
+  const from = addDays(date, -MD_LOOKBACK_DAYS);
+  const matchSet = new Set(matchDates);
+  const byDate = new Map<string, MpRow[]>();
+  for (const r of rows) {
+    if (r.date < from || r.date > date || matchSet.has(r.date) || !refs.has(r.playerId) || !FMP_BANDS.some((b) => r.fmp[b] != null)) continue;
+    if (!byDate.has(r.date)) byDate.set(r.date, []);
+    byDate.get(r.date)!.push(r);
+  }
+  const acc = new Map<number, { days: number; playerDays: number; vals: Record<FmpBand, number[]> }>();
+  for (const md of MD_ROWS) acc.set(md, { days: 0, playerDays: 0, vals: Object.fromEntries(FMP_BANDS.map((b) => [b, []])) as unknown as Record<FmpBand, number[]> });
+  for (const [d, rs] of byDate) {
+    const md = leadInMd(d, matchDates);
+    if (md == null) continue;
+    const timed = rs.filter((r) => r.durationMin === 0 || r.durationMin >= MIN_TRAIN_MIN);
+    const medDur = median(timed.map((r) => r.durationMin).filter((x) => x > 0));
+    const full = timed.filter((r) => !(medDur != null && r.durationMin > 0 && r.durationMin < PARTIAL_SHARE * medDur));
+    if (full.length < MIN_FMP_PLAYERS) continue;
+    const a = acc.get(md)!;
+    a.days += 1;
+    for (const r of full) {
+      const ref = refs.get(r.playerId)!;
+      let any = false;
+      for (const b of FMP_BANDS) {
+        const v = r.fmp[b], m = ref.matchRef[b];
+        if (v == null || m == null || m <= 0) continue;
+        a.vals[b].push((v / m) * 100);
+        any = true;
+      }
+      if (any) a.playerDays += 1;
+    }
+  }
+  const selectedMd = matchSet.has(date) ? null : leadInMd(date, matchDates);
+  const rowsOut: MpMdRow[] = MD_ROWS.map((md) => {
+    const a = acc.get(md)!;
+    const pct = Object.fromEntries(FMP_BANDS.map((b) => {
+      const m = a.days >= MIN_MD_DAYS ? median(a.vals[b]) : null;
+      return [b, m == null ? null : r0(m)];
+    })) as Record<FmpBand, number | null>;
+    return { md, days: a.days, playerDays: a.playerDays, pct, research: researchFor(md) };
+  });
+  const cites = new Set<string>();
+  for (const r of rowsOut) if (r.research) { for (const s of `${r.research.accDec.source}; ${r.research.hsr.source}`.split(";")) { const c = s.trim(); if (c) cites.add(c); } }
+  return { from, to: date, rows: rowsOut, selectedMd, citations: [...cites].sort() };
+}
+
 export function buildMovementPage(input: MovementInput, nav: MovementPage["nav"] = { prev: null, next: null, latest: null }): MovementPage {
   const { date } = input;
   const refs = new Map(input.players.map((p) => [p.playerId, p]));
@@ -149,5 +259,6 @@ export function buildMovementPage(input: MovementInput, nav: MovementPage["nav"]
       bands: FMP_BANDS.map((key) => ({ key, soFarX: now.squad[key], usualByNowX: usual((w) => w.byNowX[key]), usualWeekX: usual((w) => w.weekX[key]) })),
       perPlayer: now.perPlayer, prior,
     },
+    md: buildMdTable(date, input.rows, refs, input.matchDates),
   };
 }

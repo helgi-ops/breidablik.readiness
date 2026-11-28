@@ -18,7 +18,7 @@ import { useLang } from "@/lib/lang";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { FMP_BANDS, FMP_LABEL, FMP_TECH, type FmpBand } from "@/lib/micropulse/sessionEnough";
 import type { MovementPage } from "@/lib/micropulse/fmpWeek";
-import { dayHeadline, dayLabel, weekCountText } from "@/lib/micropulse/fmpWeek/text";
+import { dayHeadline, dayLabel, mdDayLine, mdName, mdResearchSource, mdResearchText, weekCountText } from "@/lib/micropulse/fmpWeek/text";
 
 type Bi = { en: string; is: string };
 
@@ -124,6 +124,9 @@ export default function MovementProfilePage() {
   const weekCount = weekCountText(week.sessions, week.matches, IS ? "IS" : "EN");
   const scale = Math.max(2, Math.ceil(Math.max(...week.bands.flatMap((b) => [b.soFarX ?? 0, b.usualWeekX ?? 0, b.usualByNowX ?? 0]))));
   const hasUsual = week.bands.some((b) => b.usualByNowX != null);
+  const mdLine = mdDayLine(page, IS ? "IS" : "EN");
+  const mdT = page.md ?? null;
+  const dayPct = (k: FmpBand) => day.profile?.bands.find((b) => b.key === k)?.pctOfMatch ?? null;
 
   const bandBars = (bands: Array<{ key: FmpBand; actualS: number | null; pctOfMatch: number | null }>, compact = false) => (
     <div className={compact ? "space-y-1" : "space-y-1.5"}>
@@ -160,6 +163,7 @@ export default function MovementProfilePage() {
             {day.profile && <span className="text-[11px] text-slate-400">{L({ en: `median of ${day.profile.players} players`, is: `miðgildi ${day.profile.players} leikmanna` })}</span>}
           </div>
           {day.profile ? bandBars(day.profile.bands) : <p className="text-xs text-slate-500">{L({ en: "Not enough players with a full session that day.", is: "Of fáir leikmenn með fulla æfingu þann dag." })}</p>}
+          {mdLine && <p className="mt-2 text-xs text-slate-700">{mdLine}</p>}
           <p className="mt-2 text-[10.5px] text-slate-400">{L({ en: "Minutes:seconds in the session · % of the player's own match. Full bar = as much as in a match. Shortened sessions are left out of the median.", is: "Mínútur:sekúndur á æfingu · % af eigin leik leikmanns. Full stika = jafn mikið og í leik. Styttar æfingar eru ekki í miðgildinu." })}</p>
         </section>
 
@@ -222,6 +226,54 @@ export default function MovementProfilePage() {
         </div>
         <p className="mt-2 text-[10.5px] text-slate-400">{L({ en: `Bars top to bottom: ${FMP_BANDS.map((b) => lower(FMP_LABEL[b].en)).join(", ")} (% of a match). Tap a day to open it.`, is: `Stikur ofan frá: ${FMP_BANDS.map((b) => lower(FMP_LABEL[b].is)).join(", ")} (% af leik). Smelltu á dag til að opna hann.` })}</p>
       </section>
+
+      {/* (1d) By match day: the team's usual per lead-in day, with the related research beside it (a different measure) */}
+      {mdT && mdT.rows.some((r) => r.days > 0) && (
+        <section className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-sm font-semibold text-slate-800">{L({ en: "By match day: what the team usually does", is: "Eftir leikdegi: það sem liðið gerir venjulega" })}</h3>
+            <span className="text-[11px] text-slate-400">{dayName(mdT.from, { day: "numeric", month: "short" })} – {dayName(mdT.to, { day: "numeric", month: "short" })} · {L({ en: "% of own match", is: "% af eigin leik" })}</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[44rem] text-xs">
+              <thead className="bg-slate-50 text-slate-600">
+                <tr>
+                  <th className="px-2 py-1 text-left">MD</th>
+                  {FMP_BANDS.map((b) => <th key={b} className="px-2 py-1 text-right" title={FMP_TECH[b]}>{L(FMP_LABEL[b])}</th>)}
+                  <th className="px-2 py-1 text-right">{L({ en: "Days", is: "Dagar" })}</th>
+                  <th className="px-2 py-1 text-left">{L({ en: "Research: related GPS measures (not these bands)", is: "Rannsóknir: skyldar GPS-mælingar (ekki þessi bönd)" })}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mdT.rows.map((r) => {
+                  const sel = r.md === mdT.selectedMd;
+                  return (
+                      <tr key={r.md} className={`border-t border-slate-100 align-top ${sel ? "bg-[var(--primary,#2740e6)]/[0.05]" : ""}`}>
+                        <td className="whitespace-nowrap px-2 py-1.5 font-semibold text-slate-800">{mdName(r.md)}{sel && <span className="ml-1 text-[10px] font-normal text-[var(--primary,#2740e6)]">{L({ en: "this day", is: "þessi dagur" })}</span>}</td>
+                        {FMP_BANDS.map((b) => (
+                          <td key={b} className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-slate-700">
+                            {r.pct[b] == null ? "—" : `${r.pct[b]}%`}
+                            {sel && dayPct(b) != null && <div className="text-[10px] text-[var(--primary,#2740e6)]">{L({ en: "this day", is: "þessi dagur" })} {dayPct(b)}%</div>}
+                          </td>
+                        ))}
+                        <td className="px-2 py-1.5 text-right tabular-nums text-slate-500">{r.days}</td>
+                        <td className="px-2 py-1.5 text-[11px] leading-snug text-slate-500">
+                          {r.research
+                            ? <>{mdResearchText(r.research, IS ? "IS" : "EN")}{mdResearchSource(r.research) && <span className="text-slate-400"> · {mdResearchSource(r.research)}</span>}</>
+                            : <span className="text-slate-400">{L({ en: "No session in the calendar's one-game week, so no research line.", is: "Engin æfing í viku með einum leik í dagatalinu, svo engin rannsóknarlína." })}</span>}
+                        </td>
+                      </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-[10.5px] text-slate-400">{L({
+            en: `Each band: the median of every full session on that MD-day in this period, each player vs own match. "—" = fewer than 3 days. A comparison of what the team does, not a target. The research column is the system's reference for related GPS measures on the day type the calendar plans (MD-4 Mechanical, MD-3 Locomotive, MD-1 Activation). Those count efforts and metres, while these bands are seconds in a movement class, so the numbers don't carry over: on the same days the sharp-speed-change band sits well below the accelerations-and-braking share. The verdict on accelerations and braking is on the "Did we do enough?" card.`,
+            is: `Hvert band: miðgildi allra fullra æfinga á þeim MD-degi á tímabilinu, hver leikmaður miðað við eigin leik. „—“ = færri en 3 dagar. Samanburður á því sem liðið gerir, ekki markmið. Rannsóknardálkurinn er viðmið kerfisins fyrir skyldar GPS-mælingar á þeirri dagsgerð sem dagatalið setur (MD-4 Mechanical, MD-3 Locomotive, MD-1 Virkjun). Þær telja hraðanir og metra en böndin eru sekúndur í hreyfiflokki, svo tölurnar flytjast ekki yfir: á sömu dögum er bandið fyrir snarpar hraðabreytingar vel undir hlutfallinu í hröðunum og hemlunum. Dómurinn um hraðanir og hemlanir er á spjaldinu „Gerðum við nóg?“.`,
+          })}</p>
+        </section>
+      )}
 
       {/* (2) Behind the numbers */}
       <ShowDetails label={{ EN: "Show details — per player, previous weeks, how it's calculated", IS: "Sýna nánar — hver leikmaður, fyrri vikur, útreikningur" }}>
@@ -319,7 +371,11 @@ export default function MovementProfilePage() {
               en: "Shown, never judged: no study gives a share of a match per day or per week for these bands, so there is no target and no colour. The team's previous weeks are what the team usually does, not what it should do. It never changes the readiness colour.",
               is: "Sýnt, aldrei metið: engin rannsókn gefur hlutfall af leik á dag eða viku fyrir þessi bönd, svo það er hvorki markmið né litur. Fyrri vikur liðsins eru það sem liðið gerir venjulega, ekki það sem það á að gera. Breytir aldrei readiness-litnum.",
             })}</p>
-            <p className="text-[10.5px] text-slate-400">{L({ en: "Source", is: "Heimild" })}: {page.citations.join("; ")}</p>
+            <p>{L({
+              en: "By match day: each training day in the last 200 days gets its MD from the fixtures (a day right after a game is MD+1 or MD+2 and is left out). Each player's match is the one as of the chosen day.",
+              is: "Eftir leikdegi: hver æfingadagur síðustu 200 daga fær MD út frá leikjum (dagur strax eftir leik er MD+1 eða MD+2 og er ekki með). Leikur hvers leikmanns er sá sem gildir á völdum degi.",
+            })}</p>
+            <p className="text-[10.5px] text-slate-400">{L({ en: "Source", is: "Heimild" })}: {[...page.citations, ...(mdT?.citations ?? [])].join("; ")}</p>
           </div>
         </div>
       </ShowDetails>

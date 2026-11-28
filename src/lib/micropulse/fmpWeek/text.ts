@@ -2,8 +2,8 @@
  * Plain-language lines for the movement-profile page — ONE source for the screen and the PDF, so both say the same.
  * Pure; no IO. Shown, never judged.
  */
-import { FMP_LABEL } from "@/lib/micropulse/sessionEnough";
-import type { MovementPage } from "./index";
+import { DAY_TYPE_LABEL, FMP_LABEL } from "@/lib/micropulse/sessionEnough";
+import type { MdResearch, MdResearchLine, MovementPage } from "./index";
 
 export type MpLang = "EN" | "IS";
 
@@ -40,3 +40,41 @@ export function weekCountText(sessions: number, matches: number, lang: MpLang): 
 
 export const fmtDur = (s: number | null) => (s == null ? "-" : `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`);
 export const fmtX = (x: number | null) => (x == null ? "-" : `${x.toFixed(1)}×`);
+
+/** "MD-4". */
+export const mdName = (md: number) => `MD${md}`;
+
+const evidenceTag = (e: MdResearchLine["evidence"], lang: MpLang) =>
+  e === "framework" ? (lang === "IS" ? ", rammagildi, engin rannsókn" : ", framework value, no study")
+    : e === "derived" ? (lang === "IS" ? ", leitt út" : ", derived") : "";
+const line = (l: MdResearchLine, lang: MpLang) => `${l.pct}% (${l.range[0]}–${l.range[1]}%${evidenceTag(l.evidence, lang)})`;
+
+/** The research beside an MD-day, in plain words: the related GPS measures (a different measure from the bands). */
+export function mdResearchText(r: MdResearch, lang: MpLang): string {
+  const dt = DAY_TYPE_LABEL[r.dayType][lang === "IS" ? "is" : "en"];
+  return lang === "IS"
+    ? `${dt}: hraðanir, hemlanir og stefnubreytingar ${line(r.accDec, "IS")} · háhraðahlaup ${line(r.hsr, "IS")}`
+    : `${dt}: accelerations, braking and turns ${line(r.accDec, "EN")} · high-speed running ${line(r.hsr, "EN")}`;
+}
+
+/** The research's sources for one MD-day (a framework value carries none: it is not a study). */
+export function mdResearchSource(r: MdResearch): string {
+  const set = new Set(`${r.accDec.source}; ${r.hsr.source}`.split(";").map((x) => x.trim()).filter(Boolean));
+  return [...set].join("; ");
+}
+
+/** One plain line for the chosen day's MD, or null when the day is a match day / not a lead-in day. */
+export function mdDayLine(page: MovementPage, lang: MpLang): string | null {
+  const md = page.md;
+  if (!md || md.selectedMd == null || !page.day?.profile) return null;
+  const row = md.rows.find((r) => r.md === md.selectedMd);
+  if (!row || Object.values(row.pct).every((v) => v == null)) return null;
+  const IS = lang === "IS";
+  const parts = page.day.profile.bands
+    .filter((b) => b.pctOfMatch != null && row.pct[b.key] != null)
+    .map((b) => `${lower(FMP_LABEL[b.key][IS ? "is" : "en"])} ${b.pctOfMatch}% (${IS ? "venjulega" : "usual"} ${row.pct[b.key]}%)`);
+  if (!parts.length) return null;
+  return IS
+    ? `Þetta var ${mdName(md.selectedMd)}: ${parts.join(", ")}.`
+    : `This was ${mdName(md.selectedMd)}: ${parts.join(", ")}.`;
+}

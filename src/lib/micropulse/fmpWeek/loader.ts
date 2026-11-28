@@ -5,7 +5,8 @@ import "server-only";
  *  - Gate: football + Vector Pro (Catapult tier "full") — only they carry the Football Movement Profile.
  *  - Match reference: the SAME near-full match pools and per-band fallback as the "Did we do enough?" card
  *    (loadMatchPools / fmpRefFor in sessionEnough/loader), as of the chosen day.
- *  - Rows: the chosen week up to the day + the PRIOR_WEEKS before it (the team's own comparison).
+ *  - Rows: the chosen week up to the day + the PRIOR_WEEKS before it (the team's own comparison), and the last
+ *    MD_LOOKBACK_DAYS for the per-MD table.
  * READ-ONLY / descriptive — never the readiness colour, never judged.
  */
 
@@ -14,7 +15,7 @@ import { getCatapultDataTier } from "@/lib/micropulse/catapultTier";
 import { resolveTeamSport } from "@/lib/micropulse/weekSetup/resolveSport";
 import { fetchRows, fmpMedOf, fmpRefFor, loadMatchPools } from "@/lib/micropulse/sessionEnough/loader";
 import { durationMin, fmpOf } from "@/lib/micropulse/sessionEnough/dayRows";
-import { addDays, buildMovementPage, emptyMovementPage, mondayOf, PRIOR_WEEKS, type MovementPage, type MpPlayerRef, type MpRow } from "./index";
+import { addDays, buildMovementPage, emptyMovementPage, MD_LOOKBACK_DAYS, mondayOf, PRIOR_WEEKS, type MovementPage, type MpPlayerRef, type MpRow } from "./index";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -43,7 +44,8 @@ export async function loadMovementProfile(sb: SupabaseClient, teamId: string, re
   const weekStart = mondayOf(date);
   const [pools, rows] = await Promise.all([
     loadMatchPools(sb, teamId, playerIds, date),
-    fetchRows(sb, playerIds, { from: addDays(weekStart, -7 * PRIOR_WEEKS), to: date }),
+    // The prior weeks for the week comparison, and the MD table's window (the longer of the two).
+    fetchRows(sb, playerIds, { from: [addDays(weekStart, -7 * PRIOR_WEEKS), addDays(date, -MD_LOOKBACK_DAYS)].sort()[0], to: date }),
   ]);
   const teamFmpRef = fmpMedOf(pools.teamPool);
   const refs: MpPlayerRef[] = players.map((p) => {
