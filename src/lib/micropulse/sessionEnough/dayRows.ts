@@ -54,6 +54,7 @@ export function fmpOf(r: Record<string, unknown>): FmpValues {
   const ok = (num(r.fmp_total_duration_s) ?? 0) > 0;
   return {
     runHigh: ok ? num(r.fmp_running_high_s) : null,
+    runMed: ok ? num(r.fmp_running_medium_s) : null,
     dynHigh: ok ? num(r.fmp_dynamic_high_s) : null,
     dynMed: ok ? num(r.fmp_dynamic_medium_s) : null,
   };

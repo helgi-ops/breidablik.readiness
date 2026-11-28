@@ -121,18 +121,21 @@ export const ENOUGH_CITATIONS = [
  * type. Shown beside the verdict, NEVER judged, and kept out of ENOUGH_VARS on purpose (that list drives targets,
  * the week-so-far line and what counts as a session). No study gives a share of a match per day-type for these
  * bands, so there is nothing honest to judge against; the coach sees time and % of the player's own match.
- * The same three bands Train like you Play reads (fmp_run_high / fmp_dyn_high / fmp_dyn_med). Coach asked 2026-11-28.
+ * The three bands Train like you Play reads (fmp_run_high / fmp_dyn_high / fmp_dyn_med), plus Running Medium (coach asked
+ * for it as a fourth band the same day). Coach asked 2026-11-28.
  */
-export const FMP_BANDS = ["runHigh", "dynHigh", "dynMed"] as const;
+export const FMP_BANDS = ["runHigh", "runMed", "dynHigh", "dynMed"] as const;
 export type FmpBand = (typeof FMP_BANDS)[number];
 export type FmpValues = Record<FmpBand, number | null>;
 export const FMP_LABEL: Record<FmpBand, Bi> = {
   runHigh: { en: "Fast running in a line", is: "Hratt hlaup í beinni línu" },
+  runMed: { en: "Moderate-pace running in a line", is: "Miðlungshratt hlaup í beinni línu" },
   dynHigh: { en: "Sharp speed changes and turns", is: "Snarpar hraðabreytingar og stefnubreytingar" },
   dynMed: { en: "Moderate speed changes and turns", is: "Miðlungs hraðabreytingar og stefnubreytingar" },
 };
 export const FMP_TECH: Record<FmpBand, string> = {
   runHigh: "Catapult Football Movement Profile — Running High (seconds): running and sprinting in a line",
+  runMed: "Catapult Football Movement Profile — Running Medium (seconds): moderate-pace running in a line",
   dynHigh: "Catapult Football Movement Profile — Dynamic High (seconds): sharp changes of direction, accelerations, braking",
   dynMed: "Catapult Football Movement Profile — Dynamic Medium (seconds): moderate changes of direction, accelerations, braking",
 };

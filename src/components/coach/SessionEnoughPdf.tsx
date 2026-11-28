@@ -103,7 +103,7 @@ export function SessionEnoughPdfPage({ enough, teamName, sessionDate }: { enough
             />
           </Section>
           <Section mt={0}>
-            <View style={{ width: "70%" }}>
+            <View style={{ width: "88%" }}>
               <Table
                 cols={[{ label: "Player", flex: 1.4 }, ...FMP_BANDS.map((b): Col => ({ label: FMP_LABEL[b].en, flex: 1, align: "right" }))]}
                 rows={players.filter((p) => p.fmp).map((p) => [
@@ -141,7 +141,7 @@ export function SessionEnoughPdfPage({ enough, teamName, sessionDate }: { enough
       ) : null}
 
       <Provenance>
-        {`How it's calculated: each player's match reference = median of the player's own near-full matches (≥80 min, last ~11 weeks; the team's when fewer than 3). The planned day-type decides what is judged: Mechanical, Mixed, Activation = accelerations, braking, CoD; Locomotive = high-speed running and sprint distance (GPS); Top-up = starters (60+ min) recover, the rest are judged. It also sets the target, the same standards the Meso calendar and Week plan plan from: accelerations, braking and CoD Mechanical 80% of a match, Mixed 60%, Top-up 55%, Locomotive 50%, Activation 38%; high-speed running and sprint on a Locomotive day 45% of his own match (studies of elite teams describe this, they don't prove it best; CoD follows the same share). Everything with no planned day-type is sized by the MD-day. Enough = ≥85% of target. Long runs (18 s or more without stopping, IMA Free Running) are shown, never judged: their count, how many were at match pace (11 km/h or faster), distance and strides. In training most long runs are jogs.${enough.movementProfile ? " Movement profile (Catapult Football Movement Profile: Running High, Dynamic High, Dynamic Medium seconds, inertial) is shown against the player's own near-full matches, never judged: no study gives a share of a match per day-type for these bands." : ""} Sources: ${enough.citations.join("; ")}.`}
+        {`How it's calculated: each player's match reference = median of the player's own near-full matches (≥80 min, last ~11 weeks; the team's when fewer than 3). The planned day-type decides what is judged: Mechanical, Mixed, Activation = accelerations, braking, CoD; Locomotive = high-speed running and sprint distance (GPS); Top-up = starters (60+ min) recover, the rest are judged. It also sets the target, the same standards the Meso calendar and Week plan plan from: accelerations, braking and CoD Mechanical 80% of a match, Mixed 60%, Top-up 55%, Locomotive 50%, Activation 38%; high-speed running and sprint on a Locomotive day 45% of his own match (studies of elite teams describe this, they don't prove it best; CoD follows the same share). Everything with no planned day-type is sized by the MD-day. Enough = ≥85% of target. Long runs (18 s or more without stopping, IMA Free Running) are shown, never judged: their count, how many were at match pace (11 km/h or faster), distance and strides. In training most long runs are jogs.${enough.movementProfile ? " Movement profile (Catapult Football Movement Profile: Running High, Running Medium, Dynamic High, Dynamic Medium seconds, inertial) is shown against the player's own near-full matches, never judged: no study gives a share of a match per day-type for these bands." : ""} Sources: ${enough.citations.join("; ")}.`}
       </Provenance>
     </BrandPage>
   );

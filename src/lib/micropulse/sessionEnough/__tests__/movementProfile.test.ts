@@ -3,13 +3,13 @@ import { buildSessionEnough, dayShare, MIN_FMP_PLAYERS, FMP_SOURCE, type EnoughP
 import { fmpOf } from "@/lib/micropulse/sessionEnough/dayRows";
 
 const REF: VarValues = { imaAccel: 70, imaDecel: 100, imaCod: 440, hsr: 900, sprint: 200, longRuns: 11, longRunsMp: 10, frDistance: 1300, strideHi: 390 };
-const FMP_MATCH: FmpValues = { runHigh: 144, dynHigh: 625, dynMed: 1042 };
+const FMP_MATCH: FmpValues = { runHigh: 144, runMed: 840, dynHigh: 625, dynMed: 1042 };
 
 function player(id: string, f: number, fmpShare: number | null, extra: Partial<EnoughPlayerInput> = {}): EnoughPlayerInput {
   const actual = {} as VarValues;
   for (const k of Object.keys(REF) as Array<keyof VarValues>) actual[k] = (REF[k] as number) * dayShare(k, 60) * f;
   const fmp = fmpShare == null ? null : {
-    actual: { runHigh: FMP_MATCH.runHigh! * fmpShare, dynHigh: FMP_MATCH.dynHigh! * fmpShare, dynMed: FMP_MATCH.dynMed! * fmpShare },
+    actual: { runHigh: FMP_MATCH.runHigh! * fmpShare, runMed: FMP_MATCH.runMed! * fmpShare, dynHigh: FMP_MATCH.dynHigh! * fmpShare, dynMed: FMP_MATCH.dynMed! * fmpShare },
     matchRef: FMP_MATCH,
   };
   return { playerId: id, name: `P${id}`, actual, matchRef: REF, refSource: "own", refMatches: 6, partial: false, fmp, ...extra };
@@ -70,12 +70,12 @@ describe("movement profile (Football Movement Profile, shown not judged)", () =>
 });
 
 describe("fmpOf", () => {
-  it("reads the three bands when the row has an FMP reading", () => {
-    expect(fmpOf({ fmp_total_duration_s: 3600, fmp_running_high_s: 30, fmp_dynamic_high_s: 240, fmp_dynamic_medium_s: 0 }))
-      .toEqual({ runHigh: 30, dynHigh: 240, dynMed: 0 });
+  it("reads the four bands when the row has an FMP reading", () => {
+    expect(fmpOf({ fmp_total_duration_s: 3600, fmp_running_high_s: 30, fmp_running_medium_s: 420, fmp_dynamic_high_s: 240, fmp_dynamic_medium_s: 0 }))
+      .toEqual({ runHigh: 30, runMed: 420, dynHigh: 240, dynMed: 0 });
   });
   it("is null in every band without an FMP reading", () => {
-    expect(fmpOf({ fmp_total_duration_s: 0, fmp_running_high_s: 30 })).toEqual({ runHigh: null, dynHigh: null, dynMed: null });
-    expect(fmpOf({ ima_accel: 40 })).toEqual({ runHigh: null, dynHigh: null, dynMed: null });
+    expect(fmpOf({ fmp_total_duration_s: 0, fmp_running_high_s: 30 })).toEqual({ runHigh: null, runMed: null, dynHigh: null, dynMed: null });
+    expect(fmpOf({ ima_accel: 40 })).toEqual({ runHigh: null, runMed: null, dynHigh: null, dynMed: null });
   });
 });

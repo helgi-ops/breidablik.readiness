@@ -36,7 +36,7 @@ const DAY = 86_400_000;
 const LOOKBACK_DAYS = 200;      // match-reference window (selectNearFullMatches narrows to ~11 weeks)
 const OWN_REF_MIN = 3;          // fewer own near-full matches → use the team reference
 
-export const COLS = "player_id, date, source, ima_accel, ima_decel, ima_cod_left_high, ima_cod_left_medium, ima_cod_left_low, ima_cod_right_high, ima_cod_right_medium, ima_cod_right_low, total_distance, ima_fr_band58_total_distance, ima_fr_band_bounds, ima_fr_ge18_event_count, ima_fr_ge18_stride_count, ima_fr_ge18_mp_event_count, velocity_band5_total_distance, velocity_band6_total_distance, ima_fr_band5_event_count, ima_fr_band6_event_count, ima_fr_band7_event_count, ima_fr_band8_event_count, fmp_total_duration_s, fmp_running_high_s, fmp_dynamic_high_s, fmp_dynamic_medium_s, total_player_load, player_load_per_minute, session_duration_minutes";
+export const COLS = "player_id, date, source, ima_accel, ima_decel, ima_cod_left_high, ima_cod_left_medium, ima_cod_left_low, ima_cod_right_high, ima_cod_right_medium, ima_cod_right_low, total_distance, ima_fr_band58_total_distance, ima_fr_band_bounds, ima_fr_ge18_event_count, ima_fr_ge18_stride_count, ima_fr_ge18_mp_event_count, velocity_band5_total_distance, velocity_band6_total_distance, ima_fr_band5_event_count, ima_fr_band6_event_count, ima_fr_band7_event_count, ima_fr_band8_event_count, fmp_total_duration_s, fmp_running_high_s, fmp_running_medium_s, fmp_dynamic_high_s, fmp_dynamic_medium_s, total_player_load, player_load_per_minute, session_duration_minutes";
 
 export type Row = Record<string, unknown> & { player_id: string; date: string; source: string | null };
 
