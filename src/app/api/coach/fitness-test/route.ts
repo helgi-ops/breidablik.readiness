@@ -6,7 +6,8 @@ export const dynamic = "force-dynamic";
  *   GET  ?player=<uuid> → the player's standardized fitness-test history (all types), newest first,
  *        with derived MAS/VO₂max where the test supports it.
  *   POST { playerId, testType, resultValue, testDate?, stage?, timeS?, distanceM?, notes? }
- *        → record/upsert one result (coach-auth, team-scoped, test_type validated).
+ *        → record/upsert one result (coach-auth, test_type validated). Saved on the PLAYER's team when the
+ *          coach coaches it — not on whichever team was last selected in another tab.
  *
  * Descriptive conditioning context — it feeds MAS/VIFT prescription and the CS/D′ + ASR reads,
  * but never the readiness colour or the daily decision. Backed by `player_fitness_test`.
@@ -15,21 +16,15 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
 import { isFitnessTestType, deriveFitnessTest, FITNESS_TESTS } from "@/lib/micropulse/load/fitnessTests";
+import { authorizeCoachForPlayersTeam } from "@/lib/micropulse/load/fitnessTestAccess";
 
+/** The player's team, if the caller coaches it (see fitnessTestAccess) — not the last-selected team. */
 async function authTeam(req: NextRequest, playerId: string) {
   const sb = getSupabase();
-  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /, "");
-  if (!token) return { error: "Missing auth", status: 401 } as const;
-  const { data: userRes } = await sb.auth.getUser(token);
-  if (!userRes?.user) return { error: "Invalid token", status: 401 } as const;
-  const { data: prof } = await sb.from("profiles").select("team_id, role").eq("id", userRes.user.id).maybeSingle();
-  const role = String((prof as { role?: string } | null)?.role ?? "").toUpperCase();
-  if (!["COACH", "ADMIN", "STAFF"].includes(role)) return { error: "Coach role required", status: 403 } as const;
-  const teamId = (prof as { team_id?: string } | null)?.team_id ?? null;
-  if (!teamId) return { error: "No team", status: 400 } as const;
-  const { data: player } = await sb.from("players").select("id, full_name").eq("id", playerId).eq("team_id", teamId).maybeSingle();
-  if (!player) return { error: "Player not on your team", status: 403 } as const;
-  return { sb, teamId, userId: userRes.user.id, name: (player as { full_name: string | null }).full_name } as const;
+  const a = await authorizeCoachForPlayersTeam(sb, req, [playerId]);
+  if (!a.ok) return { error: a.error, status: a.status } as const;
+  if (!a.teamId || !a.names.has(playerId)) return { error: "Player not on your team", status: 403 } as const;
+  return { sb, teamId: a.teamId, name: a.names.get(playerId) ?? null } as const;
 }
 
 type Row = {

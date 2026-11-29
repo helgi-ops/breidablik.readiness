@@ -8,14 +8,18 @@ export const dynamic = "force-dynamic";
  *          derivation (MAS / VO₂max) and upsert key as the single-player POST in ../route.ts, so a
  *          re-sent row for the same player, date and test replaces the earlier one.
  *
- * Coach-auth, team-scoped: every playerId must belong to the coach's team, otherwise that row is
- * skipped and reported (the rest are still saved). Rows with an empty or implausible value are
+ * Coach-auth: the team is the PLAYERS' team (one team per request), saved only when the coach coaches
+ * it — not whichever team was last selected in another tab. Unknown players are skipped and reported
+ * (the rest are still saved). Rows with an empty or implausible value are
  * skipped and reported too. Descriptive conditioning context — never the readiness colour.
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
 import { isFitnessTestType, deriveFitnessTest, FITNESS_TESTS } from "@/lib/micropulse/load/fitnessTests";
+import { authorizeCoachForPlayersTeam } from "@/lib/micropulse/load/fitnessTestAccess";
+import { requireCoachUserId } from "@/lib/notifications/auth";
+import { authErrorToResponse } from "@/lib/auth/httpError";
 
 const MAX_ROWS = 80;
 
@@ -24,16 +28,10 @@ type Skip = { playerId: string; reason: "not_on_team" | "invalid_value" };
 
 export async function POST(req: NextRequest) {
   const sb = getSupabase();
-  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer /, "");
-  if (!token) return NextResponse.json({ ok: false, error: "Missing auth" }, { status: 401 });
-  const { data: userRes } = await sb.auth.getUser(token);
-  if (!userRes?.user) return NextResponse.json({ ok: false, error: "Invalid token" }, { status: 401 });
-  const { data: prof } = await sb.from("profiles").select("team_id, role").eq("id", userRes.user.id).maybeSingle();
-  const role = String((prof as { role?: string } | null)?.role ?? "").toUpperCase();
-  if (!["COACH", "ADMIN", "STAFF"].includes(role)) return NextResponse.json({ ok: false, error: "Coach role required" }, { status: 403 });
-  const teamId = (prof as { team_id?: string } | null)?.team_id ?? null;
-  if (!teamId) return NextResponse.json({ ok: false, error: "No team" }, { status: 400 });
-
+  // Authenticate before reading the body (the team check comes once the players are known).
+  try { await requireCoachUserId(sb, req); } catch (e) {
+    return authErrorToResponse(e) ?? NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "Error" }, { status: 500 });
+  }
   const body = await req.json().catch(() => ({}));
   const testType = body?.testType;
   if (!isFitnessTestType(testType)) return NextResponse.json({ ok: false, error: "Unknown test_type" }, { status: 400 });
@@ -54,12 +52,11 @@ export async function POST(req: NextRequest) {
     valid.push({ playerId, value });
   }
 
-  // Team scope: keep only players on the coach's team.
-  const ids = Array.from(new Set(valid.map((v) => v.playerId)));
-  const { data: onTeam } = ids.length
-    ? await sb.from("players").select("id").eq("team_id", teamId).in("id", ids)
-    : { data: [] as Array<{ id: string }> };
-  const allowed = new Set(((onTeam ?? []) as Array<{ id: string }>).map((p) => String(p.id)));
+  // Team scope: the players' own team, if the caller coaches it (one team per request).
+  const access = await authorizeCoachForPlayersTeam(sb, req, valid.map((v) => v.playerId));
+  if (!access.ok) return NextResponse.json({ ok: false, error: access.error }, { status: access.status });
+  const teamId = access.teamId;
+  const allowed = new Set(access.names.keys());
 
   const def = FITNESS_TESTS[testType];
   const rows = [] as Array<Record<string, unknown>>;
