@@ -4,7 +4,8 @@
  * PeriodizationPreseasonPdf — the Meso: Pre-season tab on its own. Layered read: the proposal's verdict + its
  * confidence → four plain facts (sessions, load ramp, light week, friendlies) → the gaps → load per variable
  * (week 1 → peak → light week vs research) → the ramp week by week → the meso cycles → games & tests by week →
- * every week Mon–Sun → tests, day ideas, and what the coach set vs what the rules proposed.
+ * every week Mon–Sun → tests, the squad speed reserve (ASR), day ideas, and what the coach set vs what the rules
+ * proposed.
  *
  * Every number comes from the same proposal the tab shows (preseasonProposal) and the same row function as the
  * variable table (preseasonVariableRows). Descriptive planning — never sets the readiness colour.
@@ -22,6 +23,8 @@ import { KPI_GROUPS, kpiGroup, plainKpiName } from "@/lib/micropulse/periodizati
 import { tmRefBand } from "@/lib/micropulse/periodization/matchReference";
 import { PRESEASON_TAPER_RESEARCH } from "@/lib/micropulse/periodization/preseasonWindow";
 import { CalWeeks, PreseasonRampSection, shortDate, tx, type HubPreseasonStart, type HubWeeklyLoad } from "@/components/coach/PeriodizationHubPdf";
+import type { SquadAsrRead } from "@/lib/micropulse/load/squadAsr";
+import { SquadAsrHubSection } from "@/components/coach/SquadAsrPdf";
 import { BrandPage, Bullets, C, Card, FactRow, Provenance, Section, TONE, Table, Verdict, fb, fh, fileSafe, renderPdfBlob, saveBlob, type Tone } from "@/components/pdf/brand";
 
 type Lang = "EN" | "IS";
@@ -39,6 +42,8 @@ export type PeriodizationPreseasonPayload = {
   preseasonStart: HubPreseasonStart | null;
   weeklyLoad: HubWeeklyLoad | null;
   dayDrills?: DayDrillRow[] | null;
+  /** The squad speed reserve (top speed − MAS), the same read as Conditioning's card; omitted → not printed. */
+  speedReserve?: SquadAsrRead | null;
 };
 
 const GOAL: Record<BlockGoalKey, Bi> = {
@@ -207,6 +212,11 @@ function PreseasonDoc({ p, lang }: { p: PeriodizationPreseasonPayload; lang: Lan
               rows={prop.tests.map((tt) => [bi(tt.name), tt.weeks.map((w) => `${is ? "V" : "W"}${w}`).join(", "), tx(tt.cite)])} />
           </Section>
         )}
+
+        {/* SQUAD SPEED RESERVE (ASR) — where the squad stands before the tests above; the "missing" line names
+            who still needs a MAS test. Same section as the all-data PDF and Conditioning's PDF. */}
+        {p.speedReserve && p.speedReserve.rows.length > 0 && <View minPresenceAhead={160} />}
+        {p.speedReserve && p.speedReserve.rows.length > 0 && <SquadAsrHubSection d={p.speedReserve} lang={lang} />}
 
         <DayDrillsSection rows={p.dayDrills} lang={lang} />
 

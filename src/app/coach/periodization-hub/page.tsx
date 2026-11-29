@@ -1456,9 +1456,7 @@ export default function PeriodizationHubPage() {
     // Pre-season weekly-load ramp — starts the week off-season ends (no off-season), ramps toward the
     // build, with ALL KPI variables per week. Mirrors the on-screen "Pre-season weekly load — progression".
     const { preseasonStart, weeklyLoad } = preseasonRampPdf(preRamp, pa.anchor, pa.kpi, teamKpiAvg(plan.players), preStart, is);
-    // The squad speed reserve (top speed − MAS) — the same read as Conditioning's card. Missing → not printed.
-    const speedReserve = await fetch("/api/coach/load/squad-asr", { headers: { Authorization: await authHeader() } })
-      .then((r) => (r.ok ? r.json() : null)).then((j) => (j?.ok ? (j as SquadAsrRead) : null)).catch(() => null);
+    const speedReserve = await fetchSpeedReserve();
     await downloadPeriodizationHubPdf({
       teamName: plan.teamName, seasonYear: plan.seasonYear, generatedAt: new Date().toISOString(), isKinexon, teamUnit, fullMatchPl,
       tier: plan.tier ? { label: plan.tier.label, loadSource: plan.tier.loadSource, confidence: plan.tier.confidence } : null,
@@ -1506,6 +1504,13 @@ export default function PeriodizationHubPage() {
     }, is ? "IS" : "EN");
   }
 
+  // The squad speed reserve (top speed − MAS) for the PDFs — the same read as Conditioning's card
+  // (/api/coach/load/squad-asr). Missing → null, and the PDF leaves the section out.
+  async function fetchSpeedReserve(): Promise<SquadAsrRead | null> {
+    return fetch("/api/coach/load/squad-asr", { headers: { Authorization: await authHeader() } })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => (j?.ok ? (j as SquadAsrRead) : null)).catch(() => null);
+  }
+
   // Meso: Pre-season tab on its own — the same proposal the tab renders (preProp), its variable table and ramp.
   async function exportPreseason() {
     if (!plan || !preProp) return;
@@ -1523,6 +1528,7 @@ export default function PeriodizationHubPage() {
       opener: prop.opener, openerEstimated: prop.openerEstimated,
       prop, baseBlocks: prop.engine.meso.base.length, variables, preseasonStart, weeklyLoad,
       dayDrills: await dayDrillsFor(prop.engine.cal, "preseason"),
+      speedReserve: await fetchSpeedReserve(),
     }, is ? "IS" : "EN");
   }
 
