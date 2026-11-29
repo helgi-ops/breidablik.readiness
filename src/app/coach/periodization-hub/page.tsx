@@ -1375,7 +1375,11 @@ export default function PeriodizationHubPage() {
   async function exportBlock() {
     const blk = mesoCalBlock; // player scope exports HIS block; team scope the team block
     if (!blk || !plan) return;
-    await downloadPeriodizationBlockPdf({ teamName: plan.teamName, block: blk, isKinexon, fullMatchPl, dayDrills: await dayDrillsFor(blk) }, is ? "IS" : "EN");
+    await downloadPeriodizationBlockPdf({
+      teamName: plan.teamName, block: blk, isKinexon, fullMatchPl, dayDrills: await dayDrillsFor(blk),
+      // Squad table → the team block only (a player's block leaves it out).
+      speedReserve: blk.scopeName === "__team__" ? await fetchSpeedReserve() : null,
+    }, is ? "IS" : "EN");
   }
 
   // Write the block skeleton back into Week Setup (week_setups + week_plans) so the two stay in sync.

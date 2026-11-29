@@ -7,7 +7,7 @@
  * feed carries it), the weekly progressive-overload table (training total as % of one match, per
  * dimension), and the MD microcycle template. Then session-by-session Mon–Sun tables for the whole
  * block — absolute DIST/HSR/LOAD, day-type row tints (the day-type word is always printed), rest days as
- * dashes, a friendly (MD-0) alternating Sat/Sun.
+ * dashes, a friendly (MD-0) alternating Sat/Sun. The team block also prints the squad speed reserve (ASR).
  *
  * Numbers scale from the scope's own match unit; a starting point, never a norm (Little & Buchheit).
  * Descriptive — never the readiness colour.
@@ -19,12 +19,17 @@ import { Document, Text, View } from "@react-pdf/renderer";
 import { DayDrillsSection } from "@/components/coach/DayDrillsPdfSection";
 import type { DayDrillRow } from "@/lib/micropulse/dayDrillSheet";
 import { teamMatchUnitNote, type CalendarBlock, type CalType, type Bi } from "@/lib/micropulse/periodization/index";
+import type { SquadAsrRead } from "@/lib/micropulse/load/squadAsr";
+import { SquadAsrHubSection } from "@/components/coach/SquadAsrPdf";
 import { BrandPage, Bullets, C, Chip, FactRow, Provenance, Section, StatGrid, TONE, Table, Verdict, clean, fb, fh, renderPdfBlob, saveBlob, type Tone } from "@/components/pdf/brand";
 
 type Lang = "EN" | "IS";
 export type PeriodizationBlockPayload = { teamName: string; block: CalendarBlock; generatedAt?: string; isKinexon?: boolean; fullMatchPl?: number | null;
   /** Drills + ideas per training day type (football); omitted → the section isn't printed. */
-  dayDrills?: DayDrillRow[] | null };
+  dayDrills?: DayDrillRow[] | null;
+  /** The squad speed reserve (top speed − MAS), the same read as Conditioning's card. Printed for the team
+   *  block only (a player's own block leaves it out); omitted → not printed. */
+  speedReserve?: SquadAsrRead | null };
 
 /** Day-type → kit tone (row tint + label colour). The day-type label is always printed next to it. */
 const CAL_TONE: Record<CalType, Tone | null> = { mechanical: "red", locomotive: "green", mixed: "cobalt", activation: "neutral", topup: "rtp", match: "amber", rest: null };
@@ -219,6 +224,9 @@ function BlockDoc({ payload, lang }: { payload: PeriodizationBlockPayload; lang:
         </Section>
         {block.notes.length > 0 && <View style={{ marginTop: 2 }} wrap={false}><Bullets items={block.notes.map((n) => bi(n))} size={8} /></View>}
         <Provenance>{tx(t.foot)}</Provenance>
+        {/* SQUAD SPEED RESERVE (ASR) — team block only. Same section as the other hub PDFs and Conditioning's. */}
+        {block.scopeName === "__team__" && payload.speedReserve && payload.speedReserve.rows.length > 0 && <View minPresenceAhead={160} />}
+        {block.scopeName === "__team__" && payload.speedReserve && payload.speedReserve.rows.length > 0 && <SquadAsrHubSection d={payload.speedReserve} lang={lang} />}
         <DayDrillsSection rows={payload.dayDrills} lang={lang} />
       </BrandPage>
     </Document>
