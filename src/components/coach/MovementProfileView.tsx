@@ -8,7 +8,9 @@
  * Layered read: (0) the day in one sentence → (1) the day's four bands as big rows, each with a tick for what the team
  * usually does on this MD-day; the week so far; the day strip; the by-match-day table with the related research beside
  * it → (2) per-player tables, previous weeks and the method behind "Show details".
- * Shown, never judged: one colour (cobalt) for every band, no green/amber/red, the ticks are a comparison, not a target.
+ * Shown, never judged: each band has its own colour only to tell the bands apart (BAND_COLOR: running in a line = cobalt,
+ * speed changes and turns = cyan; dark = high, light = moderate). No green/amber/red, so no colour reads as good or bad;
+ * the ticks are a comparison, not a target.
  */
 
 import * as React from "react";
@@ -22,8 +24,22 @@ import { dayHeadline, dayLabel, mdName, mdResearchParts, weekCountText, type MpL
 type Bi = { en: string; is: string };
 
 export const MP_TITLE = "Movement Profile";
-const COBALT = "#2740e6";
 const INK = "#14181c";
+/** One colour per band, only to tell them apart — never a judgement (no traffic-light green/amber/red, and not the
+ *  purple kept for return-to-training). Pairs by movement: running in a line = cobalt, speed changes and turns =
+ *  cyan; dark = high, light = moderate. */
+const BAND_COLOR: Record<FmpBand, string> = {
+  runHigh: "#2740e6",
+  runMed: "#8693ec",
+  dynHigh: "#0e7490",
+  dynMed: "#5fb0c4",
+};
+/** The empty part of every bar — neutral, so it doesn't tint toward one band. */
+const TRACK = "#ecebe6";
+/** A small colour key next to a band's name. */
+function Swatch({ k }: { k: FmpBand }) {
+  return <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full align-middle" style={{ background: BAND_COLOR[k] }} aria-hidden="true" />;
+}
 const fmtDur = (s: number | null) => (s == null ? "—" : `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`);
 const fmtX = (x: number | null) => (x == null ? "—" : `${x.toFixed(1)}×`);
 const TABLE_HEAD = "border-b border-[#ebe9e3] text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500";
@@ -64,18 +80,18 @@ export function MovementProfileHeader({ lang, page, onPickDate, onPdf, pdfBusy }
   );
 }
 
-/** One band: name, a wide cobalt bar with an optional "usual" tick, and the big number. */
-function BandRow({ label, tech, fill, scaleMax, value, sub, tick, tickLabel }: {
-  label: string; tech: string; fill: number | null; scaleMax: number; value: string; sub: string;
+/** One band: name, a wide bar in the band's colour with an optional "usual" tick, and the big number. */
+function BandRow({ k, label, tech, fill, scaleMax, value, sub, tick, tickLabel }: {
+  k: FmpBand; label: string; tech: string; fill: number | null; scaleMax: number; value: string; sub: string;
   tick: number | null; tickLabel: string | null;
 }) {
   const pos = (v: number) => `${Math.max(0, Math.min(100, (v / scaleMax) * 100))}%`;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-3 md:grid-cols-[minmax(160px,220px)_minmax(0,1fr)_130px] md:gap-5">
-      <span className="min-w-0 text-[14px] font-medium text-[#14181c]" title={tech}>{label}</span>
+      <span className="flex min-w-0 items-center gap-2 text-[14px] font-medium text-[#14181c]" title={tech}><Swatch k={k} />{label}</span>
       <div className="order-3 col-span-2 md:order-none md:col-span-1">
-        <div className="relative h-3.5 rounded-full bg-[#eef0fd]">
-          <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: fill == null ? 0 : pos(fill), background: COBALT }} />
+        <div className="relative h-3.5 rounded-full" style={{ background: TRACK }}>
+          <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: fill == null ? 0 : pos(fill), background: BAND_COLOR[k] }} />
           {tick != null && <div className="absolute -inset-y-1 w-[3px] -translate-x-1/2 rounded" style={{ left: pos(tick), background: INK }} aria-hidden="true" />}
         </div>
         {tickLabel && <div className="mt-1 text-[11.5px] tabular-nums text-slate-600">▏{tickLabel}</div>}
@@ -134,6 +150,7 @@ export default function MovementProfileView({ page, lang, onPickDate }: {
               return (
                 <BandRow
                   key={b.key}
+                  k={b.key}
                   label={band(b.key)}
                   tech={FMP_TECH[b.key]}
                   fill={b.pctOfMatch}
@@ -166,6 +183,7 @@ export default function MovementProfileView({ page, lang, onPickDate }: {
           {week.bands.map((b) => (
             <BandRow
               key={b.key}
+              k={b.key}
               label={band(b.key)}
               tech={FMP_TECH[b.key]}
               fill={b.soFarX}
@@ -210,8 +228,8 @@ export default function MovementProfileView({ page, lang, onPickDate }: {
                   {wd.profile ? (
                     <div className="flex flex-col gap-1.5">
                       {wd.profile.bands.map((b) => (
-                        <div key={b.key} className="h-2 rounded-full bg-[#eef0fd]" title={`${band(b.key)}: ${b.pctOfMatch ?? "—"}%`}>
-                          <div className="h-2 rounded-full" style={{ width: `${b.pctOfMatch == null ? 0 : Math.min(100, b.pctOfMatch)}%`, background: COBALT }} />
+                        <div key={b.key} className="h-2 rounded-full" style={{ background: TRACK }} title={`${band(b.key)}: ${b.pctOfMatch ?? "—"}%`}>
+                          <div className="h-2 rounded-full" style={{ width: `${b.pctOfMatch == null ? 0 : Math.min(100, b.pctOfMatch)}%`, background: BAND_COLOR[b.key] }} />
                         </div>
                       ))}
                     </div>
@@ -240,7 +258,7 @@ export default function MovementProfileView({ page, lang, onPickDate }: {
               <thead>
                 <tr className={TABLE_HEAD}>
                   <th className="py-2 pr-2 text-left">MD</th>
-                  {FMP_BANDS.map((b) => <th key={b} className="px-2 py-2 text-right" title={FMP_TECH[b]}>{band(b)}</th>)}
+                  {FMP_BANDS.map((b) => <th key={b} className="px-2 py-2 text-right" title={FMP_TECH[b]}><span className="inline-flex items-center justify-end gap-1.5"><Swatch k={b} />{band(b)}</span></th>)}
                   <th className="py-2 pl-2 text-right">{L({ en: "Days", is: "Dagar" })}</th>
                 </tr>
               </thead>
@@ -315,7 +333,7 @@ export default function MovementProfileView({ page, lang, onPickDate }: {
               <thead>
                 <tr className={TABLE_HEAD}>
                   <th className="py-2 pr-2 text-left">{L({ en: "Player", is: "Leikmaður" })}</th>
-                  {FMP_BANDS.map((b) => <th key={b} className="px-2 py-2 text-right" title={FMP_TECH[b]}>{band(b)}</th>)}
+                  {FMP_BANDS.map((b) => <th key={b} className="px-2 py-2 text-right" title={FMP_TECH[b]}><span className="inline-flex items-center justify-end gap-1.5"><Swatch k={b} />{band(b)}</span></th>)}
                 </tr>
               </thead>
               <tbody>
@@ -341,7 +359,7 @@ export default function MovementProfileView({ page, lang, onPickDate }: {
                   <th className="py-2 pr-2 text-left">{L({ en: "Player", is: "Leikmaður" })}</th>
                   <th className="px-2 py-2 text-right">{L({ en: "Sessions", is: "Æfingar" })}</th>
                   <th className="px-2 py-2 text-right">{L({ en: "Matches", is: "Leikir" })}</th>
-                  {FMP_BANDS.map((b) => <th key={b} className="px-2 py-2 text-right" title={FMP_TECH[b]}>{band(b)}</th>)}
+                  {FMP_BANDS.map((b) => <th key={b} className="px-2 py-2 text-right" title={FMP_TECH[b]}><span className="inline-flex items-center justify-end gap-1.5"><Swatch k={b} />{band(b)}</span></th>)}
                 </tr>
               </thead>
               <tbody>
@@ -366,7 +384,7 @@ export default function MovementProfileView({ page, lang, onPickDate }: {
                     <th className="py-2 pr-2 text-left">{L({ en: "Week of", is: "Vika frá" })}</th>
                     <th className="px-2 py-2 text-right">{L({ en: "Sessions", is: "Æfingar" })}</th>
                     <th className="px-2 py-2 text-right">{L({ en: "Matches", is: "Leikir" })}</th>
-                    {FMP_BANDS.map((b) => <th key={b} className="px-2 py-2 text-right" title={FMP_TECH[b]}>{band(b)}</th>)}
+                    {FMP_BANDS.map((b) => <th key={b} className="px-2 py-2 text-right" title={FMP_TECH[b]}><span className="inline-flex items-center justify-end gap-1.5"><Swatch k={b} />{band(b)}</span></th>)}
                   </tr>
                 </thead>
                 <tbody>
