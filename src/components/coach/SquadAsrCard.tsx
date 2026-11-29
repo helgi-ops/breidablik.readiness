@@ -6,48 +6,29 @@
  * Layered read: one sentence (how many have a reserve + the squad median) → 2–3 plain facts (who is missing
  * and why, where the numbers come from, largest / smallest) → the full table behind "Show details". The
  * numbers are the ones each player's Critical Speed card shows (same read, same rule). Shown, never judged:
- * no colour on the reserve. Descriptive — never the readiness colour. Bilingual.
+ * no colour on the reserve. A PDF prints the same read (SquadAsrPdf.tsx). Descriptive — never the readiness
+ * colour. Bilingual.
  */
 
 import * as React from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { useLang } from "@/lib/lang";
-import type { SquadAsrRead, AsrMissing } from "@/lib/micropulse/load/squadAsr";
+import type { SquadAsrRead } from "@/lib/micropulse/load/squadAsr";
+import {
+  ASR_TIP, CONF_LABEL, MISSING_LABEL, SQUAD_ASR_TITLE, fmtAsrDate, kmh1, squadAsrFacts, squadAsrVerdict,
+} from "@/lib/micropulse/load/squadAsrText";
 
 type Bi = { en: string; is: string };
-
-const n1 = (v: number | null | undefined, is: boolean) =>
-  v == null ? "—" : is ? v.toFixed(1).replace(".", ",") : v.toFixed(1);
-
-const fmtDate = (d: string | null, is: boolean) =>
-  d ? new Date(`${d}T00:00:00`).toLocaleDateString(is ? "is-IS" : "en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
-
-const MISSING_LABEL: Record<AsrMissing, Bi> = {
-  no_mas: { en: "no MAS test", is: "ekkert MAS-próf" },
-  no_mss: { en: "no top speed", is: "enginn topphraði" },
-  mss_not_above_mas: { en: "top speed not above MAS", is: "topphraði ekki yfir MAS" },
-};
-
-const CONF_LABEL: Record<string, Bi> = {
-  high: { en: "high", is: "hátt" },
-  medium: { en: "medium", is: "miðlungs" },
-  low: { en: "low", is: "lágt" },
-};
-
-const ASR_TIP: Bi = {
-  en: "Speed reserve = ASR (anaerobic speed reserve): top speed minus maximal aerobic speed (MAS). The 25 / 50 / 75 % columns are the running speeds that far up the reserve above MAS — use them to set supra-MAS runs per player.",
-  is: "Hraðaforði = ASR (anaerobic speed reserve): topphraði mínus hámarks loftháður hraði (MAS). Dálkarnir 25 / 50 / 75 % eru hlaupahraðinn svo langt upp forðann fyrir ofan MAS — notaðu þá til að stilla hlaup yfir MAS fyrir hvern leikmann.",
-};
-
-/** "A, B, C +2" — names, capped so the line stays short. */
-const names = (list: string[], max = 4) => list.length <= max ? list.join(", ") : `${list.slice(0, max).join(", ")} +${list.length - max}`;
+type SquadAsrResponse = SquadAsrRead & { teamName?: string | null };
 
 export default function SquadAsrCard() {
   const [lang] = useLang();
   const is = lang === "IS";
-  const [data, setData] = React.useState<SquadAsrRead | null>(null);
+  const [data, setData] = React.useState<SquadAsrResponse | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [showDetails, setShowDetails] = React.useState(false);
+  const [pdfBusy, setPdfBusy] = React.useState(false);
+  const [pdfError, setPdfError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let alive = true;
@@ -59,7 +40,7 @@ export default function SquadAsrCard() {
         const j = await res.json().catch(() => ({}));
         if (!alive) return;
         if (!res.ok || !j.ok) { setError(j.error ?? "Error"); return; }
-        setData(j as SquadAsrRead);
+        setData(j as SquadAsrResponse);
       } catch (e) {
         if (alive) setError(e instanceof Error ? e.message : "Error");
       }
@@ -67,55 +48,43 @@ export default function SquadAsrCard() {
     return () => { alive = false; };
   }, [is]);
 
-  const t = (b: Bi) => (is ? b.is : b.en);
-  const s = data?.summary;
-
-  // (0) one sentence
-  const verdict = !s ? "" : s.withAsr === 0
-    ? (is
-      ? `Enginn af ${s.players} leikmönnum er enn með hraðaforða — það þarf MAS-próf og topphraða.`
-      : `None of ${s.players} players has a speed reserve yet — it needs a MAS test and a top speed.`)
-    : (is
-      ? `${s.withAsr} af ${s.players} leikmönnum eru með hraðaforða. Miðgildi liðsins ${n1(s.medianAsr, true)} km/klst (${n1(s.minAsr, true)} til ${n1(s.maxAsr, true)}).`
-      : `${s.withAsr} of ${s.players} players have a speed reserve. Squad median ${n1(s.medianAsr, false)} km/h (${n1(s.minAsr, false)} to ${n1(s.maxAsr, false)}).`);
-
-  // (1) plain facts
-  const facts: string[] = [];
-  if (s) {
-    const miss = (Object.keys(s.missing) as AsrMissing[]).filter((k) => s.missing[k].length);
-    facts.push(miss.length
-      ? `${is ? "Vantar" : "Missing"}: ${miss.map((k) => `${s.missing[k].length} ${t(MISSING_LABEL[k])} (${names(s.missing[k])})`).join(" · ")}`
-      : (is ? "Allir virkir leikmenn eru með MAS-próf og topphraða." : "Every active player has a MAS test and a top speed."));
-    if (s.masTests.length) {
-      const mas = s.masTests.map((m) => `${t(m.label)}${m.estimated ? " ≈" : ""} ×${m.n}${m.latestDate ? ` (${is ? "nýjast" : "latest"} ${fmtDate(m.latestDate, is)})` : ""}`).join(", ");
-      const top = [
-        s.mssSprintTests ? `${is ? "sprettpróf" : "sprint test"} ×${s.mssSprintTests}` : "",
-        s.mssGps ? `${is ? "besti GPS-hraði tímabilsins" : "season-best GPS speed"} ×${s.mssGps}` : "",
-      ].filter(Boolean).join(", ");
-      facts.push(`MAS: ${mas}.${top ? ` ${is ? "Topphraði" : "Top speed"}: ${top}.` : ""}`);
-    }
-    if (s.largest && s.smallest) {
-      facts.push(is
-        ? `Stærstur forði: ${s.largest.name} ${n1(s.largest.asrKmh, true)} km/klst · minnstur: ${s.smallest.name} ${n1(s.smallest.asrKmh, true)} km/klst.`
-        : `Largest reserve: ${s.largest.name} ${n1(s.largest.asrKmh, false)} km/h · smallest: ${s.smallest.name} ${n1(s.smallest.asrKmh, false)} km/h.`);
+  async function pdf() {
+    if (!data) return;
+    setPdfBusy(true); setPdfError(null);
+    try {
+      const { downloadSquadAsrPdf } = await import("@/components/coach/SquadAsrPdf");
+      await downloadSquadAsrPdf(data, data.teamName ?? null, is ? "IS" : "EN");
+    } catch (e) {
+      setPdfError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPdfBusy(false);
     }
   }
+
+  const t = (b: Bi) => (is ? b.is : b.en);
+  const s = data?.summary;
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4">
       <div className="flex items-baseline gap-2">
-        <span className="text-sm font-bold text-slate-800">{is ? "Hraðaforði liðsins" : "Squad speed reserve"}</span>
+        <span className="text-sm font-bold text-slate-800">{t(SQUAD_ASR_TITLE)}</span>
         <span className="cursor-help text-[12px] text-slate-400 underline decoration-dotted" title={t(ASR_TIP)}>ASR</span>
+        {data ? (
+          <button type="button" onClick={() => void pdf()} disabled={pdfBusy} className="ml-auto rounded-lg border border-slate-300 px-2.5 py-1 text-[12px] font-semibold text-slate-700 disabled:opacity-40">
+            {pdfBusy ? "…" : "PDF"}
+          </button>
+        ) : null}
       </div>
+      {pdfError ? <p className="mt-1 text-[12px] text-red-700">{pdfError}</p> : null}
 
       {error ? <p className="mt-2 text-[13px] text-red-700">{error}</p> : null}
       {!data && !error ? <p className="mt-2 text-[13px] text-slate-500">{is ? "Hleður…" : "Loading…"}</p> : null}
 
       {data && s ? (
         <>
-          <p className="mt-2 text-[15px] font-semibold text-slate-900">{verdict}</p>
+          <p className="mt-2 text-[15px] font-semibold text-slate-900">{squadAsrVerdict(s, is)}</p>
           <ul className="mt-2 space-y-1 text-[13px] text-slate-600">
-            {facts.map((f) => <li key={f}>{f}</li>)}
+            {squadAsrFacts(s, is).map((f) => <li key={f}>{f}</li>)}
           </ul>
 
           <button type="button" onClick={() => setShowDetails((v) => !v)} className="mt-3 text-[12px] font-semibold text-[#2740e6]" aria-expanded={showDetails}>
@@ -144,19 +113,19 @@ export default function SquadAsrCard() {
                       <tr key={r.playerId} className="border-b border-slate-100 align-top">
                         <td className="px-2 py-1 text-slate-800">{r.name}</td>
                         <td className="px-2 py-1 text-right tabular-nums">
-                          {r.masKmh != null ? <>{r.masEstimated ? "≈ " : ""}{n1(r.masKmh, is)}</> : "—"}
-                          {r.masLabel ? <div className="text-[11px] text-slate-400">{t(r.masLabel)}{r.masDate ? ` · ${fmtDate(r.masDate, is)}` : ""}</div> : null}
+                          {r.masKmh != null ? <>{r.masEstimated ? "≈ " : ""}{kmh1(r.masKmh, is)}</> : "—"}
+                          {r.masLabel ? <div className="text-[11px] text-slate-400">{t(r.masLabel)}{r.masDate ? ` · ${fmtAsrDate(r.masDate, is)}` : ""}</div> : null}
                         </td>
                         <td className="px-2 py-1 text-right tabular-nums">
-                          {n1(r.mssKmh, is)}
+                          {kmh1(r.mssKmh, is)}
                           {r.mssSource ? <div className="text-[11px] text-slate-400">{r.mssSource === "sprint_test" ? (is ? "sprettpróf" : "sprint test") : "GPS"}</div> : null}
                         </td>
                         {r.asrKmh != null ? (
                           <>
-                            <td className="px-2 py-1 text-right font-semibold tabular-nums text-slate-900">{n1(r.asrKmh, is)}</td>
-                            <td className="px-2 py-1 text-right tabular-nums">{n1(r.at25, is)}</td>
-                            <td className="px-2 py-1 text-right tabular-nums">{n1(r.at50, is)}</td>
-                            <td className="px-2 py-1 text-right tabular-nums">{n1(r.at75, is)}</td>
+                            <td className="px-2 py-1 text-right font-semibold tabular-nums text-slate-900">{kmh1(r.asrKmh, is)}</td>
+                            <td className="px-2 py-1 text-right tabular-nums">{kmh1(r.at25, is)}</td>
+                            <td className="px-2 py-1 text-right tabular-nums">{kmh1(r.at50, is)}</td>
+                            <td className="px-2 py-1 text-right tabular-nums">{kmh1(r.at75, is)}</td>
                             <td className="px-2 py-1 text-[12px] text-slate-500">{r.profile ? t(r.profile).split(" — ")[0] : ""}</td>
                             <td className="px-2 py-1 text-[12px] text-slate-500">{r.confidence ? t(CONF_LABEL[r.confidence]) : ""}</td>
                           </>

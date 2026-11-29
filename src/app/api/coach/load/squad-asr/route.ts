@@ -31,6 +31,10 @@ export async function GET(req: NextRequest) {
   const players = ((playerRows ?? []) as Array<{ id: string; full_name: string | null }>)
     .map((p) => ({ id: String(p.id), name: String(p.full_name ?? "") }));
 
-  const data = await loadSquadMasMss(sb, teamId);
-  return NextResponse.json({ ok: true, ...buildSquadAsr(players, data) });
+  const [data, { data: team }] = await Promise.all([
+    loadSquadMasMss(sb, teamId),
+    sb.from("teams").select("name").eq("id", teamId).maybeSingle(),
+  ]);
+  const teamName = (team as { name?: string | null } | null)?.name ?? null; // for the PDF header
+  return NextResponse.json({ ok: true, teamName, ...buildSquadAsr(players, data) });
 }
