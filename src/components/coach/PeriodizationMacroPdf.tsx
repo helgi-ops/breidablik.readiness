@@ -3,7 +3,7 @@
 /**
  * PeriodizationMacroPdf — the Macro Cycle tab on its own: the season in one line, the plain facts, then the
  * phases, the blocks with their goal and deload / light week, the games, and the breaks, training camps and tests
- * the coach entered. Prints what the tab shows from the same data (no new rule).
+ * the coach entered, and the squad speed reserve (ASR). Prints what the tab shows from the same data (no new rule).
  *
  * Descriptive planning — it never sets the readiness colour. Rules lay out the season; the coach decides.
  * Styling + download: shared MicroPulse PDF kit (src/components/pdf/brand.tsx).
@@ -12,6 +12,8 @@
 import { Document, Text, View } from "@react-pdf/renderer";
 import type { BlockGoalKey, Bi } from "@/lib/micropulse/periodization/index";
 import { MacroSection, shortDate, tx, type HubPhaseRow, type PeriodizationHubPayload } from "@/components/coach/PeriodizationHubPdf";
+import type { SquadAsrRead } from "@/lib/micropulse/load/squadAsr";
+import { SquadAsrHubSection } from "@/components/coach/SquadAsrPdf";
 import { BrandPage, C, FactRow, Provenance, Section, Table, Verdict, fb, fileSafe, renderPdfBlob, saveBlob } from "@/components/pdf/brand";
 
 type Lang = "EN" | "IS";
@@ -40,6 +42,8 @@ export type PeriodizationMacroPayload = {
   breaks: Array<{ start: string; end: string; label: string | null }>;
   camps: Array<{ start: string; end: string; label: string | null; loadPct: number; twoADay: boolean }>;
   tests: Array<{ date: string; name: Bi }>;
+  /** The squad speed reserve (top speed − MAS), the same read as Conditioning's card; omitted → not printed. */
+  speedReserve?: SquadAsrRead | null;
 };
 
 const GOAL: Record<BlockGoalKey, Bi> = {
@@ -167,6 +171,11 @@ function MacroDoc({ p, lang }: { p: PeriodizationMacroPayload; lang: Lang }) {
               rows={p.tests.map((s) => [d(s.date), bi(s.name)])} />
           </Section>
         )}
+
+        {/* SQUAD SPEED RESERVE (ASR) — where the squad stands before the scheduled tests; names who still needs a
+            MAS test. Same section as the all-data, Pre-season and Conditioning PDFs. */}
+        {p.speedReserve && p.speedReserve.rows.length > 0 && <View minPresenceAhead={160} />}
+        {p.speedReserve && p.speedReserve.rows.length > 0 && <SquadAsrHubSection d={p.speedReserve} lang={lang} />}
 
         <Provenance>{tx(is
           ? "Fasarnir koma úr tímabilsrammanum (undirbúningur hefst, fyrsti deildarleikur, tímabilslok, off-season) og leikjaskránni; lotulengdin og markmið hverrar lotu eru þín. Undirbúningslota endar á niðurtröppunarviku; á keppnistímabili er engin föst - lítill munur milli lota á keppnistímabili (Malone 2015), létt vika ~20% lækkun (Fessi 2016). Loturöð: Issurin 2010."

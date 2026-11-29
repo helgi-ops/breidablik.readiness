@@ -1501,6 +1501,7 @@ export default function PeriodizationHubPage() {
       breaks: [...teamBreaksFull].sort((a, c) => a.start_date.localeCompare(c.start_date)).map((b) => ({ start: b.start_date, end: b.end_date, label: b.label })),
       camps: [...camps].sort((a, c) => a.start_date.localeCompare(c.start_date)).map((c) => ({ start: c.start_date, end: c.end_date, label: c.label, loadPct: c.load_pct, twoADay: c.two_a_day })),
       tests: [...scheduledTests].sort((a, c) => a.test_date.localeCompare(c.test_date)).map((s) => ({ date: s.test_date, name: testShortName(s.test_key, aerobicTest) })),
+      speedReserve: await fetchSpeedReserve(),
     }, is ? "IS" : "EN");
   }
 
