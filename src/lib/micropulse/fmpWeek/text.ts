@@ -78,3 +78,18 @@ export function mdDayLine(page: MovementPage, lang: MpLang): string | null {
     ? `Þetta var ${mdName(md.selectedMd)}: ${parts.join(", ")}.`
     : `This was ${mdName(md.selectedMd)}: ${parts.join(", ")}.`;
 }
+
+/** The research for one MD-day as parts, for the small cards on the page (the PDF uses the sentence above). */
+export function mdResearchParts(r: MdResearch, lang: MpLang): { dayType: string; lines: Array<{ label: string; pct: number; range: string; tag: string }>; source: string } {
+  const IS = lang === "IS";
+  const tag = (e: MdResearchLine["evidence"]) => (e === "framework" ? (IS ? "rammagildi, engin rannsókn" : "framework value, no study") : e === "derived" ? (IS ? "leitt út" : "derived") : (IS ? "mælt" : "measured"));
+  const one = (label: string, l: MdResearchLine) => ({ label, pct: l.pct, range: `${l.range[0]}–${l.range[1]}%`, tag: tag(l.evidence) });
+  return {
+    dayType: DAY_TYPE_LABEL[r.dayType][IS ? "is" : "en"],
+    lines: [
+      one(IS ? "Hraðanir, hemlanir, stefnubreytingar" : "Accelerations, braking, turns", r.accDec),
+      one(IS ? "Háhraðahlaup" : "High-speed running", r.hsr),
+    ],
+    source: mdResearchSource(r),
+  };
+}

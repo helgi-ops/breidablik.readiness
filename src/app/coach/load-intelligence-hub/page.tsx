@@ -84,7 +84,7 @@ const TABS: Array<{ key: TabKey; href: string; label: { EN: string; IS: string }
   { key: "heartRate", href: "/coach/heart-rate-intelligence", label: { EN: "Heart Rate", IS: "Púls" } },
   { key: "ima", href: "/coach/ima-intelligence", label: { EN: "IMA", IS: "IMA" } },
   // Football Movement Profile — Vector Pro football only (Lite and basketball have no FMP). Hub-only, no sidebar link.
-  { key: "movement", href: "/coach/movement-profile", label: { EN: "Movement profile", IS: "Hreyfiprófíll" } },
+  { key: "movement", href: "/coach/movement-profile", label: { EN: "Movement Profile", IS: "Movement Profile" } },
 ];
 
 type Flags = { tier: "full" | "lite"; noGps: boolean; noHr: boolean; basketball: boolean; kinexon: boolean };

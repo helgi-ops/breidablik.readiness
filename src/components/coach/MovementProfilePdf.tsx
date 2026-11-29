@@ -28,11 +28,11 @@ export function MovementProfilePdfDoc({ page, teamName, lang }: { page: Movement
   const mdCites = mdT?.citations ?? [];
 
   return (
-    <Document title={`${L({ en: "Movement profile", is: "Hreyfiprófíll" })} - ${teamName} - ${d}`}>
+    <Document title={`${"Movement Profile"} - ${teamName} - ${d}`}>
       <BrandPage
-        doc={L({ en: "Movement profile", is: "Hreyfiprófíll" })}
+        doc={"Movement Profile"}
         context={`${teamName} · ${d}`}
-        title={L({ en: "Movement profile", is: "Hreyfiprófíll" })}
+        title={"Movement Profile"}
         kicker={L({ en: "Load Intelligence", is: "Álagsgreining" })}
         subtitle={`${name(page.weekStart!, { day: "numeric", month: "short" })} – ${name(d, { weekday: "short", day: "numeric", month: "short" })} · ${weekCountText(week.sessions, week.matches, lang)}`}
         chips={[{ text: L({ en: "Shown, not judged", is: "Sýnt, ekki metið" }) }]}

@@ -69,6 +69,8 @@ describe("MD table — the team's usual per lead-in day (shown, not judged)", ()
   it("marks the chosen day's MD and rides along on the page", () => {
     const p = buildMovementPage({ date: "2026-10-20", players, rows: [...rows, ...day("2026-10-20", 0.6)], matchDates: SATS });
     expect(p.md?.selectedMd).toBe(-4);
+    // The day strip carries each day's MD: Mon 19 Oct = MD+2 (none), Tue = MD-4 … Fri = MD-1, Sat = match (none).
+    expect(p.week?.days.map((x) => x.md)).toEqual([null, -4, -3, -2, -1, null, null]);
     expect(buildMdTable("2026-10-24", rows, refs, SATS).selectedMd).toBeNull(); // a match day
   });
 

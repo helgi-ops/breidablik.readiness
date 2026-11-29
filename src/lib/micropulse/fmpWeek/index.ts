@@ -46,7 +46,7 @@ export type MpRow = { playerId: string; date: string; fmp: FmpValues; durationMi
 export type MovementInput = { date: string; players: MpPlayerRef[]; rows: MpRow[]; matchDates: string[]; priorWeeks?: number };
 
 export type MpPlayerDay = { playerId: string; name: string; partial: boolean; refSource: "own" | "team"; bands: FmpCompare[] };
-export type MpDay = { date: string; isMatch: boolean; after: boolean; players: number; profile: MovementProfile | null };
+export type MpDay = { date: string; isMatch: boolean; after: boolean; players: number; profile: MovementProfile | null; /** Lead-in MD (−1 … −6) or null (match day, MD+1/MD+2, no game near). */ md: number | null };
 export type BandX = Record<FmpBand, number | null>;
 export type MpWeekBand = { key: FmpBand; soFarX: number | null; usualByNowX: number | null; usualWeekX: number | null };
 export type MpPlayerWeek = { playerId: string; name: string; sessions: number; matches: number; x: BandX };
@@ -234,7 +234,7 @@ export function buildMovementPage(input: MovementInput, nav: MovementPage["nav"]
   const days: MpDay[] = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(weekStart, i);
     const one = d <= date ? dayOf(d, rows, refs) : { players: [], profile: null };
-    return { date: d, isMatch: matchSet.has(d), after: d > date, players: one.players.length, profile: one.profile };
+    return { date: d, isMatch: matchSet.has(d), after: d > date, players: one.players.length, profile: one.profile, md: matchSet.has(d) ? null : leadInMd(d, input.matchDates) };
   });
 
   const now = weekX(weekStart, date, rows, refs, matchSet);

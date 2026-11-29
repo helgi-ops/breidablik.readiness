@@ -155,7 +155,7 @@ const SIGNAL_LABEL: Record<SignalKey, { en: string; is: string }> = {
   cod: { en: "Change of direction", is: "Stefnubreytingar" },
   impacts: { en: "Impacts", is: "Högg" },
   jumps: { en: "Jumps", is: "Stökk" },
-  fmp: { en: "Movement profile (indoor)", is: "Hreyfiprófíll (innandyra)" },
+  fmp: { en: "Movement Profile (indoor)", is: "Movement Profile (innandyra)" },
   heart_rate: { en: "Heart rate", is: "Púls" },
   readiness: { en: "Player check-ins", is: "Leikmannaskráningar" },
 };
