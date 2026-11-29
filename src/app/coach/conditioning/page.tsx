@@ -24,6 +24,7 @@ import IntervalSessionCard from "@/components/coach/IntervalSessionCard";
 import FitnessTestCard from "@/components/coach/FitnessTestCard";
 import HrExCard from "@/components/coach/HrExCard";
 import FitnessTestBulkCard from "@/components/coach/FitnessTestBulkCard";
+import SquadAsrCard from "@/components/coach/SquadAsrCard";
 
 type PlayerLite = { id: string; name: string };
 
@@ -90,6 +91,8 @@ export default function ConditioningPage() {
         <div className="space-y-4">
           {/* Team test day: one test for the whole squad in one table. */}
           <FitnessTestBulkCard players={players} onSaved={() => setRefreshKey((k) => k + 1)} />
+          {/* The squad's speed reserve (top speed − MAS) in one view; reloads after a test day is saved. */}
+          <SquadAsrCard key={`asr-${refreshKey}`} />
           {/* One player picker shared by both cards. */}
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium text-slate-600">{is ? "Leikmaður" : "Player"}</span>

@@ -542,7 +542,7 @@ export function computeFieldTestZones(effort: { durationMin: number; distanceM: 
 // Cite: Sandford 2019 · Buchheit & Laursen 2013 · Bundle & Weyand 2012 · Blondel 2001.
 
 const ASR_ANCHORS = [0, 0.25, 0.5, 0.75, 1.0]; // fraction of ASR added onto MAS
-const ASR_CITATION = "Sandford 2019 · Buchheit & Laursen 2013 · Bundle & Weyand 2012 · Blondel 2001 (anaerobic speed reserve)";
+export const ASR_CITATION = "Sandford 2019 · Buchheit & Laursen 2013 · Bundle & Weyand 2012 · Blondel 2001 (anaerobic speed reserve)";
 
 export interface AsrAnchor { pctAsr: number; kmh: number; mPerMin: number }
 export interface AnaerobicSpeedReserveRead {

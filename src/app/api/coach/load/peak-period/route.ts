@@ -20,8 +20,10 @@ import { classifyCurveShape, type CurveShapeRead } from "@/lib/micropulse/load/c
 import { computeCriticalSpeedCombined, computeAnaerobicSpeedReserve, type CsTestEffort } from "@/lib/micropulse/load/criticalSpeed";
 import { buildSpeedZones } from "@/lib/micropulse/load/speedZones";
 import { loadHsrCapacity } from "@/lib/micropulse/load/speedZonesData";
-import { MAS_RUN_TYPES, masRunEffort } from "@/lib/micropulse/load/fitnessTests";
-import { masRunFromFitnessTest, masRunFromRunningTest, newestMasRun, type MasRunCandidate } from "@/lib/micropulse/load/masFromRuns";
+import { masRunEffort } from "@/lib/micropulse/load/fitnessTests";
+import { newestMasRun } from "@/lib/micropulse/load/masFromRuns";
+import { loadSquadMasMss } from "@/lib/micropulse/load/squadAsrData";
+import { squadAsrPool } from "@/lib/micropulse/load/squadAsr";
 import { oneRowPerDate } from "@/lib/micropulse/load/oneRowPerDate";
 
 export const runtime = "nodejs";
@@ -121,10 +123,12 @@ export async function GET(req: NextRequest) {
     squadRef[curve.metric] = { shortMedian: median(sq.short), longMedian: median(sq.long) };
   }
 
-  // Maximal running-test anchors (player_running_test) — the trusted CS/D′ input. Combined
-  // with the guardrailed MII distance curve; the test is far better than incidental peaks.
-  const runTests = await fetchAllPages<{ player_id: string; test_date: string | null; duration_s: number | string | null; distance_m: number | string | null }>((from, to) =>
-    sb.from("player_running_test").select("player_id, test_date, duration_s, distance_m").eq("team_id", teamId).range(from, to));
+  // MAS runs + top speeds for the whole team — one shared read, so this profile and the squad table
+  // (/api/coach/load/squad-asr) always agree. See squadAsrData.ts.
+  const { runTests, fitRuns, masRunsByPlayer, mssByPlayer, mssFromSprintTest, gpsSessionsByPlayer } = await loadSquadMasMss(sb, teamId);
+
+  // Maximal running-test anchors — the trusted CS/D′ input. Combined with the guardrailed MII distance
+  // curve; the test is far better than incidental peaks.
   const testsByPlayer = new Map<string, CsTestEffort[]>();
   const seenEffort = new Set<string>(); // player|dur|dist — dedupe across both stores
   const addEffort = (pid: string, t: number, d: number) => {
@@ -136,26 +140,12 @@ export async function GET(req: NextRequest) {
     arr.push({ durationMin: t, distanceM: d });
     testsByPlayer.set(pid, arr);
   };
-  // Every MAS run per player (both stores) — the NEWEST one sets MAS (as resolveMas does), named by its test.
-  const masRunsByPlayer = new Map<string, MasRunCandidate[]>();
-  const addMasRun = (pid: string, c: MasRunCandidate | null) => {
-    if (!c) return;
-    const arr = masRunsByPlayer.get(pid) ?? [];
-    arr.push(c);
-    masRunsByPlayer.set(pid, arr);
-  };
-  for (const r of runTests ?? []) {
-    addEffort(r.player_id, Number(r.duration_s) / 60, Number(r.distance_m));
-    addMasRun(r.player_id, masRunFromRunningTest(Number(r.duration_s), Number(r.distance_m), r.test_date));
-  }
-  // Union the generic fitness-test store's MAS runs (timed runs + time trials). A shuttle run gives a MAS
-  // but no CS effort (its turns break the distance–time line).
-  const fitRuns = await fetchAllPages<{ player_id: string; test_date: string | null; test_type: string; result_value: number | string | null }>((from, to) =>
-    sb.from("player_fitness_test").select("player_id, test_date, test_type, result_value").eq("team_id", teamId).in("test_type", MAS_RUN_TYPES).range(from, to));
-  for (const r of fitRuns ?? []) {
+  for (const r of runTests) addEffort(r.player_id, Number(r.duration_s) / 60, Number(r.distance_m));
+  // The generic fitness-test store's MAS runs (timed runs + time trials). A shuttle run gives a MAS but no
+  // CS effort (its turns break the distance–time line).
+  for (const r of fitRuns) {
     const effort = masRunEffort(r.test_type, Number(r.result_value));
     if (effort) addEffort(r.player_id, effort.durationMin, effort.distanceM);
-    addMasRun(r.player_id, masRunFromFitnessTest(r.test_type, Number(r.result_value), r.test_date));
   }
 
   // Squad CS/D′ for percentiles — like-for-like: only players who ALSO have a maximal test
@@ -187,36 +177,11 @@ export async function GET(req: NextRequest) {
     squadDPrime: squadDPrime.length >= 2 ? squadDPrime : undefined,
   });
 
-  // Anaerobic Speed Reserve — MSS (season-best GPS max velocity) minus MAS (newest max-run test). Squad
-  // ASR (like-for-like: tested players) gives the percentile.
-  const mvRows = await fetchAllPages<{ player_id: string; max_velocity: number | null; max_vel: number | null }>((from, to) =>
-    sb.from("player_external_load_daily").select("player_id, max_velocity, max_vel")
-      .eq("team_id", teamId).in("source", ["catapult", "manual", "titan", "kinexon"]).range(from, to));
-  const mssByPlayer = new Map<string, number>();
-  const gpsSessionsByPlayer = new Map<string, number>(); // exposure behind the GPS max → zone confidence
-  for (const r of mvRows ?? []) {
-    const v = Math.max(Number(r.max_velocity) || 0, Number(r.max_vel) || 0);
-    if (v > 0) {
-      gpsSessionsByPlayer.set(r.player_id, (gpsSessionsByPlayer.get(r.player_id) ?? 0) + 1);
-      const prev = mssByPlayer.get(r.player_id); if (prev == null || v > prev) mssByPlayer.set(r.player_id, v);
-    }
-  }
-  // A dedicated max-sprint fitness test (MSS in km/h) beats an incidental GPS max → prefer it.
-  const mssFromSprintTest = new Set<string>();
-  const sprintRows = await fetchAllPages<{ player_id: string; result_value: number | string | null }>((from, to) =>
-    sb.from("player_fitness_test").select("player_id, result_value").eq("team_id", teamId).eq("test_type", "sprint_max").range(from, to));
-  for (const r of sprintRows ?? []) {
-    const v = Number(r.result_value);
-    if (Number.isFinite(v) && v > 0) { mssByPlayer.set(r.player_id, v); mssFromSprintTest.add(r.player_id); } // override the GPS proxy
-  }
+  // Anaerobic Speed Reserve — MSS (sprint test, else season-best GPS max velocity) minus MAS (newest
+  // max-run test). Squad ASR (like-for-like: tested players) gives the percentile.
   // MAS = the NEWEST maximal-run test (timed run or time trial), named by its test.
-  const newestRun = (pid: string) => newestMasRun(masRunsByPlayer.get(pid) ?? []);
-  const squadAsr: Array<number | null> = [];
-  for (const pid of masRunsByPlayer.keys()) {
-    const mas = newestRun(pid)?.masKmh ?? null, mss = mssByPlayer.get(pid);
-    if (mas != null && mss != null && mss > mas) squadAsr.push(mss - mas);
-  }
-  const playerRun = newestRun(playerId);
+  const squadAsr = squadAsrPool({ masRunsByPlayer, mssByPlayer, mssFromSprintTest, gpsSessionsByPlayer });
+  const playerRun = newestMasRun(masRunsByPlayer.get(playerId) ?? []);
   const masKmhPlayer = playerRun?.masKmh ?? null;
   const asr = computeAnaerobicSpeedReserve({
     masKmh: masKmhPlayer, mssKmh: mssByPlayer.get(playerId) ?? null,

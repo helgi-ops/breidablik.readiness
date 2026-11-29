@@ -3408,6 +3408,10 @@ export const TUTORIALS: Record<TutorialSlug, Tutorial> = {
             en: "The tests serve every team, including basketball — they are not GPS-gated. Keep the protocol identical (same track, same day-in-week, same rested state) so a change in the number reflects the player, not the conditions.",
             is: "Prófin þjóna hverju liði, líka körfubolta — þau eru ekki GPS-háð. Haltu protokolli eins (sama braut, sami vikudagur, sama úthvíla ástand) svo breyting í tölunni endurspegli leikmanninn, ekki aðstæðurnar.",
           },
+          {
+            en: "The 'Squad speed reserve' card shows every player's speed reserve (top speed minus MAS) in one view — the same numbers as each player's own card. It names who is missing a MAS test or a top speed, so after a team test day you can see at once who still needs testing. The table behind 'Show details' gives each player's running speeds at 25 / 50 / 75 % of his reserve.",
+            is: "Spjaldið „Hraðaforði liðsins“ sýnir hraðaforða allra leikmanna (topphraði mínus MAS) á einum stað — sömu tölur og á spjaldi hvers leikmanns. Það nefnir hverja vantar MAS-próf eða topphraða, svo eftir prófdag liðsins sérðu strax hverjir eiga eftir að prófa. Taflan undir „Sýna nánar“ gefur hlaupahraða hvers leikmanns á 25 / 50 / 75 % af forðanum.",
+          },
         ],
       },
       {
