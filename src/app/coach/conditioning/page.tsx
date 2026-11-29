@@ -23,6 +23,7 @@ import CriticalSpeedCard from "@/components/coach/CriticalSpeedCard";
 import IntervalSessionCard from "@/components/coach/IntervalSessionCard";
 import FitnessTestCard from "@/components/coach/FitnessTestCard";
 import HrExCard from "@/components/coach/HrExCard";
+import FitnessTestBulkCard from "@/components/coach/FitnessTestBulkCard";
 
 type PlayerLite = { id: string; name: string };
 
@@ -34,6 +35,8 @@ export default function ConditioningPage() {
   const [selectedId, setSelectedId] = React.useState(""); // one player picker shared by both cards
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  // Bumped after a team test day is saved so the per-player cards reload their history.
+  const [refreshKey, setRefreshKey] = React.useState(0);
 
   React.useEffect(() => { if (!selectedId && players.length) setSelectedId(players[0].id); }, [players, selectedId]);
 
@@ -85,6 +88,8 @@ export default function ConditioningPage() {
 
       {!loading && !error && players.length > 0 && (
         <div className="space-y-4">
+          {/* Team test day: one test for the whole squad in one table. */}
+          <FitnessTestBulkCard players={players} onSaved={() => setRefreshKey((k) => k + 1)} />
           {/* One player picker shared by both cards. */}
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium text-slate-600">{is ? "Leikmaður" : "Player"}</span>
@@ -92,9 +97,9 @@ export default function ConditioningPage() {
               {players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>
-          <CriticalSpeedCard players={players} playerId={selectedId} />
-          <IntervalSessionCard players={players} playerId={selectedId} />
-          <FitnessTestCard players={players} playerId={selectedId} />
+          <CriticalSpeedCard key={`cs-${refreshKey}`} players={players} playerId={selectedId} />
+          <IntervalSessionCard key={`iv-${refreshKey}`} players={players} playerId={selectedId} />
+          <FitnessTestCard key={`ft-${refreshKey}`} players={players} playerId={selectedId} />
           <HrExCard players={players} playerId={selectedId} />
         </div>
       )}
