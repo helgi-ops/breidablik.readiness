@@ -319,7 +319,7 @@ export default function PeriodizationHubPage() {
   // Scheduled performance tests (dates pinned to test types) — shared with Week Setup via the API.
   const [scheduledTests, setScheduledTests] = React.useState<{ id: string; test_key: TestKey; test_date: string; note: string | null }[]>([]);
   const [testAddKey, setTestAddKey] = React.useState<TestKey>("aerobic");
-  // The team's aerobic test (one of the six Conditioning tests) — names every "Aerobic" chip + protocol.
+  // The team's aerobic test (one of the Conditioning aerobic tests) — names every "Aerobic" chip + protocol.
   const [aerobicTest, setAerobicTest] = React.useState<AerobicMode>(DEFAULT_AEROBIC_TEST);
   const [showTestEntry, setShowTestEntry] = React.useState(false); // Players tab: record-a-test form open
   const [testAddDate, setTestAddDate] = React.useState<string>(() => new Date().toISOString().slice(0, 10));
@@ -3881,7 +3881,7 @@ export default function PeriodizationHubPage() {
                   </div>
                 </section>
 
-                {/* 1b — WHICH AEROBIC TEST: the same six tests Conditioning records. The choice names the
+                {/* 1b — WHICH AEROBIC TEST: the same tests Conditioning records. The choice names the
                     "Aerobic" chips + protocol here and in Week setup; results of ANY test still count. */}
                 {(() => {
                   const opt = AEROBIC_TESTS.find((o) => o.key === aerobicTest) ?? AEROBIC_TESTS[0];
@@ -3897,8 +3897,8 @@ export default function PeriodizationHubPage() {
                       </div>
                       <p className="mt-2 text-[13px] text-slate-700">{is ? opt.note.is : opt.note.en}</p>
                       <p className="mt-1 text-[12px] text-slate-500">{is
-                        ? "Sömu sex þolpróf og á Conditioning. Hraðinn (MAS) hvers leikmanns kemur úr nýjasta hraðaprófi hans, hvaða prófi sem er; mælt MAS gengur fyrir áætlun úr 30-15. Niðurstöður eru skráðar á Conditioning eða á Players-flipanum hér."
-                        : "The same six aerobic tests as Conditioning. Each player's speed (MAS) comes from his latest speed test of any kind; a measured MAS beats a 30-15 estimate. Record results on Conditioning or on the Players tab here."}
+                        ? "Sömu þolpróf og á Conditioning. Hraðinn (MAS) hvers leikmanns kemur úr nýjasta hraðaprófi hans, hvaða prófi sem er; mælt MAS gengur fyrir áætlun úr 30-15. Niðurstöður eru skráðar á Conditioning eða á Players-flipanum hér."
+                        : "The same aerobic tests as Conditioning. Each player's speed (MAS) comes from his latest speed test of any kind; a measured MAS beats a 30-15 estimate. Record results on Conditioning or on the Players tab here."}
                         <span className="text-slate-400"> · <CiteRefs text={opt.cite} is={is} /></span></p>
                     </section>
                   );

@@ -84,18 +84,20 @@ describe("aerobic test choice — the six Conditioning tests", () => {
       const p = recommendTestingSchedule({ preseasonWeeks: 4, aerobicMode: k }).find((x) => x.protocol.key === "aerobic")!.protocol;
       expect(p.prescribes.en).toMatch(/no running speed/);
     }
-    for (const k of ["msft_beep", "mas_vameval", "mas_run_6min"] as const) {
+    for (const k of ["msft_beep", "mas_vameval", "mas_run_4min", "mas_run_5min", "mas_run_6min", "mas_tt_1000_shuttle", "mas_tt_1200", "mas_tt_1600", "mas_tt_2000"] as const) {
       expect(AEROBIC_TESTS.find((x) => x.key === k)!.output).toBe("mas");
       expect(recommendTestingSchedule({ preseasonWeeks: 4, aerobicMode: k }).find((x) => x.protocol.key === "aerobic")!.protocol.prescribes.en).toMatch(/MAS/);
     }
     expect(AEROBIC_TESTS.find((x) => x.key === "ift_30_15")!.note.en).toMatch(/estimate/);
   });
 
-  it("a team that chose the older 4-min run now schedules the 6-min run", () => {
-    expect(aerobicModeOf("mas_run_4min")).toBe("mas_run_6min");
+  it("the 4-min run is a team test again, beside the 6-min run and the time trials", () => {
+    expect(aerobicModeOf("mas_run_4min")).toBe("mas_run_4min");
+    expect(aerobicModeOf("mas_run_6min")).toBe("mas_run_6min");
+    expect(aerobicModeOf("mas_tt_1000_shuttle")).toBe("mas_tt_1000_shuttle");
     expect(aerobicModeOf("mas_vameval")).toBe("mas_vameval");
     expect(aerobicModeOf("nope")).toBeNull();
-    expect(isAerobicMode("mas_run_4min")).toBe(false);
+    expect(isAerobicMode("mas_run_4min")).toBe(true);
   });
 
   it("the Aerobic chip names the chosen test; other chips keep their short name", () => {

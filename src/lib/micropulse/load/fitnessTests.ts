@@ -1,6 +1,7 @@
 /**
  * Standardized endurance / fitness tests store — the field tests coaches actually run (Yo-Yo,
- * 30-15 IFT, beep/MSFT, VAMEVAL, the 6-min max run (the older 4-min run still reads), line drill, max sprint). One generic
+ * 30-15 IFT, beep/MSFT, VAMEVAL, the 4/5/6-min max runs, 1000 m shuttle and 1200/1600/2000 m time trials, line drill,
+ * max sprint). One generic
  * `player_fitness_test` row per result; this lib is the registry + the HONEST derivations
  * (MAS / VO₂max) — a derived field is filled ONLY when the test actually supports that estimate,
  * otherwise null. Pure, no I/O.
@@ -17,7 +18,15 @@ import type { Bi } from "./peakPeriod";
 
 export type FitnessTestType =
   | "yo_yo_ir1" | "yo_yo_ir2" | "ift_30_15" | "msft_beep" | "mas_vameval"
-  | "mas_run_6min" | "mas_run_4min" | "line_drill" | "suicide_17s" | "sprint_max";
+  | "mas_run_4min" | "mas_run_5min" | "mas_run_6min"
+  | "mas_tt_1000_shuttle" | "mas_tt_1200" | "mas_tt_1600" | "mas_tt_2000"
+  | "line_drill" | "suicide_17s" | "sprint_max";
+
+/** A maximal MAS run: "go as far as you can in N min" (result = metres) or "run N metres as fast as you
+ *  can" (result = seconds; shuttleM = length between turns, null = a straight/track run). */
+export type MasRun =
+  | { kind: "timed"; minutes: number }
+  | { kind: "trial"; metres: number; shuttleM: number | null };
 
 export interface FitnessTestDerived { masKmh: number | null; vo2maxEst: number | null }
 
@@ -32,10 +41,29 @@ export interface FitnessTestDef {
   citation: string;
   /** Older test kept so recorded results still read, but no longer offered for new results. */
   legacy?: boolean;
+  /** A maximal MAS run (timed run or time trial): feeds MAS, and (straight runs) Critical Speed. */
+  run?: MasRun;
+  /** The MAS is a plain approximation no study validates for this protocol (shown with "≈", no benchmark band). */
+  approx?: boolean;
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const none: FitnessTestDerived = { masKmh: null, vo2maxEst: null };
+
+/** Bellenger 2015: MAS = time-trial average speed × (0.766 + 0.117 × distance in km), for 1200–2200 m
+ *  straight time trials (2000 m ≈ 1.00, shorter trials read above MAS). */
+export const bellengerFactor = (metres: number) => 0.766 + 0.117 * (metres / 1000);
+
+/** Average speed (km/h) of a time trial: metres in `seconds`. */
+const trialKmh = (metres: number, seconds: number) => (metres / seconds) * 3.6;
+
+/** "Go as far as you can in N min": MAS = distance ÷ N (km/h). */
+const timedRun = (minutes: number) => (d: number): FitnessTestDerived => ({ masKmh: d > 0 ? r1((d / minutes) * 0.06) : null, vo2maxEst: null });
+
+/** A straight time trial of `metres`, Bellenger-corrected. */
+const bellengerTrial = (metres: number) => (t: number): FitnessTestDerived => ({ masKmh: t > 0 ? r1(trialKmh(metres, t) * bellengerFactor(metres)) : null, vo2maxEst: null });
+
+const BELLENGER_CITE = "Bellenger 2015 (MAS = time-trial speed × (0.766 + 0.117 × km), 1200–2200 m straight trials)";
 
 export const FITNESS_TESTS: Record<FitnessTestType, FitnessTestDef> = {
   yo_yo_ir1: {
@@ -81,24 +109,66 @@ export const FITNESS_TESTS: Record<FitnessTestType, FitnessTestDef> = {
     derive: (mas) => ({ masKmh: mas > 0 ? r1(mas) : null, vo2maxEst: null }),
     citation: "Cazorla / Léger (VAMEVAL/UMTT)",
   },
-  // The MAS run is 6 min: a 4-min all-out run is too short and its average speed sits above MAS.
-  // Timed-run MAS is validated at 5 min (Berthon 1997) and from 1200–2200 m time trials, 2000 m
-  // best (Bellenger 2015) — at football MAS (~15–17 km/h) 6 min is ~1500–1700 m, inside that range.
+  // Timed max runs: MAS = distance ÷ time. Timed-run MAS is validated at 5 min (Berthon 1997); shorter
+  // efforts read above MAS (Bellenger 2015). The 4-min run is the club's test (an approximation); the
+  // 5- and 6-min runs are offered as alternatives.
+  mas_run_4min: {
+    key: "mas_run_4min", unit: "m", run: { kind: "timed", minutes: 4 },
+    label: { en: "4-min max run", is: "4-mín hámarkshlaup" },
+    resultLabel: { en: "Distance in 4 min (m)", is: "Vegalengd á 4 mín (m)" },
+    hint: { en: "Go as far as you can in 4 min → MAS = distance ÷ 4.", is: "Farðu eins langt og þú getur á 4 mín → MAS = vegalengd ÷ 4." },
+    derive: timedRun(4),
+    citation: "Approximate MAS (5-min field test: Berthon 1997; shorter runs read high: Bellenger 2015)",
+  },
+  mas_run_5min: {
+    key: "mas_run_5min", unit: "m", run: { kind: "timed", minutes: 5 },
+    label: { en: "5-min max run", is: "5-mín hámarkshlaup" },
+    resultLabel: { en: "Distance in 5 min (m)", is: "Vegalengd á 5 mín (m)" },
+    hint: { en: "Go as far as you can in 5 min on a track, even pace, no turns → MAS = distance ÷ 5.", is: "Farðu eins langt og þú getur á 5 mín á braut, jafn hraði, engir snúningar → MAS = vegalengd ÷ 5." },
+    derive: timedRun(5),
+    citation: "Berthon 1997 (5-min field test, +0.3 km/h vs treadmill MAS)",
+  },
   mas_run_6min: {
-    key: "mas_run_6min", unit: "m",
+    key: "mas_run_6min", unit: "m", run: { kind: "timed", minutes: 6 },
     label: { en: "6-min max run", is: "6-mín hámarkshlaup" },
     resultLabel: { en: "Distance in 6 min (m)", is: "Vegalengd á 6 mín (m)" },
     hint: { en: "Go as far as you can in 6 min → MAS = distance ÷ 6.", is: "Farðu eins langt og þú getur á 6 mín → MAS = vegalengd ÷ 6." },
-    derive: (d) => ({ masKmh: d > 0 ? r1((d / 6) * 0.06) : null, vo2maxEst: null }),
+    derive: timedRun(6),
     citation: "MAS from a timed run (5-min field test: Berthon 1997; 1200–2200 m time trials: Bellenger 2015)",
   },
-  mas_run_4min: {
-    key: "mas_run_4min", unit: "m", legacy: true,
-    label: { en: "4-min max run (older test)", is: "4-mín hámarkshlaup (eldra próf)" },
-    resultLabel: { en: "Distance in 4 min (m)", is: "Vegalengd á 4 mín (m)" },
-    hint: { en: "Older test: MAS = distance ÷ 4 reads high (too short a run). Use the 6-min run.", is: "Eldra próf: MAS = vegalengd ÷ 4 les of hátt (of stutt hlaup). Notaðu 6-mín hlaupið." },
-    derive: (d) => ({ masKmh: d > 0 ? r1((d / 4) * 0.06) : null, vo2maxEst: null }),
-    citation: "Approximate MAS, reads high (shorter than the validated runs: Berthon 1997; Bellenger 2015)",
+  // Time trials: result = seconds. The 1000 m shuttle is the club's test — no study validates it, so the
+  // MAS is the plain average speed, flagged as an approximation (short → reads high; turns → slow it).
+  mas_tt_1000_shuttle: {
+    key: "mas_tt_1000_shuttle", unit: "s", run: { kind: "trial", metres: 1000, shuttleM: 100 }, approx: true,
+    label: { en: "1000 m with turns (10 × 100 m)", is: "1000 m með snúningum (10 × 100 m)" },
+    resultLabel: { en: "Time (min:sec)", is: "Tími (mín:sek)" },
+    hint: { en: "10 × 100 m shuttles as fast as you can → MAS ≈ 1000 m ÷ time. An approximation: a short run reads high and the 9 turns slow it.", is: "10 × 100 m fram og til baka eins hratt og þú getur → MAS ≈ 1000 m ÷ tími. Nálgun: stutt hlaup les hátt og 9 snúningar hægja á." },
+    derive: (t) => ({ masKmh: t > 0 ? r1(trialKmh(1000, t)) : null, vo2maxEst: null }),
+    citation: "Approximate MAS: average speed, no study validates a 1000 m shuttle (timed-run MAS: Berthon 1997; Bellenger 2015)",
+  },
+  mas_tt_1200: {
+    key: "mas_tt_1200", unit: "s", run: { kind: "trial", metres: 1200, shuttleM: null },
+    label: { en: "1200 m time trial", is: "1200 m tímataka" },
+    resultLabel: { en: "Time (min:sec)", is: "Tími (mín:sek)" },
+    hint: { en: "1200 m on a track as fast as you can → MAS = average speed × 0.906.", is: "1200 m á braut eins hratt og þú getur → MAS = meðalhraði × 0,906." },
+    derive: bellengerTrial(1200),
+    citation: BELLENGER_CITE,
+  },
+  mas_tt_1600: {
+    key: "mas_tt_1600", unit: "s", run: { kind: "trial", metres: 1600, shuttleM: null },
+    label: { en: "1600 m time trial", is: "1600 m tímataka" },
+    resultLabel: { en: "Time (min:sec)", is: "Tími (mín:sek)" },
+    hint: { en: "1600 m on a track as fast as you can → MAS = average speed × 0.953.", is: "1600 m á braut eins hratt og þú getur → MAS = meðalhraði × 0,953." },
+    derive: bellengerTrial(1600),
+    citation: BELLENGER_CITE,
+  },
+  mas_tt_2000: {
+    key: "mas_tt_2000", unit: "s", run: { kind: "trial", metres: 2000, shuttleM: null },
+    label: { en: "2000 m time trial", is: "2000 m tímataka" },
+    resultLabel: { en: "Time (min:sec)", is: "Tími (mín:sek)" },
+    hint: { en: "2000 m on a track as fast as you can → MAS = average speed (the best distance in Bellenger 2015).", is: "2000 m á braut eins hratt og þú getur → MAS = meðalhraði (besta vegalengdin hjá Bellenger 2015)." },
+    derive: bellengerTrial(2000),
+    citation: BELLENGER_CITE,
   },
   line_drill: {
     key: "line_drill", unit: "s",
@@ -137,4 +207,44 @@ export function isFitnessTestType(x: unknown): x is FitnessTestType {
 export function deriveFitnessTest(type: string, result: number | null | undefined): FitnessTestDerived {
   if (!isFitnessTestType(type) || typeof result !== "number" || !isFinite(result)) return { ...none };
   return FITNESS_TESTS[type].derive(result);
+}
+
+/** The tests that are a maximal MAS run (timed run or time trial). */
+export const MAS_RUN_TYPES = (Object.keys(FITNESS_TESTS) as FitnessTestType[]).filter((t) => FITNESS_TESTS[t].run != null);
+
+/** A MAS run's effort as duration (min) + distance (m), for Critical Speed. Shuttle runs return null
+ *  (the turns break the distance–time line), as do bad results. */
+export function masRunEffort(type: string, result: number | null | undefined): { durationMin: number; distanceM: number } | null {
+  if (!isFitnessTestType(type) || typeof result !== "number" || !isFinite(result) || result <= 0) return null;
+  const run = FITNESS_TESTS[type].run;
+  if (!run) return null;
+  if (run.kind === "timed") return { durationMin: run.minutes, distanceM: result };
+  if (run.shuttleM != null) return null;
+  return { durationMin: result / 60, distanceM: run.metres };
+}
+
+/** Read a typed result. Time tests take "3:30" (min:sec) or plain seconds ("210"); others a decimal
+ *  (comma allowed). null when it can't be read. */
+export function parseFitnessResult(type: string, text: string): number | null {
+  const t = text.trim().replace(",", ".");
+  if (!t) return null;
+  if (isFitnessTestType(type) && FITNESS_TESTS[type].unit === "s") {
+    const m = /^(\d+):(\d{1,2}(?:\.\d+)?)$/.exec(t);
+    if (m) {
+      const sec = Number(m[2]);
+      return sec < 60 ? Number(m[1]) * 60 + sec : null;
+    }
+  }
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** A result for display: time trials as min:sec, the rest as the number. */
+export function formatFitnessResult(type: string, value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  if (isFitnessTestType(type) && FITNESS_TESTS[type].run?.kind === "trial") {
+    const s = Math.round(value);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  }
+  return String(value);
 }

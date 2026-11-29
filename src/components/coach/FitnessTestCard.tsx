@@ -1,15 +1,16 @@
 "use client";
 
 /**
- * Fitness tests — record standardized endurance tests (Yo-Yo, 30-15 IFT, beep, VAMEVAL, 6-min MAS
- * run, line drill, 17s, max sprint) per player and see the history + honest derived MAS/VO₂max.
+ * Fitness tests — record standardized endurance tests (Yo-Yo, 30-15 IFT, beep, VAMEVAL, 4/5/6-min MAS
+ * runs, 1000 m shuttle and 1200/1600/2000 m time trials, line drill, 17s, max sprint) per player and see
+ * the history + honest derived MAS/VO₂max. Time trials are typed and shown as min:sec.
  * Descriptive — feeds MAS/VIFT prescription + CS/D′ + ASR, never the readiness colour. Bilingual.
  */
 
 import * as React from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { useLang } from "@/lib/lang";
-import { FITNESS_TESTS, FITNESS_TEST_TYPES, type FitnessTestType } from "@/lib/micropulse/load/fitnessTests";
+import { FITNESS_TESTS, FITNESS_TEST_TYPES, formatFitnessResult, isFitnessTestType, parseFitnessResult, type FitnessTestType } from "@/lib/micropulse/load/fitnessTests";
 import { classifyFitnessResult, classifyFitness, MAS_BENCHMARK, BAND_LABEL, type FitnessBand } from "@/lib/micropulse/load/fitnessTestBenchmarks";
 import { buildFitnessTrends, type FitnessTrendRead } from "@/lib/micropulse/load/fitnessTrend";
 import ShowDetails from "@/components/common/ShowDetails";
@@ -72,8 +73,8 @@ export default function FitnessTestCard({ players, playerId, defaultType, onSave
   React.useEffect(() => { setMsg(null); setVal(""); setDate(""); void load(); }, [load]);
 
   async function save() {
-    const resultValue = Number(val);
-    if (!Number.isFinite(resultValue) || resultValue <= 0) { setMsg(is ? "Sláðu inn gilt gildi." : "Enter a valid value."); return; }
+    const resultValue = parseFitnessResult(type, val);
+    if (resultValue == null || resultValue <= 0) { setMsg(is ? (FITNESS_TESTS[type].unit === "s" ? "Sláðu inn tíma, t.d. 3:30." : "Sláðu inn gilt gildi.") : (FITNESS_TESTS[type].unit === "s" ? "Enter a time, e.g. 3:30." : "Enter a valid value.")); return; }
     setBusy(true); setMsg(null);
     try {
       const tok = await token(); if (!tok) return;
@@ -125,7 +126,7 @@ export default function FitnessTestCard({ players, playerId, defaultType, onSave
             </select>
           </label>
           <label className="text-[11px] text-slate-500">{is ? def.resultLabel.is : def.resultLabel.en}
-            <input value={val} onChange={(e) => setVal(e.target.value)} inputMode="decimal" placeholder={def.unit} className="mt-0.5 block w-28 rounded border border-slate-300 px-2 py-1 text-[13px] tabular-nums" />
+            <input value={val} onChange={(e) => setVal(e.target.value)} inputMode="decimal" placeholder={def.run?.kind === "trial" ? "3:30" : def.unit} className="mt-0.5 block w-28 rounded border border-slate-300 px-2 py-1 text-[13px] tabular-nums" />
           </label>
           <label className="text-[11px] text-slate-500">{is ? "Dags. (valfrjálst)" : "Date (optional)"}
             <input value={date} onChange={(e) => setDate(e.target.value)} type="date" className="mt-0.5 block rounded border border-slate-300 px-2 py-1 text-[13px]" />
@@ -192,25 +193,34 @@ export default function FitnessTestCard({ players, playerId, defaultType, onSave
             const latest = rows[0];
             const prev = rows[1] ?? null;
             const delta = prev && latest.result_value != null && prev.result_value != null ? latest.result_value - prev.result_value : null;
+            const tdef = isFitnessTestType(tt) ? FITNESS_TESTS[tt] : null;
+            const isTime = tdef?.unit === "s";         // a time: lower is the better result
+            const isTrial = tdef?.run?.kind === "trial"; // shown as min:sec
+            const approx = !!tdef?.approx;
             return (
               <div key={tt} className="rounded-xl border border-slate-100 px-3 py-2">
                 <div className="flex flex-wrap items-baseline gap-x-2">
                   <span className="text-[13px] font-semibold text-slate-800">{is ? latest.label.is : latest.label.en}</span>
-                  <span className="text-[15px] font-bold tabular-nums text-slate-900">{latest.result_value}</span>
-                  <span className="text-[12px] text-slate-400">{latest.result_unit}</span>
+                  <span className="text-[15px] font-bold tabular-nums text-slate-900">{formatFitnessResult(tt, latest.result_value)}</span>
+                  {isTrial ? null : <span className="text-[12px] text-slate-400">{latest.result_unit}</span>}
                   {delta != null && delta !== 0 ? (
-                    <span className={`text-[11px] font-semibold ${delta > 0 ? "text-emerald-600" : "text-amber-700"}`}>{delta > 0 ? "▲" : "▼"} {Math.abs(Math.round(delta * 10) / 10)}</span>
+                    <span className={`text-[11px] font-semibold ${(isTime ? delta < 0 : delta > 0) ? "text-emerald-600" : "text-amber-700"}`}>{delta > 0 ? "▲" : "▼"} {Math.abs(Math.round(delta * 10) / 10)}{isTime ? " s" : ""}</span>
                   ) : null}
                   <span className="ml-auto text-[11px] text-slate-400">{latest.test_date}</span>
                 </div>
                 <div className="mt-0.5 flex flex-wrap gap-x-3 text-[11px] text-slate-500">
-                  {latest.mas_kmh != null ? <span>MAS <b className="tabular-nums text-slate-700">{latest.mas_kmh} km/h</b></span> : null}
+                  {latest.mas_kmh != null ? (
+                    <span title={approx ? (is ? "Nálgun: meðalhraði í prófi sem engin rannsókn staðfestir; stutt hlaup les hátt og snúningar hægja á." : "Approximation: average speed in a test no study validates; a short run reads high and turns slow it.") : undefined}>
+                      MAS <b className="tabular-nums text-slate-700">{approx ? "≈ " : ""}{latest.mas_kmh} km/h</b>{approx ? <span className="text-slate-400"> {is ? "(nálgun)" : "(approximation)"}</span> : null}
+                    </span>
+                  ) : null}
                   {latest.vo2max_est != null ? <span>VO₂max <b className="tabular-nums text-slate-700">{latest.vo2max_est}</b></span> : null}
                   {rows.length > 1 ? <span className="text-slate-400">{rows.length} {is ? "mælingar" : "tests"}</span> : null}
                 </div>
                 {/* Benchmark vs published male-football reference — the raw result (where a band exists)
                     else the derived MAS. "Good" is the realistic semi-pro target; below it is flagged. */}
                 {(() => {
+                  if (approx) return null; // no benchmark for an approximate MAS (no study behind the test)
                   const raw = classifyFitnessResult(tt, latest.result_value);
                   const c = raw ?? (latest.mas_kmh != null ? classifyFitness(MAS_BENCHMARK, latest.mas_kmh) : null);
                   if (!c) return null;

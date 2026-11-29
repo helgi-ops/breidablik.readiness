@@ -5,7 +5,7 @@ The hub and Conditioning use **one list of tests and one reading of results** (2
 ## One list
 
 `AEROBIC_TESTS` in `src/lib/micropulse/periodization/testingSchedule.ts` is built from the shared registry
-`FITNESS_TESTS` (`src/lib/micropulse/load/fitnessTests.ts`): the six aerobic tests Conditioning records.
+`FITNESS_TESTS` (`src/lib/micropulse/load/fitnessTests.ts`): the aerobic tests Conditioning records.
 
 | Test | Key | What the number gives the plan |
 |---|---|---|
@@ -13,7 +13,17 @@ The hub and Conditioning use **one list of tests and one reading of results** (2
 | Yo-Yo IR1 / IR2 | `yo_yo_ir1`, `yo_yo_ir2` | A distance: a capacity trend, no running speed |
 | Beep test (20 m MSFT) | `msft_beep` | MAS from the final running speed |
 | VAMEVAL / UMTT | `mas_vameval` | MAS directly |
-| 4-min max run | `mas_run_4min` | MAS = distance ÷ 4 |
+| 4-min max run (the club's test) | `mas_run_4min` | MAS = distance ÷ 4 (approximate: shorter than the validated 5 min) |
+| 5-min max run | `mas_run_5min` | MAS = distance ÷ 5 (Berthon 1997) |
+| 6-min max run | `mas_run_6min` | MAS = distance ÷ 6 |
+| 1000 m with turns (10 × 100 m) | `mas_tt_1000_shuttle` | Time → MAS ≈ 1000 m ÷ time. **Approximation** (no study validates it): shown with "≈", no benchmark band, a MAS "estimate", no Critical Speed effort |
+| 1200 / 1600 / 2000 m time trial | `mas_tt_1200`, `mas_tt_1600`, `mas_tt_2000` | Time → MAS = average speed × (0.766 + 0.117 × km) (Bellenger 2015: × 0.906 / 0.953 / 1.00) |
+
+Time trials are stored in seconds (`result_unit` `s`, `time_s` + `distance_m` filled), typed as min:sec or
+seconds (`parseFitnessResult`) and shown as min:sec (`formatFitnessResult`); a lower time is the better trend.
+
+History: 2026-11-27 (f36f762) made a 6-min run the MAS run and hid the 4-min run; 2026-11-29 restored the 4-min
+run as the club's test, kept the 6-min run and added the 5-min run, the 1000 m shuttle and the time trials.
 
 The coach picks the team's test on the hub's **Testing** tab. It is saved in `season_plans.overrides.aerobicTest`
 (validated on POST; GET returns the loaded season's choice, else the newest season that set one, else 30-15 IFT).
@@ -24,8 +34,8 @@ stay; the others are built from the registry text, so no protocol text is invent
 ## One reading of results
 
 `loadPeriodization` reads MAS through `resolveMas` (`load/speedZonesData.ts`, the same resolver as Conditioning's
-speed zones): a measured MAS (VAMEVAL / beep / 4-min run, either store) beats a 30-15 estimate. Each player also
-carries `latestTests` (latest result per test type, all nine tests) and `aerobicTestAgeDays` (freshest aerobic
+speed zones): a measured MAS (VAMEVAL / beep / a timed run or time trial, either store) beats a 30-15 estimate; the freshest
+one wins. Each player also carries `latestTests` (latest result per test type, every test) and `aerobicTestAgeDays` (freshest aerobic
 test of any kind). "Due now" and the stale-test gap read `aerobicTestAgeDays`, so a fresh Yo-Yo counts as tested
 even though it gives no speed. Pure helpers: `src/lib/micropulse/periodization/fitnessTestRead.ts`.
 
@@ -37,3 +47,9 @@ Not changed: `coach_test_schedule.test_key` stays `aerobic` (no migration); the 
 Before this change the hub read only `player_running_test` (4-min runs), so Demo Lite's 21 30-15 results gave
 no MAS in the hub; now all 21 do. Breiðablik: all 17 current players with a test have a MAS (the store's other
 3 players have left the squad).
+
+## Conditioning profile (Critical Speed / ASR / speed zones)
+
+`/api/coach/load/peak-period` takes MAS from the player's **newest** max-run test (`load/masFromRuns.ts`, both
+stores), named by its test (before 2026-11-29 the longest run won). Timed runs and straight time trials are also
+Critical Speed efforts (`masRunEffort`); the 1000 m shuttle is not (its turns break the distance–time line).

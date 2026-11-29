@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { deriveFitnessTest, isFitnessTestType, FITNESS_TEST_TYPES, FITNESS_TESTS } from "../fitnessTests";
+import { deriveFitnessTest, isFitnessTestType, FITNESS_TEST_TYPES, FITNESS_TESTS, bellengerFactor, parseFitnessResult, formatFitnessResult, masRunEffort, MAS_RUN_TYPES } from "../fitnessTests";
 
 describe("fitnessTests derivations", () => {
   it("6-min run → MAS = distance/6 in km/h", () => {
@@ -8,12 +8,59 @@ describe("fitnessTests derivations", () => {
     expect(deriveFitnessTest("mas_run_6min", 1600).vo2maxEst).toBeNull();
   });
 
-  it("the older 4-min run still reads (MAS = distance/4) but is no longer offered for new results", () => {
+  it("the 4-min run is offered again (MAS = distance/4)", () => {
     // 1015 m / 4 = 253.75 m/min → ×0.06 = 15.2 km/h
     expect(deriveFitnessTest("mas_run_4min", 1015).masKmh).toBeCloseTo(15.2, 1);
-    expect(FITNESS_TESTS.mas_run_4min.legacy).toBe(true);
+    expect(FITNESS_TESTS.mas_run_4min.legacy).toBeFalsy();
+    expect(FITNESS_TESTS.mas_run_4min.label.en).toBe("4-min max run");
+    expect(FITNESS_TEST_TYPES).toContain("mas_run_4min");
     expect(FITNESS_TEST_TYPES).toContain("mas_run_6min");
-    expect(FITNESS_TEST_TYPES).not.toContain("mas_run_4min");
+  });
+
+  it("5-min run → MAS = distance/5 (Berthon 1997)", () => {
+    // 1350 m / 5 = 270 m/min → 16.2 km/h
+    expect(deriveFitnessTest("mas_run_5min", 1350).masKmh).toBe(16.2);
+  });
+
+  it("1000 m shuttle (10 × 100 m) → MAS ≈ average speed, flagged as an approximation", () => {
+    // 1000 m in 3:30 = 210 s → 17.14 km/h
+    expect(deriveFitnessTest("mas_tt_1000_shuttle", 210).masKmh).toBe(17.1);
+    expect(FITNESS_TESTS.mas_tt_1000_shuttle.approx).toBe(true);
+    expect(FITNESS_TESTS.mas_tt_1000_shuttle.unit).toBe("s");
+  });
+
+  it("straight time trials → Bellenger 2015: average speed × (0.766 + 0.117 × km)", () => {
+    expect(bellengerFactor(1200)).toBeCloseTo(0.9064, 4);
+    expect(bellengerFactor(1600)).toBeCloseTo(0.9532, 4);
+    expect(bellengerFactor(2000)).toBeCloseTo(1.0, 4);
+    // 1200 m in 4:20 → 16.62 km/h × 0.9064 = 15.06
+    expect(deriveFitnessTest("mas_tt_1200", 260).masKmh).toBe(15.1);
+    // 1600 m in 6:00 → 16.0 km/h × 0.9532 = 15.25
+    expect(deriveFitnessTest("mas_tt_1600", 360).masKmh).toBeCloseTo(15.3, 1);
+    // 2000 m in 7:30 → 16.0 km/h × 1.000
+    expect(deriveFitnessTest("mas_tt_2000", 450).masKmh).toBe(16.0);
+    expect(deriveFitnessTest("mas_tt_2000", 0).masKmh).toBeNull();
+  });
+
+  it("time trials are typed as min:sec or seconds, and shown as min:sec", () => {
+    expect(parseFitnessResult("mas_tt_1000_shuttle", "3:30")).toBe(210);
+    expect(parseFitnessResult("mas_tt_1000_shuttle", " 210 ")).toBe(210);
+    expect(parseFitnessResult("mas_tt_2000", "7:05,5")).toBe(425.5);
+    expect(parseFitnessResult("mas_tt_2000", "7:75")).toBeNull();
+    expect(parseFitnessResult("mas_tt_2000", "abc")).toBeNull();
+    expect(parseFitnessResult("mas_run_4min", "1015")).toBe(1015);
+    expect(parseFitnessResult("msft_beep", "12,5")).toBe(12.5);
+    expect(formatFitnessResult("mas_tt_1200", 260)).toBe("4:20");
+    expect(formatFitnessResult("mas_tt_2000", 425.5)).toBe("7:06");
+    expect(formatFitnessResult("mas_run_4min", 1015)).toBe("1015");
+  });
+
+  it("a MAS run gives a Critical Speed effort, except the shuttle (turns break the distance–time line)", () => {
+    expect(masRunEffort("mas_run_4min", 1015)).toEqual({ durationMin: 4, distanceM: 1015 });
+    expect(masRunEffort("mas_tt_2000", 450)).toEqual({ durationMin: 7.5, distanceM: 2000 });
+    expect(masRunEffort("mas_tt_1000_shuttle", 210)).toBeNull();
+    expect(masRunEffort("yo_yo_ir1", 2000)).toBeNull();
+    expect(MAS_RUN_TYPES).toEqual(["mas_run_4min", "mas_run_5min", "mas_run_6min", "mas_tt_1000_shuttle", "mas_tt_1200", "mas_tt_1600", "mas_tt_2000"]);
   });
 
   it("Yo-Yo IR1 distance → VO₂max (Bangsbo), no MAS", () => {
@@ -52,7 +99,7 @@ describe("fitnessTests derivations", () => {
   });
 
   it("every registered type has a unit and bilingual labels", () => {
-    expect(FITNESS_TEST_TYPES.length).toBe(9);
+    expect(FITNESS_TEST_TYPES.length).toBe(15);
     for (const t of FITNESS_TEST_TYPES) {
       const def = FITNESS_TESTS[t];
       expect(def.unit).toBeTruthy();

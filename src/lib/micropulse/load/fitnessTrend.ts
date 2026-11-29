@@ -42,7 +42,7 @@ export interface FitnessTrendRead {
 // Field-test scale (5% SWC) vs the tighter MAS/speed scale (3%).
 const FIELD_TYPES = new Set(["yo_yo_ir1", "yo_yo_ir2", "msft_beep"]);
 // Time-based tests where a LOWER value is the better result (orient dir to performance).
-const LOWER_IS_BETTER = new Set(["line_drill", "suicide_17s"]);
+const LOWER_IS_BETTER = new Set(["line_drill", "suicide_17s", "mas_tt_1000_shuttle", "mas_tt_1200", "mas_tt_1600", "mas_tt_2000"]);
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -55,8 +55,8 @@ const CAVEAT_SINGLE: Bi = {
   is: "Þróun innan einnar prófgerðar. Breyting umfram dæmigerða skekkju prófsins (SWC) telst upp/niður; innan hennar er stöðugt. Lækkun getur verið afþjálfun, ófullkomin endurheimt, þreyta EÐA mæliskekkja — verð endurprófs, ekki dómur. Lýsandi — snertir aldrei readiness.",
 };
 const CAVEAT_ACROSS: Bi = {
-  en: "MAS pooled across DIFFERENT protocols (VAMEVAL / 6-min run / beep / 30-15) — indicative only, not like-for-like; a within-test trend is more reliable. Descriptive — never touches readiness.",
-  is: "MAS sameinað þvert á ÓLÍKAR prófgerðir (VAMEVAL / 6-mín / bíp / 30-15) — aðeins til viðmiðunar, ekki sambærilegt; þróun innan sömu prófgerðar er áreiðanlegri. Lýsandi — snertir aldrei readiness.",
+  en: "MAS pooled across DIFFERENT protocols (VAMEVAL / timed runs / beep / 30-15) — indicative only, not like-for-like; a within-test trend is more reliable. Descriptive — never touches readiness.",
+  is: "MAS sameinað þvert á ÓLÍKAR prófgerðir (VAMEVAL / tímahlaup / bíp / 30-15) — aðeins til viðmiðunar, ekki sambærilegt; þróun innan sömu prófgerðar er áreiðanlegri. Lýsandi — snertir aldrei readiness.",
 };
 
 function buildRead(metricLabel: Bi, pts: FitnessTrendPoint[], swcPct: number, opts: { lowerIsBetter?: boolean; indicative?: boolean }): FitnessTrendRead {

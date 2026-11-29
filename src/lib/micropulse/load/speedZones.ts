@@ -20,11 +20,17 @@
 import type { Bi, Confidence } from "./peakPeriod";
 import { computeAnaerobicSpeedReserve } from "./criticalSpeed";
 
-export type MasSource = "vameval" | "msft" | "run_6min" | "run_4min" | "vift_shrunk" | "cs_backcalc";
+export type MasSource =
+  | "vameval" | "msft"
+  | "run_4min" | "run_5min" | "run_6min"
+  | "tt_1000_shuttle" | "tt_1200" | "tt_1600" | "tt_2000"
+  | "vift_shrunk" | "cs_backcalc";
 export type MssSource = "sprint_test" | "gps_season_max";
 
-/** MAS sources that are a direct incremental/field test (not a shrunk or back-calculated proxy). */
-const MAS_DIRECT: ReadonlySet<MasSource> = new Set<MasSource>(["vameval", "msft", "run_6min", "run_4min"]);
+/** MAS sources that are a direct incremental/field test (not a shrunk or back-calculated proxy). The 1000 m
+ *  shuttle is an approximation no study validates, so it is neither direct nor a proxy (→ medium). */
+const MAS_DIRECT: ReadonlySet<MasSource> = new Set<MasSource>(["vameval", "msft", "run_4min", "run_5min", "run_6min", "tt_1200", "tt_1600", "tt_2000"]);
+export const isDirectMasSource = (s: MasSource): boolean => MAS_DIRECT.has(s);
 /** MAS sources that are proxies — always drop confidence to low. */
 const MAS_PROXY: ReadonlySet<MasSource> = new Set<MasSource>(["vift_shrunk", "cs_backcalc"]);
 
@@ -65,7 +71,7 @@ const toMPerMin = (kmh: number) => Math.round(kmh / 0.06);
  * - low: MAS is a proxy (VIFT-shrunk / CS-back-calc), OR MSS is a GPS season-max without enough
  *   session exposure (single-session risk).
  * - high: a measured MSS (a dedicated sprint test, or a well-exposed GPS max) AND a direct MAS test.
- * - medium: anything in between (a defensive fallback; unreachable with today's source enums).
+ * - medium: anything in between (an approximate MAS run, e.g. the 1000 m shuttle, with a measured MSS).
  */
 function gradeConfidence(masSource: MasSource, mssSource: MssSource, mssSessions: number | undefined): Confidence {
   if (MAS_PROXY.has(masSource)) return "low";

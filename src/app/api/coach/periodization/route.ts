@@ -125,7 +125,7 @@ export async function GET(req: Request) {
       preAssumedGames: cleanAssumedGames((nx as { preAssumedGames?: unknown }).preAssumedGames),
     };
   }
-  // The team's aerobic test (one of the six registry tests). The loaded season's choice wins; otherwise the
+  // The team's aerobic test (one of the registry aerobic tests). The loaded season's choice wins; otherwise the
   // newest season that set one, so a choice carries over the calendar rollover. Default 30-15 IFT.
   let aerobicTest: AerobicMode | null = aerobicModeOf((ov as { aerobicTest?: unknown }).aerobicTest);
   if (!aerobicTest) {

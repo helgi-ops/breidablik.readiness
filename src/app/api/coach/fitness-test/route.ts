@@ -79,8 +79,10 @@ export async function POST(req: NextRequest) {
   const { error } = await a.sb.from("player_fitness_test").upsert({
     player_id: playerId, team_id: a.teamId, test_date: testDate, test_type: testType,
     result_value: resultValue, result_unit: def.unit,
-    stage: numOrNull(body?.stage), time_s: numOrNull(body?.timeS),
-    distance_m: def.unit === "m" ? resultValue : numOrNull(body?.distanceM),
+    stage: numOrNull(body?.stage),
+    // A MAS run stores both halves: a timed run's time is fixed, a time trial's distance is fixed.
+    time_s: def.run?.kind === "timed" ? def.run.minutes * 60 : def.run?.kind === "trial" ? resultValue : numOrNull(body?.timeS),
+    distance_m: def.unit === "m" ? resultValue : def.run?.kind === "trial" ? def.run.metres : numOrNull(body?.distanceM),
     mas_kmh: masKmh, vo2max_est: vo2maxEst,
     source: "manual", notes: typeof body?.notes === "string" ? body.notes.slice(0, 200) : null,
   }, { onConflict: "player_id,test_date,test_type,source" });

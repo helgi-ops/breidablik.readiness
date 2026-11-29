@@ -6,7 +6,11 @@ describe("masSourceLabel", () => {
     expect(masSourceLabel("vift_shrunk")).toEqual({ label: { en: "30-15 IFT", is: "30-15 IFT" }, estimated: true });
     expect(masSourceLabel("run_6min").label.en).toBe("6-min max run");
     expect(masSourceLabel("run_6min").estimated).toBe(false);
-    expect(masSourceLabel("run_4min").label.en).toBe("4-min max run (older test)");
+    expect(masSourceLabel("run_4min").label.en).toBe("4-min max run");
+    expect(masSourceLabel("run_5min").label.en).toBe("5-min max run");
+    expect(masSourceLabel("tt_2000")).toEqual({ label: { en: "2000 m time trial", is: "2000 m tímataka" }, estimated: false });
+    // The 1000 m shuttle is an average speed no study validates → an estimate.
+    expect(masSourceLabel("tt_1000_shuttle").estimated).toBe(true);
     expect(masSourceLabel("msft").label.en).toMatch(/Beep/);
     expect(masSourceLabel("vameval").estimated).toBe(false);
   });

@@ -20,8 +20,13 @@ export function masSourceLabel(source: MasSource): { label: Bi; estimated: boole
   switch (source) {
     case "vameval": return { label: FITNESS_TESTS.mas_vameval.label, estimated: false };
     case "msft": return { label: FITNESS_TESTS.msft_beep.label, estimated: false };
-    case "run_6min": return { label: FITNESS_TESTS.mas_run_6min.label, estimated: false };
     case "run_4min": return { label: FITNESS_TESTS.mas_run_4min.label, estimated: false };
+    case "run_5min": return { label: FITNESS_TESTS.mas_run_5min.label, estimated: false };
+    case "run_6min": return { label: FITNESS_TESTS.mas_run_6min.label, estimated: false };
+    case "tt_1000_shuttle": return { label: FITNESS_TESTS.mas_tt_1000_shuttle.label, estimated: true }; // average speed, not validated
+    case "tt_1200": return { label: FITNESS_TESTS.mas_tt_1200.label, estimated: false };
+    case "tt_1600": return { label: FITNESS_TESTS.mas_tt_1600.label, estimated: false };
+    case "tt_2000": return { label: FITNESS_TESTS.mas_tt_2000.label, estimated: false };
     case "vift_shrunk": return { label: FITNESS_TESTS.ift_30_15.label, estimated: true };
     case "cs_backcalc": return { label: { en: "Critical Speed", is: "Critical Speed" }, estimated: true };
   }
@@ -56,7 +61,7 @@ export function latestTestsByPlayer(rows: TestRow[]): Map<string, LatestTest[]> 
   return out;
 }
 
-/** Date of the freshest aerobic test of any kind (one of the six aerobic tests, or a running-test MAS). */
+/** Date of the freshest aerobic test of any kind (one of the aerobic tests, or a running-test MAS). */
 export function freshestAerobicDate(tests: LatestTest[], otherDates: Array<string | null | undefined> = []): string | null {
   const dates = [...tests.filter((t) => aerobicModeOf(t.type) != null).map((t) => t.date), ...otherDates.filter((d): d is string => !!d)];
   if (!dates.length) return null;
