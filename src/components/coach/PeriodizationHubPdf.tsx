@@ -20,6 +20,8 @@ import type { DayDrillRow } from "@/lib/micropulse/dayDrillSheet";
 import { teamMatchUnitNote, type MatchAxes, type MatchUnitAbs, type CalendarBlock, type CalType, type CalDay, type MesoPlan, type Bi } from "@/lib/micropulse/periodization/index";
 import type { LoadAnchor, PreseasonWeekTarget } from "@/lib/micropulse/periodization/preseasonStart";
 import { WEEKLY_LOAD_LABELS, type WeeklyLoadMetricKey } from "@/lib/micropulse/externalLoad/weeklyLoadTypes";
+import type { SquadAsrRead } from "@/lib/micropulse/load/squadAsr";
+import { SquadAsrHubSection } from "@/components/coach/SquadAsrPdf";
 import { BrandPage, Body, Bullets, C, Card, Chip, FactRow, Provenance, Section, StatGrid, TONE, Table, Verdict, clean, fb, fh, renderPdfBlob, saveBlob, type Tone } from "@/components/pdf/brand";
 
 type Lang = "EN" | "IS";
@@ -84,6 +86,8 @@ export type PeriodizationHubPayload = {
     meso: Array<{ weekIndex: number; isDeload: boolean; isLight?: boolean; volMultiple: number; matches?: number; totalMultiple?: number; kpi: Array<{ multiple: number; value: number }> }>;
     mesoTotal: { volMultiple: number; kpi: Array<{ multiple: number; value: number }> };
   } | null;
+  /** The squad speed reserve (top speed − MAS), the same read as Conditioning's card; omitted → not printed. */
+  speedReserve?: SquadAsrRead | null;
 };
 
 
@@ -539,6 +543,10 @@ function HubDoc({ payload, lang }: { payload: PeriodizationHubPayload; lang: Lan
             <Text style={small({ marginTop: 1 })}>{tx(is ? "„–“ = engin næstum-heilir leikir enn (leikviðmið) eða ekkert VALD-próf (þak) — ekki villa; fyllist eftir því sem gögn safnast. Markmenn (mm) nota sérstakt álagslíkan, ekki útspilara-periodiseringu." : "\"–\" = no near-full matches yet (match unit) or no VALD test (cap) — not a bug; fills in as data accrues. Goalkeepers (GK) use a separate load model, not outfield periodization.")}</Text>
           </Section>
         )}
+
+        {/* SQUAD SPEED RESERVE (ASR) — the same section as Conditioning's PDF (SquadAsrPdf.tsx). */}
+        {payload.speedReserve && payload.speedReserve.rows.length > 0 && <View minPresenceAhead={160} />}
+        {payload.speedReserve && payload.speedReserve.rows.length > 0 && <SquadAsrHubSection d={payload.speedReserve} lang={lang} />}
 
         <Provenance>{tx(t.foot)}</Provenance>
 

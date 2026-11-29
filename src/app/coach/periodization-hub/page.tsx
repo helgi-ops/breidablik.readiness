@@ -31,6 +31,7 @@ import BuildUpTrackingCard from "@/components/coach/BuildUpTrackingCard";
 import { downloadPeriodizationBlockPdf } from "@/components/coach/PeriodizationBlockPdf";
 import OffWeekProgramButton from "@/components/coach/OffWeekProgramButton";
 import { downloadPeriodizationHubPdf, preseasonRampPdf } from "@/components/coach/PeriodizationHubPdf";
+import type { SquadAsrRead } from "@/lib/micropulse/load/squadAsr";
 import { downloadPeriodizationMacroPdf } from "@/components/coach/PeriodizationMacroPdf";
 import { downloadPeriodizationPreseasonPdf } from "@/components/coach/PeriodizationPreseasonPdf";
 import { preseasonVariableRows } from "@/lib/micropulse/periodization/preseasonVariableRows";
@@ -1455,12 +1456,16 @@ export default function PeriodizationHubPage() {
     // Pre-season weekly-load ramp — starts the week off-season ends (no off-season), ramps toward the
     // build, with ALL KPI variables per week. Mirrors the on-screen "Pre-season weekly load — progression".
     const { preseasonStart, weeklyLoad } = preseasonRampPdf(preRamp, pa.anchor, pa.kpi, teamKpiAvg(plan.players), preStart, is);
+    // The squad speed reserve (top speed − MAS) — the same read as Conditioning's card. Missing → not printed.
+    const speedReserve = await fetch("/api/coach/load/squad-asr", { headers: { Authorization: await authHeader() } })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => (j?.ok ? (j as SquadAsrRead) : null)).catch(() => null);
     await downloadPeriodizationHubPdf({
       teamName: plan.teamName, seasonYear: plan.seasonYear, generatedAt: new Date().toISOString(), isKinexon, teamUnit, fullMatchPl,
       tier: plan.tier ? { label: plan.tier.label, loadSource: plan.tier.loadSource, confidence: plan.tier.confidence } : null,
       phases: plan.phases.map((ph) => ({ label: ph.label, start: ph.start, end: ph.end, weeks: ph.weeks, matches: ph.matches, rationale: ph.rationale })),
       congested: plan.congested ?? [], baselines, mdDemand, teamAxes: plan.teamBaseline?.axes ?? null, blocks,
       block: calBlock, dayDrills: calBlock ? await dayDrillsFor(calBlock) : null, playerBlocks, mesoPlan, players, preseasonStart, plannedVolume, weeklyLoad,
+      speedReserve,
     }, is ? "IS" : "EN");
   }
 
