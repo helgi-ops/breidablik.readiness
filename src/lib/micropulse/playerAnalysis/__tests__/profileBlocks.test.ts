@@ -67,6 +67,12 @@ describe("field tests in the side blocks", () => {
     expect(r.rows[0]).toEqual(["505", "L 2.30 · R 2.42 s · 5.0 % · quicker off the left · 2026-11-20"]);
     expect(r.verdict).toBe("Left–right gap on the 505: 5.0 %.");
   });
+  it("cites the sprint and 505 papers only when those tests are on record", () => {
+    expect(runningProfileRead(null, false, field)!.footnote).toContain("Haugen & Buchheit 2016");
+    expect(symmetryRead(null, false, field)!.footnote).toContain("Nimphius 2016 · Stewart 2014");
+    const noField = runningProfileRead({ row: asrRow({}), medianAsr: 15.8, withAsr: 17, citation: "Sandford 2019" }, false)!;
+    expect(noField.footnote).not.toContain("Haugen");
+  });
 });
 
 describe("dominantPattern", () => {

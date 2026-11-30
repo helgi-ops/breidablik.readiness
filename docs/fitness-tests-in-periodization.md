@@ -47,7 +47,8 @@ trend (`LOWER_IS_BETTER` in `fitnessTrend.ts`). Total Player Analysis reads them
 `playerAnalysis/fieldTestSignals.ts`, which also reads an uploaded assessment's `sprint_10m_s` / `sprint_30m_s`; the newest
 test wins, and on the same day the test-day row wins. 10 m sprint and 505 (mean of both sides, newest day with both)
 are analysis-only qualities; 30 m and the 505 left–right gap are shown in the side blocks with no radar axis and no band.
-No citation is on file for the 505 or the sprint protocols yet.
+Citations: 505 = Nimphius 2016 (505 left and right next to a 30 m sprint with a 10 m split) · Stewart 2014
+(505 test–retest reliability, ICC 0.88–0.95); sprints = Haugen & Buchheit 2016 (sprint testing methods) · Nimphius 2016.
 
 ## One reading of results
 

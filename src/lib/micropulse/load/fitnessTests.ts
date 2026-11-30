@@ -210,7 +210,7 @@ export const FITNESS_TESTS: Record<FitnessTestType, FitnessTestDef> = {
     resultLabel: { en: "Time (s)", is: "Tími (s)" },
     hint: { en: "10 m from a standing start, timing gates; best of 2–3 trials → acceleration.", is: "10 m úr kyrrstöðu, tímahlið; besta af 2–3 tilraunum → hröðun." },
     derive: () => none,
-    citation: "—",
+    citation: "Haugen & Buchheit 2016 · Nimphius 2016",
   },
   sprint_30m: {
     key: "sprint_30m", unit: "s", decimals: 2,
@@ -218,7 +218,7 @@ export const FITNESS_TESTS: Record<FitnessTestType, FitnessTestDef> = {
     resultLabel: { en: "Time (s)", is: "Tími (s)" },
     hint: { en: "30 m from a standing start, timing gates; best of 2–3 trials → speed over a longer run.", is: "30 m úr kyrrstöðu, tímahlið; besta af 2–3 tilraunum → hraði á lengri spretti." },
     derive: () => none,
-    citation: "—",
+    citation: "Haugen & Buchheit 2016 · Nimphius 2016",
   },
   cod_505_left: {
     key: "cod_505_left", unit: "s", decimals: 2, pairedWith: "cod_505_right",
@@ -226,7 +226,7 @@ export const FITNESS_TESTS: Record<FitnessTestType, FitnessTestDef> = {
     resultLabel: { en: "Left turn (s)", is: "Vinstri (s)" },
     hint: { en: "Run in, turn 180° on the line off the LEFT foot, 5 m back through the gate; best of 2–3 → change of direction.", is: "Hlaupið inn, snúið 180° á línunni á VINSTRI fæti, 5 m til baka í gegnum hliðið; besta af 2–3 → stefnubreyting." },
     derive: () => none,
-    citation: "—",
+    citation: "Nimphius 2016 · Stewart 2014",
   },
   cod_505_right: {
     key: "cod_505_right", unit: "s", decimals: 2, pairSecondary: true,
@@ -234,7 +234,7 @@ export const FITNESS_TESTS: Record<FitnessTestType, FitnessTestDef> = {
     resultLabel: { en: "Right turn (s)", is: "Hægri (s)" },
     hint: { en: "Run in, turn 180° on the line off the RIGHT foot, 5 m back through the gate; best of 2–3 → change of direction.", is: "Hlaupið inn, snúið 180° á línunni á HÆGRI fæti, 5 m til baka í gegnum hliðið; besta af 2–3 → stefnubreyting." },
     derive: () => none,
-    citation: "—",
+    citation: "Nimphius 2016 · Stewart 2014",
   },
 };
 

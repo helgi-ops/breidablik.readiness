@@ -22,6 +22,10 @@ const sec2 = (v: number, is: boolean) => (is ? v.toFixed(2).replace(".", ",") : 
 export type RunningProfile = { row: SquadAsrRow | null; medianAsr: number | null; withAsr: number; citation: string } | null;
 export type BlockRead = { title: string; verdict: string; facts: string[]; rows: Array<[string, string]>; footnote: string };
 
+/** Sprint-test methods (timing, start) and the 505 next to a 10 m split. */
+const SPRINT_CITE = "Haugen & Buchheit 2016 (sprint tests)";
+const COD505_CITE = "Nimphius 2016 · Stewart 2014 (505)";
+
 /** The sprint-test rows (10 m / 30 m) under the speed reserve, when tested. */
 function sprintRows(field: FieldTestLatest | null | undefined, is: boolean): Array<[string, string]> {
   const out: Array<[string, string]> = [];
@@ -35,9 +39,10 @@ export function runningProfileRead(rp: RunningProfile, is: boolean, field: Field
   const sprints = sprintRows(field, is);
   if (!row && !sprints.length) return null;
   const title = is ? "Hlaupagerð" : "Running profile";
+  const cites = [rp?.citation, sprints.length ? SPRINT_CITE : ""].filter(Boolean).join(" · ");
   const footnote = is
-    ? `Sömu tölur og í hraðaforðatöflu liðsins á Conditioning. Lýsandi, ekki dómur.${rp?.citation ? ` ${rp.citation}` : ""}`
-    : `The same numbers as the squad speed-reserve table on Conditioning. Descriptive, not a judgement.${rp?.citation ? ` ${rp.citation}` : ""}`;
+    ? `Sömu tölur og í hraðaforðatöflu liðsins á Conditioning. Lýsandi, ekki dómur.${cites ? ` ${cites}` : ""}`
+    : `The same numbers as the squad speed-reserve table on Conditioning. Descriptive, not a judgement.${cites ? ` ${cites}` : ""}`;
   if (!row || row.asrKmh == null) {
     const why = row?.missing ? L(MISSING_LABEL[row.missing], is) : (is ? "vantar MAS og topphraða" : "no MAS or top speed");
     return {
@@ -115,8 +120,9 @@ export function symmetryRead(v: SymmetryInput, is: boolean, field: FieldTestLate
     verdict,
     facts: [],
     rows,
-    footnote: is
+    footnote: (is
       ? "Styrkprófin með 10–15 % línunni (Parkinson 2021); stökk og 505 sýna töluna eina (engin lína skráð). Engin samsett tala. Frammistöðulestur — læknisfræðilegi lesturinn er í RTP."
-      : "Strength tests against the 10–15 % line (Parkinson 2021); the jump and the 505 show the number only (no line on file). No combined number. A performance read — the medical read is in RTP.",
+      : "Strength tests against the 10–15 % line (Parkinson 2021); the jump and the 505 show the number only (no line on file). No combined number. A performance read — the medical read is in RTP.")
+      + (cod ? ` ${COD505_CITE}` : ""),
   };
 }
