@@ -276,6 +276,7 @@ export const APP_CITATION_SOURCES = [
   "src/lib/micropulse/peakMovementSignature/index.ts",
   "src/lib/micropulse/peakPeriodContext/index.ts",
   "src/lib/micropulse/pitchSession/dayDrillPicker.ts",
+  "src/lib/micropulse/pitchSession/ssgPitch.ts",
   "src/lib/micropulse/playerAnalysis/criticalSpeedSignals.ts",
   "src/lib/micropulse/playerAnalysis/fitnessTestSignals.ts",
   "src/lib/micropulse/playerAnalysis/profileBlocks.ts",

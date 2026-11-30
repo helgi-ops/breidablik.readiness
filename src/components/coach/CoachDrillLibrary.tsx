@@ -11,6 +11,7 @@ import {
   checkBoutDuration,
 } from "@/lib/drill-recommendations";
 import DrillPdfImporter from "./DrillPdfImporter";
+import { isSpaceGame, suggestStimulusFromArea } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { useLang, type Lang } from "@/lib/lang";
 import type { ResolvedMedia } from "@/lib/micropulse/library/media";
 import {
@@ -255,6 +256,11 @@ const DRILL_COPY = {
     fieldLxW: "Field (L × W)",
     area: "Area",
     numPlayers: "Number of players",
+    numPlayersHelp: "Outfield players + floaters. Keepers are not counted (Riboli 2020).",
+    pitchRequired: "Small-sided games and possession need length, width and players: the pitch size per player sets what the game gives.",
+    stimSuggested: "Suggested from pitch size",
+    stimSuggestUse: "Use",
+    stimSuggestNote: "Once the drill has GPS data from 3–5 sessions, the measured reading wins.",
     m2PerPlayerFradua: "m² / player (Fradua target: 65–110)",
     timeAndDistance: "Time and distance",
     reset: "Reset",
@@ -370,6 +376,11 @@ const DRILL_COPY = {
     fieldLxW: "Völlur (L × B)",
     area: "Flatarmál",
     numPlayers: "Fjöldi leikmanna",
+    numPlayersHelp: "Útileikmenn + hlutlausir. Markverðir teljast ekki með (Riboli 2020).",
+    pitchRequired: "Fámennir leikir og boltahald þurfa lengd, breidd og leikmenn: völlur á hvern leikmann ræður hvað leikurinn gefur.",
+    stimSuggested: "Tillaga út frá vallarstærð",
+    stimSuggestUse: "Nota",
+    stimSuggestNote: "Þegar GPS-gögn eru komin úr 3–5 æfingum ræður mælingin.",
     m2PerPlayerFradua: "m² / leikm (Fradua viðmið: 65–110)",
     timeAndDistance: "Tími og vegalengd",
     reset: "Endurstilla",
@@ -921,6 +932,7 @@ export default function CoachDrillLibrary({
   }
 
   async function handleSave() {
+    if (isFootball && isSpaceGame(form.category) && !(form.field_length_m && form.field_width_m && form.total_players)) return;
     setSaving(true);
     setError(null);
     try {
@@ -1042,6 +1054,11 @@ export default function CoachDrillLibrary({
       ? (Number(form.field_length_m) * Number(form.field_width_m)) /
         Number(form.total_players)
       : null;
+  // Pitch size per player sets what a small-sided game gives (Riboli 2020), so it's required for them.
+  const pitchMissing = isFootball && isSpaceGame(form.category) && computedAreaPerPlayer == null;
+  const formStimSuggestion = isFootball
+    ? suggestStimulusFromArea({ category: form.category, areaPerPlayer: computedAreaPerPlayer, format: form.drill_format })
+    : null;
 
   return (
     <div className="space-y-4">
@@ -1283,7 +1300,19 @@ export default function CoachDrillLibrary({
                           </span>
                           {isFootball ? (() => {
                             const type = resolveDrillStimulus(d);
-                            if (!type) return null;
+                            if (!type) {
+                              const sug = suggestStimulusFromArea({ category: d.category, areaPerPlayer: d.area_per_player_m2, format: d.drill_format });
+                              if (!sug) return null;
+                              const info = stimulusInfo(sug.type);
+                              return (
+                                <span
+                                  className="rounded border border-dashed border-slate-400 px-1.5 py-0.5 text-[10px] text-slate-600"
+                                  title={`${t.stimSuggested}. ${lang === "IS" ? sug.why.is : sug.why.en}`}
+                                >
+                                  {info.shortLabel}?
+                                </span>
+                              );
+                            }
                             const info = stimulusInfo(type);
                             const c = stimulusColorClasses(type);
                             return (
@@ -2047,6 +2076,24 @@ export default function CoachDrillLibrary({
                       <option key={s} value={s}>{lang === "IS" ? STIM_LABEL[s].is : STIM_LABEL[s].en}</option>
                     ))}
                   </select>
+                  {formStimSuggestion && form.stimulus_type !== formStimSuggestion.type && (
+                    <div className="mt-1.5 rounded border border-dashed border-[#2740e6]/40 bg-[#2740e6]/5 px-2 py-1.5 text-[11px] text-slate-700">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>
+                          {t.stimSuggested}:{" "}
+                          <b>{lang === "IS" ? STIM_LABEL[formStimSuggestion.type].is : STIM_LABEL[formStimSuggestion.type].en}</b>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setForm({ ...form, stimulus_type: formStimSuggestion.type })}
+                          className="rounded border border-[#2740e6]/40 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#2740e6] hover:bg-[#2740e6]/10"
+                        >
+                          {t.stimSuggestUse}
+                        </button>
+                      </div>
+                      <div className="mt-0.5 text-slate-500">{lang === "IS" ? formStimSuggestion.why.is : formStimSuggestion.why.en} {t.stimSuggestNote}</div>
+                    </div>
+                  )}
                 </Field>
               )}
 
@@ -2126,6 +2173,7 @@ export default function CoachDrillLibrary({
                   onChange={(v) => setForm({ ...form, total_players: v })}
                   integer
                 />
+                {isFootball && <div className="mt-1 text-[10px] text-slate-500">{t.numPlayersHelp}</div>}
               </Field>
               {isFootball && (
                 <Field label={t.m2PerPlayerComputed}>
@@ -2302,6 +2350,9 @@ export default function CoachDrillLibrary({
               )}
             </div>
 
+            {pitchMissing && (
+              <p className="mt-4 rounded border border-[#de9328]/40 bg-[#de9328]/10 px-2 py-1.5 text-xs text-[#8a5a14]">{t.pitchRequired}</p>
+            )}
             <div className="mt-5 flex justify-end gap-2">
               <button
                 onClick={() => setModalOpen(false)}
@@ -2311,7 +2362,7 @@ export default function CoachDrillLibrary({
               </button>
               <button
                 onClick={handleSave}
-                disabled={saving || !form.drill_name}
+                disabled={saving || !form.drill_name || pitchMissing}
                 className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50"
               >
                 {saving ? (savePhase ?? t.saving) : t.save}

@@ -81,7 +81,7 @@ test("buildDayDrillSheet: one row per training day type, with its MD days; an em
   assert.deepEqual(sheet[0].mds, ["MD-4", "MD-5"]);
   assert.deepEqual(sheet.map((r) => r.research.length), [3, 1, 0, 1]);
   assert.ok(sheet.every((r) => r.ideas.length >= 2)); // MD-1 has no study drill and still carries its ideas
-  assert.match(ideaText(sheet[0].ideas[0], false), /3v3–4v4.*tight pitch.*3–5 min/);
+  assert.match(ideaText(sheet[0].ideas[0], false), /4v4–5v5 with keepers · tight pitch, under 100 m².*3–4 min/);
 
   const bare = buildDayDrillSheet({ days, rows: [], phase: "inseason" });
   assert.ok(bare.every((r) => r.research.length === 0 && r.ideas.length >= 2));

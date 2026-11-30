@@ -8,9 +8,10 @@
  * TIGHT area (accel/decel, change of direction), mixed sits match-like in between, and a
  * technical/taper day stays small and sharp.
  *
- * Area bands are grounded in Hill-Haas et al. 2011 (SSG review), Riboli 2020 (area per player) and Lacome 2018 (4v4 = most mechanical work): larger area per
- * player raises locomotor output and high-speed running; smaller area raises mechanical load and
- * technical actions. Descriptive planning aid — the coach still picks; never a verdict.
+ * Area bands follow Riboli 2020 (area per player for match running: ~260 m² high-speed running with keepers,
+ * ~165 m² in possession) and de Dios-Álvarez 2024 (under 100 m² overloads accelerations and stops): larger
+ * area per player raises locomotor output and high-speed running; smaller area raises mechanical load and
+ * technical actions (Hill-Haas 2011). Descriptive planning aid — the coach still picks; never a verdict.
  */
 
 import type { Bi } from "@/lib/micropulse/load/peakPeriod";
@@ -59,13 +60,17 @@ export function estimateAreaPerPlayer(totalPlayers: number | null | undefined): 
 /** Categories where pitch AREA per player is the primary lever (open vs tight space). */
 const AREA_DRIVEN = new Set(["possession", "ssg", "transition"]);
 
-/** Ideal area-per-player band (m²) per session type (MicroPulse's bands; direction from Hill-Haas 2011 and Riboli 2020). */
+/** Ideal area-per-player band (m²) per session type (the SSG guide's bands, from Riboli 2020 and de Dios-Álvarez 2024). */
 const AREA_BAND: Record<DaySessionType, [number, number]> = {
-  locomotive: [150, 400], // open space → high-speed running
-  mixed: [100, 170], // match-like
-  mechanical: [30, 90], // tight space → accel/decel, CoD
+  locomotive: [250, 400], // open space → high-speed running with keepers (Riboli 2020: ~262 m²)
+  mixed: [100, 200], // match-like running and accelerations both (Riboli 2020: ~190 m² for distance)
+  mechanical: [25, 99], // tight space, under 100 m² → accel/decel, CoD (de Dios-Álvarez 2024)
   technical: [30, 110], // small & sharp
 };
+/** Possession without goals reaches match high-speed running on less space (Riboli 2020: ~165 m²). */
+const POSSESSION_LOCOMOTIVE: [number, number] = [165, 400];
+const bandFor = (sessionType: DaySessionType, cat: string): [number, number] =>
+  sessionType === "locomotive" && cat === "possession" ? POSSESSION_LOCOMOTIVE : AREA_BAND[sessionType];
 
 const AREA_WORD: Record<DaySessionType, Bi> = {
   locomotive: { en: "large / open pitch", is: "stórt / opið svæði" },
@@ -81,7 +86,7 @@ export function areaFitForDay(sessionType: DaySessionType, category: string | nu
   if (area == null || !Number.isFinite(area)) {
     return { fit: "unknown", why: { en: "No pitch size on the drill — add area/players to grade the space.", is: "Engin vallarstærð á drillu — bættu við svæði/leikmönnum til að meta rýmið." } };
   }
-  const [lo, hi] = AREA_BAND[sessionType];
+  const [lo, hi] = bandFor(sessionType, cat);
   const word = AREA_WORD[sessionType];
   const m2 = `${Math.round(area)} m²/${cat === "ssg" ? "player" : "player"}`;
   if (area >= lo && area <= hi) {
@@ -97,7 +102,7 @@ export function areaFitForDay(sessionType: DaySessionType, category: string | nu
     fit: "off",
     why: tooBig
       ? { en: `${m2} — too open for a ${sessionType} day (that's a running day's space).`, is: `${Math.round(area)} m²/leikm. — of opið fyrir ${sessionType} dag (það er hlaupadags-svæði).` }
-      : { en: `${m2} — too tight for a ${sessionType} day (that's a mechanical day's space).`, is: `${Math.round(area)} m²/leikm. — of þröngt fyrir ${sessionType} dag (það er vélrænt-dags svæði).` },
+      : { en: `${m2} — too tight for a ${sessionType} day (it wants ${lo}+ m²/player).`, is: `${Math.round(area)} m²/leikm. — of þröngt fyrir ${sessionType} dag (hann kallar á ${lo}+ m²/leikm.).` },
   };
 }
 

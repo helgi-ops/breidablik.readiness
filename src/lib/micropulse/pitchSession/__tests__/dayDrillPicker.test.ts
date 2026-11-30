@@ -11,8 +11,8 @@ const drill = (over: Partial<DrillPickInput> = {}): DrillPickInput => ({
 
 describe("areaFitForDay — pitch size drives the space-driven categories", () => {
   it("a large SSG is ideal on a locomotive day, off on a mechanical day", () => {
-    expect(areaFitForDay("locomotive", "ssg", 200).fit).toBe("ideal");
-    expect(areaFitForDay("mechanical", "ssg", 200).fit).toBe("off");
+    expect(areaFitForDay("locomotive", "ssg", 280).fit).toBe("ideal");
+    expect(areaFitForDay("mechanical", "ssg", 280).fit).toBe("off");
   });
   it("a tight SSG is ideal on a mechanical day, off (too tight) on a locomotive day", () => {
     expect(areaFitForDay("mechanical", "possession", 60).fit).toBe("ideal");
@@ -22,7 +22,12 @@ describe("areaFitForDay — pitch size drives the space-driven categories", () =
     expect(areaFitForDay("mixed", "ssg", 130).fit).toBe("ideal");
   });
   it("near the band edge is 'ok', not ideal or off", () => {
-    expect(areaFitForDay("locomotive", "ssg", 120).fit).toBe("ok"); // 0.75×150=112.5 ≤ 120 < 150
+    expect(areaFitForDay("locomotive", "ssg", 200).fit).toBe("ok"); // 0.75×250=187.5 ≤ 200 < 250
+  });
+  it("a locomotive day wants ~250 m² with goals but ~165 m² in possession (Riboli 2020)", () => {
+    expect(areaFitForDay("locomotive", "ssg", 170).fit).toBe("off");
+    expect(areaFitForDay("locomotive", "ssg", 170).why.en).toMatch(/wants 250\+ m²/);
+    expect(areaFitForDay("locomotive", "possession", 170).fit).toBe("ideal");
   });
   it("non-space categories (running, finishing) and missing area → unknown (area isn't the lever)", () => {
     expect(areaFitForDay("locomotive", "running", 300).fit).toBe("unknown");
@@ -32,7 +37,7 @@ describe("areaFitForDay — pitch size drives the space-driven categories", () =
 
 describe("pickDrillsForDay — area-aware ranking + variety", () => {
   it("locomotive day ranks the large-area SSG above the tight one", () => {
-    const big = drill({ name: "Big SSG", category: "ssg", stimulus: "locomotive", areaPerPlayerM2: 220 });
+    const big = drill({ name: "Big SSG", category: "ssg", stimulus: "locomotive", areaPerPlayerM2: 280 });
     const tight = drill({ name: "Tight SSG", category: "ssg", stimulus: "mechanical", areaPerPlayerM2: 50 });
     const picks = pickDrillsForDay([tight, big], "locomotive");
     expect(picks[0].id).toBe(big.id);
@@ -68,9 +73,9 @@ describe("pickDrillsForDay — area-aware ranking + variety", () => {
   });
 
   it("estimates area from player count when no pitch is recorded, and flags it", () => {
-    // a large game (9v9=18) with no recorded area → estimated ~185 m²/p → ideal on a locomotive day, flagged
-    const big = drill({ name: "9v9", category: "ssg", stimulus: "locomotive", areaPerPlayerM2: null, totalPlayers: 18 });
-    const [pick] = pickDrillsForDay([big], "locomotive");
+    // a large game (9v9=18) with no recorded area → estimated ~185 m²/p → ideal on a mixed day, flagged
+    const big = drill({ name: "9v9", category: "ssg", stimulus: "mixed", areaPerPlayerM2: null, totalPlayers: 18 });
+    const [pick] = pickDrillsForDay([big], "mixed");
     expect(pick.areaEstimated).toBe(true);
     expect(pick.areaPerPlayerM2).toBe(185);
     expect(pick.areaFit).toBe("ideal");

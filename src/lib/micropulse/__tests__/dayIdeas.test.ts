@@ -8,14 +8,15 @@ test("dayIdea: in-season MD day → planned-load band/duration + in-season focus
   assert.ok((mech.load?.durationMin ?? 0) > 0 && (mech.load?.sessionLoad ?? 0) > 0);
   assert.match(mech.focus.en, /acceleration\/deceleration/i); // in-season pitch focus, not "strength"
   assert.equal(mech.pitch.length, 1);
-  assert.match(mech.pitch[0].area.en, /tight pitch/i);
-  assert.match(mech.pitch[0].bout.en, /3–5 min/);
-  assert.match(mech.pitch[0].cite, /Hill-Haas 2011/);
+  assert.match(mech.pitch[0].area.en, /under 100 m²\/player · 5v5\+GK on 32 × 23 m · 4v4\+GK on 29 × 21 m/);
+  assert.match(mech.pitch[0].bout.en, /3–4 min/);
+  assert.match(mech.pitch[0].cite, /Riboli 2020/);
 
   const loco = dayIdea({ stimulus: "locomotive", character: "LOCOMOTIVE", mdDay: "MD-3", dayType: "TRAIN", focus: "MD-3 Locomotive", phase: "inseason" });
   assert.equal(loco.load?.band, "high"); // MD-3 = very_high → high
-  assert.match(loco.pitch[0].area.en, /large \/ open pitch/i);
-  assert.match(loco.pitch[0].form.en, /running/i);
+  assert.match(loco.pitch[0].area.en, /~260 m²\/player.*10v10\+GK on 85 × 61 m · 8v8\+GK on 76 × 55 m/);
+  assert.match(loco.pitch[0].bout.en, /30–40 m sprints/);
+  assert.match(dayIdea({ stimulus: "locomotive", mdDay: "MD-3", dayType: "TRAIN", focus: null, phase: "inseason" }).pitch[0].area.is, /10v10\+GK á 85 × 61 m/);
 
   const md1 = dayIdea({ stimulus: "technical", character: "TECHNICAL", mdDay: "MD-1", dayType: "TRAIN", focus: "MD-1 Technical", phase: "inseason" });
   assert.equal(md1.load?.band, "low"); // MD-1 = light → low
@@ -31,6 +32,15 @@ test("dayIdea: development phase → gym-led focus + dev fallback load (no MD) +
   const cond = dayIdea({ stimulus: "locomotive", character: "LOCOMOTIVE", mdDay: null, dayType: "TRAIN", focus: null, phase: "offseason" });
   assert.match(cond.focus.en, /conditioning/i);
   assert.match(cond.pitch[0].form.en, /running/i);
+});
+
+test("pitchIdeasFor: pitch sizes from the papers and the SSG guide", () => {
+  const ideas = (stimulus: "mechanical" | "locomotive" | "mixed", phase = "inseason") => pitchIdeasFor({ stimulus, phase }).map((p) => p.area.en).join(" | ");
+  assert.match(ideas("mechanical"), /3v3 on 30 × 18 m · 4v4 on 36 × 24 m/); // Köklü 2016
+  assert.match(ideas("locomotive"), /a full pitch/); // Martín-García 2019: 105 × 65 m
+  assert.match(ideas("mixed"), /8v8\+GK on 65 × 47 m/);
+  assert.match(ideas("mixed"), /6v6\+3 on 49 × 35 m/);
+  assert.match(pitchIdeasFor({ stimulus: null, character: "TOPUP" })[0].area.en, /5v5\+GK on 25 × 18 m/); // Martín-García 2018: 30–60 m²
 });
 
 test("dayIdea: OFF and recovery days carry no load/pitch (OFF) or a low band (recovery)", () => {
@@ -64,6 +74,6 @@ test("pitchIdeasFor: both languages on every idea, and a pitch size never prints
   ];
   for (const p of all) {
     for (const b of [p.form, p.area, p.bout]) assert.ok(b.en.trim() && b.is.trim(), p.form.en);
-    if (/m²/.test(p.area.en)) assert.match(p.cite, /Hill-Haas 2011/, p.form.en);
+    if (/m²|\d+ × \d+ m/.test(p.area.en + p.form.en)) assert.ok(p.cite.trim(), p.form.en);
   }
 });

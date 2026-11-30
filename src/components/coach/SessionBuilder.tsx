@@ -42,6 +42,7 @@ import { suggestLowerLoadSwap, type SwapSuggestion } from "@/lib/micropulse/pitc
 import { aggregateWarmupCorrectives, type PlayerCorrectives } from "@/lib/micropulse/pitchSession/warmupCorrectives";
 import { aggregateGapDrills, type PlayerGapRecs, type TeamGapDrill } from "@/lib/micropulse/pitchSession/gapDrills";
 import { areaFitForDay, type DaySessionType } from "@/lib/micropulse/pitchSession/dayDrillPicker";
+import { pitchCheckForDay } from "@/lib/micropulse/pitchSession/ssgPitch";
 import WeekRuleCard, { type WeekRuleKeep } from "@/components/coach/WeekRuleCard";
 import type { ThreeInARowCheck } from "@/lib/micropulse/weekSetup/weekRules";
 import type { KpiTarget, LoadKpi } from "@/lib/micropulse/loadPlan";
@@ -1647,6 +1648,27 @@ export default function SessionBuilder({ teamId, teamSport = null }: { teamId: s
           sessionDate={selectedWeekDate}
         />
       )}
+
+      {/* ═══ Pitch check: a high-speed day needs a game big enough for it (Riboli 2020) ═══ */}
+      {!isBasketball && items.length > 0 && (() => {
+        const chk = pitchCheckForDay({
+          sessionType: plannedStimulus,
+          mdDay: mdDay || null,
+          drills: items.map((i) => ({ name: i.drill.drill_name, category: i.drill.category, areaPerPlayer: i.drill.area_per_player_m2, format: i.drill.drill_format, isRunning: i.drill.category === "running" })),
+        });
+        if (!chk) return null;
+        const isIS = lang === "IS";
+        const box = chk.tone === "warn" ? "border-amber-200 bg-amber-50" : chk.tone === "ok" ? "border-emerald-200 bg-emerald-50" : "border-sky-200 bg-sky-50";
+        return (
+          <div className={`rounded-xl border p-3 ${box}`}>
+            <p className="text-sm font-semibold leading-snug text-slate-800">{isIS ? chk.headline.is : chk.headline.en}</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-slate-700">
+              {chk.facts.map((f, i) => <li key={i}>{isIS ? f.is : f.en}</li>)}
+            </ul>
+            <p className="mt-1 text-[10px] text-slate-500">{isIS ? "Völlur á leikmann (útileikmenn + hlutlausir)" : "Pitch per player (outfield + floaters)"} · {chk.cite}</p>
+          </div>
+        );
+      })()}
 
       {/* ═══ TOP BAR: Session header + totals ═══ */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

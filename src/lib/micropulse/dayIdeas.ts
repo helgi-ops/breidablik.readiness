@@ -5,15 +5,17 @@
  *             vs off-/pre-season gym-led development).
  *   - load:   a colour-codable band (low/moderate/high) + estimated duration (min) + sRPE (AU) + % of match,
  *             from `planSessionLoad` (MicroPulse's MD-day shares; load falls toward the match, Gualtieri 2024). A development fallback covers no-MD (dev) weeks.
- *   - pitch:  the first ON-PITCH implementation example (small-sided-game area + bout length, or running),
- *             carrying its citation (Hill-Haas 2011; Lacome 2018; Gaudino 2014). The full list per
+ *   - pitch:  the first ON-PITCH implementation example (game form, pitch size per player + a pitch to mark
+ *             out, bout length, or running), carrying its citation (Riboli 2020; Köklü 2016; Martín-García 2019;
+ *             Casamichana 2018; de Dios-Álvarez 2024; Manzi 2026). The full list per
  *             day, including the activation / top-up / recovery days, is `pitchIdeasFor` (the PDFs print it).
  *
  * Descriptive only — never the readiness colour. Invents no new sport-science; it composes + labels the
- * existing AREA_BAND / format / planned-load science. Keep the display thin: this is the content layer.
+ * cited pitch-size (`pitchSession/ssgPitch`) and planned-load science. Keep the display thin: this is the content layer.
  */
 import { planSessionLoad } from "./plannedSessionLoad";
 import type { StimulusType } from "@/lib/drill-stimulus";
+import { pitchLabel } from "./pitchSession/ssgPitch";
 
 export type Bi = { en: string; is: string };
 export type IdeaBand = "low" | "moderate" | "high";
@@ -43,35 +45,55 @@ const FOCUS_SPECIAL: Record<string, Bi> = {
   OFF: { en: "Rest day — passive recovery.", is: "Frídagur — óvirk endurheimt." },
 };
 
-// ── On-pitch implementation examples, IN-SEASON (SSG area + bout; direction from Hill-Haas 2011 and Lacome 2018 — the m² bands and bout lengths are MicroPulse's examples) ──
+// ── On-pitch implementation examples ────────────────────────────────────────────────────────────────
+// Pitch size per player (outfield + floaters, keepers not counted) sets what a game gives (Riboli 2020):
+// under ~100 m² mostly accelerations and stops (de Dios-Álvarez 2024); ~190 m² match running with keepers,
+// ~260 m² match high-speed running, ~300+ m² sprints; possession needs less (~115 / ~165 m²). The pitch
+// sizes are computed by `pitchLabel` (~1.4 : 1, length over width: Casamichana 2018) or quoted from the paper.
+type Size = [perTeam: number, areaPerPlayer: number, opts?: { gk?: boolean; floaters?: number }];
+const sized = (head: Bi, sizes: Size[], tail?: Bi): Bi => ({
+  en: [head.en, ...sizes.map(([n, a, o]) => pitchLabel(n, a, o)), ...(tail ? [tail.en] : [])].join(" · "),
+  is: [head.is, ...sizes.map(([n, a, o]) => pitchLabel(n, a, { ...o, lang: "is" })), ...(tail ? [tail.is] : [])].join(" · "),
+});
+const TIGHT: Bi = { en: "tight pitch, under 100 m²/player", is: "þröngt svæði, undir 100 m²/leikm." };
+const SHARP: Bi = { en: "small, sharp pitch (~30–110 m²/player)", is: "lítið, beitt svæði (~30–110 m²/leikm.)" };
+const KOKLU: Bi = { en: "~90–110 m²/player · 3v3 on 30 × 18 m · 4v4 on 36 × 24 m", is: "~90–110 m²/leikm. · 3v3 á 30 × 18 m · 4v4 á 36 × 24 m" };
+const MATCH_RUN: Bi = { en: "~190 m²/player", is: "~190 m²/leikm." };
+const HIGH_SPEED: Bi = { en: "~260 m²/player, long rather than wide", is: "~260 m²/leikm., langur frekar en breiður" };
+const SPRINT_NOTE: Bi = { en: "games under ~300 m²/player fall short on sprints: add 4–6 × 30–40 m sprints", is: "leikir undir ~300 m²/leikm. ná ekki sprettum: bættu við 4–6 × 30–40 m sprettum" };
+
+// IN-SEASON (the stimulus is a pitch stimulus; game forms and pitch sizes from the SSG guide's papers)
 const PITCH_INSEASON: Record<StimulusType, PitchForm[]> = {
-  mechanical: [{ form: { en: "Small-sided games 3v3–4v4 + change-of-direction drills", is: "Fámennir leikir 3v3–4v4 + stefnubreytinga-drillur" }, area: { en: "tight pitch (~30–90 m²/player)", is: "þröngt svæði (~30–90 m²/leikm.)" }, bout: { en: "3–5 min bouts · 90–120 s rest", is: "3–5 mín lotur · 90–120 s hvíld" }, cite: "Hill-Haas 2011; Lacome 2018" },
-    { form: { en: "Duels 1v1 / 2v2 in small boxes, quick restarts", is: "Návígi 1v1 / 2v2 í litlum reitum, hröð endurræsing" }, area: { en: "tight pitch (~30–90 m²/player)", is: "þröngt svæði (~30–90 m²/leikm.)" }, bout: { en: "short reps · full rest between", is: "stuttar endurtekningar · full hvíld á milli" }, cite: "Hill-Haas 2011" },
-    { form: { en: "Pressing game 4v4 + 2 neutral players: win the ball back fast", is: "Pressuleikur 4v4 + 2 hlutlausir: vinna boltann hratt aftur" }, area: { en: "tight pitch (~30–90 m²/player)", is: "þröngt svæði (~30–90 m²/leikm.)" }, bout: { en: "3–5 min bouts · 90–120 s rest", is: "3–5 mín lotur · 90–120 s hvíld" }, cite: "Hill-Haas 2011; Lacome 2018" },
+  mechanical: [
+    { form: { en: "Small-sided games 4v4–5v5 with keepers", is: "Fámennir leikir 4v4–5v5 með markvörðum" }, area: sized(TIGHT, [[5, 75, { gk: true }], [4, 75, { gk: true }]]), bout: { en: "4–6 × 3–4 min · 1.5–2 min rest · small games miss the hardest stops from high speed", is: "4–6 × 3–4 mín · 1,5–2 mín hvíld · litlir leikir ná ekki hörðustu stoppunum af miklum hraða" }, cite: "Riboli 2020; de Dios-Álvarez 2024; Manzi 2026" },
+    { form: { en: "Small-sided games 3v3–4v4 without keepers, small goals: highest heart rate", is: "Fámennir leikir 3v3–4v4 án markvarða, lítil mörk: hæsti hjartsláttur" }, area: KOKLU, bout: { en: "4–6 × 3–4 min · 2–3 min rest", is: "4–6 × 3–4 mín · 2–3 mín hvíld" }, cite: "Köklü 2016" },
+    { form: { en: "Pressing game 4v4 + 2 neutral players: win the ball back fast", is: "Pressuleikur 4v4 + 2 hlutlausir: vinna boltann hratt aftur" }, area: sized(TIGHT, [[4, 75, { floaters: 2 }]]), bout: { en: "3–5 min bouts · 90–120 s rest", is: "3–5 mín lotur · 90–120 s hvíld" }, cite: "Riboli 2020; de Dios-Álvarez 2024" },
   ],
-  locomotive: [{ form: { en: "Large-area SSG 7v7–9v9, or extensive / interval running", is: "Stórsvæðis-leikir 7v7–9v9, eða löng / interval hlaup" }, area: { en: "large / open pitch (~150–400 m²/player)", is: "stórt / opið svæði (~150–400 m²/leikm.)" }, bout: { en: "10–15+ min blocks · high HSR + top speed", is: "10–15+ mín blokkir · hátt háhraðahlaup + hámarkshraði" }, cite: "Hill-Haas 2011; Gaudino 2014" },
-    { form: { en: "Transition game on a long pitch: counter-attacks over 40–60 m", is: "Umskiptaleikur á löngum velli: skyndisóknir yfir 40–60 m" }, area: { en: "large / open pitch (~150–400 m²/player)", is: "stórt / opið svæði (~150–400 m²/leikm.)" }, bout: { en: "10–15+ min blocks · every attack ends with a run back", is: "10–15+ mín blokkir · hver sókn endar á hlaupi til baka" }, cite: "Hill-Haas 2011; Gaudino 2014" },
+  locomotive: [
+    { form: { en: "Large games 8v8–10v10 with keepers on a long pitch", is: "Stórir leikir 8v8–10v10 með markvörðum á löngum velli" }, area: sized(HIGH_SPEED, [[10, 260, { gk: true }], [8, 260, { gk: true }]]), bout: { en: "2–3 × 8–12 min · 3 min rest · " + SPRINT_NOTE.en, is: "2–3 × 8–12 mín · 3 mín hvíld · " + SPRINT_NOTE.is }, cite: "Riboli 2020; Casamichana 2018" },
+    { form: { en: "10v10 with keepers on 105 × 65 m: sprints at match level", is: "10v10 með markvörðum á 105 × 65 m: sprettir á við leik" }, area: { en: "~340 m²/player · a full pitch", is: "~340 m²/leikm. · heill völlur" }, bout: { en: "1–2 × 10–12 min", is: "1–2 × 10–12 mín" }, cite: "Martín-García 2019; Riboli 2020" },
     { form: { en: "Interval running: 15 s on / 15 s off, or 4 × 4 min", is: "Interval hlaup: 15 s á / 15 s af, eða 4 × 4 mín" }, area: { en: "open space / track", is: "opið svæði / braut" }, bout: { en: "2–3 sets · 3 min between sets", is: "2–3 sett · 3 mín á milli setta" }, cite: "Buchheit & Laursen 2013" },
   ],
-  mixed: [{ form: { en: "Match-like SSG 6v6–8v8 / positional games", is: "Leiklíkir leikir 6v6–8v8 / stöðuleikir" }, area: { en: "match-like pitch (~100–170 m²/player)", is: "leiklíkt svæði (~100–170 m²/leikm.)" }, bout: { en: "8–12 min bouts · balanced HSR + accel/decel", is: "8–12 mín lotur · jafnvægi háhraða + hröðun/hemlun" }, cite: "Hill-Haas 2011; Lacome 2018" },
-    { form: { en: "Game phases 9v9–11v11: build-up against a press", is: "Leikkaflar 9v9–11v11: uppspil gegn pressu" }, area: { en: "match-like pitch (~100–170 m²/player)", is: "leiklíkt svæði (~100–170 m²/leikm.)" }, bout: { en: "8–12 min bouts · balanced HSR + accel/decel", is: "8–12 mín lotur · jafnvægi háhraða + hröðun/hemlun" }, cite: "Hill-Haas 2011; Lacome 2018" },
-    { form: { en: "Wave game: attack 6v5, then defend the counter", is: "Bylgjuleikur: sókn 6v5, svo varist skyndisókn" }, area: { en: "match-like pitch (~100–170 m²/player)", is: "leiklíkt svæði (~100–170 m²/leikm.)" }, bout: { en: "8–12 min bouts · balanced HSR + accel/decel", is: "8–12 mín lotur · jafnvægi háhraða + hröðun/hemlun" }, cite: "Hill-Haas 2011; Lacome 2018" },
+  mixed: [
+    { form: { en: "Match-like games 6v6–8v8 with keepers", is: "Leiklíkir leikir 6v6–8v8 með markvörðum" }, area: sized(MATCH_RUN, [[8, 190, { gk: true }], [6, 190, { gk: true }]]), bout: { en: "2–4 × 6–10 min · 2–3 min rest · running and accelerations both", is: "2–4 × 6–10 mín · 2–3 mín hvíld · bæði hlaup og hraðanir" }, cite: "Riboli 2020" },
+    { form: { en: "Possession 6v6 + 3 floaters", is: "Boltahald 6v6 + 3 hlutlausir" }, area: sized({ en: "~115 m²/player", is: "~115 m²/leikm." }, [[6, 115, { floaters: 3 }]]), bout: { en: "3–4 × 4–6 min · 2 min rest", is: "3–4 × 4–6 mín · 2 mín hvíld" }, cite: "Riboli 2020" },
+    { form: { en: "Wave game: attack 6v5, then defend the counter", is: "Bylgjuleikur: sókn 6v5, svo varist skyndisókn" }, area: { en: "~100–200 m²/player", is: "~100–200 m²/leikm." }, bout: { en: "8–12 min bouts · running and accelerations both", is: "8–12 mín lotur · bæði hlaup og hraðanir" }, cite: "Riboli 2020" },
   ],
-  technical: [{ form: { en: "Rondos / possession + finishing on a small, sharp area", is: "Rondó / boltahald + klárun á litlu, beittu svæði" }, area: { en: "small, sharp pitch (~30–110 m²/player)", is: "lítið, beitt svæði (~30–110 m²/leikm.)" }, bout: { en: "short, high-touch · low physical load", is: "stutt, mikil snerting · lágt líkamlegt álag" }, cite: "Hill-Haas 2011" },
-    { form: { en: "Rondo 5v2 / 6v3 with a one- or two-touch limit", is: "Rondó 5v2 / 6v3 með einni eða tveimur snertingum" }, area: { en: "small, sharp pitch (~30–110 m²/player)", is: "lítið, beitt svæði (~30–110 m²/leikm.)" }, bout: { en: "short rounds · rotate the middle", is: "stuttar umferðir · skipta um í miðjunni" }, cite: "Hill-Haas 2011" },
+  technical: [{ form: { en: "Rondos / possession + finishing on a small, sharp area", is: "Rondó / boltahald + klárun á litlu, beittu svæði" }, area: SHARP, bout: { en: "short, high-touch · low physical load", is: "stutt, mikil snerting · lágt líkamlegt álag" }, cite: "Hill-Haas 2011" },
+    { form: { en: "Rondo 5v2 / 6v3 with a one- or two-touch limit", is: "Rondó 5v2 / 6v3 með einni eða tveimur snertingum" }, area: SHARP, bout: { en: "short rounds · rotate the middle", is: "stuttar umferðir · skipta um í miðjunni" }, cite: "Hill-Haas 2011" },
     { form: { en: "Passing patterns into a finish, no opposition", is: "Sendingamynstur sem enda á skoti, án mótherja" }, area: { en: "half pitch, team shape", is: "hálfur völlur, liðsuppstilling" }, bout: { en: "short reps · low physical load", is: "stuttar endurtekningar · lágt líkamlegt álag" }, cite: "" },
   ],
 };
 // On-pitch / gym examples, DEVELOPMENT phases (gym-led + running, not match-prep SSG)
 const PITCH_DEV: Record<StimulusType, PitchForm[]> = {
   mechanical: [{ form: { en: "Gym max-strength + short sprint / acceleration mechanics", is: "Hámarksstyrkur í sal + stutt spretta / hröðunar-tækni" }, area: { en: "gym + short track", is: "salur + stutt braut" }, bout: { en: "heavy sets · long rest", is: "þungar lotur · löng hvíld" }, cite: "Issurin 2010; Suchomel 2017" },
-    { form: { en: "Small-sided games 3v3–4v4 after the gym session", is: "Fámennir leikir 3v3–4v4 eftir salinn" }, area: { en: "tight pitch (~30–90 m²/player)", is: "þröngt svæði (~30–90 m²/leikm.)" }, bout: { en: "3–5 min bouts · 90–120 s rest", is: "3–5 mín lotur · 90–120 s hvíld" }, cite: "Hill-Haas 2011; Lacome 2018" },
+    { form: { en: "Small-sided games 3v3–4v4 after the gym session", is: "Fámennir leikir 3v3–4v4 eftir salinn" }, area: KOKLU, bout: { en: "4–6 × 3–4 min · 2–3 min rest", is: "4–6 × 3–4 mín · 2–3 mín hvíld" }, cite: "Köklü 2016" },
   ],
   mixed: [{ form: { en: "Jumps / throws + short small-sided games", is: "Stökk / köst + stuttir fámennir leikir" }, area: { en: "gym + small area", is: "salur + lítið svæði" }, bout: { en: "explosive · full recovery", is: "sprengikraftur · full endurheimt" }, cite: "Cormie 2011" },
-    { form: { en: "Match-like SSG 6v6–8v8, short bouts", is: "Leiklíkir leikir 6v6–8v8, stuttar lotur" }, area: { en: "match-like pitch (~100–170 m²/player)", is: "leiklíkt svæði (~100–170 m²/leikm.)" }, bout: { en: "8–12 min bouts", is: "8–12 mín lotur" }, cite: "Hill-Haas 2011; Lacome 2018" },
+    { form: { en: "Match-like games 6v6–8v8 with keepers, short bouts", is: "Leiklíkir leikir 6v6–8v8 með markvörðum, stuttar lotur" }, area: sized(MATCH_RUN, [[8, 190, { gk: true }], [6, 190, { gk: true }]]), bout: { en: "2–4 × 6–10 min · 2–3 min rest", is: "2–4 × 6–10 mín · 2–3 mín hvíld" }, cite: "Riboli 2020" },
   ],
   locomotive: [{ form: { en: "Extensive or interval running (aerobic base)", is: "Löng eða interval hlaup (loftháður grunnur)" }, area: { en: "open space / track", is: "opið svæði / braut" }, bout: { en: "continuous, or 3–4 min intervals", is: "samfellt, eða 3–4 mín interval" }, cite: "Buchheit & Laursen 2013" },
-    { form: { en: "Large-area SSG 7v7–9v9: running with the ball", is: "Stórsvæðis-leikir 7v7–9v9: hlaup með bolta" }, area: { en: "large / open pitch (~150–400 m²/player)", is: "stórt / opið svæði (~150–400 m²/leikm.)" }, bout: { en: "10–15+ min blocks", is: "10–15+ mín blokkir" }, cite: "Hill-Haas 2011; Gaudino 2014" },
+    { form: { en: "Large games 8v8–10v10 with keepers: running with the ball", is: "Stórir leikir 8v8–10v10 með markvörðum: hlaup með bolta" }, area: sized(HIGH_SPEED, [[10, 260, { gk: true }], [8, 260, { gk: true }]]), bout: { en: "2–3 × 8–12 min · " + SPRINT_NOTE.en, is: "2–3 × 8–12 mín · " + SPRINT_NOTE.is }, cite: "Riboli 2020; Casamichana 2018" },
   ],
   technical: [{ form: { en: "Rondos / low-load ball work", is: "Rondó / léttari boltavinna" }, area: { en: "small area", is: "lítið svæði" }, bout: { en: "short, high-touch", is: "stutt, mikil snerting" }, cite: "Hill-Haas 2011" },
     { form: { en: "Passing patterns into a finish, no opposition", is: "Sendingamynstur sem enda á skoti, án mótherja" }, area: { en: "half pitch", is: "hálfur völlur" }, bout: { en: "short reps · low physical load", is: "stuttar endurtekningar · lágt líkamlegt álag" }, cite: "" },
@@ -83,12 +105,12 @@ const PITCH_DEV: Record<StimulusType, PitchForm[]> = {
 // example with nothing in the literature behind it prints no citation rather than a borrowed one.
 const PITCH_SPECIAL: Record<string, PitchForm[]> = {
   ACTIVATION: [
-    { form: { en: "Rondo 5v2 + reaction sprints over 5–10 m", is: "Rondó 5v2 + viðbragðssprettir yfir 5–10 m" }, area: { en: "small, sharp pitch (~30–110 m²/player)", is: "lítið, beitt svæði (~30–110 m²/leikm.)" }, bout: { en: "short rounds · stop while still fresh", is: "stuttar umferðir · hætta meðan leikmenn eru ferskir" }, cite: "Hill-Haas 2011" },
+    { form: { en: "Rondo 5v2 + reaction sprints over 5–10 m", is: "Rondó 5v2 + viðbragðssprettir yfir 5–10 m" }, area: SHARP, bout: { en: "short rounds · stop while still fresh", is: "stuttar umferðir · hætta meðan leikmenn eru ferskir" }, cite: "Hill-Haas 2011" },
     { form: { en: "Set pieces + team shape, then a short game at match tempo", is: "Föst leikatriði + liðsuppstilling, svo stuttur leikur á leikhraða" }, area: { en: "half pitch", is: "hálfur völlur" }, bout: { en: "keep it short · the lightest day before the match", is: "hafa það stutt · léttasti dagurinn fyrir leik" }, cite: "Martín-García 2018" },
   ],
   TOPUP: [
-    { form: { en: "Low-minute players: SSG 4v4–5v5 with keepers", is: "Þeir sem spiluðu lítið: fámennur leikur 4v4–5v5 með markvörðum" }, area: { en: "match-like pitch (~100–170 m²/player)", is: "leiklíkt svæði (~100–170 m²/leikm.)" }, bout: { en: "3–5 min bouts · 90–120 s rest", is: "3–5 mín lotur · 90–120 s hvíld" }, cite: "Hill-Haas 2011; Lacome 2018" },
-    { form: { en: "Low-minute players: fast runs over 60–80 m after the game", is: "Þeir sem spiluðu lítið: hröð hlaup yfir 60–80 m eftir leikinn" }, area: { en: "open space", is: "opið svæði" }, bout: { en: "a few reps · walk back between", is: "fáar endurtekningar · ganga til baka á milli" }, cite: "" },
+    { form: { en: "Low-minute players: small-sided game 4v4–5v5 with keepers", is: "Þeir sem spiluðu lítið: fámennur leikur 4v4–5v5 með markvörðum" }, area: sized({ en: "~30–60 m²/player", is: "~30–60 m²/leikm." }, [[5, 45, { gk: true }]]), bout: { en: "3–5 min bouts · 90–120 s rest · then the runs below", is: "3–5 mín lotur · 90–120 s hvíld · svo hlaupin hér fyrir neðan" }, cite: "Martín-García 2018" },
+    { form: { en: "Low-minute players: fast runs over 60–80 m after the game: the small game gives no high-speed running", is: "Þeir sem spiluðu lítið: hröð hlaup yfir 60–80 m eftir leikinn: litli leikurinn gefur engin hraðahlaup" }, area: { en: "open space", is: "opið svæði" }, bout: { en: "a few reps · walk back between", is: "fáar endurtekningar · ganga til baka á milli" }, cite: "" },
     { form: { en: "Starters: easy jog or bike + mobility", is: "Byrjunarlið: létt skokk eða hjól + liðleiki" }, area: { en: "anywhere", is: "hvar sem er" }, bout: { en: "easy · no hard running", is: "rólegt · engin hörð hlaup" }, cite: "" },
   ],
   RECOVERY: [
