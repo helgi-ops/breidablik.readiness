@@ -1549,7 +1549,7 @@ export default function PeriodizationHubPage() {
   );
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6">
+    <div className="mx-auto max-w-7xl px-4 py-6">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[28px] font-bold tracking-[-0.02em] text-[#14181c]" style={{ fontFamily: "var(--font-archivo, inherit)" }}>{is ? "Tímabilsskipulag" : "Periodization Hub"}</h1>
         {/* Data tier — every club gets a plan; hardware only adds detail + confidence (the unlock is on hover). */}
