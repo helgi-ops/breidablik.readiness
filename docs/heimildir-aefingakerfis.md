@@ -13,7 +13,7 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Í viðmótinu má smella á stutta tilvísun til að sjá fulla heimild (eða ástæðuna fyrir því að hún er óstaðfest).
 - Kóðinn: `src/lib/micropulse/references/ruleRefs.ts`. Próf passar að hver tilvísun í kóðanum sé hér.
 
-Æfingakerfið: 196 heimildir staðfestar og 5 ekki. Aðrar heimildir: 57 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 255 staðfestar og 13 ekki.
+Æfingakerfið: 200 heimildir staðfestar og 5 ekki. Aðrar heimildir: 57 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 262 staðfestar og 13 ekki.
 
 ## Heimildir
 
@@ -21,6 +21,9 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Anderson L, Orme P, Di Michele R, Close GL, Milsom J, Morgans R, Drust B, Morton JP. Quantification of Seasonal-Long Physical Load in Soccer Players With Different Starting Status From the English Premier League: Implications for Maintaining Squad Physical Fitness. Int J Sports Physiol Perform 2016;11(8):1038–1046. doi:10.1123/ijspp.2015-0672 PMID 26915393
 - Anderson L, Orme P, Di Michele R, Close GL, Morgans R, Drust B, Morton JP. Quantification of training load during one-, two- and three-game week schedules in professional soccer players from the English Premier League: implications for carbohydrate periodisation. J Sports Sci 2016;34(13):1250–1259. doi:10.1080/02640414.2015.1106574 PMID 26536538
 - Appleby BB, Cormack SJ, Newton RU. Unilateral and Bilateral Lower-Body Resistance Training Does not Transfer Equally to Sprint and Change of Direction Performance. J Strength Cond Res 2020;34(1):54–64. doi:10.1519/JSC.0000000000003035 PMID 30844983
+- Helgerud J, Engen LC, Wisløff U, Hoff J. Aerobic endurance training improves soccer performance. Med Sci Sports Exerc 2001;33(11):1925–1931. doi:10.1097/00005768-200111000-00019 PMID 11689745
+- Hickson RC, Foster C, Pollock ML, Galassi TM, Rich S. Reduced training intensities and loss of aerobic power, endurance, and cardiac growth. J Appl Physiol 1985;58(2):492–499. doi:10.1152/jappl.1985.58.2.492 PMID 3156841
+- Impellizzeri FM, Marcora SM, Castagna C, Reilly T, Sassi A, Iaia FM, Rampinini E. Physiological and performance effects of generic versus specific aerobic training in soccer players. Int J Sports Med 2006;27(6):483–492. doi:10.1055/s-2005-865839 PMID 16767613
 - Los Arcos A, Mendez-Villanueva A, Martínez-Santos R. In-season training periodization of professional soccer players. Biol Sport 2017;34(2):149–155. doi:10.5114/biolsport.2017.64588 PMID 28566808
 - Arnason A, Andersen TE, Holme I, Engebretsen L, Bahr R. Prevention of hamstring strains in elite soccer: an intervention study. Scand J Med Sci Sports 2008;18(1):40–48. doi:10.1111/j.1600-0838.2006.00634.x PMID 17355322
 - Asadi A, Arazi H, Young WB, Sáez de Villarreal E. The effects of plyometric training on change of direction ability: a meta analysis. Int J Sports Physiol Perform 2016. doi:10.1123/ijspp.2015-0694 (accepted manuscript)
