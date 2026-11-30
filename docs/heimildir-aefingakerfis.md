@@ -13,7 +13,7 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Í viðmótinu má smella á stutta tilvísun til að sjá fulla heimild (eða ástæðuna fyrir því að hún er óstaðfest).
 - Kóðinn: `src/lib/micropulse/references/ruleRefs.ts`. Próf passar að hver tilvísun í kóðanum sé hér.
 
-Æfingakerfið: 200 heimildir staðfestar og 5 ekki. Aðrar heimildir: 57 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 262 staðfestar og 13 ekki.
+Æfingakerfið: 200 heimildir staðfestar og 5 ekki. Aðrar heimildir: 57 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 265 staðfestar og 13 ekki.
 
 ## Heimildir
 
@@ -319,6 +319,7 @@ eru þegar taldar upp hér að ofan eru ekki endurteknar. Kóðinn: `src/lib/mic
 - Amann M. Central and peripheral fatigue: interaction during cycling exercise in humans. Med Sci Sports Exerc 2011;43(11):2039–2045. doi:10.1249/MSS.0b013e31821f59ab PMID 21502884
 - Ardern CL, Glasgow P, Schneiders A, Witvrouw E, Clarsen B, Cools A, Gojanovic B, Griffin S, Khan KM, Moksnes H, Mutch SA, Phillips N, Reurink G, Sadler R, Silbernagel KG, Thorborg K, Wangensteen A, Wilk KE, Bizzini M. 2016 Consensus statement on return to sport from the First World Congress in Sports Physical Therapy, Bern. Br J Sports Med 2016;50(14):853–864. doi:10.1136/bjsports-2016-096278 PMID 27226389
 - van Ark M, Cook JL, Docking SI, Zwerver J, Gaida JE, van den Akker-Scheek I, Rio E. Do isometric and isotonic exercise programs reduce pain in athletes with patellar tendinopathy in-season? A randomised clinical trial. J Sci Med Sport 2016;19(9):702–706. doi:10.1016/j.jsams.2015.11.006 PMID 26707957
+- Asian-Clemente JA, Muñoz B, Beltran-Garrido JV, Requena B. Possession or position games: What is the key in soccer? Biol Sport 2024;41(4):109–117. doi:10.5114/biolsport.2024.136086 PMID 39416516
 - Baar K. Minimizing Injury and Maximizing Return to Play: Lessons from Engineered Ligaments. Sports Med 2017;47(Suppl 1):5–11. doi:10.1007/s40279-017-0719-x PMID 28332110
 - Baida S, King E, Gore S, Richter C, Franklyn-Miller A, Moran K. Movement Variability and Loading Characteristics in Athletes With Athletic Groin Pain: Changes After Successful Return to Play and Compared With Uninjured Athletes. Orthop J Sports Med 2022;10(10):23259671221125159. doi:10.1177/23259671221125159 PMID 36338351
 - Baida SR, King E, Richter C, Gore S, Franklyn-Miller A, Moran K. Hip Muscle Strength Explains Only 11% of the Improvement in HAGOS With an Intersegmental Approach to Successful Rehabilitation of Athletic Groin Pain. Am J Sports Med 2021;49(11):2994–3003. doi:10.1177/03635465211028981 PMID 34398640
@@ -478,6 +479,7 @@ eru þegar taldar upp hér að ofan eru ekki endurteknar. Kóðinn: `src/lib/mic
 - Morton RH, Billat LV. The critical power model for intermittent exercise. Eur J Appl Physiol 2004;91(2-3):303–307. doi:10.1007/s00421-003-0987-z PMID 14586587
 - Nimphius S, Callaghan SJ, Spiteri T, Lockie RG. Change of Direction Deficit: A More Isolated Measure of Change of Direction Performance Than Total 505 Time. J Strength Cond Res 2016;30(11):3024–3032. doi:10.1519/JSC.0000000000001421 PMID 26982972
 - Nobari H, Alves AR, Haghighi H, Clemente FM, Carlos-Vivas J, Pérez-Gómez J, Ardigò LP. Association between Training Load and Well-Being Measures in Young Soccer Players during a Season. Int J Environ Res Public Health 2021;18(9):4451. doi:10.3390/ijerph18094451 PMID 33922250
+- Nunes NA, Gonçalves B, Coutinho D, Travassos B. How Numerical Unbalance Constraints Physical and Tactical Individual Demands of Ball Possession Small-Sided Soccer Games. Front Psychol 2020;11:1464. doi:10.3389/fpsyg.2020.01464 PMID 32760317
 - Oliveira R, Martins A, Nobari H, Nalha M, Mendes B, Clemente FM, Brito JP. In-season monotony, strain and acute/chronic workload of perceived exertion, global positioning system running based variables between player positions of a top elite soccer team. BMC Sports Sci Med Rehabil 2021;13(1):126. doi:10.1186/s13102-021-00356-3 PMID 34641968
 - Osgnach C, di Prampero PE, Zamparo P, Morin JB, Pavei G. Mechanical and metabolic power in accelerated running-Part II: team sports. Eur J Appl Physiol 2024;124(2):417–431. Published ahead of print 2023. doi:10.1007/s00421-023-05286-1 PMID 37535141
 - Osgnach C, Poser S, Bernardini R, Rinaldo R, di Prampero PE. Energy cost and metabolic power in elite soccer: a new match analysis approach. Med Sci Sports Exerc 2010;42(1):170–178. doi:10.1249/MSS.0b013e3181ae5cfd PMID 20010116
@@ -498,6 +500,7 @@ eru þegar taldar upp hér að ofan eru ekki endurteknar. Kóðinn: `src/lib/mic
 - Powers CM. The influence of abnormal hip mechanics on knee injury: a biomechanical perspective. J Orthop Sports Phys Ther 2010;40(2):42–51. doi:10.2519/jospt.2010.3337 PMID 20118526
 - di Prampero PE, Botter A, Osgnach C. The energy cost of sprint running and the role of metabolic power in setting top performances. Eur J Appl Physiol 2015;115(3):451–469. doi:10.1007/s00421-014-3086-4 PMID 25549786
 - di Prampero PE, Fusi S, Sepulcri L, Morin JB, Belli A, Antonutto G. Sprint running: a new energetic approach. J Exp Biol 2005;208(14):2809–2816. doi:10.1242/jeb.01700 PMID 16000549
+- Qiao W, Hua K, Zhang J, Song D, Li J, Chen X, Liang D. Higher Heart Rate Intensity Can Negatively Impact Tactical Decision-Making and Technical Accuracy in Small-Sided Games: A Study on The Effects of Field Size and Scoring Method Manipulation. J Sports Sci Med 2025;24(3):522–531. doi:10.52082/jssm.2025.522 PMID 40933338
 - Rabin A, Kozol Z, Moran U, Efergan A, Geffen Y, Finestone AS. Factors associated with visually assessed quality of movement during a lateral step-down test among individuals with patellofemoral pain. J Orthop Sports Phys Ther 2014;44(12):937–46. doi:10.2519/jospt.2014.5507 PMID 25347229
 - Rampinini E, Impellizzeri FM, Castagna C, Abt G, Chamari K, Sassi A, Marcora SM. Factors influencing physiological responses to small-sided soccer games. J Sports Sci 2007;25(6):659–666. doi:10.1080/02640410600811858 PMID 17454533
 - Randell AD, Cronin JB, Keogh JWL, Gill ND, Pedersen MC. Effect of instantaneous performance feedback during 6 weeks of velocity-based resistance training on sport-specific performance tests. J Strength Cond Res 2011;25(1):87–93.

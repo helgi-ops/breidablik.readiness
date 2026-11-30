@@ -7,11 +7,15 @@
  * distance, ~260 m² for high-speed running, ~315 m² for sprints; possession without keepers needs less
  * (~115 / ~165 / ~295 m²). Under 100 m² a game gives the most accelerations and stops and almost no
  * high-speed running (de Dios-Álvarez 2024). Length matters more than width (Casamichana 2018).
+ * Possession has its own cut-offs (the possession guide): it gives more heart rate at the same space, so
+ * under ~60 m² is tight (Asian-Clemente 2024), 2v2–4v4 on 70–125 m² is a high-heart-rate game (Köklü 2016;
+ * Qiao 2025), and a big overload (6v3, 8v2) is low load at any size (Nunes 2020). Players on the line
+ * ("+4L") are not counted in ApP; floaters on the pitch are. A possession pitch is drawn ~1.2 : 1.
  * The cut-offs below are MicroPulse's reading of those papers: a suggestion the coach confirms, never a verdict.
  */
 import type { Bi } from "@/lib/micropulse/load/peakPeriod";
 
-export type SsgStimulus = "mechanical" | "mixed" | "locomotive";
+export type SsgStimulus = "mechanical" | "mixed" | "locomotive" | "technical";
 
 /** ApP (m²) a game needs to reach the match's running per minute (Riboli 2020). */
 export const MATCH_AREA = {
@@ -26,46 +30,54 @@ export const HIGH_SPEED_AREA_GOALS = 250;
 export const SPRINT_AREA = 300;
 /** A full pitch: 105 × 68 m. Nothing bigger is offered. */
 const FULL = { length: 105, width: 68 };
-/** Length : width of a suggested pitch (the SSG guide's ~1.4 : 1). */
-const SHAPE = 1.4;
+/** Length : width of a suggested pitch: a game on goals ~1.4 : 1 (SSG guide), possession ~1.2 : 1 (possession guide). */
+export const SHAPE = { goals: 1.4, possession: 1.2 } as const;
+/** Possession under this ApP is tight: many (mostly gentle) accelerations (Asian-Clemente 2024). */
+export const POSSESSION_TIGHT_AREA = 60;
+/** 2v2–4v4 possession on this ApP gives the highest heart rate (Köklü 2016: 72–108 m²; Qiao 2025: 75–125 m²). */
+export const SMALL_POSSESSION_HR_AREA: [number, number] = [70, 125];
 
 export const SSG_CITE = "Riboli 2020";
 
-/** Length × width (m) for `outfield` players at `areaPerPlayer` m², ~1.4 : 1. Null when it would not fit on a full pitch. */
-export function pitchDims(outfield: number, areaPerPlayer: number): { length: number; width: number } | null {
-  if (!(outfield > 0) || !(areaPerPlayer > 0)) return null;
-  const w = Math.sqrt((outfield * areaPerPlayer) / SHAPE);
-  const l = w * SHAPE;
-  if (l > FULL.length + 0.5 || w > FULL.width + 0.5) return null;
-  return { length: Math.round(l), width: Math.round(w) };
+/** Length × width (m) for `outfield` players at `areaPerPlayer` m² (~1.4 : 1, or `shape`). Null when it would not fit on a full pitch. */
+export function pitchDims(outfield: number, areaPerPlayer: number, shape: number = SHAPE.goals): { length: number; width: number } | null {
+  if (!(outfield > 0) || !(areaPerPlayer > 0) || !(shape > 0)) return null;
+  // Round the length, then take the width from the area, as both guides' tables do (keeps the area closest).
+  const area = outfield * areaPerPlayer;
+  const length = Math.round(Math.sqrt(area / shape) * shape);
+  const width = Math.round(area / length);
+  if (length > FULL.length || width > FULL.width) return null;
+  return { length, width };
 }
 
-/** "10v10+GK on 85 × 61 m" for `perTeam` a side (+ floaters) at `areaPerPlayer`. */
-export function pitchLabel(perTeam: number, areaPerPlayer: number, opts?: { gk?: boolean; floaters?: number; lang?: "en" | "is" }): string {
+/** "10v10+GK on 85 × 61 m" for `perTeam` a side (+ floaters) at `areaPerPlayer`. `possession` draws it ~1.2 : 1. */
+export function pitchLabel(perTeam: number, areaPerPlayer: number, opts?: { gk?: boolean; floaters?: number; possession?: boolean; lang?: "en" | "is" }): string {
   const floaters = opts?.floaters ?? 0;
-  const d = pitchDims(perTeam * 2 + floaters, areaPerPlayer);
+  const d = pitchDims(perTeam * 2 + floaters, areaPerPlayer, opts?.possession ? SHAPE.possession : SHAPE.goals);
   const fmt = `${perTeam}v${perTeam}${floaters ? `+${floaters}` : ""}${opts?.gk ? "+GK" : ""}`;
   if (!d) return fmt;
   return `${fmt} ${opts?.lang === "is" ? "á" : "on"} ${d.length} × ${d.width} m`;
 }
 
-export type ParsedFormat = { perTeam: number; outfield: number; floaters: number; gk: boolean };
+export type ParsedFormat = { perTeam: number; teams: number[]; outfield: number; floaters: number; line: number; gk: boolean };
 
 /**
- * Reads a drill format ("5v5+GK", "8v8+2", "10v10+3", "6v3", " 2v2 + 2", "3v3v3+1", "11 v 11"). `outfield` is
- * every outfield player (both or all teams + floaters); keepers ("GK", "GR") are flagged, not counted.
+ * Reads a drill format ("5v5+GK", "8v8+2", "10v10+3", "6v3", " 2v2 + 2", "3v3v3+1", "4v4+4L", "7v7+3+4L", "11 v 11").
+ * `outfield` is every player on the pitch (both or all teams + floaters); keepers ("GK", "GR") and players
+ * on the line ("+4L") are flagged, not counted.
  */
 export function parseDrillFormat(format: string | null | undefined): ParsedFormat | null {
   const s = String(format ?? "").trim();
-  const m = s.match(/^(\d{1,2})\s*v\s*(\d{1,2})(?:\s*v\s*(\d{1,2}))?((?:\s*\+\s*(?:\d{1,2}|GK|GR))*)/i);
+  const m = s.match(/^(\d{1,2})\s*v\s*(\d{1,2})(?:\s*v\s*(\d{1,2}))?((?:\s*\+\s*(?:\d{1,2}\s*L\b|\d{1,2}|GK|GR))*)/i);
   if (!m) return null;
   const teams = [m[1], m[2], m[3]].filter(Boolean).map(Number);
-  const extras = (m[4] ?? "").split("+").map((x) => x.trim()).filter(Boolean);
+  const extras = (m[4] ?? "").split("+").map((x) => x.replace(/\s+/g, "")).filter(Boolean);
   const floaters = extras.filter((x) => /^\d+$/.test(x)).reduce((a, x) => a + Number(x), 0);
+  const line = extras.filter((x) => /^\d+L$/i.test(x)).reduce((a, x) => a + parseInt(x, 10), 0);
   const gk = extras.some((x) => /^(GK|GR)$/i.test(x)) || /\b(GK|GR)\b/i.test(s.slice(m[0].length));
   const outfield = teams.reduce((a, n) => a + n, 0) + floaters;
   if (outfield < 2) return null;
-  return { perTeam: Math.max(...teams), outfield, floaters, gk };
+  return { perTeam: Math.max(...teams), teams, outfield, floaters, line, gk };
 }
 
 /** Games where pitch size per player is what sets the load. */
@@ -82,26 +94,44 @@ export function isPossession(category: string | null | undefined, format?: strin
 }
 
 /**
- * Suggested stimulus from pitch size, for a drill with no GPS reading yet (the SSG guide's table):
- * under 100 m² → mechanical; possession from 165 m², a game on goals from 200 m² → locomotive; else mixed.
- * Null for other drill types or without a pitch size. Once the drill has GPS data, its measured reading wins.
+ * Suggested stimulus from pitch size, for a drill with no GPS reading yet. A game on goals (the SSG guide):
+ * under 100 m² → mechanical; from 200 m² → locomotive; else mixed. Possession (the possession guide): a big
+ * overload (6v3, 8v2) → technical; under 60 m² → mechanical; 2v2–4v4 on 70–125 m² → mechanical (high heart
+ * rate); from 165 m² → locomotive; else mixed. Null for other drill types or without a pitch size. Once the
+ * drill has GPS data, its measured reading wins.
  */
 export function suggestStimulusFromArea(input: { category: string | null | undefined; areaPerPlayer: number | null | undefined; format?: string | null }): { type: SsgStimulus; why: Bi } | null {
   if (!isSpaceGame(input.category)) return null;
   const a = input.areaPerPlayer;
   if (a == null || !Number.isFinite(a) || a <= 0) return null;
   const m2 = Math.round(a);
-  const poss = isPossession(input.category, input.format);
+  if (isPossession(input.category, input.format)) return suggestPossession(a, m2, parseDrillFormat(input.format));
   if (a < TIGHT_AREA) {
     return { type: "mechanical", why: { en: `${m2} m²/player: under ${TIGHT_AREA} m² gives the most accelerations and stops, little high-speed running.`, is: `${m2} m²/leikm.: undir ${TIGHT_AREA} m² gefur flestar hraðanir og stopp, lítið af hraðahlaupum.` } };
   }
-  const runFrom = poss ? MATCH_AREA.possession.highSpeed : 200;
-  if (a >= runFrom) {
-    return { type: "locomotive", why: poss
-      ? { en: `${m2} m²/player: possession from ${runFrom} m² reaches match high-speed running.`, is: `${m2} m²/leikm.: boltahald frá ${runFrom} m² nær hraðahlaupum leiks.` }
-      : { en: `${m2} m²/player: a game on goals from 200 m² gives running and high-speed running (match level ~${MATCH_AREA.goals.highSpeed} m²).`, is: `${m2} m²/leikm.: leikur á mörk frá 200 m² gefur hlaup og hraðahlaup (á við leik ~${MATCH_AREA.goals.highSpeed} m²).` } };
+  if (a >= 200) {
+    return { type: "locomotive", why: { en: `${m2} m²/player: a game on goals from 200 m² gives running and high-speed running (match level ~${MATCH_AREA.goals.highSpeed} m²).`, is: `${m2} m²/leikm.: leikur á mörk frá 200 m² gefur hlaup og hraðahlaup (á við leik ~${MATCH_AREA.goals.highSpeed} m²).` } };
   }
   return { type: "mixed", why: { en: `${m2} m²/player: between tight and open, running and accelerations both.`, is: `${m2} m²/leikm.: milli þröngs og opins, bæði hlaup og hraðanir.` } };
+}
+
+function suggestPossession(a: number, m2: number, f: ParsedFormat | null): { type: SsgStimulus; why: Bi } {
+  const big = f && f.teams.length === 2 ? Math.max(...f.teams) : 0;
+  const small = f && f.teams.length === 2 ? Math.min(...f.teams) : 0;
+  if (small > 0 && big >= 2 * small) {
+    return { type: "technical", why: { en: `${big}v${small}: a big overload keeps the load low at any pitch size; the outnumbered side works hardest.`, is: `${big}v${small}: mikil yfirtala heldur álaginu lágu á hvaða velli sem er; liðið í undirtölu vinnur mest.` } };
+  }
+  if (a < POSSESSION_TIGHT_AREA) {
+    return { type: "mechanical", why: { en: `${m2} m²/player: possession under ${POSSESSION_TIGHT_AREA} m² gives many accelerations and changes of direction, mostly gentle.`, is: `${m2} m²/leikm.: boltahald undir ${POSSESSION_TIGHT_AREA} m² gefur margar hraðanir og stefnubreytingar, flestar vægar.` } };
+  }
+  const [hrLo, hrHi] = SMALL_POSSESSION_HR_AREA;
+  if (f && f.perTeam <= 4 && a >= hrLo && a <= hrHi) {
+    return { type: "mechanical", why: { en: `${m2} m²/player: 2v2–4v4 possession on ${hrLo}–${hrHi} m² gives the highest heart rate.`, is: `${m2} m²/leikm.: boltahald 2v2–4v4 á ${hrLo}–${hrHi} m² gefur hæsta púlsinn.` } };
+  }
+  if (a >= MATCH_AREA.possession.highSpeed) {
+    return { type: "locomotive", why: { en: `${m2} m²/player: possession from ${MATCH_AREA.possession.highSpeed} m² reaches match high-speed running.`, is: `${m2} m²/leikm.: boltahald frá ${MATCH_AREA.possession.highSpeed} m² nær hraðahlaupum leiks.` } };
+  }
+  return { type: "mixed", why: { en: `${m2} m²/player: possession on ${POSSESSION_TIGHT_AREA}–${MATCH_AREA.possession.highSpeed} m² gives running and accelerations both (match distance at ~${MATCH_AREA.possession.distance} m²).`, is: `${m2} m²/leikm.: boltahald á ${POSSESSION_TIGHT_AREA}–${MATCH_AREA.possession.highSpeed} m² gefur bæði hlaup og hraðanir (vegalengd leiks við ~${MATCH_AREA.possession.distance} m²).` } };
 }
 
 /** The space a drill needs for match high-speed running: possession ~165 m², a game on goals ~250 m². */

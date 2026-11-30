@@ -49,15 +49,16 @@ const FOCUS_SPECIAL: Record<string, Bi> = {
 // Pitch size per player (outfield + floaters, keepers not counted) sets what a game gives (Riboli 2020):
 // under ~100 m² mostly accelerations and stops (de Dios-Álvarez 2024); ~190 m² match running with keepers,
 // ~260 m² match high-speed running, ~300+ m² sprints; possession needs less (~115 / ~165 m²). The pitch
-// sizes are computed by `pitchLabel` (~1.4 : 1, length over width: Casamichana 2018) or quoted from the paper.
-type Size = [perTeam: number, areaPerPlayer: number, opts?: { gk?: boolean; floaters?: number }];
+// sizes are computed by `pitchLabel` (~1.4 : 1 on goals, length over width: Casamichana 2018; possession ~1.2 : 1)
+// or quoted from the paper. Possession has its own cut-offs (Asian-Clemente 2024; Köklü 2016; Qiao 2025).
+type Size = [perTeam: number, areaPerPlayer: number, opts?: { gk?: boolean; floaters?: number; possession?: boolean }];
 const sized = (head: Bi, sizes: Size[], tail?: Bi): Bi => ({
   en: [head.en, ...sizes.map(([n, a, o]) => pitchLabel(n, a, o)), ...(tail ? [tail.en] : [])].join(" · "),
   is: [head.is, ...sizes.map(([n, a, o]) => pitchLabel(n, a, { ...o, lang: "is" })), ...(tail ? [tail.is] : [])].join(" · "),
 });
 const TIGHT: Bi = { en: "tight pitch, under 100 m²/player", is: "þröngt svæði, undir 100 m²/leikm." };
 const SHARP: Bi = { en: "small, sharp pitch (~30–110 m²/player)", is: "lítið, beitt svæði (~30–110 m²/leikm.)" };
-const KOKLU: Bi = { en: "~90–110 m²/player · 3v3 on 30 × 18 m · 4v4 on 36 × 24 m", is: "~90–110 m²/leikm. · 3v3 á 30 × 18 m · 4v4 á 36 × 24 m" };
+const KOKLU: Bi = { en: "~90–110 m²/player · 3v3 on 30 × 18 m · 4v4 on 36 × 24 m · the 4 on the line are not counted", is: "~90–110 m²/leikm. · 3v3 á 30 × 18 m · 4v4 á 36 × 24 m · þeir 4 á línunni eru ekki taldir" };
 const MATCH_RUN: Bi = { en: "~190 m²/player", is: "~190 m²/leikm." };
 const HIGH_SPEED: Bi = { en: "~260 m²/player, long rather than wide", is: "~260 m²/leikm., langur frekar en breiður" };
 const SPRINT_NOTE: Bi = { en: "games under ~300 m²/player fall short on sprints: add 4–6 × 30–40 m sprints", is: "leikir undir ~300 m²/leikm. ná ekki sprettum: bættu við 4–6 × 30–40 m sprettum" };
@@ -66,8 +67,8 @@ const SPRINT_NOTE: Bi = { en: "games under ~300 m²/player fall short on sprints
 const PITCH_INSEASON: Record<StimulusType, PitchForm[]> = {
   mechanical: [
     { form: { en: "Small-sided games 4v4–5v5 with keepers", is: "Fámennir leikir 4v4–5v5 með markvörðum" }, area: sized(TIGHT, [[5, 75, { gk: true }], [4, 75, { gk: true }]]), bout: { en: "4–6 × 3–4 min · 1.5–2 min rest · small games miss the hardest stops from high speed", is: "4–6 × 3–4 mín · 1,5–2 mín hvíld · litlir leikir ná ekki hörðustu stoppunum af miklum hraða" }, cite: "Riboli 2020; de Dios-Álvarez 2024; Manzi 2026" },
-    { form: { en: "Small-sided games 3v3–4v4 without keepers, small goals: highest heart rate", is: "Fámennir leikir 3v3–4v4 án markvarða, lítil mörk: hæsti hjartsláttur" }, area: KOKLU, bout: { en: "4–6 × 3–4 min · 2–3 min rest", is: "4–6 × 3–4 mín · 2–3 mín hvíld" }, cite: "Köklü 2016" },
-    { form: { en: "Pressing game 4v4 + 2 neutral players: win the ball back fast", is: "Pressuleikur 4v4 + 2 hlutlausir: vinna boltann hratt aftur" }, area: sized(TIGHT, [[4, 75, { floaters: 2 }]]), bout: { en: "3–5 min bouts · 90–120 s rest", is: "3–5 mín lotur · 90–120 s hvíld" }, cite: "Riboli 2020; de Dios-Álvarez 2024" },
+    { form: { en: "Possession 3v3–4v4 with 4 support players on the line: highest heart rate", is: "Boltahald 3v3–4v4 með 4 stuðningsmönnum á línunni: hæsti púlsinn" }, area: KOKLU, bout: { en: "4–6 × 3–4 min · 2–3 min rest", is: "4–6 × 3–4 mín · 2–3 mín hvíld" }, cite: "Köklü 2016; Qiao 2025" },
+    { form: { en: "Positional game 9v9 + 2 floaters on a small pitch: many accelerations, mostly gentle", is: "Stöðuleikur 9v9 + 2 aukamenn á litlum velli: margar hraðanir, flestar vægar" }, area: sized({ en: "under 60 m²/player", is: "undir 60 m²/leikm." }, [[9, 55, { floaters: 2, possession: true }]]), bout: { en: "8 min · max 2 touches", is: "8 mín · mest 2 snertingar" }, cite: "Asian-Clemente 2024" },
   ],
   locomotive: [
     { form: { en: "Large games 8v8–10v10 with keepers on a long pitch", is: "Stórir leikir 8v8–10v10 með markvörðum á löngum velli" }, area: sized(HIGH_SPEED, [[10, 260, { gk: true }], [8, 260, { gk: true }]]), bout: { en: "2–3 × 8–12 min · 3 min rest · " + SPRINT_NOTE.en, is: "2–3 × 8–12 mín · 3 mín hvíld · " + SPRINT_NOTE.is }, cite: "Riboli 2020; Casamichana 2018" },
@@ -76,7 +77,7 @@ const PITCH_INSEASON: Record<StimulusType, PitchForm[]> = {
   ],
   mixed: [
     { form: { en: "Match-like games 6v6–8v8 with keepers", is: "Leiklíkir leikir 6v6–8v8 með markvörðum" }, area: sized(MATCH_RUN, [[8, 190, { gk: true }], [6, 190, { gk: true }]]), bout: { en: "2–4 × 6–10 min · 2–3 min rest · running and accelerations both", is: "2–4 × 6–10 mín · 2–3 mín hvíld · bæði hlaup og hraðanir" }, cite: "Riboli 2020" },
-    { form: { en: "Possession 6v6 + 3 floaters", is: "Boltahald 6v6 + 3 hlutlausir" }, area: sized({ en: "~115 m²/player", is: "~115 m²/leikm." }, [[6, 115, { floaters: 3 }]]), bout: { en: "3–4 × 4–6 min · 2 min rest", is: "3–4 × 4–6 mín · 2 mín hvíld" }, cite: "Riboli 2020" },
+    { form: { en: "Possession 6v6 + 3 floaters", is: "Boltahald 6v6 + 3 hlutlausir" }, area: sized({ en: "~115 m²/player", is: "~115 m²/leikm." }, [[6, 115, { floaters: 3, possession: true }]]), bout: { en: "3–4 × 4–6 min · 2 min rest", is: "3–4 × 4–6 mín · 2 mín hvíld" }, cite: "Riboli 2020" },
     { form: { en: "Wave game: attack 6v5, then defend the counter", is: "Bylgjuleikur: sókn 6v5, svo varist skyndisókn" }, area: { en: "~100–200 m²/player", is: "~100–200 m²/leikm." }, bout: { en: "8–12 min bouts · running and accelerations both", is: "8–12 mín lotur · bæði hlaup og hraðanir" }, cite: "Riboli 2020" },
   ],
   technical: [{ form: { en: "Rondos / possession + finishing on a small, sharp area", is: "Rondó / boltahald + klárun á litlu, beittu svæði" }, area: SHARP, bout: { en: "short, high-touch · low physical load", is: "stutt, mikil snerting · lágt líkamlegt álag" }, cite: "Hill-Haas 2011" },
@@ -87,7 +88,7 @@ const PITCH_INSEASON: Record<StimulusType, PitchForm[]> = {
 // On-pitch / gym examples, DEVELOPMENT phases (gym-led + running, not match-prep SSG)
 const PITCH_DEV: Record<StimulusType, PitchForm[]> = {
   mechanical: [{ form: { en: "Gym max-strength + short sprint / acceleration mechanics", is: "Hámarksstyrkur í sal + stutt spretta / hröðunar-tækni" }, area: { en: "gym + short track", is: "salur + stutt braut" }, bout: { en: "heavy sets · long rest", is: "þungar lotur · löng hvíld" }, cite: "Issurin 2010; Suchomel 2017" },
-    { form: { en: "Small-sided games 3v3–4v4 after the gym session", is: "Fámennir leikir 3v3–4v4 eftir salinn" }, area: KOKLU, bout: { en: "4–6 × 3–4 min · 2–3 min rest", is: "4–6 × 3–4 mín · 2–3 mín hvíld" }, cite: "Köklü 2016" },
+    { form: { en: "Possession 3v3–4v4 (+4 on the line) after the gym session", is: "Boltahald 3v3–4v4 (+4 á línunni) eftir salinn" }, area: KOKLU, bout: { en: "4–6 × 3–4 min · 2–3 min rest", is: "4–6 × 3–4 mín · 2–3 mín hvíld" }, cite: "Köklü 2016" },
   ],
   mixed: [{ form: { en: "Jumps / throws + short small-sided games", is: "Stökk / köst + stuttir fámennir leikir" }, area: { en: "gym + small area", is: "salur + lítið svæði" }, bout: { en: "explosive · full recovery", is: "sprengikraftur · full endurheimt" }, cite: "Cormie 2011" },
     { form: { en: "Match-like games 6v6–8v8 with keepers, short bouts", is: "Leiklíkir leikir 6v6–8v8 með markvörðum, stuttar lotur" }, area: sized(MATCH_RUN, [[8, 190, { gk: true }], [6, 190, { gk: true }]]), bout: { en: "2–4 × 6–10 min · 2–3 min rest", is: "2–4 × 6–10 mín · 2–3 mín hvíld" }, cite: "Riboli 2020" },

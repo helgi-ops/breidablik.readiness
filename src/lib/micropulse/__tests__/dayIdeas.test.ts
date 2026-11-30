@@ -39,7 +39,9 @@ test("pitchIdeasFor: pitch sizes from the papers and the SSG guide", () => {
   assert.match(ideas("mechanical"), /3v3 on 30 × 18 m · 4v4 on 36 × 24 m/); // Köklü 2016
   assert.match(ideas("locomotive"), /a full pitch/); // Martín-García 2019: 105 × 65 m
   assert.match(ideas("mixed"), /8v8\+GK on 65 × 47 m/);
-  assert.match(ideas("mixed"), /6v6\+3 on 49 × 35 m/);
+  assert.match(ideas("mixed"), /6v6\+3 on 45 × 38 m/); // possession ~1.2 : 1
+  assert.match(ideas("mechanical"), /9v9\+2 on 36 × 31 m/); // Asian-Clemente 2024: under 60 m²
+  assert.match(pitchIdeasFor({ stimulus: "mechanical", phase: "inseason" })[1].form.en, /4 support players on the line/); // Köklü 2016 is possession, not small goals
   assert.match(pitchIdeasFor({ stimulus: null, character: "TOPUP" })[0].area.en, /5v5\+GK on 25 × 18 m/); // Martín-García 2018: 30–60 m²
 });
 

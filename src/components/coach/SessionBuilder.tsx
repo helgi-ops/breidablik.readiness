@@ -1432,7 +1432,7 @@ export default function SessionBuilder({ teamId, teamSport = null }: { teamId: s
       ...day,
       drills: day.drills.map((dr) => {
         if (dr.id !== drillId) return dr;
-        const graded = day.sessionType ? areaFitForDay(day.sessionType as DaySessionType, dr.category, area) : { fit: dr.areaFit, why: dr.areaWhy ?? { en: "", is: "" } };
+        const graded = day.sessionType ? areaFitForDay(day.sessionType as DaySessionType, dr.category, area, (u.total_players as number | null) ?? null) : { fit: dr.areaFit, why: dr.areaWhy ?? { en: "", is: "" } };
         return {
           ...dr,
           field_length_m: (u.field_length_m as number | null) ?? null,

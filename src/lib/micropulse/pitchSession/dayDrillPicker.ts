@@ -8,6 +8,7 @@
  * TIGHT area (accel/decel, change of direction), mixed sits match-like in between, and a
  * technical/taper day stays small and sharp.
  *
+ * Possession has its own bands (Asian-Clemente 2024; Köklü 2016; Qiao 2025), see POSSESSION_BAND.
  * Area bands follow Riboli 2020 (area per player for match running: ~260 m² high-speed running with keepers,
  * ~165 m² in possession) and de Dios-Álvarez 2024 (under 100 m² overloads accelerations and stops): larger
  * area per player raises locomotor output and high-speed running; smaller area raises mechanical load and
@@ -67,10 +68,21 @@ const AREA_BAND: Record<DaySessionType, [number, number]> = {
   mechanical: [25, 99], // tight space, under 100 m² → accel/decel, CoD (de Dios-Álvarez 2024)
   technical: [30, 110], // small & sharp
 };
-/** Possession without goals reaches match high-speed running on less space (Riboli 2020: ~165 m²). */
-const POSSESSION_LOCOMOTIVE: [number, number] = [165, 400];
-const bandFor = (sessionType: DaySessionType, cat: string): [number, number] =>
-  sessionType === "locomotive" && cat === "possession" ? POSSESSION_LOCOMOTIVE : AREA_BAND[sessionType];
+/** Possession gives more load at the same space, so it has its own bands (the possession guide): tight under
+ *  60 m² (Asian-Clemente 2024), or 2v2–4v4 on 70–125 m² for heart rate (Köklü 2016; Qiao 2025); mixed 60–115;
+ *  match high-speed running from ~165 m² (Riboli 2020). */
+const POSSESSION_BAND: Record<DaySessionType, [number, number]> = {
+  locomotive: [165, 400],
+  mixed: [60, 115],
+  mechanical: [25, 59],
+  technical: [30, 110],
+};
+const bandFor = (sessionType: DaySessionType, cat: string, totalPlayers?: number | null): [number, number] => {
+  if (cat !== "possession") return AREA_BAND[sessionType];
+  // 2v2–4v4 (up to 10 on the pitch with floaters) is a mechanical, high-heart-rate game up to 125 m².
+  if (sessionType === "mechanical" && totalPlayers != null && totalPlayers <= 10) return [25, 125];
+  return POSSESSION_BAND[sessionType];
+};
 
 const AREA_WORD: Record<DaySessionType, Bi> = {
   locomotive: { en: "large / open pitch", is: "stórt / opið svæði" },
@@ -80,13 +92,13 @@ const AREA_WORD: Record<DaySessionType, Bi> = {
 };
 
 /** Grade a drill's pitch size against the day. Only meaningful for space-driven categories. */
-export function areaFitForDay(sessionType: DaySessionType, category: string | null, area: number | null): { fit: AreaFit; why: Bi } {
+export function areaFitForDay(sessionType: DaySessionType, category: string | null, area: number | null, totalPlayers?: number | null): { fit: AreaFit; why: Bi } {
   const cat = (category ?? "").toLowerCase();
   if (!AREA_DRIVEN.has(cat)) return { fit: "unknown", why: { en: "", is: "" } };
   if (area == null || !Number.isFinite(area)) {
     return { fit: "unknown", why: { en: "No pitch size on the drill — add area/players to grade the space.", is: "Engin vallarstærð á drillu — bættu við svæði/leikmönnum til að meta rýmið." } };
   }
-  const [lo, hi] = bandFor(sessionType, cat);
+  const [lo, hi] = bandFor(sessionType, cat, totalPlayers);
   const word = AREA_WORD[sessionType];
   const m2 = `${Math.round(area)} m²/${cat === "ssg" ? "player" : "player"}`;
   if (area >= lo && area <= hi) {
@@ -147,7 +159,7 @@ export function pickDrillsForDay(drills: DrillPickInput[], sessionType: DaySessi
     const est = measured == null ? estimateAreaPerPlayer(d.totalPlayers) : null;
     const area = measured ?? est;
     const estimated = measured == null && est != null;
-    const { fit, why } = areaFitForDay(sessionType, d.category, area);
+    const { fit, why } = areaFitForDay(sessionType, d.category, area, d.totalPlayers);
     const cat = (d.category ?? "").toLowerCase();
     const score = stimulusScore(sessionType, d.stimulus) + AREA_SCORE[fit] + (CATEGORY_AFFINITY[sessionType][cat] ?? 0);
     // Estimated areas grade a touch softer than measured (off → ok) so a per-format guess never

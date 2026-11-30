@@ -15,8 +15,14 @@ describe("areaFitForDay — pitch size drives the space-driven categories", () =
     expect(areaFitForDay("mechanical", "ssg", 280).fit).toBe("off");
   });
   it("a tight SSG is ideal on a mechanical day, off (too tight) on a locomotive day", () => {
-    expect(areaFitForDay("mechanical", "possession", 60).fit).toBe("ideal");
-    expect(areaFitForDay("locomotive", "possession", 60).fit).toBe("off");
+    expect(areaFitForDay("mechanical", "possession", 50).fit).toBe("ideal");
+    expect(areaFitForDay("locomotive", "possession", 50).fit).toBe("off");
+  });
+  it("possession has its own bands: under 60 m² tight, 2v2–4v4 up to 125 m², mixed 60–115", () => {
+    expect(areaFitForDay("mechanical", "possession", 90).fit).not.toBe("ideal"); // 8v8+2-size game at 90 m²
+    expect(areaFitForDay("mechanical", "possession", 90, 8).fit).toBe("ideal"); // 4v4 at 90 m²: high heart rate
+    expect(areaFitForDay("mixed", "possession", 90).fit).toBe("ideal");
+    expect(areaFitForDay("mixed", "ssg", 90).fit).not.toBe("ideal"); // a game on goals needs 100+ for mixed
   });
   it("mixed day wants a match-like size", () => {
     expect(areaFitForDay("mixed", "ssg", 130).fit).toBe("ideal");
