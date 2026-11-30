@@ -2,12 +2,15 @@
  * Week setup — PDF of the planned week: the week in one line first, the pre-season starting-load
  * target + ramp position as plain facts, then the 7 days with each day's intent (or match / off), the
  * MD tag and — in pre-season — the per-day load doses (PL, sRPE, the KPIs each day loads most) that the
- * grid shows on screen. Descriptive planning — never the readiness colour.
+ * grid shows on screen, and the squad speed reserve (ASR, shared SquadAsrHubSection). Descriptive planning — never
+ * the readiness colour.
  *
  * Styling + download: shared MicroPulse PDF kit (src/components/pdf/brand.tsx).
  */
 
 import { Document, Text, View } from "@react-pdf/renderer";
+import type { SquadAsrRead } from "@/lib/micropulse/load/squadAsr";
+import { SquadAsrHubSection } from "@/components/coach/SquadAsrPdf";
 import { BrandPage, C, Chip, FactRow, Provenance, Section, Table, Verdict, clean, fb, fh, renderPdfBlob, saveBlob, type Tone } from "@/components/pdf/brand";
 import type { PlayerWeekLoad, PlayerWeekRole, PlayerWeekValues, PlayerWeekVar } from "@/lib/micropulse/weekSetup/playerWeekLoad";
 
@@ -74,6 +77,8 @@ export type WeekSetupPdfPayload = {
     // two tables above (null for Kinexon, which keeps its own variables). Labels are already localized.
     detail?: (PlayerWeekLoad & { varLabels: string[]; legend: string; days: Array<{ title: string; note: string }> }) | null;
   } | null;
+  /** The squad speed reserve (top speed − MAS), the same read as Conditioning's card; omitted → not printed. */
+  speedReserve?: SquadAsrRead | null;
 };
 
 /** Kit text helper: typographic clean-up + the maths glyphs Archivo/Helvetica lack. */
@@ -379,6 +384,10 @@ function WeekDoc({ payload, lang }: { payload: WeekSetupPdfPayload; lang: Lang }
             </>
           );
         })()}
+
+        {/* SQUAD SPEED RESERVE (ASR) — same section as the Periodization Hub and Conditioning PDFs. */}
+        {payload.speedReserve && payload.speedReserve.rows.length > 0 && <View minPresenceAhead={160} />}
+        {payload.speedReserve && payload.speedReserve.rows.length > 0 && <SquadAsrHubSection d={payload.speedReserve} lang={lang} />}
 
         {!payload.playerLoad?.detail && <Provenance>{tx(t.foot)}</Provenance>}
       </BrandPage>

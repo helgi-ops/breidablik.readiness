@@ -45,6 +45,7 @@ import type { SportId } from "@/lib/micropulse/sportProfiles";
 // shadcn/ui
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import type { SquadAsrRead } from "@/lib/micropulse/load/squadAsr";
 
 type SeasonPhase = "preseason" | "inseason" | "playoffs" | "offseason";
 
@@ -1812,7 +1813,13 @@ export default function WeekSetupView({ embedded = false, spine, rulesSlot, onOp
       }
     } catch { /* best-effort — PDF stays team-level */ }
 
-    await downloadWeekSetupPdf({ teamName: isIS ? "Vikuplan" : "Week plan", weekLabel, phaseLabel, weekTypeLabel, preseason, days, playerLoad }, isIS ? "IS" : "EN");
+    // The squad speed reserve (top speed − MAS) — the same read as Conditioning's card. Best-effort: missing →
+    // the PDF leaves the section out.
+    const speedReserve = await supabase.auth.getSession()
+      .then(({ data }) => fetch("/api/coach/load/squad-asr", { headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } }))
+      .then((r) => (r.ok ? r.json() : null)).then((j) => (j?.ok ? (j as SquadAsrRead) : null)).catch(() => null);
+
+    await downloadWeekSetupPdf({ teamName: isIS ? "Vikuplan" : "Week plan", weekLabel, phaseLabel, weekTypeLabel, preseason, days, playerLoad, speedReserve }, isIS ? "IS" : "EN");
   };
   const phaseDot: Record<SeasonPhase, string> = { preseason: "#de9328", inseason: "#1c7a4a", playoffs: "#a83e28", offseason: "#9aa0a6" };
   const dayColor = (dt: DayType, onBreak: boolean) =>
