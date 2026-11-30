@@ -31,6 +31,24 @@ The choice names the "Aerobic" chips, the protocols in the pre-season and block 
 "Testing this week" (`PreseasonStartWeekCard`). The three hand-written protocols (30-15, Yo-Yo IR1, VAMEVAL)
 stay; the others are built from the registry text, so no protocol text is invented.
 
+## Speed and change-of-direction tests (2026-11-30)
+
+Recorded on Conditioning's team test-day table (`FitnessTestBulkCard`) next to the aerobic tests, but **not** aerobic:
+they are not in `AEROBIC_TEST_KEYS`, give no MAS and no Critical Speed effort, and never steer a plan.
+
+| Test | Key | Stored as |
+|---|---|---|
+| 10 m sprint | `sprint_10m` | seconds, two decimals |
+| 30 m sprint | `sprint_30m` | seconds, two decimals |
+| 505 change of direction, left / right | `cod_505_left`, `cod_505_right` | seconds, two decimals; one dropdown option with a column per side (`pairedWith` / `pairSecondary`), saved as two rows |
+
+`decimals: 2` keeps the time from being rounded to whole seconds (`formatFitnessResult`); a lower time is the better
+trend (`LOWER_IS_BETTER` in `fitnessTrend.ts`). Total Player Analysis reads them through
+`playerAnalysis/fieldTestSignals.ts`, which also reads an uploaded assessment's `sprint_10m_s` / `sprint_30m_s`; the newest
+test wins, and on the same day the test-day row wins. 10 m sprint and 505 (mean of both sides, newest day with both)
+are analysis-only qualities; 30 m and the 505 left–right gap are shown in the side blocks with no radar axis and no band.
+No citation is on file for the 505 or the sprint protocols yet.
+
 ## One reading of results
 
 `loadPeriodization` reads MAS through `resolveMas` (`load/speedZonesData.ts`, the same resolver as Conditioning's

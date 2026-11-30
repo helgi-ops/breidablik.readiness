@@ -40,13 +40,20 @@ export default function FitnessTestBulkCard({ players, onSaved }: {
   const [type, setType] = React.useState<FitnessTestType>("yo_yo_ir1");
   const [date, setDate] = React.useState(todayIso());
   const [values, setValues] = React.useState<Record<string, string>>({});
+  // Second side of a paired test (505: left in `values`, right here) — both in one table, saved as two tests.
+  const [values2, setValues2] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState<{ ok: boolean; text: string } | null>(null);
 
   const def = FITNESS_TESTS[type];
-  const entered = players.filter((p) => (values[p.id] ?? "").trim() !== "");
-  const invalid = entered.filter((p) => parse(type, values[p.id] ?? "") == null);
+  const pairType = def.pairedWith ?? null;
+  const pair = pairType ? FITNESS_TESTS[pairType] : null;
+  const has = (v: Record<string, string>, id: string) => (v[id] ?? "").trim() !== "";
+  const bad = (t: FitnessTestType | null, v: Record<string, string>, id: string) => !!t && has(v, id) && parse(t, v[id] ?? "") == null;
+  const entered = players.filter((p) => has(values, p.id) || (pairType != null && has(values2, p.id)));
+  const invalid = entered.filter((p) => bad(type, values, p.id) || bad(pairType, values2, p.id));
   const ready = entered.length - invalid.length;
+  const placeholder = def.run?.kind === "trial" ? "3:45" : def.decimals != null ? (0).toFixed(def.decimals) : def.unit;
 
   async function save() {
     if (!ready || invalid.length) return;
@@ -54,21 +61,28 @@ export default function FitnessTestBulkCard({ players, onSaved }: {
     try {
       const tok = (await getSupabaseClient().auth.getSession()).data.session?.access_token;
       if (!tok) { setMsg({ ok: false, text: is ? "Ekki innskráður" : "Not signed in" }); return; }
-      const results = entered.map((p) => ({ playerId: p.id, resultValue: parse(type, values[p.id] ?? "") }));
-      const res = await fetch("/api/coach/fitness-test/bulk", {
-        method: "POST", headers: { Authorization: `Bearer ${tok}`, "content-type": "application/json" },
-        body: JSON.stringify({ testType: type, testDate: date || undefined, results }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok || !j.ok) { setMsg({ ok: false, text: j.error ?? "Error" }); return; }
-      const skipped = Array.isArray(j.skipped) ? j.skipped.length : 0;
+      // One request per side (a paired test is two test types in the store).
+      const sides: Array<{ t: FitnessTestType; v: Record<string, string> }> = [{ t: type, v: values }, ...(pairType ? [{ t: pairType, v: values2 }] : [])];
+      let saved = 0, skipped = 0;
+      for (const side of sides) {
+        const results = players.filter((p) => has(side.v, p.id)).map((p) => ({ playerId: p.id, resultValue: parse(side.t, side.v[p.id] ?? "") }));
+        if (!results.length) continue;
+        const res = await fetch("/api/coach/fitness-test/bulk", {
+          method: "POST", headers: { Authorization: `Bearer ${tok}`, "content-type": "application/json" },
+          body: JSON.stringify({ testType: side.t, testDate: date || undefined, results }),
+        });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok || !j.ok) { setMsg({ ok: false, text: `${saved ? (is ? `${saved} vistaðar, svo villa: ` : `${saved} saved, then error: `) : ""}${j.error ?? "Error"}` }); return; }
+        saved += Number(j.saved) || 0;
+        skipped += Array.isArray(j.skipped) ? j.skipped.length : 0;
+      }
       setMsg({
         ok: true,
         text: is
-          ? `${j.saved} niðurstöður vistaðar${skipped ? `, ${skipped} sleppt` : ""}.`
-          : `${j.saved} results saved${skipped ? `, ${skipped} skipped` : ""}.`,
+          ? `${saved} niðurstöður vistaðar${skipped ? `, ${skipped} sleppt` : ""}.`
+          : `${saved} results saved${skipped ? `, ${skipped} skipped` : ""}.`,
       });
-      setValues({});
+      setValues({}); setValues2({});
       onSaved?.();
     } finally { setBusy(false); }
   }
@@ -87,14 +101,18 @@ export default function FitnessTestBulkCard({ players, onSaved }: {
         <div className="mt-3">
           <div className="flex flex-wrap items-end gap-2">
             <label className="text-[11px] text-slate-500">{is ? "Próf" : "Test"}
-              <select value={type} onChange={(e) => { setType(e.target.value as FitnessTestType); setValues({}); setMsg(null); }} className="mt-0.5 block rounded border border-slate-300 px-2 py-1 text-[13px]">
-                {FITNESS_TEST_TYPES.map((t) => <option key={t} value={t}>{is ? FITNESS_TESTS[t].label.is : FITNESS_TESTS[t].label.en}</option>)}
+              <select value={type} onChange={(e) => { setType(e.target.value as FitnessTestType); setValues({}); setValues2({}); setMsg(null); }} className="mt-0.5 block rounded border border-slate-300 px-2 py-1 text-[13px]">
+                {FITNESS_TEST_TYPES.filter((t) => !FITNESS_TESTS[t].pairSecondary).map((t) => (
+                  <option key={t} value={t}>{FITNESS_TESTS[t].pairedWith ? (is ? "505 stefnubreyting (vinstri + hægri)" : "505 change of direction (left + right)") : is ? FITNESS_TESTS[t].label.is : FITNESS_TESTS[t].label.en}</option>
+                ))}
               </select>
             </label>
             <label className="text-[11px] text-slate-500">{is ? "Dagsetning" : "Date"}
               <input value={date} onChange={(e) => setDate(e.target.value)} type="date" className="mt-0.5 block rounded border border-slate-300 px-2 py-1 text-[13px]" />
             </label>
-            <span className="pb-1 text-[11px] text-slate-500">{is ? def.hint.is : def.hint.en}</span>
+            <span className="pb-1 text-[11px] text-slate-500">{pair
+              ? (is ? "Hlaupið inn, snúið 180° á línunni og 5 m til baka í gegnum hliðið; besta af 2–3 á hvorum fæti. Autt = tók ekki þá hlið." : "Run in, turn 180° on the line, 5 m back through the gate; best of 2–3 off each foot. Blank = did not test that side.")
+              : is ? def.hint.is : def.hint.en}</span>
           </div>
 
           <div className="mt-3 overflow-x-auto">
@@ -103,6 +121,7 @@ export default function FitnessTestBulkCard({ players, onSaved }: {
                 <tr className="border-b border-slate-200 text-left text-[11px] uppercase tracking-wide text-slate-500">
                   <th className="px-2 py-1.5 font-medium">{is ? "Leikmaður" : "Player"}</th>
                   <th className="px-2 py-1.5 font-medium">{is ? def.resultLabel.is : def.resultLabel.en}</th>
+                  {pair ? <th className="px-2 py-1.5 font-medium">{is ? pair.resultLabel.is : pair.resultLabel.en}</th> : null}
                   <th className="px-2 py-1.5 font-medium">{is ? "Reiknað" : "Derived"}</th>
                   <th className="px-2 py-1.5 font-medium">{is ? "Viðmið" : "Band"}</th>
                 </tr>
@@ -111,7 +130,9 @@ export default function FitnessTestBulkCard({ players, onSaved }: {
                 {players.map((p) => {
                   const raw = values[p.id] ?? "";
                   const v = parse(type, raw);
-                  const bad = raw.trim() !== "" && v == null;
+                  const badRaw = raw.trim() !== "" && v == null;
+                  const raw2 = values2[p.id] ?? "";
+                  const bad2 = pairType != null && bad(pairType, values2, p.id);
                   const d = v != null ? deriveFitnessTest(type, v) : null;
                   // No band for an approximate MAS (the 1000 m shuttle: no study behind it).
                   const band = v != null && !def.approx ? classifyFitnessResult(type, v) : null;
@@ -128,11 +149,23 @@ export default function FitnessTestBulkCard({ players, onSaved }: {
                           value={raw}
                           onChange={(e) => setValues((s) => ({ ...s, [p.id]: e.target.value }))}
                           inputMode="decimal"
-                          placeholder={def.run?.kind === "trial" ? "3:45" : def.unit}
+                          placeholder={placeholder}
                           aria-label={`${p.name} ${is ? def.resultLabel.is : def.resultLabel.en}`}
-                          className={`w-28 rounded border px-2 py-1 tabular-nums ${bad ? "border-red-400 bg-red-50" : "border-slate-300"}`}
+                          className={`w-28 rounded border px-2 py-1 tabular-nums ${badRaw ? "border-red-400 bg-red-50" : "border-slate-300"}`}
                         />
                       </td>
+                      {pair ? (
+                        <td className="px-2 py-1">
+                          <input
+                            value={raw2}
+                            onChange={(e) => setValues2((s) => ({ ...s, [p.id]: e.target.value }))}
+                            inputMode="decimal"
+                            placeholder={placeholder}
+                            aria-label={`${p.name} ${is ? pair.resultLabel.is : pair.resultLabel.en}`}
+                            className={`w-28 rounded border px-2 py-1 tabular-nums ${bad2 ? "border-red-400 bg-red-50" : "border-slate-300"}`}
+                          />
+                        </td>
+                      ) : null}
                       <td className="px-2 py-1 tabular-nums text-slate-600">{v != null ? derived : ""}</td>
                       <td className="px-2 py-1">
                         {band ? <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${BAND_CHIP[band.band]}`}>{is ? BAND_LABEL[band.band].is : BAND_LABEL[band.band].en}</span> : null}

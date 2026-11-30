@@ -204,7 +204,7 @@ export default function FitnessTestCard({ players, playerId, defaultType, onSave
                   <span className="text-[15px] font-bold tabular-nums text-slate-900">{formatFitnessResult(tt, latest.result_value)}</span>
                   {isTrial ? null : <span className="text-[12px] text-slate-400">{latest.result_unit}</span>}
                   {delta != null && delta !== 0 ? (
-                    <span className={`text-[11px] font-semibold ${(isTime ? delta < 0 : delta > 0) ? "text-emerald-600" : "text-amber-700"}`}>{delta > 0 ? "▲" : "▼"} {Math.abs(Math.round(delta * 10) / 10)}{isTime ? " s" : ""}</span>
+                    <span className={`text-[11px] font-semibold ${(isTime ? delta < 0 : delta > 0) ? "text-emerald-600" : "text-amber-700"}`}>{delta > 0 ? "▲" : "▼"} {Math.abs(delta).toFixed(tdef?.decimals ?? 1).replace(/\.0+$/, "")}{isTime ? " s" : ""}</span>
                   ) : null}
                   <span className="ml-auto text-[11px] text-slate-400">{latest.test_date}</span>
                 </div>

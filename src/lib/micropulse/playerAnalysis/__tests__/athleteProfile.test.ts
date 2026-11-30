@@ -83,7 +83,20 @@ describe("buildAthleteProfile", () => {
     // (mechanical_power, peak_demands) + the conditioning axes (aerobic_endurance,
     // anaerobic_reserve) have no data in this fixture → no_data verdict
     const noData = prof.qualities.filter((q) => q.verdict === "no_data").map((q) => q.id).sort();
-    expect(noData).toEqual(["acceleration", "adductor_strength", "aerobic_endurance", "anaerobic_reserve", "change_of_direction", "deceleration", "hamstring_strength", "match_durability", "mechanical_power", "peak_demands"]);
+    expect(noData).toEqual(["acceleration", "adductor_strength", "aerobic_endurance", "anaerobic_reserve", "change_of_direction", "cod_505", "deceleration", "hamstring_strength", "match_durability", "mechanical_power", "peak_demands", "sprint_10m"]);
+  });
+
+  it("10 m sprint and 505 rank lower time as better, analysis only", () => {
+    const input = squad();
+    input.players.forEach((p, i) => {
+      p.signals.sprint_10m = s(p.playerId === "t" ? 1.62 : 1.8 + i * 0.02, { unit: "s", source: "Test day" });
+      p.signals.cod_505 = s(p.playerId === "t" ? 2.7 : 2.3 + i * 0.02, { unit: "s", source: "Test day" });
+    });
+    const prof = buildAthleteProfile(input, "t")!;
+    expect(prof.qualities.find((q) => q.id === "sprint_10m")!.verdict).toBe("strength");
+    expect(prof.qualities.find((q) => q.id === "cod_505")!.verdict).toBe("weakness");
+    expect(prof.weaknesses.map((q) => q.id)).not.toContain("cod_505");
+    expect(prof.allWeaknesses!.map((q) => q.id)).toContain("cod_505");
   });
 
   it("keeps analysis-only qualities out of strengths/weaknesses (plans) but in allStrengths/allWeaknesses", () => {

@@ -18,6 +18,7 @@ import {
 } from "@/lib/micropulse/playerAnalysis/athleteSignals";
 import { loadHamstringSignals, loadGroinSignals, loadBodyMassKg } from "@/lib/micropulse/playerAnalysis/strengthTestSignals";
 import { loadHalfPeriodRows } from "@/lib/micropulse/matchIntensityHalves/loader";
+import { loadFieldTestRows, reduceFieldTests } from "@/lib/micropulse/playerAnalysis/fieldTestSignals";
 import { computeMatchIntensityHalves, minHalfMinutesForSport } from "@/lib/micropulse/matchIntensityHalves";
 import { resolveTeamSport } from "@/lib/micropulse/weekSetup/resolveSport";
 import { buildCriticalSpeedSignals, type PlayerCsInput } from "@/lib/micropulse/playerAnalysis/criticalSpeedSignals";
@@ -82,23 +83,25 @@ export async function loadAthleteSignals(teamId: string, opts: { analysis?: bool
   ]);
 }
 
-/** Hamstring (NordBord), groin (ForceFrame inner pads) and holds up over a match (halves). Each
+/** Hamstring (NordBord), groin (ForceFrame inner pads), holds up over a match (halves), 10 m sprint and
+ *  505 (team test day + assessment uploads). Each
  *  source is best-effort: a failed read leaves that quality as "not enough data". */
 async function loadAnalysisOnlySignals(teamId: string): Promise<Array<Map<string, AthleteSignalSet>>> {
   const supabase = getSupabase();
   const startIso = new Date(Date.now() - DURABILITY_DAYS * 86_400_000).toISOString().slice(0, 10);
   const empty = () => new Map<string, AthleteSignalSet>();
-  const [ham, groin, halves, sport] = await Promise.all([
+  const [ham, groin, halves, sport, field] = await Promise.all([
     loadHamstringSignals(supabase, teamId).catch(empty),
     loadGroinSignals(supabase, teamId).catch(empty),
     loadHalfPeriodRows(supabase, teamId, startIso).catch(() => []),
     resolveTeamSport(supabase, teamId).catch(() => null),
+    loadFieldTestRows(supabase, teamId).catch(() => []),
   ]);
   const fades = computeMatchIntensityHalves(halves, minHalfMinutesForSport(sport));
   const durability = reduceMatchDurability(fades.map((f) => ({
     playerId: f.playerId, typicalPctChangeHigh: f.typicalPctChangeHigh, nMatches: f.nMatches, latestDate: f.matches[0]?.sessionDate ?? null,
   })));
-  return [ham, groin, durability];
+  return [ham, groin, durability, reduceFieldTests(field)];
 }
 
 /**

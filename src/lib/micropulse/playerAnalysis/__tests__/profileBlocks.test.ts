@@ -46,6 +46,29 @@ describe("symmetryRead", () => {
   });
 });
 
+describe("field tests in the side blocks", () => {
+  const field = {
+    sprint10: { value: 1.74, date: "2026-11-20", source: "Test day" },
+    sprint30: { value: 4.12, date: "2026-11-20", source: "Test day" },
+    cod505: { left: 2.3, right: 2.42, mean: 2.36, date: "2026-11-20" },
+  };
+  it("adds the sprint rows under the speed reserve", () => {
+    const r = runningProfileRead({ row: asrRow({}), medianAsr: 15.8, withAsr: 17, citation: "" }, false, field)!;
+    expect(r.rows.slice(-2)).toEqual([["10 m sprint", "1.74 s · 2026-11-20"], ["30 m sprint", "4.12 s · 2026-11-20"]]);
+  });
+  it("shows the sprints even without a speed reserve", () => {
+    const r = runningProfileRead(null, true, field)!;
+    expect(r.verdict).toBe("Enginn hraðaforði enn (vantar MAS og topphraða).");
+    expect(r.rows[0]).toEqual(["10 m sprettur", "1,74 s · 2026-11-20"]);
+  });
+  it("505: the left–right gap as % of the slower side, with the quicker side named, no band", () => {
+    const r = symmetryRead(null, false, field)!;
+    // |2.30 − 2.42| / 2.42 = 4.96 %
+    expect(r.rows[0]).toEqual(["505", "L 2.30 · R 2.42 s · 5.0 % · quicker off the left · 2026-11-20"]);
+    expect(r.verdict).toBe("Left–right gap on the 505: 5.0 %.");
+  });
+});
+
 describe("dominantPattern", () => {
   it("picks the squad's most-tested hip angle", () => {
     expect(dominantPattern([{ movement_pattern: "Hip AD/AB - 60" }, { movement_pattern: "Hip AD/AB - 60" }, { movement_pattern: "Hip AD/AB - 45" }])).toBe("Hip AD/AB - 60");

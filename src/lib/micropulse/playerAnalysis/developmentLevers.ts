@@ -91,6 +91,15 @@ export const ATHLETE_LEVERS: Record<QualityId, Lever> = {
     is: "Copenhagen-aðfærsluæfingin, frá stuttri vogarstöng upp í langa, hækkar eccentrískan aðfærslukraft í mjöðm.",
     cite: "Ishøi 2016",
   },
+  sprint_10m: {
+    en: "Short accelerations from a standstill (5–20 m), resisted sprints / sled pushes and plyometrics build first-step speed.",
+    is: "Stuttar hraðanir úr kyrrstöðu (5–20 m), mótstöðusprettir / sleðaýtingar og stökkæfingar byggja upp hraða fyrstu skrefanna.",
+  },
+  cod_505: {
+    en: "Change-of-direction technique — deceleration into the plant, a low centre of mass through the turn — plus eccentric strength, off both feet.",
+    is: "Stefnubreytingatækni — hemlun inn í snúninginn, lágur þyngdarpunktur í gegnum hann — ásamt eccentrískum styrk, á báðum fótum.",
+    cite: "McBurnie 2022",
+  },
   match_durability: {
     en: "Repeated high-intensity conditioning near the end of sessions, in match-like blocks. Check his minutes and the game state too: a second-half drop is also tactics and score, not only fitness.",
     is: "Endurtekin háákefðarþjálfun undir lok æfinga, í leikjalíkum lotum. Skoðaðu líka mínútur og stöðu leiksins: fall í seinni hálfleik er líka taktík og staða, ekki bara form.",

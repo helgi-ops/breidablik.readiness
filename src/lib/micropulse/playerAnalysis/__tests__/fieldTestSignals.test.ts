@@ -1,0 +1,49 @@
+import { describe, it, expect } from "vitest";
+import { latestFieldTests, reduceFieldTests, type FieldTestRow } from "../fieldTestSignals";
+
+const row = (o: Partial<FieldTestRow>): FieldTestRow => ({ playerId: "a", date: "2026-11-20", type: "sprint_10m", value: 1.8, source: "test_day", ...o });
+
+describe("latestFieldTests", () => {
+  it("newest test wins across both stores", () => {
+    const r = latestFieldTests([
+      row({ date: "2026-09-01", value: 1.9 }),
+      row({ date: "2026-10-01", value: 1.82, source: "assessment" }),
+    ]);
+    expect(r.sprint10).toEqual({ value: 1.82, date: "2026-10-01", source: "Assessment" });
+  });
+  it("on the same day the test-day table beats an assessment", () => {
+    const r = latestFieldTests([row({ value: 1.75, source: "assessment" }), row({ value: 1.79 })]);
+    expect(r.sprint10?.value).toBe(1.79);
+    expect(r.sprint10?.source).toBe("Test day");
+  });
+  it("505 = mean of left and right on the newest day with both sides; one-sided days are skipped", () => {
+    const r = latestFieldTests([
+      row({ type: "cod_505_left", value: 2.3, date: "2026-10-01" }),
+      row({ type: "cod_505_right", value: 2.4, date: "2026-10-01" }),
+      row({ type: "cod_505_left", value: 2.2, date: "2026-11-01" }),
+    ]);
+    expect(r.cod505).toEqual({ left: 2.3, right: 2.4, mean: 2.35, date: "2026-10-01" });
+  });
+  it("no data → nulls, never an estimate; zero/negative times are ignored", () => {
+    expect(latestFieldTests([row({ value: 0 })])).toEqual({ sprint10: null, sprint30: null, cod505: null });
+  });
+});
+
+describe("reduceFieldTests", () => {
+  it("gives sprint_10m and cod_505 with a dated series, per player", () => {
+    const m = reduceFieldTests([
+      row({ date: "2026-09-01", value: 1.9 }),
+      row({ date: "2026-11-01", value: 1.8 }),
+      row({ type: "cod_505_left", value: 2.3 }),
+      row({ type: "cod_505_right", value: 2.5 }),
+      row({ playerId: "b", type: "sprint_30m", value: 4.1 }),
+    ]);
+    const a = m.get("a")!;
+    expect(a.sprint_10m?.value).toBe(1.8);
+    expect(a.sprint_10m?.unit).toBe("s");
+    expect(a.sprint_10m?.series).toEqual([{ date: "2026-09-01", value: 1.9 }, { date: "2026-11-01", value: 1.8 }]);
+    expect(a.cod_505?.value).toBe(2.4);
+    // 30 m has no axis of its own → a player with only 30 m gets no signal
+    expect(m.has("b")).toBe(false);
+  });
+});

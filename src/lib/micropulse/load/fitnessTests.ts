@@ -20,7 +20,9 @@ export type FitnessTestType =
   | "yo_yo_ir1" | "yo_yo_ir2" | "ift_30_15" | "msft_beep" | "mas_vameval"
   | "mas_run_4min" | "mas_run_5min" | "mas_run_6min"
   | "mas_tt_1000_shuttle" | "mas_tt_1200" | "mas_tt_1600" | "mas_tt_2000"
-  | "line_drill" | "suicide_17s" | "sprint_max";
+  | "line_drill" | "suicide_17s" | "sprint_max"
+  // Short sprints + 505 change of direction (2026-11-30): times in seconds, two decimals, lower is better.
+  | "sprint_10m" | "sprint_30m" | "cod_505_left" | "cod_505_right";
 
 /** A maximal MAS run: "go as far as you can in N min" (result = metres) or "run N metres as fast as you
  *  can" (result = seconds; shuttleM = length between turns, null = a straight/track run). */
@@ -45,6 +47,12 @@ export interface FitnessTestDef {
   run?: MasRun;
   /** The MAS is a plain approximation no study validates for this protocol (shown with "≈", no benchmark band). */
   approx?: boolean;
+  /** Decimals a result is shown with (short sprints: 2, e.g. 1.82 s). Omitted = as typed. */
+  decimals?: number;
+  /** A two-sided test: this (left) side is entered together with `pairedWith` (right) in the team table. */
+  pairedWith?: FitnessTestType;
+  /** The second side of a paired test — recorded through its pair in the team table, not listed on its own there. */
+  pairSecondary?: boolean;
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -194,6 +202,40 @@ export const FITNESS_TESTS: Record<FitnessTestType, FitnessTestDef> = {
     derive: () => none, // MSS is the result; ASR is computed in criticalSpeed.ts
     citation: "Sandford 2019 · Buchheit & Laursen 2013 (ASR)",
   },
+  // Short sprints and 505 (2026-11-30): read by Total Player Analysis only (analysis-only qualities —
+  // they never steer a plan). No `run`: a sprint is not a MAS run, and `run` would round to whole seconds.
+  sprint_10m: {
+    key: "sprint_10m", unit: "s", decimals: 2,
+    label: { en: "10 m sprint", is: "10 m sprettur" },
+    resultLabel: { en: "Time (s)", is: "Tími (s)" },
+    hint: { en: "10 m from a standing start, timing gates; best of 2–3 trials → acceleration.", is: "10 m úr kyrrstöðu, tímahlið; besta af 2–3 tilraunum → hröðun." },
+    derive: () => none,
+    citation: "—",
+  },
+  sprint_30m: {
+    key: "sprint_30m", unit: "s", decimals: 2,
+    label: { en: "30 m sprint", is: "30 m sprettur" },
+    resultLabel: { en: "Time (s)", is: "Tími (s)" },
+    hint: { en: "30 m from a standing start, timing gates; best of 2–3 trials → speed over a longer run.", is: "30 m úr kyrrstöðu, tímahlið; besta af 2–3 tilraunum → hraði á lengri spretti." },
+    derive: () => none,
+    citation: "—",
+  },
+  cod_505_left: {
+    key: "cod_505_left", unit: "s", decimals: 2, pairedWith: "cod_505_right",
+    label: { en: "505 change of direction — left", is: "505 stefnubreyting — vinstri" },
+    resultLabel: { en: "Left turn (s)", is: "Vinstri (s)" },
+    hint: { en: "Run in, turn 180° on the line off the LEFT foot, 5 m back through the gate; best of 2–3 → change of direction.", is: "Hlaupið inn, snúið 180° á línunni á VINSTRI fæti, 5 m til baka í gegnum hliðið; besta af 2–3 → stefnubreyting." },
+    derive: () => none,
+    citation: "—",
+  },
+  cod_505_right: {
+    key: "cod_505_right", unit: "s", decimals: 2, pairSecondary: true,
+    label: { en: "505 change of direction — right", is: "505 stefnubreyting — hægri" },
+    resultLabel: { en: "Right turn (s)", is: "Hægri (s)" },
+    hint: { en: "Run in, turn 180° on the line off the RIGHT foot, 5 m back through the gate; best of 2–3 → change of direction.", is: "Hlaupið inn, snúið 180° á línunni á HÆGRI fæti, 5 m til baka í gegnum hliðið; besta af 2–3 → stefnubreyting." },
+    derive: () => none,
+    citation: "—",
+  },
 };
 
 /** The tests a coach can record a NEW result for (older tests only read). */
@@ -246,5 +288,6 @@ export function formatFitnessResult(type: string, value: number | null | undefin
     const s = Math.round(value);
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   }
-  return String(value);
+  const dec = isFitnessTestType(type) ? FITNESS_TESTS[type].decimals : undefined;
+  return dec != null ? value.toFixed(dec) : String(value);
 }

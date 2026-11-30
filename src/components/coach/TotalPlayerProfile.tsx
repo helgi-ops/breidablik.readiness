@@ -33,6 +33,7 @@ import ValdAssessmentBlock, { type ValdSlice } from "@/components/coach/ValdAsse
 import { buildValdGroups, buildValdCompare, buildValdTrainingPlan, valdHasData } from "@/lib/micropulse/vald/valdSummary";
 import { athleteQualitiesWithData } from "@/lib/micropulse/playerAnalysis/totalPlayerAnalysis";
 import { runningProfileRead, symmetryRead, type RunningProfile, type BlockRead } from "@/lib/micropulse/playerAnalysis/profileBlocks";
+import type { FieldTestLatest } from "@/lib/micropulse/playerAnalysis/fieldTestSignals";
 
 type Lang = "EN" | "IS";
 type Strings = (typeof T)["EN"] | (typeof T)["IS"];
@@ -587,6 +588,7 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
   const [vald, setVald] = React.useState<ValdSlice | null>(null);
   const [dsi, setDsi] = React.useState<DsiReadUI | null>(null);
   const [runningProfile, setRunningProfile] = React.useState<RunningProfile>(null);
+  const [fieldTests, setFieldTests] = React.useState<FieldTestLatest | null>(null);
   const [signature, setSignature] = React.useState<SignatureRead | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [pdfBusy, setPdfBusy] = React.useState(false);
@@ -606,12 +608,12 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
   React.useEffect(() => {
     if (!sel) return;
     (async () => {
-      setBusy(true); setDetails(false); setNarrative(null); setDevelopment([]); setPassingLinks(null); setPeakShape(null); setVald(null); setDsi(null); setRunningProfile(null);
+      setBusy(true); setDetails(false); setNarrative(null); setDevelopment([]); setPassingLinks(null); setPeakShape(null); setVald(null); setDsi(null); setRunningProfile(null); setFieldTests(null);
       try {
         const tok = await token(); if (!tok) return;
         const res = await fetch(`/api/coach/total-player-analysis?playerId=${encodeURIComponent(sel)}&lang=${lang}&prose=1`, { cache: "no-store", headers: { Authorization: `Bearer ${tok}` } });
         const j = await res.json();
-        if (res.ok && j.ok) { setTotal(j.total); setNarrative(j.narrative ?? null); setDevelopment(j.development ?? []); setPassingLinks(j.passingLinks ?? null); setPeakShape(j.peakShape ?? null); setVald(j.vald ?? null); setDsi(j.dsi ?? null); setRunningProfile(j.runningProfile ?? null); }
+        if (res.ok && j.ok) { setTotal(j.total); setNarrative(j.narrative ?? null); setDevelopment(j.development ?? []); setPassingLinks(j.passingLinks ?? null); setPeakShape(j.peakShape ?? null); setVald(j.vald ?? null); setDsi(j.dsi ?? null); setRunningProfile(j.runningProfile ?? null); setFieldTests(j.fieldTests ?? null); }
         else { setTotal(null); }
       } finally { setBusy(false); }
     })();
@@ -749,8 +751,8 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
 
           {/* Running profile + left–right balance — descriptive side blocks, shown not judged */}
           {(() => {
-            const run = runningProfileRead(runningProfile, lang === "IS");
-            const sym = symmetryRead(vald, lang === "IS");
+            const run = runningProfileRead(runningProfile, lang === "IS", fieldTests);
+            const sym = symmetryRead(vald, lang === "IS", fieldTests);
             if (!run && !sym) return null;
             return (
               <div className="grid gap-3 sm:grid-cols-2">

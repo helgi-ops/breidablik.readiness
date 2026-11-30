@@ -42,12 +42,14 @@ export type QualityId =
   // Analysis-only qualities (2026-11-30): shown on Total Player Analysis, never steer a training plan.
   | "hamstring_strength"
   | "adductor_strength"
-  | "match_durability";
+  | "match_durability"
+  | "sprint_10m"
+  | "cod_505";
 
 /** Qualities that only appear in the analysis (radar, table, PDF). They are left out of
  *  `strengths` / `weaknesses`, so plans, build-up, Game-Plan Fit and goal plans read exactly
  *  what they read before (user's choice 2026-11-30: "Bara í greiningunni"). */
-export type ProfileOnlyQualityId = "hamstring_strength" | "adductor_strength" | "match_durability";
+export type ProfileOnlyQualityId = "hamstring_strength" | "adductor_strength" | "match_durability" | "sprint_10m" | "cod_505";
 /** The qualities that steer plans (the original 13). */
 export type PlanQualityId = Exclude<QualityId, ProfileOnlyQualityId>;
 
@@ -66,8 +68,8 @@ export type QualityDef = {
 export const QUALITIES: QualityDef[] = [
   { id: "speed", en: "Speed", is: "Hraði", higherIsBetter: true,
     noteEn: "Top running speed reached in games.", noteIs: "Hámarkshraði í leikjum." },
-  { id: "acceleration", en: "Acceleration", is: "Hröðun", higherIsBetter: true,
-    noteEn: "How explosively he gets up to speed.", noteIs: "Hversu sprengikröftugt hann nær hraða." },
+  { id: "acceleration", en: "Accelerations in games", is: "Hraðanir í leikjum", higherIsBetter: true,
+    noteEn: "How often he accelerates hard in games (GPS, per 90). The 10 m sprint test is his acceleration capacity.", noteIs: "Hversu oft hann hraðar sér kröftuglega í leikjum (GPS, á 90 mín). 10 m sprettprófið er hröðunargetan." },
   { id: "deceleration", en: "Deceleration", is: "Hemlun", higherIsBetter: true,
     noteEn: "Braking — a high-cost, protective quality.", noteIs: "Hemlun — kostnaðarsöm, verndandi geta." },
   { id: "reactive_power", en: "Reactive power", is: "Viðbragðskraftur", higherIsBetter: true,
@@ -76,8 +78,8 @@ export const QUALITIES: QualityDef[] = [
     noteEn: "Peak force he can produce, per kg of body mass (IMTP, VALD's own N/kg).", noteIs: "Hámarkskraftur á hvert kíló líkamsþyngdar (IMTP, N/kg frá VALD)." },
   { id: "vbt_power", en: "Power output", is: "Aflframleiðsla", higherIsBetter: true,
     noteEn: "Bar power / velocity in the gym (VBT).", noteIs: "Stangar-afl/hraði í ræktinni (VBT)." },
-  { id: "change_of_direction", en: "Change of direction", is: "Stefnubreytingar", higherIsBetter: true,
-    noteEn: "Cutting / turning volume in games.", noteIs: "Stefnubreytingar og snúningar í leikjum." },
+  { id: "change_of_direction", en: "Changes of direction in games", is: "Stefnubreytingar í leikjum", higherIsBetter: true,
+    noteEn: "Cutting / turning volume in games (GPS, per 90). The 505 test is his change-of-direction capacity.", noteIs: "Stefnubreytingar og snúningar í leikjum (GPS, á 90 mín). 505-prófið er stefnubreytingagetan." },
   { id: "work_capacity", en: "Work capacity", is: "Vinnugeta", higherIsBetter: true,
     noteEn: "High-speed running he sustains (a GPS proxy, not an aerobic test).", noteIs: "Háhraðahlaup sem hann heldur út (GPS-nálgun, ekki þolpróf)." },
   { id: "mechanical_power", en: "Mechanical power", is: "Vélrænt afl", higherIsBetter: true,
@@ -96,6 +98,10 @@ export const QUALITIES: QualityDef[] = [
     noteEn: "Hip adduction squeeze on the ForceFrame (inner pads) — mean of left and right on his latest test day.", noteIs: "Aðfærsla í mjöðm á ForceFrame (innri púðar) — meðaltal vinstri og hægri á nýjasta prófdegi." },
   { id: "match_durability", en: "Holds up over a match", is: "Heldur út leikinn", higherIsBetter: true, profileOnly: true,
     noteEn: "Change in high-intensity actions per minute, second half vs first half, averaged over his matches (needs 3). Closer to zero = holds up better.", noteIs: "Breyting á háákefðaraðgerðum á mínútu, seinni hálfleikur á móti fyrri, meðaltal yfir leikina hans (þarf 3). Nær núlli = heldur betur út." },
+  { id: "sprint_10m", en: "10 m sprint", is: "10 m sprettur", higherIsBetter: false, profileOnly: true,
+    noteEn: "10 m sprint time from a standing start (team test day or assessment upload, newest wins). Lower = faster.", noteIs: "10 m spretttími úr kyrrstöðu (prófdagur liðsins eða innsent mat, nýjasta gildir). Lægra = hraðari." },
+  { id: "cod_505", en: "505 change of direction", is: "Stefnubreytingapróf (505)", higherIsBetter: false, profileOnly: true,
+    noteEn: "505 time, mean of the left and right turn on his newest test day with both. Lower = quicker to turn.", noteIs: "505-tími, meðaltal vinstri og hægri snúnings á nýjasta prófdegi með báðum. Lægra = snarari í snúningi." },
 ];
 
 export const isPlanQuality = (id: QualityId): id is PlanQualityId => !QUALITIES.find((q) => q.id === id)?.profileOnly;

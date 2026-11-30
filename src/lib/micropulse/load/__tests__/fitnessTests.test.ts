@@ -86,7 +86,7 @@ describe("fitnessTests derivations", () => {
   });
 
   it("30-15 IFT, line drill, 17s, sprint → no fabricated MAS/VO₂max", () => {
-    for (const t of ["ift_30_15", "line_drill", "suicide_17s", "sprint_max"] as const) {
+    for (const t of ["ift_30_15", "line_drill", "suicide_17s", "sprint_max", "sprint_10m", "sprint_30m", "cod_505_left", "cod_505_right"] as const) {
       expect(deriveFitnessTest(t, 20)).toEqual({ masKmh: null, vo2maxEst: null });
     }
   });
@@ -99,12 +99,23 @@ describe("fitnessTests derivations", () => {
   });
 
   it("every registered type has a unit and bilingual labels", () => {
-    expect(FITNESS_TEST_TYPES.length).toBe(15);
+    expect(FITNESS_TEST_TYPES.length).toBe(19);
     for (const t of FITNESS_TEST_TYPES) {
       const def = FITNESS_TESTS[t];
       expect(def.unit).toBeTruthy();
       expect(def.label.en && def.label.is).toBeTruthy();
       expect(def.resultLabel.en && def.resultLabel.is).toBeTruthy();
     }
+  });
+
+  it("sprint and 505 times keep two decimals (never rounded to whole seconds)", () => {
+    expect(formatFitnessResult("sprint_10m", 1.734)).toBe("1.73");
+    expect(formatFitnessResult("cod_505_left", 2.3)).toBe("2.30");
+  });
+
+  it("505 left and right are one pair: left carries the pair, right is the secondary", () => {
+    expect(FITNESS_TESTS.cod_505_left.pairedWith).toBe("cod_505_right");
+    expect(FITNESS_TESTS.cod_505_right.pairSecondary).toBe(true);
+    expect(FITNESS_TESTS.sprint_10m.pairedWith).toBeUndefined();
   });
 });

@@ -33,6 +33,7 @@ import { deriveDsiForPlayer } from "@/lib/micropulse/strengthProgramming/deriveD
 import { athleteQualitiesWithData } from "@/lib/micropulse/playerAnalysis/totalPlayerAnalysis";
 import { loadSquadMasMss } from "@/lib/micropulse/load/squadAsrData";
 import { buildSquadAsr } from "@/lib/micropulse/load/squadAsr";
+import { loadFieldTestRows, latestFieldTests } from "@/lib/micropulse/playerAnalysis/fieldTestSignals";
 
 const MODEL = "claude-haiku-4-5-20251001";
 
@@ -178,12 +179,16 @@ export async function GET(req: NextRequest) {
   // reference bands), from the same builder the VALD Assessment page uses so the numbers
   // match exactly. PERFORMANCE ONLY: we strip the injury-derived LSI and never surface the
   // clearance/decision/injury view — asymmetry stays a robustness quality here.
-  const [passingLinks, rtp, dsiMap, masMss] = await Promise.all([
+  const [passingLinks, rtp, dsiMap, masMss, fieldRows] = await Promise.all([
     passingLinksFor(auth.teamId, playerId),
     buildRtpAssessment(getSupabase(), playerId, auth.teamId).catch(() => null),
     loadDsiForTeam(getSupabase(), auth.teamId).catch(() => new Map()),
     loadSquadMasMss(getSupabase(), auth.teamId).catch(() => null),
+    loadFieldTestRows(getSupabase(), auth.teamId, playerId).catch(() => []),
   ]);
+  // Field tests (10 m / 30 m sprint, 505 left + right): the newest of the test-day table and an
+  // assessment upload — shown in the running-profile and left–right blocks.
+  const fieldTests = latestFieldTests(fieldRows);
   // Running profile (2026-11-30): this player's speed reserve, MAS and top speed — the same read as
   // the squad table on Conditioning (one loader, one maths). Descriptive; never a verdict colour.
   const asr = masMss ? buildSquadAsr(roster.map((r) => ({ id: r.id, name: r.full_name })), masMss) : null;
@@ -257,6 +262,7 @@ export async function GET(req: NextRequest) {
     vald,
     dsi: dsiRead,
     runningProfile,
+    fieldTests,
     narrative,
     model,
     aiGenerated: !!narrative,
