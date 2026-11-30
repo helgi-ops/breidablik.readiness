@@ -11,7 +11,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { loadPeriodization } from "@/lib/micropulse/periodization/loader";
 import { mondayOfIso, nextValdTrimLiftLog, type ValdTrimLift } from "@/lib/micropulse/periodization";
 import { isAerobicMode, aerobicModeOf, DEFAULT_AEROBIC_TEST, type AerobicMode } from "@/lib/micropulse/periodization/testingSchedule";
-import { writeWeekSetup } from "@/lib/micropulse/periodization/weekSetupWrite";
+import { writeWeekSetup, weekPlansReadWindow } from "@/lib/micropulse/periodization/weekSetupWrite";
 import { guardSeasonWindow } from "@/lib/micropulse/periodization/seasonWindowGuard";
 import { cleanAssumedGames, cleanGamesFrom } from "@/lib/micropulse/periodization/preseasonWindow";
 import { blockKpiLogView, cleanBlockKpi, nextBlockKpiLog } from "@/lib/micropulse/periodization/inSeasonKpiAdjust";
@@ -62,10 +62,12 @@ export async function GET(req: Request) {
   // (focus). week_plans is the day-truth source; the meso only reads it. Descriptive planning.
   const phs = (plan as { phases?: Array<{ start?: string; end?: string }> })?.phases ?? [];
   let weekPlans: Array<{ day_date: string; day_type: string | null; focus: string | null }> = [];
-  if (phs.length && phs[0]?.start && phs[phs.length - 1]?.end) {
+  // …plus the upcoming pre-season, which the Pre-season tab edits before its season becomes the viewed one.
+  const wpWin = weekPlansReadWindow(phs);
+  if (wpWin) {
     const { data: wp } = await ctx.sb.from("week_plans")
       .select("day_date, day_type, focus")
-      .eq("team_id", ctx.teamId).gte("day_date", phs[0].start!).lte("day_date", phs[phs.length - 1].end!)
+      .eq("team_id", ctx.teamId).gte("day_date", wpWin.from).lte("day_date", wpWin.to)
       .order("day_date", { ascending: true });
     weekPlans = (wp ?? []) as typeof weekPlans;
   }

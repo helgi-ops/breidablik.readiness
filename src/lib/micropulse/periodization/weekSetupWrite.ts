@@ -27,6 +27,24 @@ export function computePlannedLoad(systemKey: string, dayType: string, intensity
   }
 }
 
+/** Days past the viewed season's last phase that the hub still reads back from week_plans. */
+export const UPCOMING_PRESEASON_READ_DAYS = 182;
+
+/**
+ * The date span the hub reads week_plans for. The viewed season's phases end where the next pre-season
+ * starts, yet the Pre-season tab shows and edits that UPCOMING pre-season (next season's row) while the
+ * current season is still the viewed one. Without the extra half year its day edits were written but never
+ * read back, so a reload showed the auto week again (Breiðablik, 30 Nov 2026). ~550 rows at most — under
+ * the 1000-row cap.
+ */
+export function weekPlansReadWindow(phases: Array<{ start?: string; end?: string }>): { from: string; to: string } | null {
+  const from = phases[0]?.start, end = phases[phases.length - 1]?.end;
+  if (!from || !end) return null;
+  const d = new Date(end + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + UPCOMING_PRESEASON_READ_DAYS);
+  return { from, to: d.toISOString().slice(0, 10) };
+}
+
 /** Returns an error message, or null on success. */
 export async function writeWeekSetup(sb: SupabaseClient, teamId: string, weeks: WeekSetupWeek[]): Promise<string | null> {
   const earliest = weeks.map((w) => w.week_start).filter(Boolean).sort()[0];
