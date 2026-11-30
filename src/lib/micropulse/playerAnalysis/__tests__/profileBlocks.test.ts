@@ -51,6 +51,7 @@ describe("field tests in the side blocks", () => {
     sprint10: { value: 1.74, date: "2026-11-20", source: "Test day" },
     sprint30: { value: 4.12, date: "2026-11-20", source: "Test day" },
     cod505: { left: 2.3, right: 2.42, mean: 2.36, date: "2026-11-20" },
+    codDeficit: null,
   };
   it("adds the sprint rows under the speed reserve", () => {
     const r = runningProfileRead({ row: asrRow({}), medianAsr: 15.8, withAsr: 17, citation: "" }, false, field)!;
@@ -66,6 +67,11 @@ describe("field tests in the side blocks", () => {
     // |2.30 − 2.42| / 2.42 = 4.96 %
     expect(r.rows[0]).toEqual(["505", "L 2.30 · R 2.42 s · 5.0 % · quicker off the left · 2026-11-20"]);
     expect(r.verdict).toBe("Left–right gap on the 505: 5.0 %.");
+  });
+  it("COD deficit: a row with both numbers it came from, cited", () => {
+    const r = runningProfileRead(null, false, { ...field, codDeficit: { value: 0.62, cod505: 2.36, sprint10: 1.74, date: "2026-11-20" } })!;
+    expect(r.rows.at(-1)).toEqual(["Time lost turning (505 − 10 m)", "0.62 s (2.36 − 1.74) · 2026-11-20"]);
+    expect(r.footnote).toContain("Nimphius 2016 (COD deficit)");
   });
   it("cites the sprint and 505 papers only when those tests are on record", () => {
     expect(runningProfileRead(null, false, field)!.footnote).toContain("Haugen & Buchheit 2016");

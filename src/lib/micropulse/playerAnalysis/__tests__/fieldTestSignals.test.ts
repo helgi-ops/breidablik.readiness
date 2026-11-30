@@ -25,7 +25,32 @@ describe("latestFieldTests", () => {
     expect(r.cod505).toEqual({ left: 2.3, right: 2.4, mean: 2.35, date: "2026-10-01" });
   });
   it("no data → nulls, never an estimate; zero/negative times are ignored", () => {
-    expect(latestFieldTests([row({ value: 0 })])).toEqual({ sprint10: null, sprint30: null, cod505: null });
+    expect(latestFieldTests([row({ value: 0 })])).toEqual({ sprint10: null, sprint30: null, cod505: null, codDeficit: null });
+  });
+});
+
+describe("COD deficit (Nimphius 2016)", () => {
+  it("= 505 mean − 10 m time from the same day; newest such day wins", () => {
+    const r = latestFieldTests([
+      row({ type: "cod_505_left", value: 2.3, date: "2026-10-01" }), row({ type: "cod_505_right", value: 2.5, date: "2026-10-01" }), row({ value: 1.8, date: "2026-10-01" }),
+      row({ type: "cod_505_left", value: 2.2, date: "2026-11-01" }), row({ type: "cod_505_right", value: 2.4, date: "2026-11-01" }), row({ value: 1.7, date: "2026-11-01" }),
+    ]);
+    expect(r.codDeficit).toEqual({ value: 0.6, cod505: 2.3, sprint10: 1.7, date: "2026-11-01" });
+  });
+  it("never mixes days: 505 one day and 10 m another gives no deficit", () => {
+    const r = latestFieldTests([
+      row({ type: "cod_505_left", value: 2.3, date: "2026-10-01" }), row({ type: "cod_505_right", value: 2.5, date: "2026-10-01" }),
+      row({ value: 1.8, date: "2026-10-08" }),
+    ]);
+    expect(r.cod505).not.toBeNull();
+    expect(r.sprint10).not.toBeNull();
+    expect(r.codDeficit).toBeNull();
+  });
+  it("becomes the cod_deficit signal with a dated series", () => {
+    const m = reduceFieldTests([
+      row({ type: "cod_505_left", value: 2.3 }), row({ type: "cod_505_right", value: 2.5 }), row({ value: 1.8 }),
+    ]);
+    expect(m.get("a")!.cod_deficit).toMatchObject({ value: 0.6, unit: "s", series: [{ date: "2026-11-20", value: 0.6 }] });
   });
 });
 

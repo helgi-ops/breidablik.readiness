@@ -83,7 +83,7 @@ describe("buildAthleteProfile", () => {
     // (mechanical_power, peak_demands) + the conditioning axes (aerobic_endurance,
     // anaerobic_reserve) have no data in this fixture → no_data verdict
     const noData = prof.qualities.filter((q) => q.verdict === "no_data").map((q) => q.id).sort();
-    expect(noData).toEqual(["acceleration", "adductor_strength", "aerobic_endurance", "anaerobic_reserve", "change_of_direction", "cod_505", "deceleration", "hamstring_strength", "match_durability", "mechanical_power", "peak_demands", "sprint_10m"]);
+    expect(noData).toEqual(["acceleration", "adductor_strength", "aerobic_endurance", "anaerobic_reserve", "change_of_direction", "cod_505", "cod_deficit", "deceleration", "hamstring_strength", "match_durability", "mechanical_power", "peak_demands", "sprint_10m"]);
   });
 
   it("10 m sprint and 505 rank lower time as better, analysis only", () => {

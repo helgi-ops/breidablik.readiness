@@ -8,6 +8,10 @@
  * Analysis only — these qualities never steer a plan (`profileOnly`). Times in seconds, lower is better
  * (the profile engine inverts them). 505 = mean of the left and right turn on the newest day that has
  * both, so a one-sided test is never compared with a two-sided one. Descriptive; never the readiness colour.
+ *
+ * COD deficit (Nimphius 2016) = the 505 mean minus the 10 m sprint time from the SAME test day — the turn
+ * without the straight-line speed. Only a day with both 505 sides and a 10 m time gives one; tests from
+ * different days are never mixed.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -38,7 +42,26 @@ export type FieldTestLatest = {
   sprint10: { value: number; date: string; source: string } | null;
   sprint30: { value: number; date: string; source: string } | null;
   cod505: { left: number; right: number; mean: number; date: string } | null;
+  /** 505 mean − 10 m time on the newest day with both (Nimphius 2016). */
+  codDeficit: { value: number; cod505: number; sprint10: number; date: string } | null;
 };
+
+/** Per day: the 505 mean (both sides) and the 10 m time, and the COD deficit where a day has both. */
+function deficitDays(rs: FieldTestRow[]): Array<{ date: string; value: number; cod505: number; sprint10: number }> {
+  const days = new Map<string, { left?: number; right?: number; s10?: number }>();
+  for (const r of rs) {
+    const d = days.get(r.date) ?? {};
+    if (r.type === "cod_505_left") d.left = r.value;
+    else if (r.type === "cod_505_right") d.right = r.value;
+    else if (r.type === "sprint_10m") d.s10 = r.value;
+    else continue;
+    days.set(r.date, d);
+  }
+  return [...days.entries()]
+    .filter(([, d]) => d.left != null && d.right != null && d.s10 != null)
+    .map(([date, d]) => { const cod = (d.left! + d.right!) / 2; return { date, cod505: r2(cod), sprint10: r2(d.s10!), value: r2(cod - d.s10!) }; })
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
 
 /** The newest value of each read for one player's rows (any order). */
 export function latestFieldTests(rows: FieldTestRow[]): FieldTestLatest {
@@ -56,10 +79,12 @@ export function latestFieldTests(rows: FieldTestRow[]): FieldTestLatest {
   }
   const both = [...byDate.entries()].filter(([, d]) => d.left != null && d.right != null).sort((a, b) => b[0].localeCompare(a[0]));
   const cod = both[0];
+  const def = deficitDays(rs).at(-1) ?? null;
   return {
     sprint10: newest("sprint_10m"),
     sprint30: newest("sprint_30m"),
     cod505: cod ? { left: r2(cod[1].left!), right: r2(cod[1].right!), mean: r2((cod[1].left! + cod[1].right!) / 2), date: cod[0] } : null,
+    codDeficit: def,
   };
 }
 
@@ -81,6 +106,10 @@ export function reduceFieldTests(rows: FieldTestRow[]): Map<string, AthleteSigna
       for (const r of clean) if (r.type === "cod_505_left" || r.type === "cod_505_right") (days.get(r.date) ?? days.set(r.date, []).get(r.date)!).push(r.value);
       const series = [...days.entries()].filter(([, v]) => v.length === 2).sort((a, b) => a[0].localeCompare(b[0])).map(([date, v]) => ({ date, value: r2((v[0] + v[1]) / 2) }));
       set.cod_505 = { value: latest.cod505.mean, unit: "s", source: "Test day", date: latest.cod505.date, sampleSize: 2, series } satisfies MetricSample;
+    }
+    if (latest.codDeficit) {
+      const series = deficitDays(clean).map((d) => ({ date: d.date, value: d.value }));
+      set.cod_deficit = { value: latest.codDeficit.value, unit: "s", source: "Test day · 505 − 10 m", date: latest.codDeficit.date, sampleSize: 3, series } satisfies MetricSample;
     }
     if (Object.keys(set).length) out.set(pid, set);
   }

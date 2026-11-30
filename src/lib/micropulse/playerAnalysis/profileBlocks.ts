@@ -25,12 +25,17 @@ export type BlockRead = { title: string; verdict: string; facts: string[]; rows:
 /** Sprint-test methods (timing, start) and the 505 next to a 10 m split. */
 const SPRINT_CITE = "Haugen & Buchheit 2016 (sprint tests)";
 const COD505_CITE = "Nimphius 2016 · Stewart 2014 (505)";
+const DEFICIT_CITE = "Nimphius 2016 (COD deficit)";
 
 /** The sprint-test rows (10 m / 30 m) under the speed reserve, when tested. */
 function sprintRows(field: FieldTestLatest | null | undefined, is: boolean): Array<[string, string]> {
   const out: Array<[string, string]> = [];
   if (field?.sprint10) out.push([is ? "10 m sprettur" : "10 m sprint", `${sec2(field.sprint10.value, is)} s · ${field.sprint10.date}`]);
   if (field?.sprint30) out.push([is ? "30 m sprettur" : "30 m sprint", `${sec2(field.sprint30.value, is)} s · ${field.sprint30.date}`]);
+  if (field?.codDeficit) {
+    const d = field.codDeficit;
+    out.push([is ? "Tími sem tapast í snúningi (505 − 10 m)" : "Time lost turning (505 − 10 m)", `${sec2(d.value, is)} s (${sec2(d.cod505, is)} − ${sec2(d.sprint10, is)}) · ${d.date}`]);
+  }
   return out;
 }
 
@@ -39,7 +44,7 @@ export function runningProfileRead(rp: RunningProfile, is: boolean, field: Field
   const sprints = sprintRows(field, is);
   if (!row && !sprints.length) return null;
   const title = is ? "Hlaupagerð" : "Running profile";
-  const cites = [rp?.citation, sprints.length ? SPRINT_CITE : ""].filter(Boolean).join(" · ");
+  const cites = [rp?.citation, field?.sprint10 || field?.sprint30 ? SPRINT_CITE : "", field?.codDeficit ? DEFICIT_CITE : ""].filter(Boolean).join(" · ");
   const footnote = is
     ? `Sömu tölur og í hraðaforðatöflu liðsins á Conditioning. Lýsandi, ekki dómur.${cites ? ` ${cites}` : ""}`
     : `The same numbers as the squad speed-reserve table on Conditioning. Descriptive, not a judgement.${cites ? ` ${cites}` : ""}`;

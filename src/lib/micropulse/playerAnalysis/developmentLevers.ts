@@ -100,6 +100,11 @@ export const ATHLETE_LEVERS: Record<QualityId, Lever> = {
     is: "Stefnubreytingatækni — hemlun inn í snúninginn, lágur þyngdarpunktur í gegnum hann — ásamt eccentrískum styrk, á báðum fótum.",
     cite: "McBurnie 2022",
   },
+  cod_deficit: {
+    en: "The turn itself, not straight speed — deceleration into the plant, a low centre of mass through the turn and re-acceleration out of it, plus eccentric strength, off both feet.",
+    is: "Snúningurinn sjálfur, ekki beini hraðinn — hemlun inn í snúninginn, lágur þyngdarpunktur í gegnum hann og hröðun út úr honum, ásamt eccentrískum styrk, á báðum fótum.",
+    cite: "McBurnie 2022",
+  },
   match_durability: {
     en: "Repeated high-intensity conditioning near the end of sessions, in match-like blocks. Check his minutes and the game state too: a second-half drop is also tactics and score, not only fitness.",
     is: "Endurtekin háákefðarþjálfun undir lok æfinga, í leikjalíkum lotum. Skoðaðu líka mínútur og stöðu leiksins: fall í seinni hálfleik er líka taktík og staða, ekki bara form.",

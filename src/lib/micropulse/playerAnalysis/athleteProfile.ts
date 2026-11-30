@@ -44,12 +44,13 @@ export type QualityId =
   | "adductor_strength"
   | "match_durability"
   | "sprint_10m"
-  | "cod_505";
+  | "cod_505"
+  | "cod_deficit";
 
 /** Qualities that only appear in the analysis (radar, table, PDF). They are left out of
  *  `strengths` / `weaknesses`, so plans, build-up, Game-Plan Fit and goal plans read exactly
  *  what they read before (user's choice 2026-11-30: "Bara í greiningunni"). */
-export type ProfileOnlyQualityId = "hamstring_strength" | "adductor_strength" | "match_durability" | "sprint_10m" | "cod_505";
+export type ProfileOnlyQualityId = "hamstring_strength" | "adductor_strength" | "match_durability" | "sprint_10m" | "cod_505" | "cod_deficit";
 /** The qualities that steer plans (the original 13). */
 export type PlanQualityId = Exclude<QualityId, ProfileOnlyQualityId>;
 
@@ -102,6 +103,8 @@ export const QUALITIES: QualityDef[] = [
     noteEn: "10 m sprint time from a standing start (team test day or assessment upload, newest wins). Lower = faster.", noteIs: "10 m spretttími úr kyrrstöðu (prófdagur liðsins eða innsent mat, nýjasta gildir). Lægra = hraðari." },
   { id: "cod_505", en: "505 change of direction", is: "Stefnubreytingapróf (505)", higherIsBetter: false, profileOnly: true,
     noteEn: "505 time, mean of the left and right turn on his newest test day with both. Lower = quicker to turn.", noteIs: "505-tími, meðaltal vinstri og hægri snúnings á nýjasta prófdegi með báðum. Lægra = snarari í snúningi." },
+  { id: "cod_deficit", en: "Time lost turning", is: "Tími sem tapast í snúningi", higherIsBetter: false, profileOnly: true,
+    noteEn: "COD deficit (Nimphius 2016): 505 time (mean of both sides) minus his 10 m sprint time, both from the same test day. The turn on its own, without his straight-line speed. Lower = turns better.", noteIs: "COD deficit (Nimphius 2016): 505-tími (meðaltal beggja hliða) mínus 10 m spretttími, báðir af sama prófdegi. Snúningurinn einn og sér, án beina hraðans. Lægra = snýr betur." },
 ];
 
 export const isPlanQuality = (id: QualityId): id is PlanQualityId => !QUALITIES.find((q) => q.id === id)?.profileOnly;

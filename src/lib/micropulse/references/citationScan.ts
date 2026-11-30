@@ -279,6 +279,7 @@ export const APP_CITATION_SOURCES = [
   "src/lib/micropulse/playerAnalysis/criticalSpeedSignals.ts",
   "src/lib/micropulse/playerAnalysis/fitnessTestSignals.ts",
   "src/lib/micropulse/playerAnalysis/profileBlocks.ts",
+  "src/lib/micropulse/playerAnalysis/athleteProfile.ts",
   "src/lib/micropulse/playerLoadAcwr/index.ts",
   "src/lib/micropulse/playerTrendForecast/index.ts",
   "src/lib/micropulse/positionFitnessRequirements.ts",
