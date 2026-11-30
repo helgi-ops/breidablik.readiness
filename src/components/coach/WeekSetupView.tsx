@@ -27,7 +27,7 @@ import { usePlan } from "@/lib/micropulse/product";
 import UpgradeWall from "@/components/micropulse/UpgradeWall";
 import { type WeekType } from "@/lib/micropulse/weekSetup/weekType";
 import { type StimulusType } from "@/lib/drill-stimulus";
-import { TEST_SHORT, type TestKey } from "@/lib/micropulse/periodization/testingSchedule";
+import { scheduleTestName, type ScheduleKey } from "@/lib/micropulse/periodization/testingSchedule";
 import { resolveTeamSport } from "@/lib/micropulse/weekSetup/resolveSport";
 import { expectedWeekShape } from "@/lib/micropulse/weekSetup/gameDensity";
 import { macroPhaseForWeek } from "@/lib/micropulse/weekSetup/weekPhase";
@@ -466,7 +466,7 @@ export default function WeekSetupView({ embedded = false, spine, rulesSlot, onOp
   const [dayCharacters, setDayCharacters] = useState<(DayCharacter | null)[]>(() => Array.from({ length: 7 }, () => null));
   // Scheduled performance tests falling in this week — READ-ONLY here (scheduled on the
   // Periodization Hub Testing tab; Week Setup only reflects them on the matching day).
-  const [weekTests, setWeekTests] = useState<{ id: string; test_key: TestKey; test_date: string }[]>([]);
+  const [weekTests, setWeekTests] = useState<{ id: string; test_key: ScheduleKey; test_date: string }[]>([]);
   // Provenance when the match day was auto-detected from the Fixtures schedule
   // (match_schedule) rather than typed manually. Cleared once a saved Week Setup
   // exists for the week (the coach's own data takes over).
@@ -2222,7 +2222,7 @@ export default function WeekSetupView({ embedded = false, spine, rulesSlot, onOp
                       {d.ps?.loadTarget != null && <span className="rounded-full bg-[#7a5cc4]/10 px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#55389e]">{d.ps.loadTarget} PL</span>}
                       {d.tests.map((wt) => (
                         <span key={wt.id} className="inline-flex items-center gap-1 rounded-full bg-[#1c7a4a]/10 px-2 py-0.5 text-[11px] font-bold text-[#15603a]" title={isIS ? "Áætlað á Periodization Hub (Próf)" : "Scheduled on the Periodization Hub (Testing)"}>
-                          <span className="h-1.5 w-1.5 rotate-45 bg-[#1c7a4a]" />{isIS ? TEST_SHORT[wt.test_key].is : TEST_SHORT[wt.test_key].en}
+                          <span className="h-1.5 w-1.5 rotate-45 bg-[#1c7a4a]" />{isIS ? scheduleTestName(wt.test_key).is : scheduleTestName(wt.test_key).en}
                         </span>
                       ))}
                     </span>
@@ -2307,7 +2307,7 @@ export default function WeekSetupView({ embedded = false, spine, rulesSlot, onOp
             {sel.tests.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#3a3f45]">
                 <span className="font-semibold">{isIS ? "Próf" : "Tests"}:</span>
-                {sel.tests.map((wt) => <span key={wt.id} className="rounded-full bg-[#1c7a4a]/10 px-2 py-0.5 font-semibold text-[#15603a]">{isIS ? TEST_SHORT[wt.test_key].is : TEST_SHORT[wt.test_key].en}</span>)}
+                {sel.tests.map((wt) => <span key={wt.id} className="rounded-full bg-[#1c7a4a]/10 px-2 py-0.5 font-semibold text-[#15603a]">{isIS ? scheduleTestName(wt.test_key).is : scheduleTestName(wt.test_key).en}</span>)}
                 <span className="text-[#6b6f76]">· {isIS ? "skráð á Periodization Hub" : "scheduled on the Periodization Hub"}</span>
               </div>
             )}

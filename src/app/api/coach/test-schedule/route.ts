@@ -12,9 +12,8 @@ export const runtime = "nodejs";
 
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
+import { isScheduleKey } from "@/lib/micropulse/periodization/testingSchedule";
 
-const TEST_KEYS = ["aerobic", "cmj", "maxStrength", "nordbord", "sprint"] as const;
-type TestKey = (typeof TEST_KEYS)[number];
 
 async function requireCoach(req: NextRequest) {
   const sb = getSupabase();
@@ -51,7 +50,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const test_key = String(body?.test_key ?? "");
   const test_date = String(body?.test_date ?? "").trim();
-  if (!TEST_KEYS.includes(test_key as TestKey)) return NextResponse.json({ ok: false, error: "Invalid test_key" }, { status: 400 });
+  if (!isScheduleKey(test_key)) return NextResponse.json({ ok: false, error: "Invalid test_key" }, { status: 400 });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(test_date)) return NextResponse.json({ ok: false, error: "A valid date (YYYY-MM-DD) is required" }, { status: 400 });
   const { data, error } = await ctx.sb
     .from("coach_test_schedule")

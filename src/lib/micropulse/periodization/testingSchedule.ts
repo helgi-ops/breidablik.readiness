@@ -70,6 +70,60 @@ export function testShortName(key: TestKey, aerobicMode?: AerobicMode | null): B
   return TEST_SHORT[key];
 }
 
+// ── Every test the coach can put on the calendar (2026-11-30) ─────────────────────────────────────
+// The five keys above are what the plan RECOMMENDS (they drive the "+ Schedule" suggestions and the
+// "due now" counts). A coach may schedule any other test too: every test in the fitness registry
+// (one 505 entry for both sides), the VALD tests, the movement screen and body composition. These
+// extra keys are calendar entries only — they never change what the plan recommends.
+type ExtraGroup = "fitness" | "speed" | "strength" | "screen";
+const EXTRA: Array<{ key: string; group: ExtraGroup; label: Bi }> = [
+  ...AEROBIC_TEST_KEYS.map((k) => ({ key: k as string, group: "fitness" as const, label: FITNESS_TESTS[k].label })),
+  { key: "line_drill", group: "fitness", label: FITNESS_TESTS.line_drill.label },
+  { key: "suicide_17s", group: "fitness", label: FITNESS_TESTS.suicide_17s.label },
+  { key: "sprint_10m", group: "speed", label: FITNESS_TESTS.sprint_10m.label },
+  { key: "sprint_30m", group: "speed", label: FITNESS_TESTS.sprint_30m.label },
+  { key: "sprint_max", group: "speed", label: FITNESS_TESTS.sprint_max.label },
+  { key: "cod_505", group: "speed", label: { en: "505 change of direction (left + right)", is: "505 stefnubreyting (vinstri + hægri)" } },
+  { key: "imtp", group: "strength", label: { en: "IMTP (mid-thigh pull)", is: "IMTP (togpróf)" } },
+  { key: "forceframe", group: "strength", label: { en: "ForceFrame (hip / groin)", is: "ForceFrame (mjöðm / nári)" } },
+  { key: "movement_screen", group: "screen", label: { en: "Movement screen", is: "Hreyfiskimun" } },
+  { key: "body_composition", group: "screen", label: { en: "Body composition", is: "Líkamssamsetning" } },
+];
+export const EXTRA_SCHEDULE_KEYS = EXTRA.map((e) => e.key);
+/** Any key a scheduled test can carry: a recommended `TestKey` or one of the extras (validated by
+ *  `isScheduleKey` in the API and by the table's check constraint). */
+export type ScheduleKey = string;
+const RECOMMENDED_KEYS: TestKey[] = ["aerobic", "cmj", "maxStrength", "nordbord", "sprint"];
+export const SCHEDULE_KEYS: string[] = [...RECOMMENDED_KEYS, ...EXTRA_SCHEDULE_KEYS];
+export function isScheduleKey(x: unknown): x is ScheduleKey {
+  return typeof x === "string" && SCHEDULE_KEYS.includes(x);
+}
+const EXTRA_BY_KEY = new Map(EXTRA.map((e) => [e.key, e]));
+
+/** Name of any scheduled test (recommended or extra); an unknown key shows as itself. */
+export function scheduleTestName(key: ScheduleKey, aerobicMode?: AerobicMode | null): Bi {
+  if ((RECOMMENDED_KEYS as string[]).includes(key)) return testShortName(key as TestKey, aerobicMode);
+  return EXTRA_BY_KEY.get(key)?.label ?? { en: key, is: key };
+}
+
+const GROUP_LABEL: Record<ExtraGroup | "recommended", Bi> = {
+  recommended: { en: "Recommended in this plan", is: "Mælt með í þessu plani" },
+  fitness: { en: "Fitness and running tests", is: "Þol- og hlaupapróf" },
+  speed: { en: "Speed and change of direction", is: "Hraði og stefnubreyting" },
+  strength: { en: "Strength and force plates", is: "Styrkur og kraftplötur" },
+  screen: { en: "Screening and body", is: "Skimun og líkami" },
+};
+
+/** The picker, grouped. The team's own aerobic test is already the "recommended" aerobic entry, so it
+ *  is not listed twice. */
+export function scheduleTestGroups(aerobicMode?: AerobicMode | null): Array<{ label: Bi; keys: ScheduleKey[] }> {
+  const groups: Array<{ label: Bi; keys: ScheduleKey[] }> = [{ label: GROUP_LABEL.recommended, keys: RECOMMENDED_KEYS }];
+  for (const g of ["fitness", "speed", "strength", "screen"] as const) {
+    groups.push({ label: GROUP_LABEL[g], keys: EXTRA.filter((e) => e.group === g && e.key !== aerobicMode).map((e) => e.key) });
+  }
+  return groups;
+}
+
 export interface TestProtocol {
   key: TestKey;
   name: Bi;

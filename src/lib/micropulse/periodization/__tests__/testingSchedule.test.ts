@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { recommendTestingSchedule, testsForBlock, AEROBIC_TESTS, AEROBIC_TEST_KEYS, isAerobicMode, aerobicModeOf, testShortName } from "../testingSchedule";
+import { recommendTestingSchedule, testsForBlock, AEROBIC_TESTS, AEROBIC_TEST_KEYS, isAerobicMode, aerobicModeOf, testShortName,
+  SCHEDULE_KEYS, isScheduleKey, scheduleTestName, scheduleTestGroups } from "../testingSchedule";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { FITNESS_TESTS } from "@/lib/micropulse/load/fitnessTests";
 
 describe("recommendTestingSchedule", () => {
@@ -117,3 +120,31 @@ describe("purity boundary", () => {
     }
   });
 });
+
+describe("every test can be scheduled (2026-11-30)", () => {
+  it("lists the recommended five plus every registry test, IMTP, ForceFrame, screen and body composition", () => {
+    for (const k of ["aerobic", "cmj", "maxStrength", "nordbord", "sprint", "yo_yo_ir1", "mas_run_4min", "sprint_10m", "sprint_30m", "cod_505", "imtp", "forceframe", "movement_screen", "body_composition"]) {
+      expect(isScheduleKey(k)).toBe(true);
+    }
+    // 505 is one calendar entry for both sides
+    expect(isScheduleKey("cod_505_left")).toBe(false);
+    expect(isScheduleKey("readiness")).toBe(false);
+    expect(new Set(SCHEDULE_KEYS).size).toBe(SCHEDULE_KEYS.length);
+  });
+
+  it("names every key; the recommended aerobic entry names the team's test and it is not listed twice", () => {
+    expect(scheduleTestName("aerobic", "mas_run_4min")).toEqual(FITNESS_TESTS.mas_run_4min.label);
+    expect(scheduleTestName("cod_505").en).toBe("505 change of direction (left + right)");
+    for (const k of SCHEDULE_KEYS) expect(scheduleTestName(k).en).not.toBe(k);
+    const listed = scheduleTestGroups("mas_run_4min").flatMap((g) => g.keys);
+    expect(listed.filter((k) => k === "mas_run_4min")).toEqual([]);
+    expect(listed.length).toBe(SCHEDULE_KEYS.length - 1);
+  });
+
+  it("the table's check constraint allows exactly SCHEDULE_KEYS", () => {
+    const sql = readFileSync(path.join(process.cwd(), "supabase/migrations/20261130150000_coach_test_schedule_all_tests.sql"), "utf8");
+    const inList = sql.match(/check \(test_key in \(([^)]*)\)\)/)![1];
+    expect(inList.split(",").map((x) => x.trim().replace(/'/g, ""))).toEqual(SCHEDULE_KEYS);
+  });
+});
+

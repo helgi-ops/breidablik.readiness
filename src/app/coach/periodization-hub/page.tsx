@@ -47,7 +47,7 @@ import { applyBlockKpiToCalendar, blockKpiRatios, calendarScaleFromRatios, clean
 import { mdOffset } from "@/lib/micropulse/periodization/periodizationModel";
 import { buildDayDrillSheet } from "@/lib/micropulse/dayDrillSheet";
 import { fetchResearchDrills } from "@/lib/micropulse/dayDrillLibraryFetch";
-import { recommendTestingSchedule, testsForBlock, TEST_SHORT, testShortName, AEROBIC_TESTS, DEFAULT_AEROBIC_TEST, isAerobicMode, type TestKey, type AerobicMode } from "@/lib/micropulse/periodization/testingSchedule";
+import { recommendTestingSchedule, testsForBlock, testShortName, scheduleTestName, scheduleTestGroups, AEROBIC_TESTS, DEFAULT_AEROBIC_TEST, isAerobicMode, type TestKey, type ScheduleKey, type AerobicMode } from "@/lib/micropulse/periodization/testingSchedule";
 import FitnessTestCard from "@/components/coach/FitnessTestCard";
 import PlanIntentCard from "@/components/coach/PlanIntentCard";
 import { CiteRefs } from "@/components/coach/CiteRefs";
@@ -318,8 +318,8 @@ export default function PeriodizationHubPage() {
   const [savedPlans, setSavedPlans] = React.useState<Record<string, { dayType: string; focus: string | null }>>({}); // saved week_plans (read-back)
   const [dayModal, setDayModal] = React.useState<string | null>(null); // ISO of the day open in the editor popup
   // Scheduled performance tests (dates pinned to test types) — shared with Week Setup via the API.
-  const [scheduledTests, setScheduledTests] = React.useState<{ id: string; test_key: TestKey; test_date: string; note: string | null }[]>([]);
-  const [testAddKey, setTestAddKey] = React.useState<TestKey>("aerobic");
+  const [scheduledTests, setScheduledTests] = React.useState<{ id: string; test_key: ScheduleKey; test_date: string; note: string | null }[]>([]);
+  const [testAddKey, setTestAddKey] = React.useState<ScheduleKey>("aerobic");
   // The team's aerobic test (one of the Conditioning aerobic tests) — names every "Aerobic" chip + protocol.
   const [aerobicTest, setAerobicTest] = React.useState<AerobicMode>(DEFAULT_AEROBIC_TEST);
   const [showTestEntry, setShowTestEntry] = React.useState(false); // Players tab: record-a-test form open
@@ -395,7 +395,7 @@ export default function PeriodizationHubPage() {
   }, [authHeader]);
   React.useEffect(() => { void loadScheduledTests(); }, [loadScheduledTests]);
 
-  const scheduleTest = React.useCallback(async (test_key: TestKey, test_date: string) => {
+  const scheduleTest = React.useCallback(async (test_key: ScheduleKey, test_date: string) => {
     const res = await fetch("/api/coach/test-schedule", {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: await authHeader() },
       body: JSON.stringify({ test_key, test_date }),
@@ -1504,7 +1504,7 @@ export default function PeriodizationHubPage() {
       fixtures: [...(plan.fixtureList ?? [])].sort((a, c) => a.date.localeCompare(c.date)),
       breaks: [...teamBreaksFull].sort((a, c) => a.start_date.localeCompare(c.start_date)).map((b) => ({ start: b.start_date, end: b.end_date, label: b.label })),
       camps: [...camps].sort((a, c) => a.start_date.localeCompare(c.start_date)).map((c) => ({ start: c.start_date, end: c.end_date, label: c.label, loadPct: c.load_pct, twoADay: c.two_a_day })),
-      tests: [...scheduledTests].sort((a, c) => a.test_date.localeCompare(c.test_date)).map((s) => ({ date: s.test_date, name: testShortName(s.test_key, aerobicTest) })),
+      tests: [...scheduledTests].sort((a, c) => a.test_date.localeCompare(c.test_date)).map((s) => ({ date: s.test_date, name: scheduleTestName(s.test_key, aerobicTest) })),
       speedReserve: await fetchSpeedReserve(),
     }, is ? "IS" : "EN");
   }
@@ -1750,7 +1750,7 @@ export default function PeriodizationHubPage() {
             const fxInSpan = fixtures.filter(inSpan);
             const hasVald = plan.players.some((p) => p.vald.status != null);
             const hasGps = plan.tier.loadSource === "gps";
-            const sched = new Map<string, TestKey[]>();
+            const sched = new Map<string, ScheduleKey[]>();
             for (const s of scheduledTests) { if (!inSpan(s.test_date)) continue; const arr = sched.get(s.test_date) ?? []; arr.push(s.test_key); sched.set(s.test_date, arr); }
             const schedMarks = [...sched.entries()].map(([date, keys]) => ({ date, keys, pct: pctOf(date) })).sort((a, b) => a.pct - b.pct);
             const schedClusters: Array<{ pct: number; days: typeof schedMarks; tests: number }> = [];
@@ -2115,7 +2115,7 @@ export default function PeriodizationHubPage() {
                       return <span key={`r${b.index}`} title={`${is ? "Ráðlagt" : "Recommended"} · ${shortDate(b.start, is)}\n${is ? bt.when.is : bt.when.en}\n${bt.protocols.map((p) => (is ? p.name.is : p.name.en)).join(", ")}`} className="absolute top-1/2 h-[10px] w-[10px] -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[1px] border-2 border-[#1C7A4A] bg-white" style={{ left: `${pctOf(b.start) + (0.5 / spanDays) * 100}%` }} />;
                     })}
                     {schedClusters.map((c, ci) => (
-                      <span key={`s${ci}`} title={c.days.map((d) => `${shortDate(d.date, is)}: ${d.keys.map((k) => (is ? testShortName(k, aerobicTest).is : testShortName(k, aerobicTest).en)).join(", ")}`).join("\n")} className="absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1" style={{ left: `${c.pct + (0.5 / spanDays) * 100}%` }}>
+                      <span key={`s${ci}`} title={c.days.map((d) => `${shortDate(d.date, is)}: ${d.keys.map((k) => (is ? scheduleTestName(k, aerobicTest).is : scheduleTestName(k, aerobicTest).en)).join(", ")}`).join("\n")} className="absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1" style={{ left: `${c.pct + (0.5 / spanDays) * 100}%` }}>
                         <span className="h-[10px] w-[10px] rotate-45 rounded-[1px] border-2 border-[#1C7A4A] bg-[#1C7A4A]" />
                         {c.tests > 1 && <span className="text-[11px] font-bold text-[#15603A]">×{c.tests}</span>}
                       </span>
@@ -3491,7 +3491,7 @@ export default function PeriodizationHubPage() {
                   </div>
                   {blockScheduled.length > 0 ? (
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {blockScheduled.map((s) => <span key={s.id} className="inline-flex items-center gap-1.5 rounded-full bg-[#1C7A4A] px-2 py-0.5 text-[12px] font-semibold text-white"><span className="h-2 w-2 rotate-45 bg-white" />{shortDate(s.test_date, is)} · {is ? testShortName(s.test_key, aerobicTest).is : testShortName(s.test_key, aerobicTest).en}</span>)}
+                      {blockScheduled.map((s) => <span key={s.id} className="inline-flex items-center gap-1.5 rounded-full bg-[#1C7A4A] px-2 py-0.5 text-[12px] font-semibold text-white"><span className="h-2 w-2 rotate-45 bg-white" />{shortDate(s.test_date, is)} · {is ? scheduleTestName(s.test_key, aerobicTest).is : scheduleTestName(s.test_key, aerobicTest).en}</span>)}
                     </div>
                   ) : <p className="mt-1 text-[12px] text-slate-500">{is ? "Engin próf skráð í þessari lotu." : "No tests scheduled in this block."}</p>}
                   {bt.protocols.length > 0 && (<>
@@ -3624,7 +3624,7 @@ export default function PeriodizationHubPage() {
                     extras={<>
                       {intentTxt && <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${w?.isDeload ? "bg-[#de9328]/15 text-[#7a4a06]" : wkOff ? "bg-slate-200 text-slate-700" : "bg-[#2740e6]/[0.08] text-[#1b2da8]"}`}>{intentTxt}</span>}
                       {wkGames.map((g) => <span key={g} className="inline-flex items-center gap-1.5 rounded-full bg-[#de9328]/15 px-2 py-0.5 text-[11px] font-semibold text-[#7a4a06]"><span className="h-2 w-2 rounded-full bg-[#de9328]" />{is ? "Leikur" : "Game"} {shortDate(g, is)}</span>)}
-                      {wkTests.map((s) => <span key={s.id} className="inline-flex items-center gap-1.5 rounded-full bg-[#1C7A4A] px-2 py-0.5 text-[11px] font-semibold text-white"><span className="h-2 w-2 rotate-45 bg-white" />{shortDate(s.test_date, is)} · {is ? testShortName(s.test_key, aerobicTest).is : testShortName(s.test_key, aerobicTest).en}</span>)}
+                      {wkTests.map((s) => <span key={s.id} className="inline-flex items-center gap-1.5 rounded-full bg-[#1C7A4A] px-2 py-0.5 text-[11px] font-semibold text-white"><span className="h-2 w-2 rotate-45 bg-white" />{shortDate(s.test_date, is)} · {is ? scheduleTestName(s.test_key, aerobicTest).is : scheduleTestName(s.test_key, aerobicTest).en}</span>)}
                       {badge}
                     </>}
                     right={<button type="button" onClick={openInWeekSetup} className="ml-auto text-[13px] font-semibold text-[#2740e6] hover:underline">{is ? "Opna í Vikuuppsetningu →" : "Open in Week Setup →"}</button>}>
@@ -3809,8 +3809,8 @@ export default function PeriodizationHubPage() {
           {tab === "testing" && (() => {
             const hasVald = plan.players.some((p) => p.vald.status != null);
             const hasGps = plan.tier.loadSource === "gps";
-            const keys = Object.keys(TEST_SHORT) as TestKey[];
-            const nameOf = (k: TestKey) => (is ? testShortName(k, aerobicTest).is : testShortName(k, aerobicTest).en);
+            const testGroups = scheduleTestGroups(aerobicTest);
+            const nameOf = (k: ScheduleKey) => (is ? scheduleTestName(k, aerobicTest).is : scheduleTestName(k, aerobicTest).en);
             const GC: Record<BlockGoalKey, string> = { accum: "#2740E6", transmute: "#7A5CC4", realize: "#1C7A4A", deload: "#DE9328" };
             const DAY = 86_400_000;
             const utc = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
@@ -3859,12 +3859,12 @@ export default function PeriodizationHubPage() {
             }
             const todayPct = mesoBlocks.length && utc(todayIso) >= d0 && utc(todayIso) < d1 ? pctOf(todayIso) : null;
             const recMarks = mesoBlocks.filter((b) => recFor(b).protocols.some((p) => !scheduledIn(p.key, b))).map((b) => ({ b, missing: recFor(b).protocols.filter((p) => !scheduledIn(p.key, b)) }));
-            const schedByDate = new Map<string, TestKey[]>();
+            const schedByDate = new Map<string, ScheduleKey[]>();
             for (const s of sorted) { if (utc(s.test_date) < d0 || utc(s.test_date) >= d1) continue; schedByDate.set(s.test_date, [...(schedByDate.get(s.test_date) ?? []), s.test_key]); }
             // Every protocol the schedule can recommend (for the reference list).
             const allProtocols = (["accum", "transmute", "realize", "deload"] as const).flatMap((g) => testsForBlock(g, { hasVald, hasGps, aerobicMode: aerobicTest }).protocols)
               .filter((p, i, arr) => arr.findIndex((x) => x.key === p.key) === i);
-            const moveTest = async (s: { id: string; test_key: TestKey; test_date: string }, v: string) => { if (v && v !== s.test_date) { await unscheduleTest(s.id); await scheduleTest(s.test_key, v); } };
+            const moveTest = async (s: { id: string; test_key: ScheduleKey; test_date: string }, v: string) => { if (v && v !== s.test_date) { await unscheduleTest(s.id); await scheduleTest(s.test_key, v); } };
 
             return (
               <div className="space-y-4">
@@ -4074,8 +4074,12 @@ export default function PeriodizationHubPage() {
                     <div className="border-t border-slate-100 pt-3">
                       <div className="text-[12px] font-bold text-slate-700">{is ? "Bæta við prófi" : "Add a test"}</div>
                       <div className="mt-1.5 flex flex-wrap gap-2">
-                        <select value={testAddKey} onChange={(e) => setTestAddKey(e.target.value as TestKey)} aria-label={is ? "Próf" : "Test"} className="h-10 min-w-0 flex-[1_1_120px] rounded-lg border border-slate-300 bg-white px-2 text-[13px]">
-                          {keys.map((k) => <option key={k} value={k}>{nameOf(k)}</option>)}
+                        <select value={testAddKey} onChange={(e) => setTestAddKey(e.target.value)} aria-label={is ? "Próf" : "Test"} className="h-10 min-w-0 flex-[1_1_120px] rounded-lg border border-slate-300 bg-white px-2 text-[13px]">
+                          {testGroups.map((g) => (
+                            <optgroup key={g.label.en} label={is ? g.label.is : g.label.en}>
+                              {g.keys.map((k) => <option key={k} value={k}>{nameOf(k)}</option>)}
+                            </optgroup>
+                          ))}
                         </select>
                         <input type="date" value={testAddDate} onChange={(e) => setTestAddDate(e.target.value)} aria-label={is ? "Dagsetning" : "Date"} className="h-10 min-w-0 flex-[1_1_140px] rounded-lg border border-slate-300 px-2 text-[13px]" />
                         <button type="button" disabled={!testAddDate} onClick={() => { if (testAddDate) void scheduleTest(testAddKey, testAddDate); }} className="h-10 rounded-lg bg-[#2740e6] px-4 text-[13px] font-bold text-white disabled:opacity-40">{is ? "Áætla" : "Schedule"}</button>

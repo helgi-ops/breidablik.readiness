@@ -63,6 +63,14 @@ entry form (`FitnessTestCard`, preselected to the team's test); saving reloads t
 
 Not changed: `coach_test_schedule.test_key` stays `aerobic` (no migration); the readiness colour is never touched.
 
+**Any test on the calendar (2026-11-30).** "Add a test" on the hub's Testing tab lists every test, grouped:
+the five the plan recommends (aerobic = the team's chosen test, CMJ, strength, NordBord, sprint), then every
+fitness-registry test (one 505 entry for both sides), IMTP, ForceFrame, the movement screen and body
+composition (`SCHEDULE_KEYS` / `scheduleTestGroups` in `periodization/testingSchedule.ts`). The extra keys are
+calendar entries only: they never change the recommendations or the "due now" counts. The API validates with
+`isScheduleKey`, and the table's check constraint (migration `20261130150000`) holds the same list (a unit test
+compares them). Week setup names them with `scheduleTestName`.
+
 Before this change the hub read only `player_running_test` (4-min runs), so Demo Lite's 21 30-15 results gave
 no MAS in the hub; now all 21 do. Breiðablik: all 17 current players with a test have a MAS (the store's other
 3 players have left the squad).
