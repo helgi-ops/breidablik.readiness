@@ -51,6 +51,9 @@ const pct = (v: number | null | undefined): string => (v == null ? "—" : `${Ma
 const pctIs = (v: number | null | undefined): string => (v == null ? "—" : `${Math.round(v)}. percentíl`);
 
 /** Athlete quality primary percentile (position pool, squad fallback), or null. */
+/** Qualities with data incl. the analysis-only ones (this page reads them all). */
+export const athleteQualitiesWithData = (a: AthleteProfile | null): number => a?.coverage.all?.withData ?? a?.coverage.qualitiesWithData ?? 0;
+
 function aPctl(athlete: AthleteProfile | null, id: QualityId): number | null {
   const q = athlete?.qualities.find((x) => x.id === id && x.value != null);
   return q?.positionPercentile ?? null;
@@ -144,9 +147,9 @@ const AXIS_EN = { strong: "strong", developing: "developing", balanced: "balance
 const AXIS_IS = { strong: "sterkur", developing: "í þróun", balanced: "í jafnvægi" } as const;
 
 function headlineOf(footballer: PlayerAnalysis | null, athlete: AthleteProfile | null): { en: string; is: string } {
-  const aData = !!athlete && athlete.coverage.qualitiesWithData > 0;
+  const aData = athleteQualitiesWithData(athlete) > 0;
   const fData = !!footballer && !footballer.goalkeeper && (footballer.strengths.length + footballer.weaknesses.length + (footballer.role ? 1 : 0)) > 0;
-  const aV = axisVerdict(athlete?.strengths.length ?? 0, athlete?.weaknesses.length ?? 0, aData);
+  const aV = axisVerdict((athlete?.allStrengths ?? athlete?.strengths)?.length ?? 0, (athlete?.allWeaknesses ?? athlete?.weaknesses)?.length ?? 0, aData);
   const fV = axisVerdict(footballer?.strengths.length ?? 0, footballer?.weaknesses.length ?? 0, fData);
 
   if (!aV && !fV) return { en: "Not enough data yet for a profile.", is: "Ekki næg gögn fyrir prófíl enn." };
@@ -181,8 +184,8 @@ export function buildTotalPlayerAnalysis(args: {
     crossLinks,
     coverage: {
       footballer: !!footballer,
-      athlete: !!athlete && athlete.coverage.qualitiesWithData > 0,
-      athleteRatio: athlete?.coverage.ratio ?? 0,
+      athlete: athleteQualitiesWithData(athlete) > 0,
+      athleteRatio: athlete?.coverage.all ? athlete.coverage.all.withData / athlete.coverage.all.total : (athlete?.coverage.ratio ?? 0),
       sources: Array.from(new Set([...footballerSources, ...athleteSources])),
     },
     headline: headlineOf(footballer, athlete),

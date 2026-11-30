@@ -3,7 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadPlayerStrengthSnapshot } from "../strengthProgramming/loader";
 import { loadAthleteProfilesForTeam } from "../playerAnalysis/loadAthleteProfilesForTeam";
-import type { QualityId } from "../playerAnalysis/athleteProfile";
+import type { PlanQualityId } from "../playerAnalysis/athleteProfile";
 import {
   buildMicrocycleProgramme,
   preferredMdForQuality,
@@ -14,7 +14,7 @@ import {
 } from "./index";
 
 /** Plain bilingual labels for the capacity gaps we surface as emphasis. */
-const QUALITY_LABEL: Record<QualityId, { en: string; is: string }> = {
+const QUALITY_LABEL: Record<PlanQualityId, { en: string; is: string }> = {
   speed: { en: "top speed", is: "hámarkshraði" },
   acceleration: { en: "acceleration", is: "hröðun" },
   deceleration: { en: "deceleration / braking", is: "hraðaminnkun / hemlun" },
@@ -115,7 +115,7 @@ export async function loadMicrocycleProgramme(
     const prof = profiles.get(playerId);
     if (prof?.weaknesses?.length) {
       topGaps = prof.weaknesses.slice(0, 2).map((w) => {
-        const q = w.id as QualityId;
+        const q: PlanQualityId = w.id;
         return {
           quality: q,
           source: "capacity" as const,

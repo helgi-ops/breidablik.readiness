@@ -16,7 +16,7 @@ import { loadAthleteProfilesForTeam } from "@/lib/micropulse/playerAnalysis/load
 import { driverArchetypeFromProfile } from "@/lib/micropulse/roleDemandFit";
 import { loadPlayerOutput } from "@/lib/micropulse/loadPlayerOutput";
 import { computePlayerSignature, type SignaturePlayer, type OutputQualifier } from "@/lib/micropulse/playerSignature";
-import type { AthleteProfile, QualityId } from "@/lib/micropulse/playerAnalysis/athleteProfile";
+import { isPlanQuality, type AthleteProfile, type QualityId } from "@/lib/micropulse/playerAnalysis/athleteProfile";
 
 async function authTeam(req: NextRequest) {
   const sb = getSupabase();
@@ -35,7 +35,9 @@ async function authTeam(req: NextRequest) {
 /** AthleteProfile → the position-percentile vector the signature engine ranks on. */
 function vectorOf(profile: AthleteProfile | null): Partial<Record<QualityId, number>> {
   const q: Partial<Record<QualityId, number>> = {};
-  for (const r of profile?.qualities ?? []) if (r.positionPercentile != null) q[r.id] = r.positionPercentile;
+  // Plan qualities only: the analysis-only reads (hamstring, groin, holds up over a match) stay on
+  // Total Player Analysis and do not shift the signature or the look-alikes.
+  for (const r of profile?.qualities ?? []) if (r.positionPercentile != null && isPlanQuality(r.id)) q[r.id] = r.positionPercentile;
   return q;
 }
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { leversForProfile, ATHLETE_LEVERS } from "../developmentLevers";
-import { QUALITIES, type AthleteProfile, type QualityRead, type QualityId } from "../athleteProfile";
+import { QUALITIES, type AthleteProfile, type QualityRead, type QualityId, type PlanQualityRead } from "../athleteProfile";
 import type { PlayerAnalysis } from "../index";
 
 function q(id: QualityId, pctl: number): QualityRead {
@@ -8,7 +8,7 @@ function q(id: QualityId, pctl: number): QualityRead {
 }
 function athlete(weak: QualityId[]): AthleteProfile {
   const qualities = weak.map((id) => q(id, 15));
-  return { playerId: "t", position: "CM", positionGroup: "CM", qualities, strengths: [], weaknesses: qualities, coverage: { sources: ["GPS"], qualitiesWithData: qualities.length, totalQualities: QUALITIES.length, ratio: 0.3 } };
+  return { playerId: "t", position: "CM", positionGroup: "CM", qualities, strengths: [], weaknesses: qualities as PlanQualityRead[], coverage: { sources: ["GPS"], qualitiesWithData: qualities.length, totalQualities: QUALITIES.length, ratio: 0.3 } };
 }
 function footballer(byCategory: { attacking: number; possession: number; defending: number }): PlayerAnalysis {
   return { player: "T", minutes: 900, goals: 1, assists: 1, poolSize: 12, metrics: [{ key: "x", label: "x", category: "attacking", value: 1, percentile: 50 }], strengths: [], weaknesses: [], byCategory, role: "attacking", goalkeeper: false };

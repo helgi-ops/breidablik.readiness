@@ -74,14 +74,36 @@ describe("buildAthleteProfile", () => {
 
   it("surfaces coverage: which sources + how many qualities have data", () => {
     const prof = buildAthleteProfile(squad(), "t")!;
-    expect(prof.coverage.totalQualities).toBe(QUALITIES.length);
+    // plan coverage counts the 13 plan qualities; `all` adds the analysis-only ones
+    expect(prof.coverage.totalQualities).toBe(QUALITIES.filter((q) => !q.profileOnly).length);
+    expect(prof.coverage.all?.total).toBe(QUALITIES.length);
     expect(prof.coverage.qualitiesWithData).toBe(6); // 6 qualities populated for target
     expect(prof.coverage.sources.sort()).toEqual(["ForceDecks", "GPS", "GymAware", "IMTP"]);
     // acceleration / deceleration / change_of_direction + the load-layer axes
     // (mechanical_power, peak_demands) + the conditioning axes (aerobic_endurance,
     // anaerobic_reserve) have no data in this fixture → no_data verdict
     const noData = prof.qualities.filter((q) => q.verdict === "no_data").map((q) => q.id).sort();
-    expect(noData).toEqual(["acceleration", "aerobic_endurance", "anaerobic_reserve", "change_of_direction", "deceleration", "mechanical_power", "peak_demands"]);
+    expect(noData).toEqual(["acceleration", "adductor_strength", "aerobic_endurance", "anaerobic_reserve", "change_of_direction", "deceleration", "hamstring_strength", "match_durability", "mechanical_power", "peak_demands"]);
+  });
+
+  it("keeps analysis-only qualities out of strengths/weaknesses (plans) but in allStrengths/allWeaknesses", () => {
+    const input = squad();
+    input.players.forEach((p, i) => {
+      // target is the weakest hamstring and the best groin
+      p.signals.hamstring_strength = s(p.playerId === "t" ? 250 : 320 + i * 10, { unit: "N", source: "NordBord" });
+      p.signals.adductor_strength = s(p.playerId === "t" ? 480 : 300 + i * 10, { unit: "N", source: "ForceFrame" });
+    });
+    const prof = buildAthleteProfile(input, "t")!;
+    expect(prof.qualities.find((q) => q.id === "hamstring_strength")!.verdict).toBe("weakness");
+    expect(prof.weaknesses.map((q) => q.id)).not.toContain("hamstring_strength");
+    expect(prof.allWeaknesses!.map((q) => q.id)).toContain("hamstring_strength");
+    expect(prof.strengths.map((q) => q.id)).not.toContain("adductor_strength");
+    expect(prof.allStrengths!.map((q) => q.id)).toContain("adductor_strength");
+    // plan reads are exactly what they were without the new qualities
+    const before = buildAthleteProfile(squad(), "t")!;
+    expect(prof.weaknesses.map((q) => q.id)).toEqual(before.weaknesses.map((q) => q.id));
+    expect(prof.strengths.map((q) => q.id)).toEqual(before.strengths.map((q) => q.id));
+    expect(prof.coverage.ratio).toBe(before.coverage.ratio);
   });
 
   it("degrades gracefully for a GPS-only player (no VALD / VBT)", () => {

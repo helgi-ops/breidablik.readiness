@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { reduceGps, reduceForceDecks, reduceImtp, reduceVbt, mergeSignals, type GpsRow } from "../athleteSignals";
+import { reduceGps, reduceForceDecks, reduceImtp, reduceVbt, reduceBilateral, reduceMatchDurability, mergeSignals, type GpsRow } from "../athleteSignals";
 
 const gps = (o: Partial<GpsRow> & { player_id: string; date: string }): GpsRow => ({
   max_velocity: null, ima_accel: null, accelerations: null, ima_decel: null, decelerations: null,
@@ -49,12 +49,72 @@ describe("reduceForceDecks", () => {
 });
 
 describe("reduceImtp", () => {
-  it("prefers PEAK_VERTICAL_FORCE over NET across the squad", () => {
+  const row = (pid: string, code: string, value: number, limb: string, ts = "2026-07-01T10:00:00Z") =>
+    ({ microplayer_id: pid, test_timestamp: ts, metric_code: code, value, limb });
+
+  it("reads VALD's own N/kg from whole-test trials only (never the Left/Right/Asym rows)", () => {
     const m = reduceImtp([
-      { microplayer_id: "a", test_timestamp: "2026-07-01T00:00:00Z", metric_code: "PEAK_VERTICAL_FORCE", value: 2200 },
-      { microplayer_id: "a", test_timestamp: "2026-07-01T00:00:00Z", metric_code: "NET_PEAK_VERTICAL_FORCE", value: 500 },
+      row("a", "ISO_BM_REL_FORCE_PEAK", 26, "Trial"), row("a", "ISO_BM_REL_FORCE_PEAK", 28, "Trial"),
+      row("a", "PEAK_VERTICAL_FORCE", 2000, "Trial"), row("a", "PEAK_VERTICAL_FORCE", 1000, "Left"),
+      row("a", "PEAK_VERTICAL_FORCE", 1000, "Right"), row("a", "PEAK_VERTICAL_FORCE", -2, "Asym"),
     ]);
-    expect(m.get("a")!.max_strength!.value).toBe(2200);
+    expect(m.get("a")!.max_strength).toMatchObject({ value: 27, unit: "N/kg", sampleSize: 2 });
+  });
+
+  it("takes the latest test day and keeps every day on the trend series", () => {
+    const m = reduceImtp([
+      row("a", "ISO_BM_REL_FORCE_PEAK", 24, "Trial", "2026-01-10T10:00:00Z"),
+      row("a", "ISO_BM_REL_FORCE_PEAK", 30, "Trial", "2026-07-01T10:00:00Z"),
+    ]);
+    expect(m.get("a")!.max_strength!.value).toBe(30);
+    expect(m.get("a")!.max_strength!.series).toEqual([{ date: "2026-01-10", value: 24 }, { date: "2026-07-01", value: 30 }]);
+  });
+
+  it("divides absolute force by a recorded body mass for a player without VALD's N/kg", () => {
+    const m = reduceImtp([
+      row("a", "ISO_BM_REL_FORCE_PEAK", 27, "Trial"), row("a", "PEAK_VERTICAL_FORCE", 2100, "Trial"),
+      row("b", "PEAK_VERTICAL_FORCE", 2000, "Trial"),
+    ], new Map([["b", 80]]));
+    expect(m.get("b")!.max_strength).toMatchObject({ value: 25, unit: "N/kg", source: "IMTP ÷ body mass" });
+  });
+
+  it("never assumes a mass: absolute newtons for the whole squad when N/kg is the thinner read", () => {
+    const m = reduceImtp([
+      row("a", "ISO_BM_REL_FORCE_PEAK", 27, "Trial"), row("a", "PEAK_VERTICAL_FORCE", 2100, "Trial"),
+      row("b", "PEAK_VERTICAL_FORCE", 2000, "Trial"), row("c", "PEAK_VERTICAL_FORCE", 2400, "Trial"),
+    ]);
+    expect(m.get("a")!.max_strength).toMatchObject({ value: 2100, unit: "N" });
+    expect(m.get("b")!.max_strength).toMatchObject({ value: 2000, unit: "N" });
+  });
+
+  it("uses 'Both' only for a test with no 'Trial' rows (older imports)", () => {
+    const m = reduceImtp([row("a", "PEAK_VERTICAL_FORCE", 1900, "Both")]);
+    expect(m.get("a")!.max_strength!.value).toBe(1900);
+  });
+});
+
+describe("reduceBilateral", () => {
+  it("means (left + right) / 2 across the latest day's trials and skips one-sided trials", () => {
+    const m = reduceBilateral([
+      { playerId: "a", ts: "2026-03-01T09:00:00Z", leftN: 300, rightN: 320 },
+      { playerId: "a", ts: "2026-06-01T09:00:00Z", leftN: 340, rightN: 360 },
+      { playerId: "a", ts: "2026-06-01T09:05:00Z", leftN: 360, rightN: 380 },
+      { playerId: "a", ts: "2026-06-01T09:10:00Z", leftN: 500, rightN: null }, // one side only → skipped
+    ], "hamstring_strength", "NordBord");
+    const h = m.get("a")!.hamstring_strength!;
+    expect(h).toMatchObject({ value: 360, unit: "N", source: "NordBord", date: "2026-06-01", sampleSize: 2 });
+    expect(h.series).toEqual([{ date: "2026-03-01", value: 310 }, { date: "2026-06-01", value: 360 }]);
+  });
+});
+
+describe("reduceMatchDurability", () => {
+  it("needs 3 matches and keeps the typical 2nd-half change", () => {
+    const m = reduceMatchDurability([
+      { playerId: "a", typicalPctChangeHigh: -12.34, nMatches: 5, latestDate: "2026-10-01" },
+      { playerId: "b", typicalPctChangeHigh: -30, nMatches: 2, latestDate: "2026-10-01" },
+    ]);
+    expect(m.get("a")!.match_durability).toMatchObject({ value: -12.3, sampleSize: 5 });
+    expect(m.has("b")).toBe(false);
   });
 });
 

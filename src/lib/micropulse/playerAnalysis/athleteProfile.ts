@@ -38,7 +38,18 @@ export type QualityId =
   | "peak_demands"
   | "aerobic_endurance"
   | "anaerobic_reserve"
-  | "robustness";
+  | "robustness"
+  // Analysis-only qualities (2026-11-30): shown on Total Player Analysis, never steer a training plan.
+  | "hamstring_strength"
+  | "adductor_strength"
+  | "match_durability";
+
+/** Qualities that only appear in the analysis (radar, table, PDF). They are left out of
+ *  `strengths` / `weaknesses`, so plans, build-up, Game-Plan Fit and goal plans read exactly
+ *  what they read before (user's choice 2026-11-30: "Bara í greiningunni"). */
+export type ProfileOnlyQualityId = "hamstring_strength" | "adductor_strength" | "match_durability";
+/** The qualities that steer plans (the original 13). */
+export type PlanQualityId = Exclude<QualityId, ProfileOnlyQualityId>;
 
 export type QualityDef = {
   id: QualityId;
@@ -48,6 +59,8 @@ export type QualityDef = {
   /** short plain-language note (behind a tooltip in the UI) */
   noteEn: string;
   noteIs: string;
+  /** shown in the analysis only — never a plan weakness/strength */
+  profileOnly?: true;
 };
 
 export const QUALITIES: QualityDef[] = [
@@ -60,7 +73,7 @@ export const QUALITIES: QualityDef[] = [
   { id: "reactive_power", en: "Reactive power", is: "Viðbragðskraftur", higherIsBetter: true,
     noteEn: "Jump / stretch-shortening power (force plates).", noteIs: "Stökk-/teygju-kraftur (kraftplötur)." },
   { id: "max_strength", en: "Max strength", is: "Hámarkskraftur", higherIsBetter: true,
-    noteEn: "Peak force he can produce (relative to mass).", noteIs: "Hámarkskraftur (miðað við líkamsþyngd)." },
+    noteEn: "Peak force he can produce, per kg of body mass (IMTP, VALD's own N/kg).", noteIs: "Hámarkskraftur á hvert kíló líkamsþyngdar (IMTP, N/kg frá VALD)." },
   { id: "vbt_power", en: "Power output", is: "Aflframleiðsla", higherIsBetter: true,
     noteEn: "Bar power / velocity in the gym (VBT).", noteIs: "Stangar-afl/hraði í ræktinni (VBT)." },
   { id: "change_of_direction", en: "Change of direction", is: "Stefnubreytingar", higherIsBetter: true,
@@ -77,7 +90,15 @@ export const QUALITIES: QualityDef[] = [
     noteEn: "D′ from the GPS power curve — the finite distance he covers ABOVE Critical Speed before he must slow. His sprint 'tank': it empties in efforts and refills below CS.", noteIs: "D′ úr GPS power-ferlinum — endanleg vegalengd YFIR Critical Speed áður en hann verður að hægja. Sprett-„tankurinn“: tæmist í átökum, fyllist undir CS." },
   { id: "robustness", en: "Robustness (symmetry)", is: "Samhverfa", higherIsBetter: false,
     noteEn: "Left-right balance on force plates — a performance/robustness read, not an injury flag.", noteIs: "Vinstri-hægri jafnvægi á kraftplötum — frammistöðu-/styrkleikamerki, ekki meiðslamerki." },
+  { id: "hamstring_strength", en: "Hamstring strength", is: "Aftanlærisstyrkur", higherIsBetter: true, profileOnly: true,
+    noteEn: "Eccentric hamstring force on the NordBord — mean of left and right on his latest test day.", noteIs: "Eccentrískur aftanlæriskraftur á NordBord — meðaltal vinstri og hægri á nýjasta prófdegi." },
+  { id: "adductor_strength", en: "Groin strength", is: "Nárastyrkur", higherIsBetter: true, profileOnly: true,
+    noteEn: "Hip adduction squeeze on the ForceFrame (inner pads) — mean of left and right on his latest test day.", noteIs: "Aðfærsla í mjöðm á ForceFrame (innri púðar) — meðaltal vinstri og hægri á nýjasta prófdegi." },
+  { id: "match_durability", en: "Holds up over a match", is: "Heldur út leikinn", higherIsBetter: true, profileOnly: true,
+    noteEn: "Change in high-intensity actions per minute, second half vs first half, averaged over his matches (needs 3). Closer to zero = holds up better.", noteIs: "Breyting á háákefðaraðgerðum á mínútu, seinni hálfleikur á móti fyrri, meðaltal yfir leikina hans (þarf 3). Nær núlli = heldur betur út." },
 ];
+
+export const isPlanQuality = (id: QualityId): id is PlanQualityId => !QUALITIES.find((q) => q.id === id)?.profileOnly;
 
 export const QUALITY_BY_ID: Record<QualityId, QualityDef> =
   Object.fromEntries(QUALITIES.map((q) => [q.id, q])) as Record<QualityId, QualityDef>;
@@ -138,18 +159,28 @@ export type QualityRead = {
   trend: Trend;
 };
 
+export type PlanQualityRead = QualityRead & { id: PlanQualityId };
+
 export type AthleteProfile = {
   playerId: string;
   position: string | null;
   positionGroup: string | null;
   qualities: QualityRead[];
-  strengths: QualityRead[];  // verdict==strength, best-percentile first
-  weaknesses: QualityRead[]; // verdict==weakness, worst-percentile first
+  /** plan qualities only: verdict==strength, best-percentile first (what plans/fit read) */
+  strengths: PlanQualityRead[];
+  /** plan qualities only: verdict==weakness, worst-percentile first (what plans/fit read) */
+  weaknesses: PlanQualityRead[];
+  /** every quality incl. analysis-only ones — the Total Player Analysis read. Always set by
+   *  buildAthleteProfile; optional so a hand-built profile falls back to strengths/weaknesses. */
+  allStrengths?: QualityRead[];
+  allWeaknesses?: QualityRead[];
   coverage: {
     sources: string[];          // distinct provenance labels this player has
-    qualitiesWithData: number;  // qualities with a non-null value
-    totalQualities: number;
+    qualitiesWithData: number;  // plan qualities with a non-null value
+    totalQualities: number;     // plan qualities
     ratio: number;              // qualitiesWithData / totalQualities
+    /** every quality incl. analysis-only ones (what the analysis page counts) */
+    all?: { withData: number; total: number };
   };
 };
 
@@ -258,25 +289,31 @@ export function buildAthleteProfile(input: SquadAthleteInput, playerId: string):
 
   const withData = qualities.filter((r) => r.value != null);
   const sources = Array.from(new Set(withData.map((r) => r.source).filter((s): s is string => !!s)));
-  const strengths = withData
+  const allStrengths = withData
     .filter((r) => r.verdict === "strength")
     .sort((a, b) => (b.positionPercentile ?? 0) - (a.positionPercentile ?? 0));
-  const weaknesses = withData
+  const allWeaknesses = withData
     .filter((r) => r.verdict === "weakness")
     .sort((a, b) => (a.positionPercentile ?? 100) - (b.positionPercentile ?? 100));
+  const planOnly = (rs: QualityRead[]) => rs.filter((r): r is PlanQualityRead => isPlanQuality(r.id));
+  const planTotal = QUALITIES.filter((q) => !q.profileOnly).length;
+  const planWithData = planOnly(withData).length;
 
   return {
     playerId,
     position: target.position,
     positionGroup: grp,
     qualities,
-    strengths,
-    weaknesses,
+    strengths: planOnly(allStrengths),
+    weaknesses: planOnly(allWeaknesses),
+    allStrengths,
+    allWeaknesses,
     coverage: {
       sources,
-      qualitiesWithData: withData.length,
-      totalQualities: QUALITIES.length,
-      ratio: withData.length / QUALITIES.length,
+      qualitiesWithData: planWithData,
+      totalQualities: planTotal,
+      ratio: planWithData / planTotal,
+      all: { withData: withData.length, total: QUALITIES.length },
     },
   };
 }

@@ -27,7 +27,7 @@ import {
   type MdContext,
 } from "../strengthProgramming";
 import { zoneFromColor, type ReadinessZone } from "@/lib/client/readinessAdjust";
-import type { QualityId } from "../playerAnalysis/athleteProfile";
+import type { QualityId, PlanQualityId } from "../playerAnalysis/athleteProfile";
 import { distributeStrengthVolume, type InSeasonStrengthMode } from "../strengthProgramming/inSeasonStrengthMode";
 
 type Bi = { en: string; is: string };
@@ -136,7 +136,7 @@ const SEVERITY_COLOUR: Record<number, Exclude<DayColour, "none">> = { 0: "green"
  * heavy/strength furthest from the match, power mid-week, activation late). Used to
  * PLACE a capacity gap's emphasis on the right day — it never raises the day's ceiling.
  */
-const GAP_PREFERRED_MD: Record<QualityId, MdContext> = {
+const GAP_PREFERRED_MD: Record<PlanQualityId, MdContext> = {
   max_strength: "MD-4",
   robustness: "MD-4",
   deceleration: "MD-4",
@@ -285,6 +285,6 @@ function bandPlainIs(b: PlannedBand): string {
 }
 
 /** Map a quality to the microcycle day that trains it — for the loader to place gaps. */
-export function preferredMdForQuality(q: QualityId): MdContext {
+export function preferredMdForQuality(q: PlanQualityId): MdContext {
   return GAP_PREFERRED_MD[q];
 }

@@ -80,6 +80,21 @@ export const ATHLETE_LEVERS: Record<QualityId, Lever> = {
     en: "Close the left–right gap with unilateral strength work — single-leg press/RDL, split squats. If the asymmetry persists, the RTP module holds the medical read.",
     is: "Minnkaðu vinstri–hægri muninn með einfættum styrk — einfætt pressa/RDL, klofnar hnébeygjur. Haldist ósamhverfan er læknis-lesturinn í RTP-modúlinu.",
   },
+  // Analysis-only qualities (2026-11-30): a lever on the analysis page, never a plan steer.
+  hamstring_strength: {
+    en: "Eccentric hamstring work — Nordic hamstring exercise and hip-extension lifts (e.g. 45° hip extension, RDL) — raises eccentric hamstring force.",
+    is: "Eccentrísk aftanlærisvinna — Nordic-æfingin og mjaðmaréttulyftur (t.d. 45° mjaðmarétta, RDL) — hækka eccentrískan aftanlæriskraft.",
+    cite: "Bourne 2017",
+  },
+  adductor_strength: {
+    en: "Copenhagen adduction work, progressed from short to long lever, raises eccentric hip-adduction strength.",
+    is: "Copenhagen-aðfærsluæfingin, frá stuttri vogarstöng upp í langa, hækkar eccentrískan aðfærslukraft í mjöðm.",
+    cite: "Ishøi 2016",
+  },
+  match_durability: {
+    en: "Repeated high-intensity conditioning near the end of sessions, in match-like blocks. Check his minutes and the game state too: a second-half drop is also tactics and score, not only fitness.",
+    is: "Endurtekin háákefðarþjálfun undir lok æfinga, í leikjalíkum lotum. Skoðaðu líka mínútur og stöðu leiksins: fall í seinni hálfleik er líka taktík og staða, ekki bara form.",
+  },
 };
 
 /** Coarser guidance for a weak footballer area (per-category). */
@@ -106,12 +121,13 @@ export type DevelopmentItem = {
   lever: Lever;
 };
 
-/** Attach a lever to each real weakness on either axis (most-severe first). */
+/** Attach a lever to each real weakness on either axis (most-severe first). The analysis page lists
+ *  every weakness (`allWeaknesses`, incl. the analysis-only qualities); plans read `weaknesses`. */
 export function leversForProfile(footballer: PlayerAnalysis | null, athlete: AthleteProfile | null): DevelopmentItem[] {
   const items: DevelopmentItem[] = [];
 
   if (athlete) {
-    for (const q of athlete.weaknesses) {
+    for (const q of athlete.allWeaknesses ?? athlete.weaknesses) {
       items.push({ axis: "athlete", key: q.id, label: q.id, percentile: q.positionPercentile, lever: ATHLETE_LEVERS[q.id] });
     }
   }

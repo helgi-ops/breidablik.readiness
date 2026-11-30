@@ -45,7 +45,7 @@ export type ForceDeckRow = {
   rsi_mod: number | null; relative_peak_power_w_kg: number | null;
   asymmetry_percent: number | null; is_valid: boolean | null;
 };
-export type ImtpMetricRow = { microplayer_id: string; test_timestamp: string; metric_code: string; value: number | null };
+export type ImtpMetricRow = { microplayer_id: string; test_timestamp: string; metric_code: string; value: number | null; limb?: string | null };
 export type VbtRow = { player_id: string; session_date: string; exercise_name: string | null; peak_power: number | null };
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -223,22 +223,106 @@ export function reduceForceDecks(rows: ForceDeckRow[]): Map<string, AthleteSigna
   return out;
 }
 
-// ── VALD IMTP (max strength proxy) ───────────────────────────────────────────
-const IMTP_FORCE_CODES = ["PEAK_VERTICAL_FORCE", "NET_PEAK_VERTICAL_FORCE"];
-export function reduceImtp(rows: ImtpMetricRow[]): Map<string, AthleteSignalSet> {
+// ── VALD IMTP (max strength, per kg) ─────────────────────────────────────────
+/** VALD's own IMTP peak force per kg of body mass. Never its sibling ISO_BW_REL_FORCE_PEAK (× body
+ *  weight, ~2.6 not ~26): the two must not be mixed. */
+export const IMTP_REL_CODE = "ISO_BM_REL_FORCE_PEAK";
+export const IMTP_ABS_CODE = "PEAK_VERTICAL_FORCE";
+/** Read only whole-test trials ("Trial"; older imports say "Both"). The Left / Right / Asym rows are
+ *  per-limb splits and an asymmetry number — averaging them in gave a meaningless value (fixed 2026-11-30). */
+const IMTP_TRIAL_LIMBS = ["Trial", "Both"];
+
+/**
+ * Max strength = IMTP peak force per kg on the latest test day (trial mean). The whole squad is read
+ * in N/kg when VALD's own per-kg value is at least as widely reported as the absolute force; a player
+ * with only absolute force then gets N ÷ his recorded body mass (never an assumed mass). Otherwise the
+ * whole squad falls back to absolute newtons, so the pool always compares like with like.
+ */
+export function reduceImtp(rows: ImtpMetricRow[], bodyMassKg: Map<string, number> = new Map()): Map<string, AthleteSignalSet> {
   const out = new Map<string, AthleteSignalSet>();
-  // Prefer PEAK_VERTICAL_FORCE; fall back to NET across the whole squad for comparability.
-  const code = IMTP_FORCE_CODES.find((c) => rows.some((r) => r.metric_code === c)) ?? null;
-  if (!code) return out;
-  const force = rows.filter((r) => r.metric_code === code && isNum(r.value));
-  for (const [pid, rs] of groupBy(force, (r) => r.microplayer_id)) {
-    const latestDay = rs.reduce((a, b) => (dayOf(b.test_timestamp) > dayOf(a.test_timestamp) ? b : a));
-    const day = dayOf(latestDay.test_timestamp);
-    const dayRows = rs.filter((r) => dayOf(r.test_timestamp) === day);
-    const vs = dayRows.map((r) => r.value!).filter(isNum);
-    if (!vs.length) continue;
-    const mean = vs.reduce((a, b) => a + b, 0) / vs.length;
-    ensure(out, pid).max_strength = { value: Math.round(mean), unit: "N", source: "IMTP", date: day, sampleSize: dayRows.length };
+  const trials = rows.filter((r) => isNum(r.value) && (r.limb == null || IMTP_TRIAL_LIMBS.includes(r.limb)));
+  // A test that has "Trial" rows reads only those; "Both" is the fallback for older imports.
+  const testsWithTrial = new Set(trials.filter((r) => r.limb === "Trial").map((r) => `${r.microplayer_id}|${r.test_timestamp}`));
+  const use = trials.filter((r) => r.limb !== "Both" || !testsWithTrial.has(`${r.microplayer_id}|${r.test_timestamp}`));
+
+  const latestDay = (rs: ImtpMetricRow[]): { mean: number; date: string; n: number } | null => {
+    if (!rs.length) return null;
+    const d = rs.reduce((a, b) => (dayOf(b.test_timestamp) > dayOf(a.test_timestamp) ? b : a)).test_timestamp;
+    const day = rs.filter((r) => dayOf(r.test_timestamp) === dayOf(d)).map((r) => r.value!);
+    return { mean: day.reduce((a, b) => a + b, 0) / day.length, date: dayOf(d), n: day.length };
+  };
+  const series = (rs: ImtpMetricRow[]) => Array.from(groupBy(rs, (r) => dayOf(r.test_timestamp)).entries())
+    .map(([date, d]) => ({ date, value: round(d.reduce((a, r) => a + r.value!, 0) / d.length, 1) }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const rel = groupBy(use.filter((r) => r.metric_code === IMTP_REL_CODE), (r) => r.microplayer_id);
+  const abs = groupBy(use.filter((r) => r.metric_code === IMTP_ABS_CODE), (r) => r.microplayer_id);
+  const perKgCount = new Set([...rel.keys(), ...[...abs.keys()].filter((pid) => isNum(bodyMassKg.get(pid)))]).size;
+  const usePerKg = perKgCount > 0 && perKgCount >= abs.size;
+
+  const ids = new Set([...rel.keys(), ...abs.keys()]);
+  for (const pid of ids) {
+    if (usePerKg) {
+      const r = latestDay(rel.get(pid) ?? []);
+      if (r) {
+        ensure(out, pid).max_strength = { value: round(r.mean, 1), unit: "N/kg", source: "IMTP", date: r.date, sampleSize: r.n, series: series(rel.get(pid)!) };
+        continue;
+      }
+      const a = latestDay(abs.get(pid) ?? []);
+      const mass = bodyMassKg.get(pid);
+      if (a && isNum(mass) && mass > 0) {
+        ensure(out, pid).max_strength = { value: round(a.mean / mass, 1), unit: "N/kg", source: "IMTP ÷ body mass", date: a.date, sampleSize: a.n };
+      }
+    } else {
+      const a = latestDay(abs.get(pid) ?? []);
+      if (a) ensure(out, pid).max_strength = { value: Math.round(a.mean), unit: "N", source: "IMTP", date: a.date, sampleSize: a.n, series: series(abs.get(pid)!) };
+    }
+  }
+  return out;
+}
+
+// ── Bilateral strength tests (NordBord hamstring, ForceFrame groin) ──────────────
+/** One trial of a left/right strength test, already resolved to the right movement. */
+export type BilateralTrial = { playerId: string; ts: string; leftN: number | null; rightN: number | null };
+
+/**
+ * Latest test DAY, mean of (left + right) / 2 across that day's trials (trial mean, as for CMJ).
+ * Trials missing either side are skipped (a one-sided read is not comparable). Every test day
+ * becomes a point on the trend series.
+ */
+export function reduceBilateral(
+  trials: BilateralTrial[],
+  quality: "hamstring_strength" | "adductor_strength",
+  source: string,
+): Map<string, AthleteSignalSet> {
+  const out = new Map<string, AthleteSignalSet>();
+  const both = trials.filter((t) => isNum(t.leftN) && isNum(t.rightN) && t.leftN! > 0 && t.rightN! > 0);
+  for (const [pid, rs] of groupBy(both, (t) => t.playerId)) {
+    const byDay = Array.from(groupBy(rs, (t) => dayOf(t.ts)).entries())
+      .map(([date, d]) => ({ date, value: d.reduce((a, t) => a + (t.leftN! + t.rightN!) / 2, 0) / d.length, n: d.length }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const last = byDay[byDay.length - 1];
+    ensure(out, pid)[quality] = {
+      value: Math.round(last.value), unit: "N", source, date: last.date, sampleSize: last.n,
+      series: byDay.map((d) => ({ date: d.date, value: Math.round(d.value) })),
+    } satisfies MetricSample;
+  }
+  return out;
+}
+
+// ── Holds up over a match (2nd half vs 1st half) ─────────────────────────────────
+/** Matches needed before the read is shown (the halves module's own "confident" gate). */
+export const MIN_DURABILITY_MATCHES = 3;
+export type DurabilityInput = { playerId: string; typicalPctChangeHigh: number | null; nMatches: number; latestDate: string | null };
+
+/** The player's typical change in high-intensity actions/min, 2nd half vs 1st (from the halves module). */
+export function reduceMatchDurability(players: DurabilityInput[]): Map<string, AthleteSignalSet> {
+  const out = new Map<string, AthleteSignalSet>();
+  for (const p of players) {
+    if (!isNum(p.typicalPctChangeHigh) || p.nMatches < MIN_DURABILITY_MATCHES) continue;
+    ensure(out, p.playerId).match_durability = {
+      value: round(p.typicalPctChangeHigh, 1), unit: "% 2nd half", source: "GPS · halves", date: p.latestDate, sampleSize: p.nMatches,
+    } satisfies MetricSample;
   }
   return out;
 }

@@ -30,6 +30,9 @@ import { loadPeakDistanceWindows } from "@/lib/micropulse/load/loadPeakDistanceW
 import { buildRtpAssessment } from "@/lib/micropulse/rtp/buildRtpAssessment";
 import { loadDsiForTeam, squadThresholdsFromMap } from "@/lib/micropulse/strengthProgramming/loadDsiForTeam";
 import { deriveDsiForPlayer } from "@/lib/micropulse/strengthProgramming/deriveDsi";
+import { athleteQualitiesWithData } from "@/lib/micropulse/playerAnalysis/totalPlayerAnalysis";
+import { loadSquadMasMss } from "@/lib/micropulse/load/squadAsrData";
+import { buildSquadAsr } from "@/lib/micropulse/load/squadAsr";
 
 const MODEL = "claude-haiku-4-5-20251001";
 
@@ -163,7 +166,7 @@ export async function GET(req: NextRequest) {
   const me = roster.find((r) => r.id === playerId);
   if (!me) return NextResponse.json({ ok: false, error: "Player not on the active roster." }, { status: 404 });
 
-  const [signals, squad] = await Promise.all([loadAthleteSignals(auth.teamId), loadFootballSquad(auth.teamId, roster)]);
+  const [signals, squad] = await Promise.all([loadAthleteSignals(auth.teamId, { analysis: true }), loadFootballSquad(auth.teamId, roster)]);
   const athlete = buildAthleteProfile(athleteSquadInput(roster, signals), playerId);
 
   const fbName = await footballNameFor(auth.teamId, me, squad);
@@ -175,11 +178,18 @@ export async function GET(req: NextRequest) {
   // reference bands), from the same builder the VALD Assessment page uses so the numbers
   // match exactly. PERFORMANCE ONLY: we strip the injury-derived LSI and never surface the
   // clearance/decision/injury view — asymmetry stays a robustness quality here.
-  const [passingLinks, rtp, dsiMap] = await Promise.all([
+  const [passingLinks, rtp, dsiMap, masMss] = await Promise.all([
     passingLinksFor(auth.teamId, playerId),
     buildRtpAssessment(getSupabase(), playerId, auth.teamId).catch(() => null),
     loadDsiForTeam(getSupabase(), auth.teamId).catch(() => new Map()),
+    loadSquadMasMss(getSupabase(), auth.teamId).catch(() => null),
   ]);
+  // Running profile (2026-11-30): this player's speed reserve, MAS and top speed — the same read as
+  // the squad table on Conditioning (one loader, one maths). Descriptive; never a verdict colour.
+  const asr = masMss ? buildSquadAsr(roster.map((r) => ({ id: r.id, name: r.full_name })), masMss) : null;
+  const runningProfile = asr
+    ? { row: asr.rows.find((r) => r.playerId === playerId) ?? null, medianAsr: asr.summary.medianAsr, withAsr: asr.summary.withAsr, citation: asr.citation }
+    : null;
   // Dynamic Strength Index (CMJ peak force ÷ IMTP peak force) — the athlete-side force-vs-power
   // read, team-relative when the squad has enough tested players. Same maths the strength engine
   // uses for block emphasis. Null (with a reason) when CMJ or IMTP isn't on record. Descriptive.
@@ -226,7 +236,7 @@ export async function GET(req: NextRequest) {
         strengths: footballer.strengths.map((m) => ({ metric: m.label, percentile: m.percentile })),
         weaknesses: footballer.weaknesses.map((m) => ({ metric: m.label, percentile: m.percentile })),
       } : null,
-      athlete: athlete && athlete.coverage.qualitiesWithData > 0 ? {
+      athlete: athlete && athleteQualitiesWithData(athlete) > 0 ? {
         qualities: athlete.qualities.filter((q) => q.value != null).map((q) => ({
           quality: QUALITY_BY_ID[q.id].en, value: q.value, unit: q.unit, percentile: q.positionPercentile, verdict: q.verdict, trend: q.trend,
         })),
@@ -246,6 +256,7 @@ export async function GET(req: NextRequest) {
     peakShape,
     vald,
     dsi: dsiRead,
+    runningProfile,
     narrative,
     model,
     aiGenerated: !!narrative,

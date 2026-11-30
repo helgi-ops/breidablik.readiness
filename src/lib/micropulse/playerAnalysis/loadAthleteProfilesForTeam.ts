@@ -13,9 +13,13 @@
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import {
-  reduceGps, reduceForceDecks, reduceImtp, reduceVbt, mergeSignals,
+  reduceGps, reduceForceDecks, reduceImtp, reduceVbt, reduceMatchDurability, mergeSignals, IMTP_REL_CODE, IMTP_ABS_CODE,
   type GpsRow, type ForceDeckRow, type ImtpMetricRow, type VbtRow,
 } from "@/lib/micropulse/playerAnalysis/athleteSignals";
+import { loadHamstringSignals, loadGroinSignals, loadBodyMassKg } from "@/lib/micropulse/playerAnalysis/strengthTestSignals";
+import { loadHalfPeriodRows } from "@/lib/micropulse/matchIntensityHalves/loader";
+import { computeMatchIntensityHalves, minHalfMinutesForSport } from "@/lib/micropulse/matchIntensityHalves";
+import { resolveTeamSport } from "@/lib/micropulse/weekSetup/resolveSport";
 import { buildCriticalSpeedSignals, type PlayerCsInput } from "@/lib/micropulse/playerAnalysis/criticalSpeedSignals";
 import { loadFitnessTestSignals } from "@/lib/micropulse/playerAnalysis/fitnessTestSignals";
 import { buildAthleteProfile, type SquadAthletePlayer, type SquadAthleteInput, type AthleteSignalSet, type AthleteProfile } from "@/lib/micropulse/playerAnalysis/athleteProfile";
@@ -29,18 +33,27 @@ export async function loadRoster(teamId: string): Promise<RosterRow[]> {
     .map((r) => ({ id: r.id, full_name: r.full_name ?? "—", position: r.position, sport: r.sport }));
 }
 
-/** Load + reduce the physical sources for the whole team into per-players.id signals. */
-export async function loadAthleteSignals(teamId: string): Promise<Map<string, AthleteSignalSet>> {
+/** How far back the analysis reads match halves for "holds up over a match" (a full season). */
+export const DURABILITY_DAYS = 365;
+
+/**
+ * Load + reduce the physical sources for the whole team into per-players.id signals.
+ * `analysis: true` also loads the analysis-only qualities (hamstring, groin, holds up over a match)
+ * — only Total Player Analysis asks for them, so plan surfaces make no extra queries.
+ */
+export async function loadAthleteSignals(teamId: string, opts: { analysis?: boolean } = {}): Promise<Map<string, AthleteSignalSet>> {
   const supabase = getSupabase();
   const gps = await fetchAllPages<GpsRow>((from, to) => supabase.from("player_external_load_daily")
     .select("player_id, date, max_velocity, ima_accel, accelerations, ima_decel, decelerations, ima_cod, cod_events, high_speed_distance, hir_dist, total_distance, session_duration_minutes, accel_b2_3_tot_effs_gen2, decel_b2_3_tot_effs_gen2, ima_clock_gen2, metabolic_power, metabolic_power_peak, player_load_per_minute, velocity_band6_total_distance, total_player_load")
     .eq("team_id", teamId).range(from, to));
-  const { data: fd } = await supabase.from("vald_forcedecks_results")
+  // Paged (2026-11-30): `.limit(5000)` still stopped at 1000 rows, and Breiðablik has 1119 ForceDecks rows.
+  const fd = await fetchAllPages<ForceDeckRow>((from, to) => supabase.from("vald_forcedecks_results")
     .select("microplayer_id, test_timestamp, test_type, rsi_mod, relative_peak_power_w_kg, asymmetry_percent, is_valid")
-    .eq("team_id", teamId).limit(5000);
-  const { data: imtp } = await supabase.from("vald_test_metrics")
-    .select("microplayer_id, test_timestamp, metric_code, value, test_type")
-    .eq("team_id", teamId).eq("test_type", "IMTP").in("metric_code", ["PEAK_VERTICAL_FORCE", "NET_PEAK_VERTICAL_FORCE"]).limit(5000);
+    .eq("team_id", teamId).order("id").range(from, to));
+  const imtp = await fetchAllPages<ImtpMetricRow>((from, to) => supabase.from("vald_test_metrics")
+    .select("microplayer_id, test_timestamp, metric_code, value, limb")
+    .eq("team_id", teamId).eq("test_type", "IMTP").in("metric_code", [IMTP_REL_CODE, IMTP_ABS_CODE]).order("id").range(from, to));
+  const bodyMass = await loadBodyMassKg(supabase, teamId);
 
   // GymAware VBT has no team_id — scope it by the roster's player ids. Guarded: if the
   // table is absent in this project the query throws, so skip VBT cleanly.
@@ -54,16 +67,38 @@ export async function loadAthleteSignals(teamId: string): Promise<Map<string, At
     } catch { vbt = []; }
   }
 
+  const analysisOnly = opts.analysis ? await loadAnalysisOnlySignals(teamId) : [];
+
   return mergeSignals([
     reduceGps(gps),
-    reduceForceDecks((fd ?? []) as ForceDeckRow[]),
-    reduceImtp((imtp ?? []) as ImtpMetricRow[]),
+    reduceForceDecks(fd),
+    reduceImtp(imtp, bodyMass),
     reduceVbt(vbt),
+    ...analysisOnly,
     // Field-test aerobic estimate FIRST, then GPS Critical Speed — later wins, so a player
     // with real GPS CS keeps it and only test-only (Lite) players fall back to the estimate.
     await loadFitnessTestSignals(teamId),
     await loadCriticalSpeedSignals(teamId),
   ]);
+}
+
+/** Hamstring (NordBord), groin (ForceFrame inner pads) and holds up over a match (halves). Each
+ *  source is best-effort: a failed read leaves that quality as "not enough data". */
+async function loadAnalysisOnlySignals(teamId: string): Promise<Array<Map<string, AthleteSignalSet>>> {
+  const supabase = getSupabase();
+  const startIso = new Date(Date.now() - DURABILITY_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const empty = () => new Map<string, AthleteSignalSet>();
+  const [ham, groin, halves, sport] = await Promise.all([
+    loadHamstringSignals(supabase, teamId).catch(empty),
+    loadGroinSignals(supabase, teamId).catch(empty),
+    loadHalfPeriodRows(supabase, teamId, startIso).catch(() => []),
+    resolveTeamSport(supabase, teamId).catch(() => null),
+  ]);
+  const fades = computeMatchIntensityHalves(halves, minHalfMinutesForSport(sport));
+  const durability = reduceMatchDurability(fades.map((f) => ({
+    playerId: f.playerId, typicalPctChangeHigh: f.typicalPctChangeHigh, nMatches: f.nMatches, latestDate: f.matches[0]?.sessionDate ?? null,
+  })));
+  return [ham, groin, durability];
 }
 
 /**

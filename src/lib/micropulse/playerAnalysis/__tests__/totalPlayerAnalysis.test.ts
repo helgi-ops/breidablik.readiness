@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { buildTotalPlayerAnalysis, buildCrossLinks } from "../totalPlayerAnalysis";
 import type { PlayerAnalysis } from "../index";
-import type { AthleteProfile, QualityRead, QualityId } from "../athleteProfile";
+import { isPlanQuality, type AthleteProfile, type QualityRead, type QualityId, type PlanQualityRead } from "../athleteProfile";
 
 function quality(id: QualityId, positionPercentile: number | null, value: number | null = 1): QualityRead {
   return {
@@ -17,8 +17,8 @@ function athlete(qs: Partial<Record<QualityId, number | null>>): AthleteProfile 
   const withData = qualities.filter((q) => q.value != null);
   return {
     playerId: "t", position: "CM", positionGroup: "CM", qualities,
-    strengths: withData.filter((q) => q.verdict === "strength"),
-    weaknesses: withData.filter((q) => q.verdict === "weakness"),
+    strengths: withData.filter((q): q is PlanQualityRead => q.verdict === "strength" && isPlanQuality(q.id)),
+    weaknesses: withData.filter((q): q is PlanQualityRead => q.verdict === "weakness" && isPlanQuality(q.id)),
     coverage: { sources: ["GPS", "IMTP"], qualitiesWithData: withData.length, totalQualities: 9, ratio: withData.length / 9 },
   };
 }

@@ -10,7 +10,7 @@
  * Rules compute; the coach can drop the bias to a neutral ramp.
  */
 
-import type { QualityId } from "@/lib/micropulse/playerAnalysis/athleteProfile";
+import { isPlanQuality, type QualityId, type PlanQualityId } from "@/lib/micropulse/playerAnalysis/athleteProfile";
 
 export type SteerAxis = "hsr" | "mech" | "strength";
 export type Bi = { en: string; is: string };
@@ -18,7 +18,8 @@ export type Bi = { en: string; is: string };
 /** Athlete quality → the build-up axis + the KPI(s) that develop it. `hsr` = the running axis
  *  (distance / HSR / stride), `mech` = the mechanical axis (Player Load / Acc·Dec Band 2–3),
  *  `strength` = the force/VBT side (surfaced via the VALD focus, not a GPS-ramp lever). */
-export const WEAKNESS_AXIS: Record<QualityId, { axis: SteerAxis; kpis: Bi }> = {
+/** Plan qualities only — the analysis-only qualities (hamstring, groin, holds up over a match) never steer the ramp. */
+export const WEAKNESS_AXIS: Record<PlanQualityId, { axis: SteerAxis; kpis: Bi }> = {
   work_capacity: { axis: "hsr", kpis: { en: "HSR + repeated-sprint efforts", is: "háhraði + endurteknir sprettir" } },
   speed: { axis: "hsr", kpis: { en: "sprint / high-speed distance", is: "sprettur / háhraðavegalengd" } },
   aerobic_endurance: { axis: "hsr", kpis: { en: "distance + HSR volume", is: "vegalengd + háhraða-magn" } },
@@ -111,6 +112,7 @@ export function computeBuildUpSteer(weaknesses: WeaknessInput[], exposures: Expo
   const strengthTargets: SteerTarget[] = [];
   let hsrBoost = 1, mechBoost = 1, hasHard = false;
   for (const w of weaknesses) {
+    if (!isPlanQuality(w.id)) continue;
     const m = WEAKNESS_AXIS[w.id];
     if (!m) continue;
     const hint = isHintOnly(w);

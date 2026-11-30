@@ -31,6 +31,8 @@ import type { SignatureRead } from "@/lib/micropulse/playerSignature";
 import { downloadPlayerProfilePdf, type PlayerProfilePdfPayload } from "@/components/coach/PlayerProfilePdf";
 import ValdAssessmentBlock, { type ValdSlice } from "@/components/coach/ValdAssessmentBlock";
 import { buildValdGroups, buildValdCompare, buildValdTrainingPlan, valdHasData } from "@/lib/micropulse/vald/valdSummary";
+import { athleteQualitiesWithData } from "@/lib/micropulse/playerAnalysis/totalPlayerAnalysis";
+import { runningProfileRead, symmetryRead, type RunningProfile, type BlockRead } from "@/lib/micropulse/playerAnalysis/profileBlocks";
 
 type Lang = "EN" | "IS";
 type Strings = (typeof T)["EN"] | (typeof T)["IS"];
@@ -214,7 +216,7 @@ function MovementStyleChip({ playerId, lang }: { playerId: string; lang: Lang })
 
 // ── Panels ───────────────────────────────────────────────────────────────────
 function AthletePanel({ athlete, t, lang, playerId }: { athlete: AthleteProfile | null; t: Strings; lang: Lang; playerId: string }) {
-  if (!athlete || athlete.coverage.qualitiesWithData === 0) {
+  if (!athlete || athleteQualitiesWithData(athlete) === 0) {
     return <div className="text-[13px] text-slate-400">{t.noAxis}</div>;
   }
   const pts = athlete.qualities.map((q) => ({ label: qLabel(q.id, lang), pct: q.value == null ? null : q.positionPercentile }));
@@ -222,8 +224,8 @@ function AthletePanel({ athlete, t, lang, playerId }: { athlete: AthleteProfile 
     <div className="space-y-2">
       <ZoomableRadar points={pts} color="#2740e6" title={lang === "IS" ? "Sem íþróttamaður" : "As an athlete"} />
       <div className="flex flex-wrap gap-1.5">
-        {athlete.strengths.slice(0, 3).map((q) => <Chip key={q.id} tone="green" text={qLabel(q.id, lang)} />)}
-        {athlete.weaknesses.slice(0, 3).map((q) => <Chip key={q.id} tone="amber" text={qLabel(q.id, lang)} />)}
+        {(athlete.allStrengths ?? athlete.strengths).slice(0, 3).map((q) => <Chip key={q.id} tone="green" text={qLabel(q.id, lang)} />)}
+        {(athlete.allWeaknesses ?? athlete.weaknesses).slice(0, 3).map((q) => <Chip key={q.id} tone="amber" text={qLabel(q.id, lang)} />)}
         {/* Descriptive movement STYLE — its own chip, never a radar/quality axis. */}
         <MovementStyleChip playerId={playerId} lang={lang} />
       </div>
@@ -518,6 +520,33 @@ function DsiBlock({ dsi, is }: { dsi: DsiReadUI | null; is: boolean }) {
   );
 }
 
+/** A descriptive side block (running profile / left–right balance): verdict → facts → a small table. */
+function SideBlock({ read }: { read: BlockRead | null }) {
+  if (!read) return null;
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white p-3">
+      <h3 className="text-sm font-semibold text-slate-800">{read.title}</h3>
+      <p className="mt-1 text-[14px] font-semibold text-slate-900">{read.verdict}</p>
+      {read.facts.length ? (
+        <ul className="mt-1 space-y-0.5 text-[12px] text-slate-600">{read.facts.map((f, i) => <li key={i}>{f}</li>)}</ul>
+      ) : null}
+      {read.rows.length ? (
+        <table className="mt-2 w-full text-[12px]">
+          <tbody>
+            {read.rows.map(([k, v], i) => (
+              <tr key={i} className="border-t border-[#eceae2]">
+                <td className="py-1 pr-3 text-slate-600">{k}</td>
+                <td className="py-1 tabular-nums text-slate-800">{v}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      <p className="mt-2 text-[10px] leading-relaxed text-slate-400">{read.footnote}</p>
+    </div>
+  );
+}
+
 function PeakShapeBlock({ shape, is }: { shape: PeakShapeTrack | null; is: boolean }) {
   if (!shape || !shape.available || shape.read === "na") return null;
   const dot = shape.read === "sustains" ? "#1c7a4a" : shape.read === "steep" ? "#a83e28" : "#de9328";
@@ -557,6 +586,7 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
   const [peakShape, setPeakShape] = React.useState<PeakShapeTrack | null>(null);
   const [vald, setVald] = React.useState<ValdSlice | null>(null);
   const [dsi, setDsi] = React.useState<DsiReadUI | null>(null);
+  const [runningProfile, setRunningProfile] = React.useState<RunningProfile>(null);
   const [signature, setSignature] = React.useState<SignatureRead | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [pdfBusy, setPdfBusy] = React.useState(false);
@@ -576,12 +606,12 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
   React.useEffect(() => {
     if (!sel) return;
     (async () => {
-      setBusy(true); setDetails(false); setNarrative(null); setDevelopment([]); setPassingLinks(null); setPeakShape(null); setVald(null); setDsi(null);
+      setBusy(true); setDetails(false); setNarrative(null); setDevelopment([]); setPassingLinks(null); setPeakShape(null); setVald(null); setDsi(null); setRunningProfile(null);
       try {
         const tok = await token(); if (!tok) return;
         const res = await fetch(`/api/coach/total-player-analysis?playerId=${encodeURIComponent(sel)}&lang=${lang}&prose=1`, { cache: "no-store", headers: { Authorization: `Bearer ${tok}` } });
         const j = await res.json();
-        if (res.ok && j.ok) { setTotal(j.total); setNarrative(j.narrative ?? null); setDevelopment(j.development ?? []); setPassingLinks(j.passingLinks ?? null); setPeakShape(j.peakShape ?? null); setVald(j.vald ?? null); setDsi(j.dsi ?? null); }
+        if (res.ok && j.ok) { setTotal(j.total); setNarrative(j.narrative ?? null); setDevelopment(j.development ?? []); setPassingLinks(j.passingLinks ?? null); setPeakShape(j.peakShape ?? null); setVald(j.vald ?? null); setDsi(j.dsi ?? null); setRunningProfile(j.runningProfile ?? null); }
         else { setTotal(null); }
       } finally { setBusy(false); }
     })();
@@ -609,7 +639,7 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
         strengths: total.footballer.strengths.slice(0, 4).map((m) => ({ label: m.label, percentile: m.percentile })),
         weaknesses: total.footballer.weaknesses.slice(0, 4).map((m) => ({ label: m.label, percentile: m.percentile })),
       } : null;
-      const ath = total.athlete && total.athlete.coverage.qualitiesWithData > 0 ? {
+      const ath = total.athlete && athleteQualitiesWithData(total.athlete) > 0 ? {
         qualities: total.athlete.qualities.filter((q) => q.value != null).map((q) => ({
           label: lang === "IS" ? QUALITY_BY_ID[q.id].is : QUALITY_BY_ID[q.id].en,
           value: String(q.value), unit: q.unit, percentile: q.positionPercentile, verdict: q.verdict, source: q.source, date: q.date,
@@ -717,6 +747,19 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
           {/* Dynamic Strength Index — derived from the CMJ + IMTP peak forces above */}
           <DsiBlock dsi={dsi} is={lang === "IS"} />
 
+          {/* Running profile + left–right balance — descriptive side blocks, shown not judged */}
+          {(() => {
+            const run = runningProfileRead(runningProfile, lang === "IS");
+            const sym = symmetryRead(vald, lang === "IS");
+            if (!run && !sym) return null;
+            return (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <SideBlock read={run} />
+                <SideBlock read={sym} />
+              </div>
+            );
+          })()}
+
           {/* Peak-period fall-off shape — total distance, context (same read as Match Movement) */}
           <PeakShapeBlock shape={peakShape} is={lang === "IS"} />
 
@@ -753,7 +796,7 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
 
           {/* Coverage + drill-downs */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
-            {athlete ? <span>{t.coverage}: {athlete.coverage.qualitiesWithData} {t.of} {athlete.coverage.totalQualities} {t.qualities}</span> : null}
+            {athlete ? <span>{t.coverage}: {athleteQualitiesWithData(athlete)} {t.of} {athlete.coverage.all?.total ?? athlete.coverage.totalQualities} {t.qualities}</span> : null}
             {total.coverage.sources.length ? <span>· {t.sources}: {total.coverage.sources.join(", ")}</span> : null}
             <span className="text-slate-400">· {t.perf}</span>
           </div>
@@ -764,7 +807,7 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
           </div>
 
           {/* Layer 2 — details behind a toggle */}
-          {athlete && athlete.coverage.qualitiesWithData > 0 ? (
+          {athlete && athleteQualitiesWithData(athlete) > 0 ? (
             <div>
               <button onClick={() => setDetails((v) => !v)} className="text-[12px] font-semibold text-[#2740e6] hover:underline">
                 {details ? t.hideDetails : t.showDetails}
