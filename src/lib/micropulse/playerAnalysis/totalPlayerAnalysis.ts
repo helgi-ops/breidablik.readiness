@@ -132,6 +132,54 @@ export function buildCrossLinks(footballer: PlayerAnalysis | null, athlete: Athl
     });
   }
 
+  // 5–7 (2026-11-30): a test or fitness read vs what shows in games. Athlete axis on both sides;
+  // descriptive — game volume also follows role, minutes and the game state, so "insight", not "watch".
+  const aerobic = aPctl(athlete, "aerobic_endurance");
+  const durability = aPctl(athlete, "match_durability");
+  const sprint10 = aPctl(athlete, "sprint_10m");
+  const accel = aPctl(athlete, "acceleration");
+  const cod505 = aPctl(athlete, "cod_505");
+  const cod = aPctl(athlete, "change_of_direction");
+
+  // 5. High aerobic fitness, but drops off more than the squad in the second half.
+  if (hi(aerobic) && lo(durability)) {
+    links.push({
+      id: "fit_but_fades", severity: "insight",
+      en: "High aerobic fitness, but drops off more than the squad in the second half — worth checking minutes, role and game state as well as fitness.",
+      is: "Mikið þol en dalar meira en liðið í seinni hálfleik — skoðaðu mínútur, hlutverk og stöðu leiksins, ekki bara formið.",
+      evidence: [
+        { en: `Aerobic endurance ${pct(aerobic)}`, is: `Loftháð úthald ${pctIs(aerobic)}` },
+        { en: `Holds up over a match ${pct(durability)}`, is: `Heldur út leikinn ${pctIs(durability)}` },
+      ],
+    });
+  }
+
+  // 6. Quick over 10 m in the test, but few accelerations in games.
+  if (hi(sprint10) && lo(accel)) {
+    links.push({
+      id: "quick_start_few_accels", severity: "insight",
+      en: "Quick over the first 10 m in the test, but few accelerations in games — the ability is there, the game uses it less.",
+      is: "Fljótur fyrstu 10 m í prófi en fáar hraðanir í leikjum — getan er til staðar en leikurinn nýtir hana minna.",
+      evidence: [
+        { en: `10 m sprint ${pct(sprint10)}`, is: `10 m sprettur ${pctIs(sprint10)}` },
+        { en: `Accelerations in games ${pct(accel)}`, is: `Hraðanir í leikjum ${pctIs(accel)}` },
+      ],
+    });
+  }
+
+  // 7. Sharp on the 505, but few changes of direction in games.
+  if (hi(cod505) && lo(cod)) {
+    links.push({
+      id: "sharp_turn_few_cuts", severity: "insight",
+      en: "Sharp on the 505 turn test, but few changes of direction in games — the ability is there, the game uses it less.",
+      is: "Snöggur í 505-prófinu en fáar stefnubreytingar í leikjum — getan er til staðar en leikurinn nýtir hana minna.",
+      evidence: [
+        { en: `505 change of direction ${pct(cod505)}`, is: `Stefnubreytingapróf (505) ${pctIs(cod505)}` },
+        { en: `Changes of direction in games ${pct(cod)}`, is: `Stefnubreytingar í leikjum ${pctIs(cod)}` },
+      ],
+    });
+  }
+
   return links;
 }
 

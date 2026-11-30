@@ -213,10 +213,16 @@ export function reduceForceDecks(rows: ForceDeckRow[]): Map<string, AthleteSigna
     return vs.length ? { value: vs.reduce((a, b) => a + b, 0) / vs.length, date: d, n: vs.length } : null;
   };
 
+  // One point per test day (that day's trial mean) for the development trend.
+  const daySeries = (rs: ForceDeckRow[], get: (r: ForceDeckRow) => number | null) =>
+    Array.from(groupBy(rs.filter((r) => isNum(get(r))), (r) => dayOf(r.test_timestamp)).entries())
+      .map(([date, day]) => ({ date, value: round(day.map(get).filter(isNum).reduce((a, b) => a + b, 0) / day.length, 2) }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
   for (const [pid, rs] of groupBy(cmj, (r) => r.microplayer_id)) {
     const set = ensure(out, pid);
     const reactive = latestDayMean(rs, reactiveGet);
-    if (reactive) set.reactive_power = { value: round(reactive.value, 2), unit: reactiveUnit, source: "ForceDecks", date: reactive.date, sampleSize: reactive.n };
+    if (reactive) set.reactive_power = { value: round(reactive.value, 2), unit: reactiveUnit, source: "ForceDecks", date: reactive.date, sampleSize: reactive.n, series: daySeries(rs, reactiveGet) };
     const asym = latestDayMean(rs, (r) => (isNum(r.asymmetry_percent) ? Math.abs(r.asymmetry_percent) : null));
     if (asym) set.robustness = { value: round(asym.value, 1), unit: "% asym", source: "ForceDecks", date: asym.date, sampleSize: asym.n };
   }

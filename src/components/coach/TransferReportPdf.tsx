@@ -27,6 +27,7 @@ import { DIRECTIONS } from "@/lib/micropulse/directionalSignature";
 import type { TransferAiSummary } from "@/lib/micropulse/transferReport/ai";
 import type { RadarMetric, TrendBar } from "@/components/coach/PlayerGameReportCharts";
 import type { ClubBrand } from "@/lib/club/clubBrand";
+import { RadarSvg } from "@/components/pdf/RadarSvg";
 
 type Lang = "EN" | "IS";
 export type TransferRadar = { engine: RadarMetric[]; driver: RadarMetric[] } | null;
@@ -109,36 +110,6 @@ function SecHead({ title, chip }: { title: string; chip?: ReactNode }) {
     <View style={{ flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 4 }}>
       <Text style={[fh(700), { fontSize: 13, letterSpacing: -0.1 }]}>{clean(title)}</Text>
       {chip}
-    </View>
-  );
-}
-
-/** Percentile radar (player vs squad), mirroring the Player Game Report chart,
- *  drawn with react-pdf SVG primitives. */
-function RadarSvg({ metrics, title, color }: { metrics: RadarMetric[]; title: string; color: string }) {
-  const N = metrics.length;
-  if (N < 3) return null;
-  const W = 210, H = 160, cx = W / 2, cy = H / 2 + 2, R = 54;
-  const ang = (i: number) => (-90 + (i * 360) / N) * (Math.PI / 180);
-  const pt = (i: number, pct: number) => {
-    const r = (Math.max(0, Math.min(100, pct)) / 100) * R;
-    return [cx + r * Math.cos(ang(i)), cy + r * Math.sin(ang(i))] as const;
-  };
-  const ringPts = (pct: number) => metrics.map((_, i) => pt(i, pct).join(",")).join(" ");
-  const playerPts = metrics.map((m, i) => pt(i, m.percentile).join(",")).join(" ");
-  return (
-    <View style={{ alignItems: "center", flex: 1 }}>
-      <Text style={[fb(600), { fontSize: 8.5, marginBottom: 1 }]}>{clean(title)}</Text>
-      <Svg width={W} height={H}>
-        {[25, 50, 75, 100].map((pct) => <Polygon key={pct} points={ringPts(pct)} fill="none" stroke={C.rule} strokeWidth={0.6} />)}
-        {metrics.map((_, i) => { const [x, y] = pt(i, 100); return <Line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke={C.rule} strokeWidth={0.5} />; })}
-        <Polygon points={playerPts} fill={color} fillOpacity={0.16} stroke={color} strokeWidth={1.3} />
-        {metrics.map((m, i) => { const [x, y] = pt(i, m.percentile); return <Circle key={i} cx={x} cy={y} r={1.6} fill={color} />; })}
-        {metrics.map((m, i) => {
-          const [lx, ly] = pt(i, 124);
-          return <Text key={i} x={lx} y={ly + 2} style={svgText(6.25)} fill={C.mute} textAnchor="middle">{clean(m.label)}</Text>;
-        })}
-      </Svg>
     </View>
   );
 }

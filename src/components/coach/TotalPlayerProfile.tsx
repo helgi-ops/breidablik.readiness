@@ -173,9 +173,32 @@ function ZoomableRadar({ points, color, title }: { points: Array<{ label: string
   );
 }
 
-function Chip({ text, tone }: { text: string; tone: "green" | "amber" }) {
+function Chip({ text, tone, trend = null }: { text: string; tone: "green" | "amber"; trend?: QualityRead["trend"] }) {
   const bg = tone === "green" ? "#e7f2ec" : "#fbf1e0", fg = tone === "green" ? "#1c7a4a" : "#a86a12";
-  return <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: bg, color: fg }}>{text}</span>;
+  const g = trendGlyph(trend);
+  return <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: bg, color: fg }}>{text}{g ? <span className="ml-1 font-normal" aria-label={trend ?? undefined}>{g}</span> : null}</span>;
+}
+
+/** Trend as a word in the PDF (the arrow glyphs are not in the PDF fonts). */
+const TREND_PDF: Record<"rising" | "stable" | "falling", { en: string; is: string }> = {
+  rising: { en: "up", is: "upp" }, stable: { en: "steady", is: "stöðugt" }, falling: { en: "down", is: "niður" },
+};
+
+const TREND_WORD: Record<"rising" | "falling", { en: string; is: string }> = { rising: { en: "Improving", is: "Á uppleið" }, falling: { en: "Dropping", is: "Á niðurleið" } };
+
+/** Qualities with a 3+ point trend that is moving — named next to the chips, no click needed. */
+function TrendLine({ athlete, lang }: { athlete: AthleteProfile; lang: Lang }) {
+  const is = lang === "IS";
+  const by = (tr: "rising" | "falling") => athlete.qualities.filter((q) => q.value != null && q.trend === tr).map((q) => qLabel(q.id, lang));
+  const rows = (["rising", "falling"] as const).map((tr) => ({ tr, names: by(tr) })).filter((r) => r.names.length);
+  if (!rows.length) return null;
+  return (
+    <div className="flex flex-col gap-0.5 text-[11px] text-slate-600" title={is ? "Þróun úr 3 eða fleiri mælingum (±5 % áður en breyting er kölluð)." : "Trend from 3 or more measurements (±5 % before a change is called)."}>
+      {rows.map((r) => (
+        <span key={r.tr}><b className="font-semibold">{trendGlyph(r.tr)} {is ? TREND_WORD[r.tr].is : TREND_WORD[r.tr].en}:</b> {r.names.join(", ")}</span>
+      ))}
+    </div>
+  );
 }
 
 /**
@@ -225,11 +248,12 @@ function AthletePanel({ athlete, t, lang, playerId }: { athlete: AthleteProfile 
     <div className="space-y-2">
       <ZoomableRadar points={pts} color="#2740e6" title={lang === "IS" ? "Sem íþróttamaður" : "As an athlete"} />
       <div className="flex flex-wrap gap-1.5">
-        {(athlete.allStrengths ?? athlete.strengths).slice(0, 3).map((q) => <Chip key={q.id} tone="green" text={qLabel(q.id, lang)} />)}
-        {(athlete.allWeaknesses ?? athlete.weaknesses).slice(0, 3).map((q) => <Chip key={q.id} tone="amber" text={qLabel(q.id, lang)} />)}
+        {(athlete.allStrengths ?? athlete.strengths).slice(0, 3).map((q) => <Chip key={q.id} tone="green" text={qLabel(q.id, lang)} trend={q.trend} />)}
+        {(athlete.allWeaknesses ?? athlete.weaknesses).slice(0, 3).map((q) => <Chip key={q.id} tone="amber" text={qLabel(q.id, lang)} trend={q.trend} />)}
         {/* Descriptive movement STYLE — its own chip, never a radar/quality axis. */}
         <MovementStyleChip playerId={playerId} lang={lang} />
       </div>
+      <TrendLine athlete={athlete} lang={lang} />
       {/* Fitness-test benchmark vs published male-football norm — flags MAS/MSS under the realistic
           target (the squad-relative radar above stays the operative read; this is the absolute reference). */}
       {(() => {
@@ -645,9 +669,24 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
         qualities: total.athlete.qualities.filter((q) => q.value != null).map((q) => ({
           label: lang === "IS" ? QUALITY_BY_ID[q.id].is : QUALITY_BY_ID[q.id].en,
           value: String(q.value), unit: q.unit, percentile: q.positionPercentile, verdict: q.verdict, source: q.source, date: q.date,
+          trend: q.trend ? (lang === "IS" ? TREND_PDF[q.trend].is : TREND_PDF[q.trend].en) : null,
         })),
       } : null;
       const is = lang === "IS";
+      const radar = ath ? {
+        title: is ? "Sem íþróttamaður (percentíl)" : "As an athlete (percentile)",
+        metrics: total.athlete!.qualities.filter((q) => q.value != null && q.positionPercentile != null)
+          .map((q) => ({ label: qLabel(q.id, lang), percentile: q.positionPercentile as number })),
+      } : null;
+      const dsiTier = dsi?.dsi ? DSI_TIER[dsi.dsi.tier] : null;
+      const dsiBlock: BlockRead | null = dsi ? {
+        title: "Dynamic Strength Index (DSI)",
+        verdict: dsi.dsi && dsiTier ? `${dsi.dsi.ratio.toFixed(2)} · ${is ? dsiTier.is : dsiTier.en}` : (is ? dsi.reason.is : dsi.reason.en),
+        facts: dsiTier ? [is ? dsiTier.note_is : dsiTier.note_en] : [],
+        rows: [],
+        footnote: is ? "CMJ ÷ IMTP hámarkskraftur. Lýsandi — breytir aldrei readiness-dómnum." : "CMJ ÷ IMTP peak force. Descriptive — never the readiness verdict.",
+      } : null;
+      const blocks = [dsiBlock, runningProfileRead(runningProfile, is, fieldTests), symmetryRead(vald, is, fieldTests)].filter((b): b is BlockRead => !!b);
       const valdPayload = valdHasData(vald) ? (() => {
         const cmp = buildValdCompare(vald, is);
         const plan = buildValdTrainingPlan(vald, is);
@@ -678,13 +717,15 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
         narrative,
         footballer: fb,
         athlete: ath,
+        radar,
+        blocks,
         crossLinks: total.crossLinks.map((l) => ({ text: lang === "IS" ? l.is : l.en, evidence: l.evidence.map((e) => (lang === "IS" ? e.is : e.en)).join(" · ") })),
         development: development.map((d) => ({ label: lang === "IS" ? d.label.is : d.label.en, percentile: d.percentile, lever: lang === "IS" ? d.lever.is : d.lever.en, cite: d.lever.cite })),
         vald: valdPayload,
       };
       await downloadPlayerProfilePdf(payload, lang);
     } finally { setPdfBusy(false); }
-  }, [total, narrative, development, lang, selName, sel, list, vald]);
+  }, [total, narrative, development, lang, selName, sel, list, vald, dsi, runningProfile, fieldTests]);
 
   if (list && list.length === 0) return null; // no roster → nothing to show
 

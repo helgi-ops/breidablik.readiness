@@ -60,6 +60,22 @@ describe("buildCrossLinks", () => {
     const links = buildCrossLinks(footballer({ attacking: 55, possession: 55, defending: 55 }), athlete({ speed: 55, work_capacity: 55, max_strength: 55 }));
     expect(links).toEqual([]);
   });
+
+  it("fit but fades: high aerobic, low holds-up-over-a-match; cites both numbers", () => {
+    const l = buildCrossLinks(null, athlete({ aerobic_endurance: 80, match_durability: 20 })).find((x) => x.id === "fit_but_fades")!;
+    expect(l.evidence.map((e) => e.en)).toEqual(["Aerobic endurance 80th %ile", "Holds up over a match 20th %ile"]);
+  });
+
+  it("test vs game: quick 10 m with few accelerations, sharp 505 with few changes of direction", () => {
+    const ids = buildCrossLinks(null, athlete({ sprint_10m: 90, acceleration: 10, cod_505: 70, change_of_direction: 30 })).map((x) => x.id);
+    expect(ids).toEqual(["quick_start_few_accels", "sharp_turn_few_cuts"]);
+  });
+
+  it("the new links fire only when both sides pass their gate", () => {
+    // 64 is under the high gate, 36 is over the low gate, missing data never fires
+    const links = buildCrossLinks(null, athlete({ aerobic_endurance: 64, match_durability: 10, sprint_10m: 90, acceleration: 36, cod_505: 90, change_of_direction: null }));
+    expect(links).toEqual([]);
+  });
 });
 
 describe("buildTotalPlayerAnalysis", () => {
