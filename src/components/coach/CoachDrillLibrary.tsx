@@ -13,6 +13,27 @@ import {
 import DrillPdfImporter from "./DrillPdfImporter";
 import { isSpaceGame, suggestStimulusFromArea } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { useLang, type Lang } from "@/lib/lang";
+import {
+  CATALOGUE_EVIDENCE_KEYS,
+  CATEGORY_CODES,
+  CATEGORY_LABEL,
+  DEFAULT_EVIDENCE,
+  GOAL_TYPES,
+  GOAL_TYPE_LABEL,
+  MARKINGS,
+  MARKING_LABEL,
+  SURFACES,
+  SURFACE_LABEL,
+  codeFitsCategory,
+  deriveCategoryCode,
+  isCategoryCode,
+  isSizeClassCode,
+  nextFreeCode,
+  playersFromFormat,
+  sizeClass,
+  type CategoryCode,
+} from "@/lib/micropulse/drillCatalogue";
+import { RefKeyChips, RefKeyList, useRefsForKeys } from "./CiteRefs";
 import type { ResolvedMedia } from "@/lib/micropulse/library/media";
 import {
   drillMovementLines,
@@ -186,6 +207,21 @@ export type Drill = {
   // and a short-lived signed URL to that clip (for the card thumbnail + inline play).
   has_clip?: boolean;
   clip_url?: string | null;
+  // ── Drill catalogue 2027 (drillCatalogue.ts): code, players, rules, evidence ──
+  drill_code?: string | null;
+  category_code?: string | null;
+  outfield_players?: number | null;
+  neutrals?: number | null;
+  goalkeepers?: number | null;
+  goal_type?: string | null;
+  touch_limit?: number | null;
+  marking?: string | null;
+  offside?: boolean | null;
+  rest_between_reps_s?: number | null;
+  coach_encouragement?: boolean | null;
+  surface?: string | null;
+  evidence_keys?: string[] | null;
+  variant_of?: string | null;
 };
 
 export type DrillScope = "all" | "my" | "team" | "public" | "general";
@@ -475,9 +511,149 @@ type FormState = {
   high_ima: number | null;
   ima_accel: number | null;
   ima_decel: number | null;
+} & CatalogueForm;
+
+/** The drill catalogue part of the form. `category_code` holds only a coach's choice; games on goals
+ *  always take their size class from the pitch (Herzig 2026). */
+type CatalogueForm = {
+  drill_code: string;
+  category_code: string;
+  outfield_players: number | null;
+  neutrals: number | null;
+  goalkeepers: number | null;
+  goal_type: string;
+  touch_limit: number | null;
+  marking: string;
+  offside: boolean | null;
+  rest_between_reps_s: number | null;
+  coach_encouragement: boolean | null;
+  surface: string;
+  evidence_keys: string[];
 };
 
+const emptyCatalogue: CatalogueForm = {
+  drill_code: "",
+  category_code: "",
+  outfield_players: null,
+  neutrals: null,
+  goalkeepers: null,
+  goal_type: "",
+  touch_limit: null,
+  marking: "",
+  offside: null,
+  rest_between_reps_s: null,
+  coach_encouragement: null,
+  surface: "",
+  evidence_keys: [],
+};
+
+function catalogueFormFrom(d: Drill): CatalogueForm {
+  return {
+    drill_code: d.drill_code ?? "",
+    category_code: d.category_code ?? "",
+    outfield_players: d.outfield_players ?? null,
+    neutrals: d.neutrals ?? null,
+    goalkeepers: d.goalkeepers ?? null,
+    goal_type: d.goal_type ?? "",
+    touch_limit: d.touch_limit ?? null,
+    marking: d.marking ?? "",
+    offside: d.offside ?? null,
+    rest_between_reps_s: d.rest_between_reps_s ?? null,
+    coach_encouragement: d.coach_encouragement ?? null,
+    surface: d.surface ?? "",
+    evidence_keys: d.evidence_keys ?? [],
+  };
+}
+
+const CAT_COPY = {
+  EN: {
+    section: "Definition",
+    sectionHint: "Set before the drill is run. The code ties Catapult periods to the drill: name each period like “S04 4v4+2 30x25 L2”.",
+    code: "Drill code",
+    codeNext: "Next free code",
+    codeUse: "Use",
+    codeMismatch: (code: string, cat: string) => `The code ${code} does not fit a ${cat} drill. Pick a ${cat} code.`,
+    codeBadFormat: "A code is a letter and 2–3 digits, e.g. S04.",
+    catCode: "Category code",
+    catCodeAuto: "set by pitch size per player",
+    catCodeNone: "— pick —",
+    outfield: "Outfield players",
+    neutrals: "Neutrals / floaters",
+    goalkeepers: "Goalkeepers",
+    fromFormat: "Fill from format",
+    totalComputed: "Players counted (outfield + neutrals)",
+    sizeClass: "Size class",
+    goalType: "Goals",
+    touch: "Touch limit",
+    touchFree: "Free",
+    marking: "Marking",
+    offside: "Offside",
+    rest: "Rest between reps (s)",
+    encouragement: "Coach encouragement",
+    surface: "Surface",
+    yes: "Yes",
+    no: "No",
+    unset: "—",
+    evidence: "Research",
+    evidenceHint: "Suggested for this category; tap to add or remove. Rondos, passing drills and finishing have no adult load study yet.",
+    evidenceDetails: "References",
+    variantTitle: "Save as a new variant?",
+    variantSave: (code: string | null) => (code ? `Save as new variant (${code})` : "Save as new variant"),
+    variantName: "variant",
+    variantChanged: "Changed",
+  },
+  IS: {
+    section: "Skilgreining",
+    sectionHint: "Sett áður en æfingin er keyrð. Kóðinn tengir Catapult-kafla við æfinguna: nefndu hvern kafla t.d. „S04 4v4+2 30x25 L2“.",
+    code: "Kóði æfingar",
+    codeNext: "Næsti lausi kóði",
+    codeUse: "Nota",
+    codeMismatch: (code: string, cat: string) => `Kóðinn ${code} passar ekki við ${cat}-æfingu. Veldu ${cat}-kóða.`,
+    codeBadFormat: "Kóði er bókstafur og 2–3 tölustafir, t.d. S04.",
+    catCode: "Flokkakóði",
+    catCodeAuto: "ræðst af m² á leikmann",
+    catCodeNone: "— veldu —",
+    outfield: "Útileikmenn",
+    neutrals: "Hlutlausir / aukamenn",
+    goalkeepers: "Markmenn",
+    fromFormat: "Fylla út úr formi",
+    totalComputed: "Leikmenn taldir (útileikmenn + hlutlausir)",
+    sizeClass: "Stærðarflokkur",
+    goalType: "Mörk",
+    touch: "Snertingar",
+    touchFree: "Frjálst",
+    marking: "Völdun",
+    offside: "Rangstaða",
+    rest: "Hvíld milli lota (s)",
+    encouragement: "Hvatning þjálfara",
+    surface: "Undirlag",
+    yes: "Já",
+    no: "Nei",
+    unset: "—",
+    evidence: "Rannsóknir",
+    evidenceHint: "Tillaga fyrir þennan flokk; smelltu til að bæta við eða taka út. Reitir, sendingaæfingar og afgreiðsla eiga enn enga álagsrannsókn á fullorðnum.",
+    evidenceDetails: "Heimildir",
+    variantTitle: "Vista sem nýtt afbrigði?",
+    variantSave: (code: string | null) => (code ? `Vista sem nýtt afbrigði (${code})` : "Vista sem nýtt afbrigði"),
+    variantName: "afbrigði",
+    variantChanged: "Breytt",
+  },
+} as const;
+
+const DEFINING_LABEL: Record<string, { en: string; is: string }> = {
+  field_length_m: { en: "length", is: "lengd" },
+  field_width_m: { en: "width", is: "breidd" },
+  total_players: { en: "players", is: "leikmenn" },
+  outfield_players: { en: "outfield players", is: "útileikmenn" },
+  neutrals: { en: "neutrals", is: "hlutlausir" },
+  goalkeepers: { en: "goalkeepers", is: "markmenn" },
+};
+
+const triState = (v: boolean | null) => (v == null ? "" : v ? "yes" : "no");
+const fromTri = (s: string): boolean | null => (s === "yes" ? true : s === "no" ? false : null);
+
 const emptyForm: FormState = {
+  ...emptyCatalogue,
   category: "possession",
   drill_name: "",
   description: "",
@@ -618,6 +794,7 @@ export default function CoachDrillLibrary({
 }) {
   const [lang] = useLang();
   const t = DRILL_COPY[lang];
+  const tc = CAT_COPY[lang];
   const ALL_CATEGORY_LABELS = getCategoryLabels(lang);
   const categories = getCategoriesForSport(teamSport);
   const isFootball = isFootballSport(teamSport);
@@ -640,6 +817,10 @@ export default function CoachDrillLibrary({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saveToMyLibrary, setSaveToMyLibrary] = useState(false);
+  // The coach has edited the research list; until then the category's suggested research is shown.
+  const [evidenceTouched, setEvidenceTouched] = useState(false);
+  // A save that would re-define a drill that has been run: offered as a new variant instead.
+  const [variantPrompt, setVariantPrompt] = useState<{ changed: string[]; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
   // Transient label shown on the save button while a staged video is compressed/uploaded.
   const [savePhase, setSavePhase] = useState<string | null>(null);
@@ -778,6 +959,8 @@ export default function CoachDrillLibrary({
     setEditingId(null);
     setForm({ ...emptyForm, category: categories[0] });
     setSaveToMyLibrary(scope === "my");
+    setEvidenceTouched(false);
+    setVariantPrompt(null);
     setVideoFile(null);
     setModalOpen(true);
   }
@@ -785,7 +968,10 @@ export default function CoachDrillLibrary({
   function openEdit(d: Drill) {
     setEditingId(d.id);
     setVideoFile(null);
+    setEvidenceTouched(false);
+    setVariantPrompt(null);
     setForm({
+      ...catalogueFormFrom(d),
       category: d.category,
       drill_name: d.drill_name,
       description: d.description ?? "",
@@ -826,7 +1012,12 @@ export default function CoachDrillLibrary({
 
   function openDuplicate(d: Drill) {
     setEditingId(null);
+    setEvidenceTouched(false);
+    setVariantPrompt(null);
     setForm({
+      // A copy is a new drill: it gets its own code.
+      ...catalogueFormFrom(d),
+      drill_code: "",
       category: d.category,
       drill_name: `${d.drill_name} (${lang === "IS" ? "afrit" : "copy"})`,
       description: d.description ?? "",
@@ -931,27 +1122,37 @@ export default function CoachDrillLibrary({
     } finally { setAiBusy(false); setAiStatus(null); }
   }
 
-  async function handleSave() {
-    if (isFootball && isSpaceGame(form.category) && !(form.field_length_m && form.field_width_m && form.total_players)) return;
+  // asVariant: the edit re-defines a drill that has been run, so it is saved as a new drill
+  // (variant_of → the original, the next free code) and the original keeps its history.
+  async function handleSave(asVariant = false) {
+    if (isFootball && isSpaceGame(form.category) && computedAreaPerPlayer == null) return;
+    if (codeProblem) return;
+    const variantOf = asVariant ? editingId : null;
+    const update = editingId != null && !asVariant;
     setSaving(true);
     setError(null);
     try {
       const token = await getAuthToken();
       if (!token) throw new Error(t.errAuth);
-      const body = {
-        ...form,
-        team_id: teamId,
+      const original = variantOf ? drills.find((d) => d.id === variantOf) : null;
+      const body: Record<string, unknown> = {
+        ...saveBody(),
         // Only include owner_type on create (PATCH can't change ownership)
-        ...(editingId
+        ...(update
           ? {}
-          : { owner_type: saveToMyLibrary ? "coach" : "team" }),
+          : { owner_type: original ? (original.owner_type === "coach" ? "coach" : "team") : saveToMyLibrary ? "coach" : "team" }),
       };
+      if (variantOf) {
+        body.variant_of = variantOf;
+        body.drill_name = `${form.drill_name} (${tc.variantName})`;
+        body.drill_code = formCode && effCategoryCode ? nextFreeCode(drills.map((d) => d.drill_code ?? null), effCategoryCode) : null;
+      }
       const res = await fetch(
-        editingId
+        update
           ? `/api/coach/drill-library/${editingId}`
           : `/api/coach/drill-library`,
         {
-          method: editingId ? "PATCH" : "POST",
+          method: update ? "PATCH" : "POST",
           headers: {
             "content-type": "application/json",
             Authorization: `Bearer ${token}`,
@@ -960,11 +1161,17 @@ export default function CoachDrillLibrary({
         }
       );
       const json = await res.json();
-      if (!res.ok || !json.ok) throw new Error(json.error || t.errSave);
+      const msg = (lang === "EN" && json?.error_en) || json?.error || t.errSave;
+      if (res.status === 409 && json?.code === "needs_variant") {
+        setVariantPrompt({ changed: Array.isArray(json.changed) ? json.changed : [], message: msg });
+        return;
+      }
+      if (!res.ok || !json.ok) throw new Error(msg);
+      setVariantPrompt(null);
       // If a video file was staged, upload it now that the drill has an id and link it
       // to the drill (private bucket via coach_media). Non-fatal: the drill is saved
       // either way; an upload failure just surfaces as an error.
-      const drillId = editingId ?? (json.drill as { id?: string } | undefined)?.id ?? null;
+      const drillId = (update ? editingId : null) ?? (json.drill as { id?: string } | undefined)?.id ?? null;
       if (videoFile && drillId) {
         // Compress in the browser first (720p webm) — a raw phone clip (.mov) is far over the
         // storage object-size limit ("The object exceeded the maximum allowed size"). Same path the
@@ -1049,11 +1256,53 @@ export default function CoachDrillLibrary({
       ? Number(form.player_load) / Number(form.duration_min)
       : null;
 
+  // Players counted for area per player: outfield + neutrals once outfield players are set (keepers never
+  // counted; Riboli 2020), else the older single number. The database keeps total_players the same way.
+  const effTotalPlayers =
+    isFootball && form.outfield_players != null
+      ? form.outfield_players + (form.neutrals ?? 0)
+      : form.total_players;
   const computedAreaPerPlayer =
-    form.field_length_m && form.field_width_m && form.total_players
+    form.field_length_m && form.field_width_m && effTotalPlayers
       ? (Number(form.field_length_m) * Number(form.field_width_m)) /
-        Number(form.total_players)
+        Number(effTotalPlayers)
       : null;
+  // Catalogue code: games on goals take their size class from the pitch; other categories default from
+  // the library category and the coach may pick another (e.g. R for a rondo).
+  const effCategoryCode: CategoryCode | null = !isFootball
+    ? null
+    : form.category === "ssg"
+      ? sizeClass(computedAreaPerPlayer)
+      : isCategoryCode(form.category_code) && !isSizeClassCode(form.category_code)
+        ? form.category_code
+        : deriveCategoryCode(form.category, null);
+  const formCode = form.drill_code.trim().toUpperCase();
+  const otherCodes = drills.filter((d) => d.id !== editingId).map((d) => d.drill_code ?? null);
+  const suggestedCode = effCategoryCode ? nextFreeCode(otherCodes, effCategoryCode) : null;
+  const codeProblem: string | null = !formCode
+    ? null
+    : !/^[A-Z][0-9]{2,3}$/.test(formCode)
+      ? tc.codeBadFormat
+      : effCategoryCode && !codeFitsCategory(formCode, effCategoryCode)
+        ? tc.codeMismatch(formCode, effCategoryCode)
+        : null;
+  const shownEvidence: string[] =
+    evidenceTouched || form.evidence_keys.length > 0
+      ? form.evidence_keys
+      : (effCategoryCode ? DEFAULT_EVIDENCE[effCategoryCode] ?? [] : []);
+  const formatPlayers = isFootball ? playersFromFormat(form.drill_format, form.category) : null;
+
+  /** The request body for a create or an edit: catalogue values resolved as shown in the form. */
+  function saveBody(): Record<string, unknown> {
+    return {
+      ...form,
+      total_players: effTotalPlayers,
+      drill_code: isFootball ? formCode || null : null,
+      category_code: effCategoryCode,
+      evidence_keys: isFootball ? shownEvidence : [],
+      team_id: teamId,
+    };
+  }
   // Pitch size per player sets what a small-sided game gives (Riboli 2020), so it's required for them.
   const pitchMissing = isFootball && isSpaceGame(form.category) && computedAreaPerPlayer == null;
   const formStimSuggestion = isFootball
@@ -1250,11 +1499,29 @@ export default function CoachDrillLibrary({
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
+                            {d.drill_code && (
+                              <span className="shrink-0 rounded bg-[#14181c] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white" title={tc.code}>
+                                {d.drill_code}
+                              </span>
+                            )}
                             <span className="truncate font-medium">{d.drill_name}</span>
                             {d.video_url && <span title={t.watchVideo} className="shrink-0 text-xs">🎬</span>}
                           </div>
-                          {d.drill_format && (
-                            <div className="text-xs text-gray-500">{d.drill_format}</div>
+                          {(d.drill_format || (isFootball && d.category_code)) && (
+                            <div className="text-xs text-gray-500">
+                              {d.drill_format}
+                              {isFootball && d.category_code && isCategoryCode(d.category_code) && (
+                                <span title={lang === "IS" ? CATEGORY_LABEL[d.category_code].is : CATEGORY_LABEL[d.category_code].en}>
+                                  {d.drill_format ? " · " : ""}
+                                  {lang === "IS" ? CATEGORY_LABEL[d.category_code].is : CATEGORY_LABEL[d.category_code].en}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          {isFootball && (d.evidence_keys?.length ?? 0) > 0 && (
+                            <div className="mt-0.5 text-[10px] text-slate-500" onClick={(e) => e.stopPropagation()}>
+                              <RefKeyChips keys={d.evidence_keys} is={lang === "IS"} />
+                            </div>
                           )}
                           {showArchived && archivedAgoLabel(d.archived_at, lang === "IS") && (
                             <div className="mt-1 inline-block rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
@@ -1487,9 +1754,24 @@ export default function CoachDrillLibrary({
           >
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-lg font-semibold">{detail.drill_name}</h3>
-                {detail.drill_format && (
-                  <div className="text-sm text-gray-500">{detail.drill_format}</div>
+                <h3 className="flex items-center gap-2 text-lg font-semibold">
+                  {detail.drill_code && (
+                    <span className="rounded bg-[#14181c] px-1.5 py-0.5 font-mono text-xs font-semibold text-white">{detail.drill_code}</span>
+                  )}
+                  <span>{detail.drill_name}</span>
+                </h3>
+                {(detail.drill_format || (isFootball && isCategoryCode(detail.category_code))) && (
+                  <div className="text-sm text-gray-500">
+                    {detail.drill_format}
+                    {isFootball && isCategoryCode(detail.category_code) && (
+                      <>{detail.drill_format ? " · " : ""}{lang === "IS" ? CATEGORY_LABEL[detail.category_code].is : CATEGORY_LABEL[detail.category_code].en}</>
+                    )}
+                  </div>
+                )}
+                {isFootball && (detail.evidence_keys?.length ?? 0) > 0 && (
+                  <div className="mt-0.5 text-xs text-slate-500">
+                    {tc.evidence}: <RefKeyChips keys={detail.evidence_keys} is={lang === "IS"} />
+                  </div>
                 )}
                 <div className="mt-1 flex items-center gap-2 text-xs text-gray-500">
                   <span className="rounded bg-gray-100 px-1.5 py-0.5">
@@ -1696,7 +1978,14 @@ export default function CoachDrillLibrary({
                     label={t.area}
                     value={detail.field_area_m2 ? `${n(detail.field_area_m2, 0)} m²` : "–"}
                   />
-                  <DetailRow label={t.numPlayers} value={detail.total_players ?? "–"} />
+                  {detail.outfield_players != null ? (
+                    <DetailRow
+                      label={`${tc.outfield} + ${tc.neutrals.toLowerCase()}`}
+                      value={`${detail.outfield_players} + ${detail.neutrals ?? 0}${detail.goalkeepers != null ? ` · ${tc.goalkeepers.toLowerCase()} ${detail.goalkeepers}` : ""}`}
+                    />
+                  ) : (
+                    <DetailRow label={t.numPlayers} value={detail.total_players ?? "–"} />
+                  )}
                   <DetailRow
                     label={t.m2PerPlayerFradua}
                     value={detail.area_per_player_m2 ? `${n(detail.area_per_player_m2, 1)} m²` : "–"}
@@ -1705,6 +1994,27 @@ export default function CoachDrillLibrary({
                       detail.area_per_player_m2 > 110 ? "high" : "ok"
                     ) : undefined}
                   />
+                  {(() => {
+                    const L = (b: { en: string; is: string }) => (lang === "IS" ? b.is : b.en);
+                    const rules: Array<[string, string]> = [];
+                    const gt = detail.goal_type as keyof typeof GOAL_TYPE_LABEL | null | undefined;
+                    if (gt && GOAL_TYPE_LABEL[gt]) rules.push([tc.goalType, L(GOAL_TYPE_LABEL[gt])]);
+                    if (detail.touch_limit != null) rules.push([tc.touch, String(detail.touch_limit)]);
+                    const mk = detail.marking as keyof typeof MARKING_LABEL | null | undefined;
+                    if (mk && MARKING_LABEL[mk]) rules.push([tc.marking, L(MARKING_LABEL[mk])]);
+                    if (detail.offside != null) rules.push([tc.offside, detail.offside ? tc.yes : tc.no]);
+                    if (detail.rest_between_reps_s != null) rules.push([tc.rest, String(detail.rest_between_reps_s)]);
+                    if (detail.coach_encouragement != null) rules.push([tc.encouragement, detail.coach_encouragement ? tc.yes : tc.no]);
+                    const sf = detail.surface as keyof typeof SURFACE_LABEL | null | undefined;
+                    if (sf && SURFACE_LABEL[sf]) rules.push([tc.surface, L(SURFACE_LABEL[sf])]);
+                    return rules.map(([k, v]) => <DetailRow key={k} label={k} value={v} />);
+                  })()}
+                  {(detail.evidence_keys?.length ?? 0) > 0 && (
+                    <details className="mt-2 rounded border border-slate-200 px-2 py-1.5">
+                      <summary className="cursor-pointer text-xs font-semibold text-slate-700">{tc.evidenceDetails}</summary>
+                      <div className="mt-1.5"><RefKeyList keys={detail.evidence_keys} is={lang === "IS"} /></div>
+                    </details>
+                  )}
                 </Section>
               )}
 
@@ -2020,7 +2330,7 @@ export default function CoachDrillLibrary({
               <Field label={t.category}>
                 <select
                   value={form.category}
-                  onChange={(e) => setForm({ ...form, category: e.target.value as Category })}
+                  onChange={(e) => setForm({ ...form, category: e.target.value as Category, category_code: "" })}
                   className="w-full rounded border px-2 py-1"
                 >
                   {categories.map((c) => (
@@ -2167,20 +2477,43 @@ export default function CoachDrillLibrary({
                   />
                 </Field>
               )}
-              <Field label={t.numPlayers}>
-                <NumInput
-                  value={form.total_players}
-                  onChange={(v) => setForm({ ...form, total_players: v })}
-                  integer
-                />
+              <Field label={isFootball && form.outfield_players != null ? tc.totalComputed : t.numPlayers}>
+                {isFootball && form.outfield_players != null ? (
+                  <div className="rounded border bg-gray-50 px-2 py-1 text-gray-600">{effTotalPlayers}</div>
+                ) : (
+                  <NumInput
+                    value={form.total_players}
+                    onChange={(v) => setForm({ ...form, total_players: v })}
+                    integer
+                  />
+                )}
                 {isFootball && <div className="mt-1 text-[10px] text-slate-500">{t.numPlayersHelp}</div>}
               </Field>
               {isFootball && (
                 <Field label={t.m2PerPlayerComputed}>
                   <div className="rounded border bg-gray-50 px-2 py-1 text-gray-600">
                     {computedAreaPerPlayer != null ? computedAreaPerPlayer.toFixed(1) : "–"}
+                    {form.category === "ssg" && sizeClass(computedAreaPerPlayer) && (
+                      <span className="ml-2 text-[11px] text-slate-500">
+                        {tc.sizeClass}: <b>{sizeClass(computedAreaPerPlayer)}</b> · {lang === "IS" ? CATEGORY_LABEL[sizeClass(computedAreaPerPlayer)!].is : CATEGORY_LABEL[sizeClass(computedAreaPerPlayer)!].en} (Herzig 2026)
+                      </span>
+                    )}
                   </div>
                 </Field>
+              )}
+
+              {isFootball && (
+                <DefinitionSection
+                  form={form}
+                  setForm={setForm}
+                  lang={lang}
+                  effCategoryCode={effCategoryCode}
+                  suggestedCode={suggestedCode}
+                  codeProblem={codeProblem}
+                  formatPlayers={formatPlayers}
+                  shownEvidence={shownEvidence}
+                  onEvidence={(keys) => { setEvidenceTouched(true); setForm({ ...form, evidence_keys: keys }); }}
+                />
               )}
 
               <Field label="Duration (min)">
@@ -2353,6 +2686,37 @@ export default function CoachDrillLibrary({
             {pitchMissing && (
               <p className="mt-4 rounded border border-[#de9328]/40 bg-[#de9328]/10 px-2 py-1.5 text-xs text-[#8a5a14]">{t.pitchRequired}</p>
             )}
+            {error && !variantPrompt && (
+              <p className="mt-4 rounded border border-[#a83e28]/40 bg-[#a83e28]/10 px-2 py-1.5 text-xs text-[#a83e28]">{error}</p>
+            )}
+            {variantPrompt && (
+              <div className="mt-4 rounded border border-[#de9328]/50 bg-[#de9328]/10 px-3 py-2 text-xs text-[#14181c]">
+                <p className="font-semibold">{tc.variantTitle}</p>
+                <p className="mt-0.5">{variantPrompt.message}</p>
+                {variantPrompt.changed.length > 0 && (
+                  <p className="mt-0.5 text-slate-600">
+                    {tc.variantChanged}: {variantPrompt.changed.map((k) => (lang === "IS" ? DEFINING_LABEL[k]?.is : DEFINING_LABEL[k]?.en) ?? k).join(", ")}
+                  </p>
+                )}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleSave(true)}
+                    disabled={saving}
+                    className="rounded bg-[#2740e6] px-3 py-1.5 font-semibold text-white hover:bg-[#1f33c0] disabled:opacity-50"
+                  >
+                    {tc.variantSave(formCode && effCategoryCode ? nextFreeCode(drills.map((d) => d.drill_code ?? null), effCategoryCode) : null)}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVariantPrompt(null)}
+                    className="rounded border bg-white px-3 py-1.5 hover:bg-gray-50"
+                  >
+                    {t.cancel}
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="mt-5 flex justify-end gap-2">
               <button
                 onClick={() => setModalOpen(false)}
@@ -2361,8 +2725,8 @@ export default function CoachDrillLibrary({
                 {t.cancel}
               </button>
               <button
-                onClick={handleSave}
-                disabled={saving || !form.drill_name || pitchMissing}
+                onClick={() => void handleSave()}
+                disabled={saving || !form.drill_name || pitchMissing || !!codeProblem || !!variantPrompt}
                 className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50"
               >
                 {saving ? (savePhase ?? t.saving) : t.save}
@@ -2539,5 +2903,200 @@ function NumInput({
       }}
       className="w-full rounded border px-2 py-1"
     />
+  );
+}
+
+/**
+ * Drill catalogue 2027 — the drill's definition, set before it is run: code (ties Catapult periods to the
+ * drill), category code, players (keepers never counted in area per player), rules and the research it
+ * rests on. Values are plain; nothing here is computed by AI.
+ */
+function DefinitionSection({
+  form,
+  setForm,
+  lang,
+  effCategoryCode,
+  suggestedCode,
+  codeProblem,
+  formatPlayers,
+  shownEvidence,
+  onEvidence,
+}: {
+  form: FormState;
+  setForm: React.Dispatch<React.SetStateAction<FormState>>;
+  lang: Lang;
+  effCategoryCode: CategoryCode | null;
+  suggestedCode: string | null;
+  codeProblem: string | null;
+  formatPlayers: { outfield: number; neutrals: number; goalkeepers: number | null } | null;
+  shownEvidence: string[];
+  onEvidence: (keys: string[]) => void;
+}) {
+  const tc = CAT_COPY[lang];
+  const L = (b: { en: string; is: string }) => (lang === "IS" ? b.is : b.en);
+  const refs = useRefsForKeys(CATALOGUE_EVIDENCE_KEYS);
+  const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }));
+  const setPlayers = (patch: Partial<Pick<FormState, "outfield_players" | "neutrals" | "goalkeepers">>) =>
+    setForm((f) => {
+      const next = { ...f, ...patch };
+      if (next.outfield_players != null) next.total_players = next.outfield_players + (next.neutrals ?? 0);
+      return next;
+    });
+  const codeLocked = form.category === "ssg";
+  const selectCls = "w-full rounded border px-2 py-1";
+  const formCode = form.drill_code.trim().toUpperCase();
+
+  return (
+    <div className="rounded-lg border border-[#2740e6]/25 bg-[#2740e6]/[0.03] p-3 md:col-span-2">
+      <div className="mb-2">
+        <div className="text-sm font-semibold text-[#14181c]">{tc.section}</div>
+        <div className="text-[11px] text-slate-600">{tc.sectionHint}</div>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        <Field label={tc.code}>
+          <input
+            value={form.drill_code}
+            onChange={(e) => set({ drill_code: e.target.value.toUpperCase().replace(/\s+/g, "") })}
+            placeholder={suggestedCode ?? "S04"}
+            maxLength={4}
+            className={`w-full rounded border px-2 py-1 font-mono ${codeProblem ? "border-[#de9328]" : ""}`}
+          />
+          {suggestedCode && formCode !== suggestedCode && (!formCode || !!codeProblem) && (
+            <span className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-600">
+              {tc.codeNext}: <b className="font-mono">{suggestedCode}</b>
+              <button
+                type="button"
+                onClick={(e) => { e.preventDefault(); set({ drill_code: suggestedCode }); }}
+                className="rounded border border-[#2740e6]/40 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#2740e6] hover:bg-[#2740e6]/10"
+              >
+                {tc.codeUse}
+              </button>
+            </span>
+          )}
+          {codeProblem && <span className="mt-1 block text-[11px] text-[#8a5a14]">{codeProblem}</span>}
+        </Field>
+        <Field label={tc.catCode}>
+          {codeLocked ? (
+            <div className="rounded border bg-gray-50 px-2 py-1 text-gray-700">
+              {effCategoryCode ? <><b>{effCategoryCode}</b> · {L(CATEGORY_LABEL[effCategoryCode])}</> : "–"}
+              <span className="block text-[10px] text-slate-500">{tc.catCodeAuto} (Herzig 2026)</span>
+            </div>
+          ) : (
+            <select
+              value={effCategoryCode ?? ""}
+              onChange={(e) => set({ category_code: e.target.value })}
+              className={selectCls}
+            >
+              <option value="">{tc.catCodeNone}</option>
+              {CATEGORY_CODES.filter((c) => !isSizeClassCode(c)).map((c) => (
+                <option key={c} value={c}>{c} · {L(CATEGORY_LABEL[c])}</option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field label={tc.goalType}>
+          <select value={form.goal_type} onChange={(e) => set({ goal_type: e.target.value })} className={selectCls}>
+            <option value="">{tc.unset}</option>
+            {GOAL_TYPES.map((g) => <option key={g} value={g}>{L(GOAL_TYPE_LABEL[g])}</option>)}
+          </select>
+        </Field>
+
+        <Field label={tc.outfield}>
+          <NumInput value={form.outfield_players} onChange={(v) => setPlayers({ outfield_players: v })} integer />
+        </Field>
+        <Field label={tc.neutrals}>
+          <NumInput value={form.neutrals} onChange={(v) => setPlayers({ neutrals: v })} integer />
+        </Field>
+        <Field label={tc.goalkeepers}>
+          <NumInput value={form.goalkeepers} onChange={(v) => setPlayers({ goalkeepers: v })} integer />
+        </Field>
+        {formatPlayers && form.outfield_players == null && (
+          <div className="md:col-span-3 -mt-1">
+            <button
+              type="button"
+              onClick={() => setPlayers({
+                outfield_players: formatPlayers.outfield,
+                neutrals: formatPlayers.neutrals,
+                ...(formatPlayers.goalkeepers != null ? { goalkeepers: formatPlayers.goalkeepers } : {}),
+              })}
+              className="rounded border border-[#2740e6]/40 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#2740e6] hover:bg-[#2740e6]/10"
+            >
+              {tc.fromFormat} ({form.drill_format.trim()} → {formatPlayers.outfield} + {formatPlayers.neutrals}
+              {formatPlayers.goalkeepers != null ? ` · GK ${formatPlayers.goalkeepers}` : ""})
+            </button>
+          </div>
+        )}
+
+        <Field label={tc.touch}>
+          <select
+            value={form.touch_limit ?? ""}
+            onChange={(e) => set({ touch_limit: e.target.value ? Number(e.target.value) : null })}
+            className={selectCls}
+          >
+            <option value="">{tc.touchFree}</option>
+            {[1, 2, 3, 4, 5].map((k) => <option key={k} value={k}>{k}</option>)}
+          </select>
+        </Field>
+        <Field label={tc.marking}>
+          <select value={form.marking} onChange={(e) => set({ marking: e.target.value })} className={selectCls}>
+            <option value="">{tc.unset}</option>
+            {MARKINGS.map((m) => <option key={m} value={m}>{L(MARKING_LABEL[m])}</option>)}
+          </select>
+        </Field>
+        <Field label={tc.offside}>
+          <select value={triState(form.offside)} onChange={(e) => set({ offside: fromTri(e.target.value) })} className={selectCls}>
+            <option value="">{tc.unset}</option>
+            <option value="yes">{tc.yes}</option>
+            <option value="no">{tc.no}</option>
+          </select>
+        </Field>
+        <Field label={tc.rest}>
+          <NumInput value={form.rest_between_reps_s} onChange={(v) => set({ rest_between_reps_s: v })} integer />
+        </Field>
+        <Field label={tc.encouragement}>
+          <select
+            value={triState(form.coach_encouragement)}
+            onChange={(e) => set({ coach_encouragement: fromTri(e.target.value) })}
+            className={selectCls}
+          >
+            <option value="">{tc.unset}</option>
+            <option value="yes">{tc.yes}</option>
+            <option value="no">{tc.no}</option>
+          </select>
+        </Field>
+        <Field label={tc.surface}>
+          <select value={form.surface} onChange={(e) => set({ surface: e.target.value })} className={selectCls}>
+            <option value="">{tc.unset}</option>
+            {SURFACES.map((s) => <option key={s} value={s}>{L(SURFACE_LABEL[s])}</option>)}
+          </select>
+        </Field>
+
+        <div className="md:col-span-3">
+          <div className="mb-1 text-xs font-medium text-gray-700">{tc.evidence}</div>
+          <div className="mb-1.5 text-[10px] text-slate-500">{tc.evidenceHint}</div>
+          <div className="flex flex-wrap gap-1.5">
+            {(refs ?? []).map((r) => {
+              const on = shownEvidence.includes(r.key);
+              return (
+                <button
+                  key={r.key}
+                  type="button"
+                  aria-pressed={on}
+                  title={r.cite}
+                  onClick={() => onEvidence(on ? shownEvidence.filter((k) => k !== r.key) : [...shownEvidence, r.key])}
+                  className={`rounded-full border px-2 py-0.5 text-[11px] ${
+                    on
+                      ? "border-[#2740e6] bg-[#2740e6] text-white"
+                      : "border-slate-300 bg-white text-slate-700 hover:border-[#2740e6]/60"
+                  }`}
+                >
+                  {r.short}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

@@ -226,6 +226,7 @@ export const APP_CITATION_SOURCES = [
   "src/lib/micropulse/directionalSignature/index.ts",
   "src/lib/micropulse/domain/decision/buildDecision.ts",
   "src/lib/micropulse/drillActuals/movementRead.ts",
+  "src/lib/micropulse/drillCatalogue.ts",
   "src/lib/micropulse/externalLoad/loadTargets.ts",
   "src/lib/micropulse/externalLoad/loadTemplatePresets.ts",
   "src/lib/micropulse/externalLoad/mdComparison.ts",

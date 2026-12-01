@@ -5,7 +5,7 @@
  *
  * The reference registry (references/ruleRefs.ts) is large, so it loads only when a coach opens a citation.
  */
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { citationMatches } from "@/lib/micropulse/references/citationScan";
 import type { GoalRef } from "@/lib/micropulse/goalPlan/types";
@@ -25,8 +25,65 @@ function links(cite: string): Array<{ label: string; href: string }> {
   return out;
 }
 
-function CiteChip({ short, label, is }: { short: string; label: string; is: boolean }) {
-  const [found, setFound] = useState<Lookup | null>(null);
+type KeysModule = typeof import("@/lib/micropulse/references/byKey");
+let keysModule: Promise<KeysModule> | null = null;
+const loadKeys = () => (keysModule ??= import("@/lib/micropulse/references/byKey"));
+
+/** The references for stored keys (e.g. drill_library.evidence_keys), loaded on first use; null while loading. */
+export function useRefsForKeys(keys: readonly string[] | null | undefined): GoalRef[] | null {
+  const sig = (keys ?? []).join("|");
+  const [state, setState] = useState<{ sig: string; refs: GoalRef[] } | null>(null);
+  useEffect(() => {
+    if (!sig) return;
+    let alive = true;
+    loadKeys()
+      .then((m) => { if (alive) setState({ sig, refs: m.refsForKeys(sig.split("|")) }); })
+      .catch(() => { if (alive) setState({ sig, refs: [] }); });
+    return () => { alive = false; };
+  }, [sig]);
+  if (!sig) return [];
+  return state?.sig === sig ? state.refs : null;
+}
+
+/** Short citations ("Riboli 2020; Herzig 2026") for stored keys, each tappable for the full reference. */
+export function RefKeyChips({ keys, is, className }: { keys: readonly string[] | null | undefined; is: boolean; className?: string }) {
+  const refs = useRefsForKeys(keys);
+  if (!refs || refs.length === 0) return null;
+  return (
+    <span className={className}>
+      {refs.map((r, i) => (
+        <Fragment key={r.key}>
+          {i > 0 && "; "}
+          <CiteChip short={r.short} label={r.short} is={is} preloaded={r} />
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+/** Full references for stored keys, with DOI / PubMed links. */
+export function RefKeyList({ keys, is }: { keys: readonly string[] | null | undefined; is: boolean }) {
+  const refs = useRefsForKeys(keys);
+  if (refs == null) return <p className="text-xs text-slate-500">{is ? "Sæki heimildir…" : "Loading references…"}</p>;
+  if (refs.length === 0) return null;
+  return (
+    <ul className="space-y-1.5 text-xs leading-relaxed text-slate-700">
+      {refs.map((r) => (
+        <li key={r.key}>
+          {r.cite.replace(/\s*(doi:\s*\S+|PMID:?\s*\d+)/gi, "").trim()}{" "}
+          {links(r.cite).map((l) => (
+            <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" className="ml-1 font-medium text-[var(--primary,#2740e6)] underline">
+              {l.label}
+            </a>
+          ))}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CiteChip({ short, label, is, preloaded }: { short: string; label: string; is: boolean; preloaded?: GoalRef }) {
+  const [found, setFound] = useState<Lookup | null>(preloaded ? { ref: preloaded, unresolved: null } : null);
   const T = (en: string, isText: string) => (is ? isText : en);
   const open = (o: boolean) => {
     if (!o || found) return;

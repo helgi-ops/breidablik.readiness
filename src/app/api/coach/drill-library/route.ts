@@ -13,6 +13,7 @@ import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
 import { resolveTeamSport } from "@/lib/micropulse/weekSetup/resolveSport";
 import { normalizeDrillName } from "@/lib/micropulse/drillLibrary/normalizeDrillName";
 import { signMediaPath } from "@/lib/micropulse/library/media";
+import { catalogueDbError, catalogueFieldsFrom } from "@/lib/micropulse/drillCatalogue";
 
 
 const CATEGORIES = [
@@ -223,6 +224,23 @@ export async function POST(req: NextRequest) {
   // Stamp the creating team's sport so the drill only surfaces for that sport.
   const sport = await resolveTeamSport(getSupabase(), auth.teamId);
 
+  // Drill catalogue: code, category code, players, rules, evidence (validated; see drillCatalogue.ts).
+  const cat = catalogueFieldsFrom(body);
+  if (!cat.ok) return NextResponse.json({ ok: false, error: cat.error.is, error_en: cat.error.en }, { status: 400 });
+
+  // A variant (same drill, different pitch or players) points at the drill it came from, in the same library.
+  let variant_of: string | null = null;
+  if (body.variant_of) {
+    const { data: src } = await getSupabase()
+      .from("drill_library")
+      .select("id, team_id, owner_coach_id")
+      .eq("id", String(body.variant_of))
+      .maybeSingle();
+    const sameLibrary = !!src && (owner_type === "team" ? src.team_id === auth.teamId : src.owner_coach_id === auth.userId);
+    if (!sameLibrary) return NextResponse.json({ ok: false, error: "Æfingin sem afbrigðið á að tengjast fannst ekki í þessu safni." }, { status: 400 });
+    variant_of = src!.id as string;
+  }
+
   const payload = {
     team_id: owner_type === "team" ? auth.teamId : null,
     owner_type,
@@ -267,6 +285,8 @@ export async function POST(req: NextRequest) {
     // Provenance: an AI video-read draft the coach confirmed is marked so; everything else is "coach".
     source: body.source === "ai_video_draft" ? "ai_video_draft" : "coach",
     created_by: auth.userId,
+    ...cat.fields,
+    variant_of,
   };
 
   const supabase = getSupabase();
@@ -276,8 +296,11 @@ export async function POST(req: NextRequest) {
     .select()
     .single();
 
-  if (error)
+  if (error) {
+    const known = catalogueDbError(error);
+    if (known) return NextResponse.json({ ok: false, code: known.code, error: known.error.is, error_en: known.error.en }, { status: 409 });
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  }
 
   return NextResponse.json({ ok: true, drill: data }, { status: 201 });
 }

@@ -1,0 +1,239 @@
+/**
+ * Drill catalogue 2027: every drill is defined before it is run (format, pitch, rules) and carries a code
+ * ("S04") that ties a Catapult period ("S04 4v4+2 30x25 L2") to it, plus the research it is based on.
+ *
+ * Area per player counts outfield players and neutrals, never keepers (Riboli 2020; de Dios-Álvarez 2024).
+ * The size class follows Herzig 2026: small-sided under 100 m² per player, medium-sided 100–200 m²,
+ * large-sided over 200 m². The database trigger in 20261201100000_drill_catalogue.sql uses the same numbers.
+ */
+import { parseDrillFormat } from "@/lib/micropulse/pitchSession/ssgPitch";
+
+type Bi = { en: string; is: string };
+
+export const CATEGORY_CODES = ["W", "R", "P", "S", "M", "L", "T", "D", "F", "H", "V", "G"] as const;
+export type CategoryCode = (typeof CATEGORY_CODES)[number];
+
+export const CATEGORY_LABEL: Record<CategoryCode, Bi> = {
+  W: { en: "Warm-up", is: "Upphitun" },
+  R: { en: "Rondo", is: "Reitur" },
+  P: { en: "Possession / positional game", is: "Boltahald / stöðuleikur" },
+  S: { en: "Small-sided game (under 100 m²)", is: "Lítill leikur (undir 100 m²)" },
+  M: { en: "Medium-sided game (100–200 m²)", is: "Meðalstór leikur (100–200 m²)" },
+  L: { en: "Large-sided game (over 200 m²)", is: "Stór leikur (yfir 200 m²)" },
+  T: { en: "Transition", is: "Skiptingar (transition)" },
+  D: { en: "Passing drill", is: "Sendingaæfing" },
+  F: { en: "Finishing", is: "Afgreiðsla" },
+  H: { en: "Running / conditioning", is: "Hlaup / þol" },
+  V: { en: "Speed / agility", is: "Hraði / snerpa" },
+  G: { en: "Game / tactics", is: "Leikur / taktík" },
+};
+
+/** Codes whose letter is set by area per player, not chosen. */
+export const SIZE_CLASS_CODES = ["S", "M", "L"] as const;
+export type SizeClass = (typeof SIZE_CLASS_CODES)[number];
+
+export const SIZE_CLASS_SMALL_BELOW = 100;
+export const SIZE_CLASS_LARGE_ABOVE = 200;
+
+export function isSizeClassCode(c: string | null | undefined): c is SizeClass {
+  return c === "S" || c === "M" || c === "L";
+}
+
+/** Herzig 2026: under 100 m² per player is small-sided, 100–200 medium-sided, over 200 large-sided. */
+export function sizeClass(areaPerPlayer: number | null | undefined): SizeClass | null {
+  if (areaPerPlayer == null || !Number.isFinite(areaPerPlayer) || areaPerPlayer <= 0) return null;
+  if (areaPerPlayer < SIZE_CLASS_SMALL_BELOW) return "S";
+  if (areaPerPlayer <= SIZE_CLASS_LARGE_ABOVE) return "M";
+  return "L";
+}
+
+/** Area per player: pitch ÷ (outfield players + neutrals). Keepers are never counted. */
+export function areaPerPlayer(
+  lengthM: number | null | undefined,
+  widthM: number | null | undefined,
+  outfield: number | null | undefined,
+  neutrals: number | null | undefined,
+): number | null {
+  const n = (outfield ?? 0) + (neutrals ?? 0);
+  if (!lengthM || !widthM || !outfield || n <= 0) return null;
+  return (lengthM * widthM) / n;
+}
+
+/** The catalogue code for a library category; game categories take their size class from the pitch. */
+export function deriveCategoryCode(category: string | null | undefined, areaPerPlayerM2: number | null | undefined): CategoryCode | null {
+  switch (String(category ?? "").toLowerCase()) {
+    case "ssg": return sizeClass(areaPerPlayerM2);
+    case "possession": return "P";
+    case "transition": return "T";
+    case "finishing": return "F";
+    case "running": return "H";
+    case "warmup": return "W";
+    default: return null;
+  }
+}
+
+export const DRILL_CODE_RE = /^[A-Z][0-9]{2,3}$/;
+
+export function isCategoryCode(c: string | null | undefined): c is CategoryCode {
+  return !!c && (CATEGORY_CODES as readonly string[]).includes(c);
+}
+
+/** A drill code is valid when it has the form "S04" and its letter is the drill's category code. */
+export function codeFitsCategory(code: string | null | undefined, categoryCode: string | null | undefined): boolean {
+  if (!code) return true;
+  return DRILL_CODE_RE.test(code) && code[0] === categoryCode;
+}
+
+/**
+ * The drill code and bout from a Catapult period name: "S04 4v4+2 30x25 L2" → { code: "S04", bout: 2 }.
+ * Only a leading code whose letter is a catalogue category counts, so "U19 game" is not a code.
+ */
+export function parsePeriodCode(name: string | null | undefined): { code: string; bout: number | null } | null {
+  const s = String(name ?? "").trim();
+  const m = s.match(/^([A-Za-z])(\d{2,3})(?![\dA-Za-z])/);
+  if (!m) return null;
+  const letter = m[1].toUpperCase();
+  if (!isCategoryCode(letter)) return null;
+  const b = s.slice(m[0].length).match(/\bL(\d{1,2})\s*$/i);
+  return { code: `${letter}${m[2]}`, bout: b ? Number(b[1]) : null };
+}
+
+/** The next free number for a letter: S01, S02 … (two digits, three once 99 is used). */
+export function nextFreeCode(existing: Array<string | null | undefined>, letter: CategoryCode): string {
+  let max = 0;
+  for (const c of existing) {
+    if (!c || c[0] !== letter || !DRILL_CODE_RE.test(c)) continue;
+    max = Math.max(max, Number(c.slice(1)));
+  }
+  const n = max + 1;
+  return `${letter}${String(n).padStart(n > 99 ? 3 : 2, "0")}`;
+}
+
+/** Players from the drill format: "4v4+2" → 8 outfield, 2 neutrals; "+GK" means a keeper in each goal. */
+export function playersFromFormat(format: string | null | undefined, category?: string | null): { outfield: number; neutrals: number; goalkeepers: number | null } | null {
+  const p = parseDrillFormat(format);
+  if (!p) return null;
+  const goalkeepers = p.gk ? 2 : String(category ?? "").toLowerCase() === "possession" ? 0 : null;
+  return { outfield: p.outfield - p.floaters, neutrals: p.floaters, goalkeepers };
+}
+
+export const GOAL_TYPES = ["none", "small_goals", "full_goals", "end_zone", "gates"] as const;
+export type GoalType = (typeof GOAL_TYPES)[number];
+export const GOAL_TYPE_LABEL: Record<GoalType, Bi> = {
+  none: { en: "Possession (no goals)", is: "Boltahald (engin mörk)" },
+  small_goals: { en: "Small goals", is: "Lítil mörk" },
+  full_goals: { en: "Full goals", is: "Stór mörk" },
+  end_zone: { en: "End zone", is: "Endasvæði" },
+  gates: { en: "Gates", is: "Hlið" },
+};
+
+export const MARKINGS = ["zonal", "man"] as const;
+export type Marking = (typeof MARKINGS)[number];
+export const MARKING_LABEL: Record<Marking, Bi> = {
+  zonal: { en: "Zonal", is: "Svæðisvörn" },
+  man: { en: "Man-to-man", is: "Maður á mann" },
+};
+
+export const SURFACES = ["grass", "artificial", "indoor"] as const;
+export type Surface = (typeof SURFACES)[number];
+export const SURFACE_LABEL: Record<Surface, Bi> = {
+  grass: { en: "Grass", is: "Gras" },
+  artificial: { en: "Artificial turf", is: "Gervigras" },
+  indoor: { en: "Indoor", is: "Inni" },
+};
+
+/** How area per player is counted; stored with every drill so each value carries its definition. */
+export const APP_RULE = "outfield+neutrals_excl_gk";
+
+/**
+ * Research a drill can cite. Keys into the reference registry (appRefs.ts / ruleRefs.ts); every key here
+ * must resolve and appear in docs/heimildir-aefingakerfis.md (drillCatalogue.test.ts).
+ */
+export const CATALOGUE_EVIDENCE_KEYS = [
+  "riboli2020", "riboli2023", "dediosalvarez2024", "dediosalvarez2025", "martingarcia2019",
+  "beato2023a", "beato2023b", "delloiacono2023", "clemente2022", "clementepraca2019",
+  "casamichana2014", "casamichana2015", "casamichana2018", "hulka2016", "praca2022", "zanetti2022",
+  "rumpf2025", "rumpf2026", "herzig2026", "asianclemente2024", "chootsungnoen2026", "nunes2020",
+  "rabanomunoz2019", "garciacalvo2021", "koklu2016", "qiao2025", "manzi2026", "vanrenterghem2017",
+] as const;
+
+/**
+ * Suggested evidence per category (the coach can edit). Rondos, passing drills and finishing have no adult
+ * load study yet, so they get none — never an invented one.
+ */
+export const DEFAULT_EVIDENCE: Partial<Record<CategoryCode, string[]>> = {
+  S: ["riboli2020", "herzig2026", "delloiacono2023"],
+  M: ["riboli2020", "herzig2026", "delloiacono2023"],
+  L: ["riboli2020", "herzig2026", "delloiacono2023"],
+  P: ["rumpf2026", "asianclemente2024"],
+  T: ["chootsungnoen2026"],
+  H: ["herzig2026"],
+};
+
+/** Drill catalogue columns the drill API accepts (create and edit). */
+export const CATALOGUE_FIELDS = [
+  "drill_code", "category_code", "outfield_players", "neutrals", "goalkeepers", "goal_type", "touch_limit",
+  "marking", "offside", "rest_between_reps_s", "coach_encouragement", "surface", "evidence_keys",
+] as const;
+
+/** Fields whose change re-defines the drill: with load history, the change must be a new variant. */
+export const DEFINING_FIELDS = ["field_length_m", "field_width_m", "total_players", "outfield_players", "neutrals", "goalkeepers"] as const;
+
+const intOrNull = (v: unknown, lo: number, hi: number): number | null | undefined => {
+  if (v === "" || v == null) return null;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < lo || n > hi) return undefined;
+  return n;
+};
+const boolOrNull = (v: unknown): boolean | null => (v === true || v === "true" ? true : v === false || v === "false" ? false : null);
+const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null => ((list as readonly unknown[]).includes(v) ? (v as T) : null);
+
+/**
+ * Validated catalogue fields from a request body; only keys present in the body are returned.
+ * Returns an error (EN / IS) for a malformed code or an out-of-range number.
+ */
+export function catalogueFieldsFrom(body: Record<string, unknown>): { ok: true; fields: Record<string, unknown> } | { ok: false; error: Bi } {
+  const f: Record<string, unknown> = {};
+  const has = (k: string) => Object.prototype.hasOwnProperty.call(body, k);
+  if (has("drill_code")) {
+    const c = String(body.drill_code ?? "").trim().toUpperCase();
+    if (c && !DRILL_CODE_RE.test(c)) return { ok: false, error: { en: `Drill code "${c}" must be a letter and 2–3 digits, e.g. S04.`, is: `Kóðinn „${c}“ á að vera bókstafur og 2–3 tölustafir, t.d. S04.` } };
+    f.drill_code = c || null;
+  }
+  if (has("category_code")) f.category_code = isCategoryCode(body.category_code as string) ? body.category_code : null;
+  const ints: Array<[string, number, number]> = [["outfield_players", 1, 30], ["neutrals", 0, 10], ["goalkeepers", 0, 2], ["touch_limit", 1, 5], ["rest_between_reps_s", 0, 1800]];
+  for (const [k, lo, hi] of ints) {
+    if (!has(k)) continue;
+    const n = intOrNull(body[k], lo, hi);
+    if (n === undefined) return { ok: false, error: { en: `${k} must be a whole number from ${lo} to ${hi}.`, is: `${k} á að vera heiltala frá ${lo} til ${hi}.` } };
+    f[k] = n;
+  }
+  if (has("goal_type")) f.goal_type = oneOf(GOAL_TYPES, body.goal_type);
+  if (has("marking")) f.marking = oneOf(MARKINGS, body.marking);
+  if (has("surface")) f.surface = oneOf(SURFACES, body.surface);
+  if (has("offside")) f.offside = boolOrNull(body.offside);
+  if (has("coach_encouragement")) f.coach_encouragement = boolOrNull(body.coach_encouragement);
+  if (has("evidence_keys")) {
+    const allowed = new Set<string>(CATALOGUE_EVIDENCE_KEYS);
+    const keys = Array.isArray(body.evidence_keys) ? body.evidence_keys.map(String).filter((k) => allowed.has(k)) : [];
+    f.evidence_keys = [...new Set(keys)];
+  }
+  return { ok: true, fields: f };
+}
+
+/** A database error from the catalogue trigger or the code index, as a coach-readable message. */
+export function catalogueDbError(err: { code?: string; message?: string; hint?: string } | null | undefined): { code: string; error: Bi } | null {
+  if (!err) return null;
+  if (err.hint === "drill_code_category_mismatch" || /does not match category/.test(err.message ?? "")) {
+    const m = (err.message ?? "").match(/Drill code (\S+) does not match category (\S+)/);
+    const [code, cat] = m ? [m[1], m[2]] : ["", ""];
+    return { code: "drill_code_category_mismatch", error: {
+      en: `The pitch now makes this a ${cat} drill, so the code ${code} no longer fits. Pick a ${cat} code.`,
+      is: `Völlurinn gerir þetta nú að ${cat}-æfingu, svo kóðinn ${code} passar ekki lengur. Veldu ${cat}-kóða.`,
+    } };
+  }
+  if (err.code === "23505" && /code_uniq/.test(err.message ?? "")) {
+    return { code: "drill_code_taken", error: { en: "That code is already used by another drill in this library.", is: "Önnur æfing í safninu er þegar með þennan kóða." } };
+  }
+  return null;
+}

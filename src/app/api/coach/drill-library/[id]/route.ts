@@ -9,6 +9,7 @@ export const runtime = "nodejs";
 
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
+import { DEFINING_FIELDS, catalogueDbError, catalogueFieldsFrom } from "@/lib/micropulse/drillCatalogue";
 
 
 const CATEGORIES = [
@@ -203,8 +204,39 @@ export async function PATCH(
     }
   }
 
+  // Drill catalogue fields (code, category code, players, rules, evidence).
+  const cat = catalogueFieldsFrom(body);
+  if (!cat.ok) return NextResponse.json({ ok: false, error: cat.error.is, error_en: cat.error.en }, { status: 400 });
+  Object.assign(patch, cat.fields);
+
   if (Object.keys(patch).length === 0)
     return NextResponse.json({ ok: false, error: "Ekkert að uppfæra" }, { status: 400 });
+
+  // A drill that has been run is defined by its pitch and players: changing them would re-label that
+  // history, so the change must be saved as a new variant instead. Filling in a value that was never set
+  // (e.g. outfield players on an older drill) completes the definition and is not a change.
+  const defining = DEFINING_FIELDS.filter((k) => k in patch);
+  if (defining.length) {
+    const { data: cur } = await supabase.from("drill_library").select(defining.join(",")).eq("id", id).maybeSingle();
+    const changed = defining.filter((k) => {
+      const before = (cur as Record<string, unknown> | null)?.[k] ?? null;
+      const after = patch[k] ?? null;
+      if (before == null) return false;
+      return Number(before) !== (after == null ? null : Number(after));
+    });
+    if (changed.length) {
+      const { count } = await supabase.from("player_drill_load").select("player_id", { count: "exact", head: true }).eq("drill_id", id);
+      if ((count ?? 0) > 0) {
+        return NextResponse.json({
+          ok: false,
+          code: "needs_variant",
+          changed,
+          error: "Þessi æfing hefur verið keyrð. Ný vallarstærð eða nýr leikmannafjöldi er nýtt afbrigði, svo eldri mælingar haldi skilgreiningu sinni.",
+          error_en: "This drill has been run. A new pitch size or player count is a new variant, so the earlier measurements keep their definition.",
+        }, { status: 409 });
+      }
+    }
+  }
 
   const { data, error } = await supabase
     .from("drill_library")
@@ -214,8 +246,11 @@ export async function PATCH(
     .select()
     .single();
 
-  if (error)
+  if (error) {
+    const known = catalogueDbError(error);
+    if (known) return NextResponse.json({ ok: false, code: known.code, error: known.error.is, error_en: known.error.en }, { status: 409 });
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  }
 
   return NextResponse.json({ ok: true, drill: data });
 }

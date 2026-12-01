@@ -10,6 +10,7 @@
 
 import { Document, Text, View } from "@react-pdf/renderer";
 import { BrandPage, C, FactRow, Provenance, Section, StatGrid, Status, TONE, Table, Verdict, clean, fb, fh, renderPdfBlob, saveBlob, type Tone } from "@/components/pdf/brand";
+import { refsForKeys } from "@/lib/micropulse/references/byKey";
 
 type Drill = {
   id: string;
@@ -27,6 +28,9 @@ type Drill = {
   decel_total: number | null;
   vel_b5: number | null;
   vel_b6: number | null;
+  // Drill catalogue 2027: the code that ties Catapult periods to the drill, and its research.
+  drill_code?: string | null;
+  evidence_keys?: string[] | null;
 };
 
 export type SessionPdfItem = {
@@ -105,6 +109,8 @@ function fmt(v: number | null | undefined, digits = 0): string {
 
 export function SessionPdfDocument({ data }: { data: SessionPdfData }) {
   const md = data.mdDay || "MD";
+  // Research the drills rest on: short cite on each drill row, full references once at the end.
+  const evidence = refsForKeys([...new Set(data.items.flatMap((it) => it.drill.evidence_keys ?? []))]);
   const pm = data.planningMetrics;
   const high = pm.filter((m) => m.status === "high");
   const low = pm.filter((m) => m.status === "low");
@@ -210,10 +216,15 @@ export function SessionPdfDocument({ data }: { data: SessionPdfData }) {
               return [
                 String(i + 1),
                 <View key="n">
-                  <Text style={[fb(600), { fontSize: 8.75 }]}>{clean(d.drill_name)}</Text>
+                  <Text style={[fb(600), { fontSize: 8.75 }]}>{clean(`${d.drill_code ? `${d.drill_code} · ` : ""}${d.drill_name}`)}</Text>
                   <Text style={[fb(400), { fontSize: 7.25, color: C.mute, marginTop: 1 }]}>
                     {clean(`${CATEGORY_LABELS[d.category] ?? d.category}${d.drill_format ? ` · ${d.drill_format}` : ""}${d.reps ? ` · ${d.reps}` : ""}`)}
                   </Text>
+                  {(d.evidence_keys?.length ?? 0) > 0 ? (
+                    <Text style={[fb(400), { fontSize: 7, color: C.mute, marginTop: 1 }]}>
+                      {clean(refsForKeys(d.evidence_keys).map((r) => r.short).join("; "))}
+                    </Text>
+                  ) : null}
                 </View>,
                 `${it.sets}×`,
                 fmt((d.player_load ?? 0) * it.sets, 0),
@@ -226,6 +237,14 @@ export function SessionPdfDocument({ data }: { data: SessionPdfData }) {
           />
           <Provenance>Gildi í töflu = gildi drillu × fjöldi setta. Saga = bil liðsins á sama MD-degi.</Provenance>
         </Section>
+
+        {evidence.length > 0 && (
+          <Section title="Heimildir">
+            {evidence.map((r) => (
+              <Provenance key={r.key}>{clean(r.cite)}</Provenance>
+            ))}
+          </Section>
+        )}
       </BrandPage>
     </Document>
   );

@@ -1417,14 +1417,22 @@ export default function SessionBuilder({ teamId, teamSport = null }: { teamId: s
   const savePitch = useCallback(async (drillId: string, dims: { field_length_m: number | null; field_width_m: number | null; total_players: number | null }): Promise<{ ok: boolean; error?: string }> => {
     const token = await getAuthToken();
     if (!token) return { ok: false, error: t.missingAuth };
-    let json: { ok?: boolean; error?: string; drill?: Record<string, unknown> } = {};
+    let json: { ok?: boolean; error?: string; error_en?: string; code?: string; drill?: Record<string, unknown> } = {};
     try {
       const res = await fetch(`/api/coach/drill-library/${drillId}`, {
         method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(dims),
       });
       json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.ok) return { ok: false, error: json.error ?? t.fetchError };
+      // A drill that has been run keeps its pitch (needs_variant): the message says to save a new variant
+      // in the Drill Library, so earlier measurements keep their definition.
+      if (!res.ok || !json.ok) {
+        const msg = (lang === "EN" && json.error_en) || json.error || t.fetchError;
+        const hint = json.code === "needs_variant"
+          ? (lang === "IS" ? " Opnaðu æfinguna í æfingasafninu og vistaðu hana sem nýtt afbrigði." : " Open the drill in the Drill Library and save it as a new variant.")
+          : "";
+        return { ok: false, error: msg + hint };
+      }
     } catch (e) { return { ok: false, error: e instanceof Error ? e.message : String(e) }; }
     const u = json.drill ?? {};
     const area = (u.area_per_player_m2 as number | null) ?? null;
@@ -1451,7 +1459,7 @@ export default function SessionBuilder({ teamId, teamSport = null }: { teamId: s
       ? { ...it, drill: { ...it.drill, field_length_m: (u.field_length_m as number | null) ?? null, field_width_m: (u.field_width_m as number | null) ?? null, total_players: (u.total_players as number | null) ?? null, area_per_player_m2: area } }
       : it));
     return { ok: true };
-  }, [t.missingAuth, t.fetchError]);
+  }, [t.missingAuth, t.fetchError, lang]);
 
   // Train-like-you-play gap drills: per-player match-demand under-exposure → drill
   // recommendations. Advisory; injured excluded server-side; empty-safe.
