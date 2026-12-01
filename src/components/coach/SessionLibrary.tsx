@@ -21,6 +21,7 @@ import { movementSummaryText } from "@/lib/micropulse/drillActuals/movementRead"
 import { profileFromDrillLoadRow, mergeLoadFactors, DEFAULT_LOAD_FACTORS, type LoadFactors } from "@/lib/micropulse/load/drillLoadProfile";
 import { classifyDrillStimulus, stimulusColorClasses, type StimulusType } from "@/lib/drill-stimulus";
 import type { Drill } from "./CoachDrillLibrary";
+import { SURFACES, SURFACE_LABEL, actualAreaPerPlayer, type ActualSpec } from "@/lib/micropulse/drillCatalogue";
 import { downloadSessionPdf, type SessionPdfData } from "./SessionPdf";
 import SessionPublishDialog from "./SessionPublishDialog";
 import type { RosterRow, SessionGroup } from "@/lib/micropulse/pitchSession/sessionRecipients";
@@ -46,6 +47,10 @@ const SL_COPY = {
     balNote: "Aðeins háhraða/vélræn kerfi leysast úr daglegu GPS. Mohr-viðmið — lýsandi, aldrei viðbragðsliturinn.",
     balNeedsGps: (n: number, m: number) => `${n} af ${m} drillum voru án GPS (inni), svo ekki er hægt að bera háhraða- og vöðvaálag saman við plan. Hreyfitölurnar (IMA) undir hverri drillu eru raunverulegar.`,
     noGps: "inni, engin GPS",
+    ranDiff: "Keyrt öðruvísi", ranDiffEdit: "Breyta fráviki", ranDiffTitle: "Keyrt öðruvísi en planað",
+    ranDiffHint: "Skráðu aðeins það sem var öðruvísi en í skilgreiningu æfingarinnar; hitt er tekið úr henni.",
+    rdLength: "Lengd (m)", rdWidth: "Breidd (m)", rdOutfield: "Útileikm.", rdNeutrals: "Hlutl.", rdGk: "Markm.", rdSurface: "Undirlag", rdNote: "Athugasemd",
+    rdClear: "Taka frávik af", rdCancel: "Hætta við", rdSave: "Vista frávik", rdPlanned: "planað", rdM2: "m²/leikm",
   },
   EN: {
     title: "Saved sessions", loading: "Loading…", empty: "No saved sessions yet.",
@@ -67,6 +72,10 @@ const SL_COPY = {
     balNote: "Only the high-speed / mechanical systems resolve from daily GPS. Mohr heuristic — descriptive, never the readiness colour.",
     balNeedsGps: (n: number, m: number) => `${n} of ${m} drills had no GPS (indoors), so high-speed and muscular load can't be compared with the plan. The movement numbers (IMA) under each drill are real.`,
     noGps: "indoors, no GPS",
+    ranDiff: "Ran differently", ranDiffEdit: "Edit deviation", ranDiffTitle: "Ran differently than planned",
+    ranDiffHint: "Enter only what differed from the drill's definition; the rest is taken from it.",
+    rdLength: "Length (m)", rdWidth: "Width (m)", rdOutfield: "Outfield", rdNeutrals: "Neutrals", rdGk: "GK", rdSurface: "Surface", rdNote: "Note",
+    rdClear: "Remove deviation", rdCancel: "Cancel", rdSave: "Save deviation", rdPlanned: "planned", rdM2: "m²/player",
   },
 } as const;
 
@@ -75,7 +84,7 @@ type SavedSession = {
   session_name: string;
   md_day: string;
   target_pl: number | null;
-  items: Array<{ drill_id: string; drill_name: string; sets: number; actual?: DrillActual | null }>;
+  items: Array<{ drill_id: string; drill_name: string; sets: number; actual?: DrillActual | null; actual_spec?: ActualSpec | null }>;
   actuals_synced_at?: string | null;
   totals: {
     duration_min?: number; distance_m?: number; player_load?: number; hir_total?: number;
@@ -465,6 +474,20 @@ export default function SessionLibrary({ teamId, onBuildSession }: { teamId: str
                               {s.actuals_synced_at && <span className="text-[10px] text-slate-400">{t.syncedNote}</span>}
                             </div>
                             <PerDrillBars session={s} drillMap={drillMap} lang={lang} />
+                            <RanDifferently
+                              session={s}
+                              lang={lang}
+                              busy={busyId === s.id}
+                              onSave={async (index, spec) => {
+                                setBusyId(s.id);
+                                try {
+                                  const updated = await patchSession(s.id, { item_spec: { index, actual_spec: spec } });
+                                  setSessions((prev) => prev.map((x) => (x.id === updated.id ? { ...x, ...updated } : x)));
+                                } catch (e) {
+                                  alert(t.err + ": " + (e instanceof Error ? e.message : String(e)));
+                                } finally { setBusyId(null); }
+                              }}
+                            />
                             <div className="mt-2 flex items-center gap-3 text-[10px] text-slate-400">
                               <span className="inline-flex items-center gap-1"><span className="h-1 w-4 rounded bg-slate-300" />{t.plannedLegend}</span>
                               <span className="inline-flex items-center gap-1"><span className="h-1 w-4 rounded bg-[#2740e6]" />{t.deliveredLegend}</span>
@@ -557,6 +580,98 @@ const STIM_HEX: Record<StimulusType, string> = {
   mechanical: "#f43f5e", locomotive: "#0ea5e9", mixed: "#a855f7", technical: "#10b981",
 };
 
+/** The deviation in words: "35×25 m · 8+2 · 87.5 m²/player (planned 75)". */
+function ranDifferentlyText(spec: ActualSpec, drill: Drill, lang: "IS" | "EN"): string {
+  const t = SL_COPY[lang];
+  const parts: string[] = [];
+  if (spec.field_length_m != null || spec.field_width_m != null) {
+    parts.push(`${spec.field_length_m ?? drill.field_length_m ?? "?"}×${spec.field_width_m ?? drill.field_width_m ?? "?"} m`);
+  }
+  if (spec.outfield_players != null || spec.neutrals != null) {
+    parts.push(`${spec.outfield_players ?? drill.outfield_players ?? "?"}+${spec.neutrals ?? 0}`);
+  }
+  if (spec.goalkeepers != null) parts.push(`${t.rdGk} ${spec.goalkeepers}`);
+  if (spec.surface) parts.push(lang === "IS" ? SURFACE_LABEL[spec.surface].is : SURFACE_LABEL[spec.surface].en);
+  const app = actualAreaPerPlayer(spec, drill);
+  if (app != null) {
+    const planned = drill.area_per_player_m2;
+    parts.push(`${Math.round(app * 10) / 10} ${t.rdM2}${planned != null ? ` (${t.rdPlanned} ${Math.round(planned * 10) / 10})` : ""}`);
+  }
+  if (spec.note) parts.push(`„${spec.note}“`);
+  return parts.join(" · ");
+}
+
+/** Per drill: record how it was actually run when it differed from its definition (actual_spec). */
+function RanDifferently({ session, lang, busy, onSave }: {
+  session: SavedSession;
+  lang: "IS" | "EN";
+  busy: boolean;
+  onSave: (index: number, spec: ActualSpec | null) => Promise<void>;
+}) {
+  const t = SL_COPY[lang];
+  const [open, setOpen] = useState<number | null>(null);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const items = session.items ?? [];
+  if (!items.length) return null;
+  const start = (i: number) => {
+    const sp = items[i].actual_spec ?? {};
+    setDraft(Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, String(v ?? "")])));
+    setOpen(open === i ? null : i);
+  };
+  const field = (k: string, label: string, w = "w-16") => (
+    <label className="text-[10px] text-slate-600">
+      <span className="block">{label}</span>
+      <input type="number" value={draft[k] ?? ""} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} className={`${w} rounded border border-slate-300 bg-white px-1.5 py-1 text-xs`} />
+    </label>
+  );
+  return (
+    <div className="mt-3 flex flex-wrap gap-1.5">
+      {items.map((it, i) => (
+        <button
+          key={i}
+          type="button"
+          onClick={() => start(i)}
+          className={`rounded border px-2 py-0.5 text-[10px] ${it.actual_spec ? "border-[#de9328]/60 bg-[#de9328]/10 text-[#8a5a14]" : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"}`}
+          title={it.drill_name}
+        >
+          {it.actual_spec ? t.ranDiffEdit : t.ranDiff}: {it.drill_name.length > 22 ? `${it.drill_name.slice(0, 22)}…` : it.drill_name}
+        </button>
+      ))}
+      {open != null && items[open] && (
+        <div className="w-full rounded border border-slate-200 bg-white p-2.5">
+          <div className="text-[11px] font-semibold text-slate-700">{t.ranDiffTitle}: {items[open].drill_name}</div>
+          <div className="mb-2 text-[10px] text-slate-500">{t.ranDiffHint}</div>
+          <div className="flex flex-wrap items-end gap-2">
+            {field("field_length_m", t.rdLength)}
+            {field("field_width_m", t.rdWidth)}
+            {field("outfield_players", t.rdOutfield, "w-14")}
+            {field("neutrals", t.rdNeutrals, "w-14")}
+            {field("goalkeepers", t.rdGk, "w-12")}
+            <label className="text-[10px] text-slate-600">
+              <span className="block">{t.rdSurface}</span>
+              <select value={draft.surface ?? ""} onChange={(e) => setDraft({ ...draft, surface: e.target.value })} className="rounded border border-slate-300 bg-white px-1.5 py-1 text-xs">
+                <option value="">—</option>
+                {SURFACES.map((sf) => <option key={sf} value={sf}>{lang === "IS" ? SURFACE_LABEL[sf].is : SURFACE_LABEL[sf].en}</option>)}
+              </select>
+            </label>
+            <label className="min-w-[10rem] flex-1 text-[10px] text-slate-600">
+              <span className="block">{t.rdNote}</span>
+              <input value={draft.note ?? ""} maxLength={200} onChange={(e) => setDraft({ ...draft, note: e.target.value })} className="w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-xs" />
+            </label>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={() => { const i = open; void onSave(i, draft as unknown as ActualSpec).then(() => setOpen(null)); }} className="rounded bg-[#2740e6] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50">{t.rdSave}</button>
+            {items[open].actual_spec && (
+              <button type="button" disabled={busy} onClick={() => { const i = open; void onSave(i, null).then(() => setOpen(null)); }} className="rounded border px-2.5 py-1 text-[11px] text-slate-700 disabled:opacity-50">{t.rdClear}</button>
+            )}
+            <button type="button" onClick={() => setOpen(null)} className="rounded px-2.5 py-1 text-[11px] text-slate-500">{t.rdCancel}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** How a performed period was tied to a planned drill (drillActuals). */
 const MATCH_LABEL: Record<string, { en: string; is: string; titleEn: string; titleIs: string; cls: string }> = {
   code: { en: "code", is: "kóði", titleEn: "Matched by the drill code in the period name", titleIs: "Tengt með kóða æfingar í heiti kaflans", cls: "bg-emerald-50 text-emerald-700" },
@@ -574,7 +689,9 @@ function PerDrillBars({ session, drillMap, lang }: { session: SavedSession; dril
     const stim = drillStimulus(drill);
     const noGps = !!it.actual && (it.actual.no_gps === true || periodHasNoGps(it.actual.player_load, it.actual.distance_m));
     const movement = it.actual ? movementSummaryText(it.actual, lang) : null;
-    return { name: it.drill_name, sets: it.sets, planned, delivered, stim, matchedBy: it.actual?.matched_by ?? null, code: it.actual?.drill_code ?? null, bouts: it.actual?.bouts ?? null, noGps, movement };
+    const spec = it.actual_spec ?? null;
+    const specText = spec && drill ? ranDifferentlyText(spec, drill, lang) : null;
+    return { name: it.drill_name, sets: it.sets, planned, delivered, stim, matchedBy: it.actual?.matched_by ?? null, code: it.actual?.drill_code ?? null, bouts: it.actual?.bouts ?? null, noGps, movement, specText };
   });
   const max = Math.max(1, ...rows.map((r) => Math.max(r.planned, r.delivered ?? 0)));
   return (
@@ -598,6 +715,7 @@ function PerDrillBars({ session, drillMap, lang }: { session: SavedSession; dril
           <div className="h-1 w-full rounded bg-slate-200"><div className="h-full rounded bg-slate-300" style={{ width: `${(r.planned / max) * 100}%` }} /></div>
           <div className="mt-0.5 h-1.5 w-full rounded bg-slate-100"><div className="h-full rounded" style={{ width: `${((r.delivered ?? 0) / max) * 100}%`, backgroundColor: r.delivered == null ? "transparent" : (r.stim ? STIM_HEX[r.stim] : "#2740e6") }} /></div>
           {r.movement && <div className="mt-0.5 text-[10px] leading-snug text-slate-500" title="IMA (Catapult inertial movement analysis), per player">{r.movement}</div>}
+          {r.specText && <div className="mt-0.5 rounded bg-[#de9328]/10 px-1.5 py-0.5 text-[10px] leading-snug text-[#8a5a14]">{SL_COPY[lang].ranDiffTitle}: {r.specText}</div>}
         </div>
       ))}
     </div>

@@ -12,6 +12,7 @@ export const runtime = "nodejs";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
 import { sanitizeGroups, unionOfGroups } from "@/lib/micropulse/pitchSession/sessionRecipients";
+import { sanitizeActualSpec } from "@/lib/micropulse/drillCatalogue";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -43,7 +44,7 @@ export async function PATCH(
 
     const { data: existing } = await supabase
       .from("saved_sessions")
-      .select("id, created_by, team_id")
+      .select("id, created_by, team_id, items")
       .eq("id", id)
       .is("deleted_at", null)
       .maybeSingle();
@@ -98,6 +99,20 @@ export async function PATCH(
         )
       ).slice(0, 200);
       updates.recipient_player_ids = ids.length > 0 ? ids : null;
+    }
+
+    // How one drill was actually run when it differed from its definition (drill catalogue 2027):
+    // { item_spec: { index, actual_spec } }, actual_spec null clears it. Kept by the Catapult actuals sync.
+    if (body.item_spec && typeof body.item_spec === "object") {
+      const idx = Number((body.item_spec as { index?: unknown }).index);
+      const items = Array.isArray(existing.items) ? [...(existing.items as Array<Record<string, unknown>>)] : [];
+      if (!Number.isInteger(idx) || idx < 0 || idx >= items.length)
+        return NextResponse.json({ ok: false, error: "Unknown drill in this session" }, { status: 400 });
+      const spec = sanitizeActualSpec((body.item_spec as { actual_spec?: unknown }).actual_spec);
+      const { actual_spec: _drop, ...rest } = items[idx];
+      void _drop;
+      items[idx] = spec ? { ...rest, actual_spec: spec } : rest;
+      updates.items = items;
     }
 
     if (body.publish === true) {

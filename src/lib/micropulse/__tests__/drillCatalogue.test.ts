@@ -4,6 +4,8 @@ import { join } from "node:path";
 import {
   CATALOGUE_EVIDENCE_KEYS,
   DEFAULT_EVIDENCE,
+  actualAreaPerPlayer,
+  sanitizeActualSpec,
   areaPerPlayer,
   codeFitsCategory,
   deriveCategoryCode,
@@ -118,3 +120,20 @@ describe("drill evidence", () => {
     expect(refsForKeys(["riboli2020", "nope", "herzig2026"]).map((r) => r.key)).toEqual(["riboli2020", "herzig2026"]);
   });
 });
+
+describe("ran differently (actual_spec)", () => {
+  it("keeps only valid values that were set", () => {
+    expect(sanitizeActualSpec({ field_length_m: "35", field_width_m: 25, outfield_players: 8, neutrals: "", surface: "grass", note: "  wind  " }))
+      .toEqual({ field_length_m: 35, field_width_m: 25, outfield_players: 8, surface: "grass", note: "wind" });
+    expect(sanitizeActualSpec({ outfield_players: 8.5, goalkeepers: 3, surface: "sand" })).toBeNull();
+    expect(sanitizeActualSpec(null)).toBeNull();
+  });
+
+  it("area per player as run fills the rest from the drill", () => {
+    const drill = { field_length_m: 30, field_width_m: 25, outfield_players: 8, neutrals: 2, total_players: 10 };
+    expect(actualAreaPerPlayer({ field_length_m: 35 }, drill)).toBe(87.5);
+    expect(actualAreaPerPlayer({ outfield_players: 10 }, drill)).toBe(75); // 750 ÷ 10, neutrals as run not given → 0
+    expect(actualAreaPerPlayer(null, drill)).toBeNull();
+  });
+});
+

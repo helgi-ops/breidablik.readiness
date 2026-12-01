@@ -237,3 +237,56 @@ export function catalogueDbError(err: { code?: string; message?: string; hint?: 
   }
   return null;
 }
+
+/**
+ * How a drill was actually run when it differed from its definition (saved_sessions.items[].actual_spec):
+ * the pitch, the players, the surface, and a note. Only the fields that differed are set.
+ */
+export type ActualSpec = {
+  field_length_m?: number;
+  field_width_m?: number;
+  outfield_players?: number;
+  neutrals?: number;
+  goalkeepers?: number;
+  surface?: Surface;
+  note?: string;
+};
+
+/** A clean actual_spec from a request body, or null when nothing in it is set. */
+export function sanitizeActualSpec(v: unknown): ActualSpec | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const out: ActualSpec = {};
+  const num = (k: keyof ActualSpec, lo: number, hi: number, int: boolean) => {
+    const raw = o[k];
+    if (raw === "" || raw == null) return;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < lo || n > hi || (int && !Number.isInteger(n))) return;
+    (out as Record<string, unknown>)[k] = n;
+  };
+  num("field_length_m", 1, 150, false);
+  num("field_width_m", 1, 100, false);
+  num("outfield_players", 1, 30, true);
+  num("neutrals", 0, 10, true);
+  num("goalkeepers", 0, 2, true);
+  const surface = oneOf(SURFACES, o.surface);
+  if (surface) out.surface = surface;
+  const note = typeof o.note === "string" ? o.note.trim().slice(0, 200) : "";
+  if (note) out.note = note;
+  return Object.keys(out).length ? out : null;
+}
+
+/** Area per player as run: the spec's values, the drill's own where the spec left them out. */
+export function actualAreaPerPlayer(
+  spec: ActualSpec | null | undefined,
+  drill: { field_length_m?: number | null; field_width_m?: number | null; outfield_players?: number | null; neutrals?: number | null; total_players?: number | null },
+): number | null {
+  if (!spec) return null;
+  const L = spec.field_length_m ?? drill.field_length_m ?? null;
+  const W = spec.field_width_m ?? drill.field_width_m ?? null;
+  const outfield = spec.outfield_players ?? drill.outfield_players ?? null;
+  const neutrals = spec.neutrals ?? (spec.outfield_players != null ? 0 : drill.neutrals ?? null);
+  if (outfield != null) return areaPerPlayer(L, W, outfield, neutrals);
+  const total = drill.total_players ?? null;
+  return L && W && total ? (L * W) / total : null;
+}

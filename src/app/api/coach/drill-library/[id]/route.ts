@@ -225,7 +225,11 @@ export async function PATCH(
       return Number(before) !== (after == null ? null : Number(after));
     });
     if (changed.length) {
-      const { count } = await supabase.from("player_drill_load").select("player_id", { count: "exact", head: true }).eq("drill_id", id);
+      // The drill's own team (a coach's own drill: the coach's team) — never another club's rows.
+      const runTeam = ("teamId" in access ? access.teamId : null) ?? authRes.primaryTeamId;
+      const { count } = runTeam
+        ? await supabase.from("player_drill_load").select("player_id", { count: "exact", head: true }).eq("drill_id", id).eq("team_id", runTeam)
+        : { count: 0 };
       if ((count ?? 0) > 0) {
         return NextResponse.json({
           ok: false,
