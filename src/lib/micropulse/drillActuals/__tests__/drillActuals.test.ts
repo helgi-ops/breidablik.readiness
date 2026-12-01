@@ -3,6 +3,9 @@ import {
   csvRowsToPeriodRows,
   aggregatePeriodsPerPlayer,
   matchPeriodsToItems,
+  combineBouts,
+  collapseBouts,
+  perBoutActual,
   isSessionTotalName,
   periodHasNoGps,
   templatePatchFromActual,
@@ -238,3 +241,78 @@ describe("long runs per drill (≥18 s under the player's own band edges)", () =
     expect(patch.measured_no_gps).toBe(true);
   });
 });
+
+describe("drill codes (catalogue 2027)", () => {
+  // 4v4+2 played as four bouts, two players; plus an uncoded warm-up and an unplanned coded drill.
+  const rowsRaw = [
+    row("Upphitun", "A", 60, 900), row("Upphitun", "B", 60, 900),
+    ...[1, 2, 3, 4].flatMap((b) => [row(`S04 4v4+2 30x25 L${b}`, "A", 30, 400), row(`S04 4v4+2 30x25 L${b}`, "B", 34, 440)]),
+    row("R07 5v2", "A", 20, 200),
+  ];
+  const groups = aggregatePeriodsPerPlayer(csvRowsToPeriodRows(rowsRaw));
+  const codeToDrill = new Map([["S04", "d-s04"], ["R07", "d-r07"]]);
+
+  it("sums the bouts of a coded drill onto its item", () => {
+    const items: SessionItem[] = [
+      { drill_id: "d-warm", drill_name: "Warm-up drill", sets: 1 },
+      { drill_id: "d-s04", drill_name: "4v4 small goals", sets: 4 },
+    ];
+    const { items: out, codeMatches, unmatchedPeriods } = matchPeriodsToItems(items, groups, codeToDrill);
+    const a = out[1].actual as DrillActual;
+    expect(a.matched_by).toBe("code");
+    expect(a.bouts).toBe(4);
+    expect(a.drill_code).toBe("S04");
+    expect(a.player_load).toBe(128); // 4 bouts × (30+34)/2
+    expect(a.distance_m).toBe(1680); // 4 × 420
+    expect(a.n_players).toBe(2);
+    // A coded day: no guessing by order, so the warm-up item stays unmatched.
+    expect(out[0].actual).toBeNull();
+    expect(unmatchedPeriods.map((g) => g.periodName)).toEqual(["Upphitun"]);
+    // Every bout and the unplanned R07 are tied to their drills.
+    expect(codeMatches.size).toBe(5);
+    expect(codeMatches.get("s04 4v4+2 30x25 l3")).toMatchObject({ drillId: "d-s04", boutNo: 3, drillCode: "S04", matchedBy: "code" });
+    expect(codeMatches.get("r07 5v2")).toMatchObject({ drillId: "d-r07", boutNo: null });
+  });
+
+  it("a code that is not in the library ties nothing, and still stops the order guess", () => {
+    const { items: out, codeMatches } = matchPeriodsToItems([{ drill_id: "x", drill_name: "Other", sets: 1 }], groups, new Map());
+    expect(codeMatches.size).toBe(0);
+    expect(out[0].actual).toBeNull();
+  });
+
+  it("combines bouts: totals add, peaks take the highest, PL/min over the summed time", () => {
+    const g = (pl: number, dur: number, vmax: number) => ({ periodName: "x", norm: "x", order: 0, nPlayers: 3, perPlayer: { ...Object.fromEntries(PERIOD_METRIC_KEYS.map((k) => [k, null])), player_load: pl, duration_min: dur, max_velocity: vmax } as DrillActual });
+    const { perPlayer, nPlayers } = combineBouts([g(30, 4, 26.1), g(34, 4, 28.4)]);
+    expect(perPlayer.player_load).toBe(64);
+    expect(perPlayer.duration_min).toBe(8);
+    expect(perPlayer.max_velocity).toBe(28.4);
+    expect(perPlayer.player_load_per_min).toBe(8);
+    expect(nPlayers).toBe(3);
+  });
+
+  it("the drill template is calibrated per bout", () => {
+    const base = Object.fromEntries(PERIOD_METRIC_KEYS.map((k) => [k, null])) as unknown as DrillActual;
+    const a: DrillActual = { ...base, player_load: 128, duration_min: 16, max_velocity: 28, player_load_per_min: 8, n_players: 2, matched_by: "code", period_name: "S04", bouts: 4 };
+    const one = perBoutActual(a);
+    expect(one.player_load).toBe(32);
+    expect(one.duration_min).toBe(4);
+    expect(one.max_velocity).toBe(28);
+    expect(one.player_load_per_min).toBe(8);
+    const single = { ...a, bouts: 1 };
+    expect(perBoutActual(single)).toBe(single);
+  });
+
+  it("player rows: bouts of one drill read as one drill", () => {
+    const rows = [
+      { drill_id: "d-s04", bout_no: 1, period_name: "S04 4v4+2 L1", period_order: 1, distance_m: 400, max_velocity: 26 },
+      { drill_id: "d-s04", bout_no: 2, period_name: "S04 4v4+2 L2", period_order: 2, distance_m: 420, max_velocity: 28 },
+      { drill_id: "d-warm", bout_no: null, period_name: "Warm-up", period_order: 0, distance_m: 900, max_velocity: 20 },
+      { drill_id: null, bout_no: null, period_name: "Something", period_order: 3, distance_m: 100, max_velocity: 15 },
+    ];
+    const out = collapseBouts(rows);
+    expect(out).toHaveLength(3);
+    const s04 = out.find((r) => r.drill_id === "d-s04")!;
+    expect(s04).toMatchObject({ bouts: 2, period_name: "S04 4v4+2", period_order: 1, distance_m: 820, max_velocity: 28 });
+  });
+});
+

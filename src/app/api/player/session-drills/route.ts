@@ -14,12 +14,13 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { requireAuthedPlayerId } from "@/lib/session-rpe/server";
-import { normPeriodName } from "@/lib/micropulse/drillActuals";
+import { collapseBouts, normPeriodName } from "@/lib/micropulse/drillActuals";
 
 export const runtime = "nodejs";
 
 type Row = {
   drill_id: string | null;
+  bout_no: number | null;
   period_norm: string;
   period_order: number | null;
   distance_m: number | null;
@@ -66,7 +67,7 @@ export async function GET(req: Request) {
 
     // The player's own per-drill rows for this session (fallback by date for
     // rows written before saved_session_id was resolved).
-    const cols = "drill_id, period_norm, period_order, distance_m, hir_total, vel_b6, player_load, ima_cod_total, high_ima, long_runs, long_run_strides, duration_min";
+    const cols = "drill_id, bout_no, period_norm, period_order, distance_m, hir_total, vel_b6, player_load, ima_cod_total, high_ima, long_runs, long_run_strides, duration_min";
     let rows: Row[] = [];
     {
       const { data } = await sb.from("player_drill_load").select(cols).eq("player_id", playerId).eq("saved_session_id", sessionId);
@@ -82,6 +83,8 @@ export async function GET(req: Request) {
       rows = (data ?? []) as Row[];
     }
 
+    // Bouts of one drill (S04 … L1–L4) are one drill for the player.
+    rows = collapseBouts(rows);
     const byDrillId = new Map<string, Row>();
     const byNorm = new Map<string, Row>();
     const byOrder = new Map<number, Row>();

@@ -557,6 +557,14 @@ const STIM_HEX: Record<StimulusType, string> = {
   mechanical: "#f43f5e", locomotive: "#0ea5e9", mixed: "#a855f7", technical: "#10b981",
 };
 
+/** How a performed period was tied to a planned drill (drillActuals). */
+const MATCH_LABEL: Record<string, { en: string; is: string; titleEn: string; titleIs: string; cls: string }> = {
+  code: { en: "code", is: "kóði", titleEn: "Matched by the drill code in the period name", titleIs: "Tengt með kóða æfingar í heiti kaflans", cls: "bg-emerald-50 text-emerald-700" },
+  name: { en: "name", is: "nafn", titleEn: "Matched by the period name", titleIs: "Tengt með heiti kaflans", cls: "bg-emerald-50 text-emerald-700" },
+  manual: { en: "manual", is: "handvirkt", titleEn: "Matched by a coach", titleIs: "Þjálfari tengdi", cls: "bg-blue-50 text-blue-700" },
+  order: { en: "order", is: "röð", titleEn: "Guessed from the order of periods — low trust", titleIs: "Giskað út frá röð kafla — lítið traust", cls: "bg-amber-50 text-amber-700" },
+};
+
 /** Per-drill planned (grey) vs delivered (stimulus-coloured) bars, scaled within the session. */
 function PerDrillBars({ session, drillMap, lang }: { session: SavedSession; drillMap: Map<string, Drill>; lang: "IS" | "EN" }) {
   const rows = (session.items ?? []).map((it) => {
@@ -566,7 +574,7 @@ function PerDrillBars({ session, drillMap, lang }: { session: SavedSession; dril
     const stim = drillStimulus(drill);
     const noGps = !!it.actual && (it.actual.no_gps === true || periodHasNoGps(it.actual.player_load, it.actual.distance_m));
     const movement = it.actual ? movementSummaryText(it.actual, lang) : null;
-    return { name: it.drill_name, sets: it.sets, planned, delivered, stim, matchedBy: it.actual?.matched_by ?? null, noGps, movement };
+    return { name: it.drill_name, sets: it.sets, planned, delivered, stim, matchedBy: it.actual?.matched_by ?? null, code: it.actual?.drill_code ?? null, bouts: it.actual?.bouts ?? null, noGps, movement };
   });
   const max = Math.max(1, ...rows.map((r) => Math.max(r.planned, r.delivered ?? 0)));
   return (
@@ -577,7 +585,13 @@ function PerDrillBars({ session, drillMap, lang }: { session: SavedSession; dril
             <span className="min-w-0 truncate text-slate-700">{r.sets > 1 && <b>{r.sets}× </b>}{r.name}</span>
             <span className="shrink-0 tabular-nums text-slate-500">
               {Math.round(r.planned)} → {r.delivered == null ? "–" : Math.round(r.delivered)}
-              {r.matchedBy && <span className={`ml-1 rounded px-1 py-0.5 text-[9px] font-semibold ${r.matchedBy === "name" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{r.matchedBy === "name" ? (lang === "IS" ? "nafn" : "name") : (lang === "IS" ? "röð" : "order")}</span>}
+              {r.matchedBy && (() => {
+                // How the Catapult period was tied to this drill: code / name are sure, a coach's manual
+                // match is sure, order is a guess (low trust).
+                const m = MATCH_LABEL[r.matchedBy] ?? MATCH_LABEL.order;
+                const text = r.matchedBy === "code" && r.code ? `${r.code}${r.bouts && r.bouts > 1 ? ` · ${r.bouts} ${lang === "IS" ? "lotur" : "bouts"}` : ""}` : (lang === "IS" ? m.is : m.en);
+                return <span title={lang === "IS" ? m.titleIs : m.titleEn} className={`ml-1 rounded px-1 py-0.5 text-[9px] font-semibold ${m.cls}`}>{text}</span>;
+              })()}
               {r.noGps && <span className="ml-1 rounded bg-slate-100 px-1 py-0.5 text-[9px] font-semibold text-slate-600">{SL_COPY[lang].noGps}</span>}
             </span>
           </div>

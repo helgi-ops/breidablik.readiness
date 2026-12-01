@@ -1,13 +1,19 @@
 import { describe, it, expect } from "vitest";
 import { writePlayerDrillLoad, type PeriodRow, type DrillMatch } from "../index";
 
-/** Minimal fake Supabase that captures the upsert payload. */
-function fakeSb() {
-  const captured: { table?: string; rows?: Record<string, unknown>[]; opts?: unknown } = {};
+/** Minimal fake Supabase that captures the upsert payload; the manual-match read returns `manual`. */
+function fakeSb(manual: Array<{ period_norm: string; drill_id: string | null; drill_code: string | null }> = []) {
+  const captured: { table?: string; rows?: Record<string, unknown>[]; opts?: unknown; filters?: Record<string, unknown> } = {};
   const sb = {
     from(table: string) {
       captured.table = table;
+      const filters: Record<string, unknown> = {};
+      const chain = {
+        eq(k: string, v: unknown) { filters[k] = v; captured.filters = filters; return chain; },
+        then(res: (v: { data: unknown; error: null }) => unknown) { return Promise.resolve({ data: manual, error: null }).then(res); },
+      };
       return {
+        select: () => chain,
         upsert(rows: Record<string, unknown>[], opts: unknown) {
           captured.rows = rows;
           captured.opts = opts;
@@ -84,5 +90,35 @@ describe("writePlayerDrillLoad", () => {
     const { sb } = fakeSb();
     const res = await writePlayerDrillLoad(sb, { teamId: "T1", dateISO: "2026-07-11", sessionId: null, matchByNorm }, rows, () => null);
     expect(res).toEqual({ ok: true, rows: 0, players: 0 });
+  });
+
+  it("writes every bout of a coded drill with its bout number and code", async () => {
+    const bouts: PeriodRow[] = [];
+    for (const b of [1, 2, 3, 4]) for (const a of ["A1", "A2"]) {
+      bouts.push({ periodName: `S04 4v4+2 30x25 L${b}`, order: b - 1, athleteKey: a, metrics: metrics({ distance_m: 100 * b }) });
+    }
+    const codeMatch = new Map<string, DrillMatch>(
+      [1, 2, 3, 4].map((b) => [`s04 4v4+2 30x25 l${b}`, { drillId: "drill-s04", matchedBy: "code", periodName: `S04 4v4+2 30x25 L${b}`, boutNo: b, drillCode: "S04" }]),
+    );
+    const { sb, captured } = fakeSb();
+    const res = await writePlayerDrillLoad(sb, { teamId: "T1", dateISO: "2026-12-05", sessionId: null, matchByNorm: codeMatch }, bouts, resolve);
+    expect(res.rows).toBe(8); // 4 bouts × 2 players
+    for (const r of captured.rows ?? []) {
+      expect(r.drill_id).toBe("drill-s04");
+      expect(r.matched_by).toBe("code");
+      expect(r.drill_code).toBe("S04");
+    }
+    expect((captured.rows ?? []).map((r) => r.bout_no).sort()).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
+  });
+
+  it("keeps a coach's manual match on re-sync", async () => {
+    const { sb, captured } = fakeSb([{ period_norm: "ssg 8v8", drill_id: "drill-manual", drill_code: "M02" }]);
+    await writePlayerDrillLoad(sb, { teamId: "T1", dateISO: "2026-07-11", sessionId: "S1", matchByNorm }, rows, resolve);
+    const ssg = (captured.rows ?? []).find((r) => r.period_norm === "ssg 8v8")!;
+    expect(ssg.drill_id).toBe("drill-manual");
+    expect(ssg.matched_by).toBe("manual");
+    expect(ssg.drill_code).toBe("M02");
+    const rondo = (captured.rows ?? []).find((r) => r.period_norm === "rondo")!;
+    expect(rondo.matched_by).toBe("name");
   });
 });
