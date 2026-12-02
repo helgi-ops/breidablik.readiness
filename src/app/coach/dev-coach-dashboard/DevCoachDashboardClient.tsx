@@ -12,6 +12,7 @@ import { RtpTab } from "./RtpTab";
 import { OnboardingChecklist } from "./OnboardingChecklist";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
+import { getJsonCached } from "@/lib/client/getJsonCached";
 import { getSessionUser } from "@/lib/client/sessionUser";
 import { useRouter, useSearchParams } from "next/navigation";
 import computeTeamDecision from "@/lib/decision/engine";
@@ -3989,11 +3990,8 @@ export default function CoachPage() {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.access_token) return;
-        const res = await fetch(`/api/coach/team/breaks?team_id=${encodeURIComponent(coachTeamId)}`, {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        });
-        const json = await res.json();
-        if (!alive || !json.ok) return;
+        const json = (await getJsonCached(`/api/coach/team/breaks?team_id=${encodeURIComponent(coachTeamId)}`, session.access_token, { ttlMs: 30_000 })).json;
+        if (!alive || !json?.ok) return;
         const today = new Date().toISOString().slice(0, 10);
         const cur = ((json.breaks ?? []) as Array<{ start_date: string; end_date: string; label: string | null }>)
           .find((b) => b.start_date <= today && today <= b.end_date) ?? null;

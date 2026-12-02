@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
+import { getJsonCached } from "@/lib/client/getJsonCached";
 
 type Item = { player_id: string; name: string; spike?: boolean };
 type Resp = { ok: boolean; items: Item[]; summary?: { spikes?: number } };
@@ -26,10 +27,8 @@ export default function UnfamiliarSpikeBanner({ lang, date }: { lang?: string; d
       try {
         const sb = getSupabaseClient();
         const { data: { session } } = await sb.auth.getSession();
-        const res = await fetch(`/api/coach/unfamiliar-load${date ? `?date=${date}` : ""}`, {
-          headers: { Authorization: `Bearer ${session?.access_token ?? ""}` },
-        });
-        const j = (await res.json()) as Resp;
+        const res = await getJsonCached(`/api/coach/unfamiliar-load${date ? `?date=${date}` : ""}`, session?.access_token, { ttlMs: 30_000 });
+        const j = (res.json ?? {}) as Resp;
         if (!alive) return;
         if (res.ok) setNames((j.items ?? []).filter((i) => i.spike).map((i) => i.name));
         else setNames([]);

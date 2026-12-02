@@ -20,6 +20,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
+import { getJsonCached } from "@/lib/client/getJsonCached";
 import { useLang } from "@/lib/lang";
 import type { AdoptionVerdict, AdoptionNudge } from "@/lib/micropulse/adoption/coachAdoption";
 
@@ -57,10 +58,8 @@ export default function CoachAdoptionBubble({ placement = "top-right" }: { place
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.access_token) { if (alive) setLoading(false); return; }
-        const res = await fetch("/api/coach/adoption", {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        });
-        const json = await res.json().catch(() => null);
+        // Mounted in both the rail and the mobile header; one request per minute is plenty for a nudge.
+        const json = (await getJsonCached("/api/coach/adoption", session.access_token, { ttlMs: 60_000 })).json;
         if (alive && json?.ok) setVerdict(json.verdict as AdoptionVerdict);
       } catch { /* soft — a bubble that can't load just stays quiet */ }
       finally { if (alive) setLoading(false); }

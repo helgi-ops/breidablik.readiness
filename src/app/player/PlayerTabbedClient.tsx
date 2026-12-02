@@ -36,6 +36,7 @@ import {
   type DevPlayerTab,
 } from "@/lib/micropulse/playerDashboard/devPlayerViewModel";
 import { supabase } from "@/lib/supabaseClient";
+import { getJsonCached } from "@/lib/client/getJsonCached";
 import { getSessionUser } from "@/lib/client/sessionUser";
 import { strideVerdictBadge } from "@/lib/micropulse/strideLength/verdictBadge";
 import FloatingChatBubble from "@/components/chat/FloatingChatBubble";
@@ -1854,10 +1855,7 @@ function RpeReminderPortal({ activeTab, lang, onLogRpe }: { activeTab: DevPlayer
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.access_token) return;
-        const res = await fetch("/api/player/session-rpe/status", {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        });
-        const json = await res.json();
+        const json = (await getJsonCached("/api/player/session-rpe/status", session.access_token, { ttlMs: 15_000 })).json;
         if (!cancelled && json?.ok && json.status?.state === "REMINDER_DUE_TODAY") setDue(true);
       } catch { /* soft — no reminder if status can't be read */ }
     })();

@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 import * as React from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
+import { invalidateJsonCached } from "@/lib/client/getJsonCached";
 import { useLang } from "@/lib/lang";
 import PagePurpose from "@/components/coach/PagePurpose";
 import WeekSetupView from "@/components/coach/WeekSetupView";
@@ -801,10 +802,12 @@ export default function PeriodizationHubPage() {
   // Declare a break (coach-set dates) / remove one — then refetch so the macro/meso re-flow.
   const addBreak = React.useCallback(async (startDate: string, endDate: string, label: string) => {
     try { await fetch(`/api/coach/team/breaks`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: await authHeader() }, body: JSON.stringify({ startDate, endDate, label }) }); } catch { /* best-effort */ }
+    invalidateJsonCached("/api/coach/team/breaks");
     await loadBreaks();
   }, [authHeader, loadBreaks]);
   const removeBreak = React.useCallback(async (id: string) => {
     try { await fetch(`/api/coach/team/breaks?id=${encodeURIComponent(id)}`, { method: "DELETE", headers: { Authorization: await authHeader() } }); } catch { /* best-effort */ }
+    invalidateJsonCached("/api/coach/team/breaks");
     await loadBreaks();
   }, [authHeader, loadBreaks]);
   // Training camps — load + add/edit/remove, then refetch so the macro/meso calendars re-flow.

@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { invalidateJsonCached } from "@/lib/client/getJsonCached";
 import { useLang } from "@/lib/lang";
 
 type Break = { id: string; start_date: string; end_date: string; label: string | null };
@@ -59,6 +60,7 @@ export default function TeamBreaksManager({ teamId }: { teamId: string | null })
       });
       const json = await res.json();
       if (!res.ok || !json.ok) { setErr(json.error ?? "Failed"); return; }
+      invalidateJsonCached("/api/coach/team/breaks");
       setStart(""); setEnd(""); setLabel("");
       await load();
     } catch (e) { setErr(e instanceof Error ? e.message : "Failed"); }
@@ -70,6 +72,7 @@ export default function TeamBreaksManager({ teamId }: { teamId: string | null })
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) return;
       await fetch(`/api/coach/team/breaks?id=${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${session.access_token}` } });
+      invalidateJsonCached("/api/coach/team/breaks");
       await load();
     } catch { /* soft */ }
   }

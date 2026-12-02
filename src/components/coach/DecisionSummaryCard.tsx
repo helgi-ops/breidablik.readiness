@@ -12,6 +12,7 @@ import { PlayerSummaryCard } from "@/components/coach/PlayerSummaryCard";
 import { PlayerAskCard } from "@/components/coach/PlayerAskCard";
 import PlayerRecoveryTodayCard from "@/components/player/PlayerRecoveryTodayCard";
 import { getSupabaseClient } from "@/lib/supabaseClient";
+import { getJsonCached } from "@/lib/client/getJsonCached";
 import { computeFosterMetrics, fosterStatus, type FosterMetrics } from "@/lib/micropulse/foster";
 
 // ── Minimal types (mirrored from dashboard Row) ───────────────────────────
@@ -3123,9 +3124,9 @@ const DecisionSummaryCard: FC<{
         const token = sess?.session?.access_token;
         if (!token) return;
         const today = new Date().toISOString().slice(0, 10);
-        const r = await fetch(`/api/coach/unfamiliar-load?date=${today}`, { headers: { Authorization: `Bearer ${token}` } });
+        const r = await getJsonCached(`/api/coach/unfamiliar-load?date=${today}`, token, { ttlMs: 30_000 });
         if (!r.ok) return;
-        const json = (await r.json()) as { items?: UnfamiliarItem[] };
+        const json = (r.json ?? {}) as { items?: UnfamiliarItem[] };
         if (!alive) return;
         const m = new Map<string, UnfamiliarItem>();
         for (const it of json.items ?? []) m.set(it.player_id, it);

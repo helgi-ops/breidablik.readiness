@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { getJsonCached } from "@/lib/client/getJsonCached";
 
 type Lang = "IS" | "EN";
 type Break = { start_date: string; end_date: string; label: string | null };
@@ -24,9 +25,8 @@ export default function PlayerBreakBanner({ lang = "IS" }: { lang?: Lang }) {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) return;
-      const res = await fetch(`/api/player/break-status`, { headers: { Authorization: `Bearer ${session.access_token}` } });
-      const json = await res.json();
-      if (json.ok) { setOnBreak(!!json.on_break); setBrk(json.break ?? null); setRet((json.returnPhase as ReturnPhase) ?? null); }
+      const json = (await getJsonCached(`/api/player/break-status`, session.access_token, { ttlMs: 30_000 })).json;
+      if (json?.ok) { setOnBreak(!!json.on_break); setBrk(json.break ?? null); setRet((json.returnPhase as ReturnPhase) ?? null); }
     } catch { /* soft */ } finally { setLoaded(true); }
   }, []);
 

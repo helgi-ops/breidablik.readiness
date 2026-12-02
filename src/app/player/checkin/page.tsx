@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabaseClient"; // ✅ NOTA project client
+import { getJsonCached } from "@/lib/client/getJsonCached";
 
 // shadcn/ui
 import {
@@ -314,9 +315,7 @@ export default function PlayerCheckinPage() {
         try {
           const token = (await supabase.auth.getSession()).data.session?.access_token;
           if (token && !cancelled) {
-            const brk = await fetch("/api/player/break-status", { headers: { Authorization: `Bearer ${token}` } })
-              .then((r) => r.json())
-              .catch(() => null);
+            const brk = (await getJsonCached("/api/player/break-status", token, { ttlMs: 30_000 }).catch(() => null))?.json;
             if (!cancelled) setOnBreak(!!brk?.on_break);
           }
         } catch { /* soft — default to not on break */ }

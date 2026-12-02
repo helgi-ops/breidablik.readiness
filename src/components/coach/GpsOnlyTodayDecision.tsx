@@ -31,6 +31,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { getJsonCached } from "@/lib/client/getJsonCached";
 
 export type LoadBand = "SUSTAINABLE" | "BUILDING" | "SPIKING" | "UNDER";
 type Lang = "EN" | "IS";
@@ -290,9 +291,9 @@ export function GpsOnlyLoadSummary({ data, lang, isKinexon = false }: { data: Lo
         const { data: sess } = await supabase.auth.getSession();
         const token = sess?.session?.access_token;
         if (!token) return;
-        const r = await fetch(`/api/coach/unfamiliar-load${ufDate ? `?date=${ufDate}` : ""}`, { headers: { Authorization: `Bearer ${token}` } });
+        const r = await getJsonCached(`/api/coach/unfamiliar-load${ufDate ? `?date=${ufDate}` : ""}`, token, { ttlMs: 30_000 });
         if (!r.ok) return;
-        const json = (await r.json()) as { items?: UnfamiliarItem[] };
+        const json = (r.json ?? {}) as { items?: UnfamiliarItem[] };
         if (!alive) return;
         const m = new Map<string, UnfamiliarItem>();
         for (const it of json.items ?? []) m.set(it.player_id, it);

@@ -13,6 +13,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
+import { invalidateJsonCached } from "@/lib/client/getJsonCached";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import MovementNarrativeModal from "@/components/coach/MovementNarrativeModal";
 import CoachTutorialButton from "@/components/coach/tutorials/CoachTutorialButton";
@@ -98,6 +99,7 @@ export default function UnfamiliarLoadCard({ lang, date }: { lang?: string; date
         body: JSON.stringify({ player_id: it.player_id, refDate: it.refDate, reason: reason.trim() || null }),
       });
       if (res.ok) {
+        invalidateJsonCached("/api/coach/unfamiliar-load");
         setData((d) => d ? { ...d, items: d.items.filter((x) => x.player_id !== it.player_id) } : d);
         setDismissing(null); setReason("");
       }

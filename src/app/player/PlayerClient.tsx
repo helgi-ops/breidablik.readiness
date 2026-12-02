@@ -15,6 +15,7 @@ import { playTimerDone } from "@/lib/client/timerChime";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabaseClient";
+import { getJsonCached, invalidateJsonCached } from "@/lib/client/getJsonCached";
 import { canonicalLift } from "@/lib/client/oneRepMax";
 import { workingTargetKg, type WorkingEntry } from "@/lib/client/workingOneRm";
 import { flagUi, normalizeFlag, type Flag } from "@/lib/flagUi";
@@ -5805,10 +5806,8 @@ export default function PlayerClient() {
       const token = authData?.session?.access_token;
       if (!token) throw new Error("Unauthorized");
 
-      const res = await fetch("/api/player/session-rpe/status", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const json = (await res.json().catch(() => ({}))) as {
+      const res = await getJsonCached("/api/player/session-rpe/status", token, { ttlMs: 15_000 });
+      const json = (res.json ?? {}) as {
         ok?: boolean;
         error?: string;
         status?: SessionRpeStatus;
@@ -5870,6 +5869,7 @@ export default function PlayerClient() {
         notes: "",
       }));
       await loadSessionRpeHistory();
+      invalidateJsonCached("/api/player/session-rpe/status");
       await loadSessionRpeStatus();
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Could not submit Session RPE.";

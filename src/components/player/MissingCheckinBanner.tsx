@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { getJsonCached } from "@/lib/client/getJsonCached";
 import { PLAYER_COPY } from "@/app/player/playerCopy";
 import type { Lang } from "@/lib/lang";
 
@@ -24,7 +25,7 @@ export default function MissingCheckinBanner({ lang = "IS" }: Props) {
       try {
         const token = (await supabase.auth.getSession()).data.session?.access_token;
         if (!token || !alive) { if (alive) setOnBreak(false); return; }
-        const j = await fetch("/api/player/break-status", { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()).catch(() => null);
+        const j = (await getJsonCached("/api/player/break-status", token, { ttlMs: 30_000 }).catch(() => null))?.json;
         if (alive) setOnBreak(!!j?.on_break);
       } catch { if (alive) setOnBreak(false); }
     })();

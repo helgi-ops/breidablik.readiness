@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { getJsonCached } from "@/lib/client/getJsonCached";
 
 type Lang = "IS" | "EN";
 type Break = { id: string; start_date: string; end_date: string; label: string | null };
@@ -24,11 +25,8 @@ export default function CoachBreakBanner({ teamId, lang }: { teamId: string | nu
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.access_token) return;
-      const res = await fetch(`/api/coach/team/breaks?team_id=${encodeURIComponent(teamId)}`, {
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      });
-      const json = await res.json();
-      if (json.ok) { setBreaks(json.breaks as Break[]); setRet((json.returnPhase as ReturnPhase) ?? null); }
+      const json = (await getJsonCached(`/api/coach/team/breaks?team_id=${encodeURIComponent(teamId)}`, session.access_token, { ttlMs: 30_000 })).json;
+      if (json?.ok) { setBreaks(json.breaks as Break[]); setRet((json.returnPhase as ReturnPhase) ?? null); }
     } catch { /* soft */ } finally { setLoaded(true); }
   }, [teamId]);
 
