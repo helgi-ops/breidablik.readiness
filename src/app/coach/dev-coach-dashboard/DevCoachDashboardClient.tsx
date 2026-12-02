@@ -12,6 +12,7 @@ import { RtpTab } from "./RtpTab";
 import { OnboardingChecklist } from "./OnboardingChecklist";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
+import { getSessionUser } from "@/lib/client/sessionUser";
 import { useRouter, useSearchParams } from "next/navigation";
 import computeTeamDecision from "@/lib/decision/engine";
 import { classifyNeuralLoad } from "@/lib/neuralLoad/classify";
@@ -2789,10 +2790,8 @@ export default function CoachPage() {
     console.log("[ensureCoachAccess] start");
     setError("");
 
-    const { data: auth, error: authErr } = await supabase.auth.getUser();
-    if (authErr) console.error("auth.getUser error:", authErr.message);
-
-    const uid = auth?.user?.id;
+    const sessionUser = await getSessionUser(supabase);
+    const uid = sessionUser?.id;
     if (!uid) {
       router.replace(`/login?next=${encodeURIComponent("/coach")}`);
       return null;
@@ -2806,7 +2805,7 @@ export default function CoachPage() {
     }
 
     const role = (prof as any)?.role ?? null;
-    const name = (prof as any)?.display_name ?? auth?.user?.email ?? "";
+    const name = (prof as any)?.display_name ?? sessionUser?.email ?? "";
     setCoachName(name);
     setCoachRole(String(role ?? "coach"));
     const resolvedTeamId = (prof as any)?.team_id ?? null;
@@ -4534,8 +4533,7 @@ export default function CoachPage() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const { data: auth } = await supabase.auth.getUser();
-      const uid = auth?.user?.id;
+      const uid = (await getSessionUser(supabase))?.id;
       if (!uid) return;
 
       const { data, error } = await supabase.from("coaches").select("display_name").eq("user_id", uid).maybeSingle();

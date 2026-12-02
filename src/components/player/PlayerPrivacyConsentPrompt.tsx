@@ -30,6 +30,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { getSessionUser } from "@/lib/client/sessionUser";
 import { useLang } from "@/lib/lang";
 import { DataProcessingSummary } from "@/components/legal/DataProcessingSummary";
 import { CURRENT_POLICY_VERSION, policyVersionSatisfies } from "@/lib/legal/policyVersion";
@@ -71,8 +72,7 @@ export default function PlayerPrivacyConsentPrompt({ variant = "club" }: { varia
     let alive = true;
     (async () => {
       try {
-        const { data: auth } = await supabase.auth.getUser();
-        const userId = auth.user?.id;
+        const userId = (await getSessionUser(supabase))?.id;
         if (!userId) return; // not signed in yet — stays "loading" (renders null)
         const { data: prof } = await supabase
           .from("profiles").select("player_id").eq("id", userId).maybeSingle();

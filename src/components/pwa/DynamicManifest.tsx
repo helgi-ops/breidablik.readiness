@@ -14,6 +14,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabaseClient";
+import { getSessionUser } from "@/lib/client/sessionUser";
 
 export default function DynamicManifest() {
   const pathname = usePathname();
@@ -22,7 +23,7 @@ export default function DynamicManifest() {
     async function updateManifest() {
       try {
         const supabase = getSupabaseClient();
-        const { data: { user } } = await supabase.auth.getUser();
+        const user = await getSessionUser(supabase);
 
         const params = new URLSearchParams();
 

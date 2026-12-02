@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { getSessionUser } from "@/lib/client/sessionUser";
 import { useLang } from "@/lib/lang";
 import { sportLabel, genderLabel } from "@/lib/teamLabels";
 
@@ -46,7 +47,7 @@ export default function TeamSwitcher({ currentTeamId, onSwitch, variant = "defau
   const fetchTeams = useCallback(async () => {
     try {
       // Get current user
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getSessionUser(supabase);
       if (!user?.id) return;
 
       // Direct query: get coach_teams rows

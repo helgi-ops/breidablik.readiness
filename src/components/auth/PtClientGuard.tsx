@@ -14,6 +14,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import { getSessionUser } from "@/lib/client/sessionUser";
 
 export default function PtClientGuard() {
   const router = useRouter();
@@ -21,7 +22,7 @@ export default function PtClientGuard() {
     let active = true;
     (async () => {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
+        const user = await getSessionUser(supabase);
         if (!user) return;
         const { data: profile } = await supabase
           .from("profiles")

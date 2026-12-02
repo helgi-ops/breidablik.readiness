@@ -36,6 +36,7 @@ import {
   type DevPlayerTab,
 } from "@/lib/micropulse/playerDashboard/devPlayerViewModel";
 import { supabase } from "@/lib/supabaseClient";
+import { getSessionUser } from "@/lib/client/sessionUser";
 import { strideVerdictBadge } from "@/lib/micropulse/strideLength/verdictBadge";
 import FloatingChatBubble from "@/components/chat/FloatingChatBubble";
 import ChatThread from "@/components/chat/ChatThread";
@@ -2415,10 +2416,12 @@ export default function DevPlayerClient() {
     let cancelled = false;
 
     async function ensureAuth() {
-      const { data, error } = await supabase.auth.getUser();
+      // Stored session, no network call: this ran on every tab switch (searchParams dep), and a failed
+      // getUser() under database load sent signed-in players to the login page.
+      const user = await getSessionUser(supabase);
       if (cancelled) return;
 
-      if (error || !data.user) {
+      if (!user) {
         const qs = searchParams?.toString();
         const next = `${pathname}${qs ? `?${qs}` : ""}`;
         router.replace(`/login?next=${encodeURIComponent(next)}`);

@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { getSessionUser } from "@/lib/client/sessionUser";
 import { authFetch } from "@/lib/client/authFetch";
 import InstallPwaButton from "@/components/pwa/InstallPwaButton";
 import CoachPwaBottomNav from "@/components/pwa/CoachPwaBottomNav";
@@ -161,8 +162,7 @@ export default function CoachShell({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     let alive = true;
     (async () => {
-      const { data: auth } = await supabase.auth.getUser();
-      const userId = auth.user?.id;
+      const userId = (await getSessionUser(supabase))?.id;
       if (!userId || !alive) return;
       const { data: prof } = await supabase
         .from("profiles").select("role, team_id").eq("id", userId).maybeSingle();
