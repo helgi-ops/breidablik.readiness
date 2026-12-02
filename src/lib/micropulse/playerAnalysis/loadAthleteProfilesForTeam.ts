@@ -113,8 +113,12 @@ async function loadAnalysisOnlySignals(teamId: string): Promise<Array<Map<string
  */
 export async function loadCriticalSpeedSignals(teamId: string): Promise<Map<string, AthleteSignalSet>> {
   const supabase = getSupabase();
+  // The fit only needs each player's best value per window, so read the per-window max
+  // (v_player_load_peak_best, ~72 rows) instead of every peak-period row (~22k rows, 22 serial pages).
   const ppRows = await fetchAllPages<{ player_id: string; metric: string | null; window_min: number | null; value: number | null }>((from, to) =>
-    supabase.from("player_load_peak_period").select("player_id, metric, window_min, value").eq("team_id", teamId).range(from, to));
+    supabase.from("v_player_load_peak_best").select("player_id, metric, window_min, value")
+      .eq("team_id", teamId).eq("metric", "distance")
+      .order("player_id").order("window_min").range(from, to));
   const miiBest = new Map<string, Map<number, number>>(); // player -> (window -> best m/min)
   for (const r of ppRows ?? []) {
     if (r.metric !== "distance" || r.window_min == null) continue;

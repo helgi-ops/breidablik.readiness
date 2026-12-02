@@ -88,7 +88,7 @@ export async function buildRttForPlayer(sb: Sb, playerId: string, teamId: string
   // ── Sessions ──────────────────────────────────────────────────────────────
   const { data: load } = await sb
     .from("player_external_load_daily")
-    .select("date, source, total_player_load, total_distance, high_speed_distance, sprint_distance, velocity_band6_total_distance, ima_fr_band_bounds, ima_fr_band5_stride_count, ima_fr_band6_stride_count, ima_fr_band7_stride_count, ima_fr_band8_stride_count, ima_fr_ge24_stride_count, ima_accel, ima_decel, ima_band3_decel_count, ima_cod_left_high, ima_cod_left_medium, ima_cod_left_low, ima_cod_right_high, ima_cod_right_medium, ima_cod_right_low, accel_decel_efforts, max_velocity, raw_payload_json")
+    .select("date, source, total_player_load, total_distance, high_speed_distance, sprint_distance, velocity_band6_total_distance, ima_fr_band_bounds, ima_fr_band5_stride_count, ima_fr_band6_stride_count, ima_fr_band7_stride_count, ima_fr_band8_stride_count, ima_fr_ge24_stride_count, ima_accel, ima_decel, ima_band3_decel_count, ima_cod_left_high, ima_cod_left_medium, ima_cod_left_low, ima_cod_right_high, ima_cod_right_medium, ima_cod_right_low, accel_decel_efforts, max_velocity, estimated:raw_payload_json->>estimated")
     /* IMA FR strides by run length (bout-duration, not speed; edges per row): 18–24 s and ≥24 s */
     .eq("player_id", playerId).in("source", ["catapult", "manual", "titan", "kinexon"]).gte("date", since).order("date");
 
@@ -119,7 +119,8 @@ export async function buildRttForPlayer(sb: Sb, playerId: string, teamId: string
       date,
       injured: windows.some((w) => inWindow(date, w)),
       isMatch: matchDates.has(date),
-      estimated: !!(r.raw_payload_json as { estimated?: boolean } | null)?.estimated,
+      // Only the flag from the ~10 KB payload (raw_payload_json->>estimated, a JSON boolean as text).
+      estimated: r.estimated === "true",
       load: num(r.total_player_load),
       distance: num(r.total_distance),
       hsr: num(r.high_speed_distance),

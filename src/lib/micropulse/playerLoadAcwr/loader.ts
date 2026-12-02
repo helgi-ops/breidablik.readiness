@@ -29,7 +29,8 @@ export async function loadPlayerLoadAcwr(
 
   const { data, error } = await sb
     .from("player_external_load_daily")
-    .select("date, source, total_player_load, raw_payload_json")
+    // Only the two flags, not the ~10 KB payload (-> keeps them as JSON booleans).
+    .select("date, source, total_player_load, estimated:raw_payload_json->estimated, away:raw_payload_json->away")
     .eq("player_id", args.playerId)
     .in("source", ["catapult", "manual", "titan", "kinexon"])
     .gte("date", startIso)
@@ -51,8 +52,8 @@ export async function loadPlayerLoadAcwr(
 
   // A manual coach entry overrides the pod reading for the same day.
   const rows: DailyLoad[] = oneRowPerDate(
-    (data ?? []) as Array<{ date: string; source?: string | null; total_player_load: number | null; raw_payload_json?: { estimated?: boolean; away?: boolean } | null }>,
-  ).map((r) => ({ date: r.date, load: r.total_player_load, estimated: r.raw_payload_json?.estimated === true, away: r.raw_payload_json?.away === true }));
+    (data ?? []) as Array<{ date: string; source?: string | null; total_player_load: number | null; estimated?: unknown; away?: unknown }>,
+  ).map((r) => ({ date: r.date, load: r.total_player_load, estimated: r.estimated === true, away: r.away === true }));
 
   return computePlayerLoadAcwr(rows, args.todayIso);
 }
@@ -78,9 +79,9 @@ export async function loadPlayerLoadAcwrBatch(
   const { data, error } = await (async () => {
     try {
       // Team-wide 28d × dual source → page past the 1000-row cap.
-      const rows = await fetchAllPages<{ player_id: string; date: string; source: string; total_player_load: number | null; raw_payload_json?: { estimated?: boolean; away?: boolean } | null }>((from, to) =>
+      const rows = await fetchAllPages<{ player_id: string; date: string; source: string; total_player_load: number | null; estimated?: unknown; away?: unknown }>((from, to) =>
         sb.from("player_external_load_daily")
-          .select("player_id, date, source, total_player_load, raw_payload_json")
+          .select("player_id, date, source, total_player_load, estimated:raw_payload_json->estimated, away:raw_payload_json->away")
           .in("player_id", args.playerIds as string[])
           .in("source", ["catapult", "manual", "titan", "kinexon"])
           .gte("date", startIso).lte("date", args.todayIso)
@@ -112,10 +113,10 @@ export async function loadPlayerLoadAcwrBatch(
   // Manual coach entries override the pod reading per (player, date) before the
   // per-player ACWR series is built.
   for (const row of oneRowPerPlayerDate(
-    (data ?? []) as Array<{ player_id: string; date: string; source?: string | null; total_player_load: number | null; raw_payload_json?: { estimated?: boolean; away?: boolean } | null }>,
+    (data ?? []) as Array<{ player_id: string; date: string; source?: string | null; total_player_load: number | null; estimated?: unknown; away?: unknown }>,
   )) {
     const arr = byPlayer.get(row.player_id);
-    if (arr) arr.push({ date: row.date, load: row.total_player_load, estimated: row.raw_payload_json?.estimated === true, away: row.raw_payload_json?.away === true });
+    if (arr) arr.push({ date: row.date, load: row.total_player_load, estimated: row.estimated === true, away: row.away === true });
   }
 
   for (const id of args.playerIds) {

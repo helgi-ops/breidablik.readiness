@@ -143,6 +143,20 @@ async function cohortTieIn(sb: ReturnType<typeof getSupabase>, now: Date): Promi
   }
 }
 
+/**
+ * The cohort tie-in is one cross-club number (the same for every coach) over a 28-day window, but it scans
+ * every team's compliance rows (~1 s, up to 7 s under load) and ran on every coach page load. Reuse it for an
+ * hour per server instance; concurrent callers share one in-flight computation.
+ */
+const COHORT_TTL_MS = 60 * 60 * 1000;
+let cohortCache: { at: number; value: Promise<Bi | null> } | null = null;
+function cachedCohortTieIn(sb: ReturnType<typeof getSupabase>, now: Date): Promise<Bi | null> {
+  if (cohortCache && now.getTime() - cohortCache.at < COHORT_TTL_MS) return cohortCache.value;
+  const value = cohortTieIn(sb, now);
+  cohortCache = { at: now.getTime(), value };
+  return value;
+}
+
 export async function GET(req: NextRequest) {
   const auth = await getCoachTeam(req);
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -208,8 +222,10 @@ export async function GET(req: NextRequest) {
 
   // ── Check-in compliance now vs the previous window ───────────────────────
   const d = (back: number) => { const x = new Date(now); x.setDate(now.getDate() - back); return isoDay(x); };
-  const checkinComplianceNow = await complianceShare(sb, auth.teamId, d(6), d(0));
-  const checkinCompliancePrev = await complianceShare(sb, auth.teamId, d(13), d(7));
+  const [checkinComplianceNow, checkinCompliancePrev] = await Promise.all([
+    complianceShare(sb, auth.teamId, d(6), d(0)),
+    complianceShare(sb, auth.teamId, d(13), d(7)),
+  ]);
 
   const input: AdoptionInput = {
     historyDays,
@@ -230,7 +246,7 @@ export async function GET(req: NextRequest) {
   // stays null. Computed lazily so quiet/other-nudge coaches skip the cohort queries.
   const key = verdict.topNudge?.key;
   if (verdict.topNudge && (key === "dormant" || key === "compliance_drop")) {
-    const tie = await cohortTieIn(sb, now);
+    const tie = await cachedCohortTieIn(sb, now);
     if (tie) {
       return NextResponse.json({
         ok: true,

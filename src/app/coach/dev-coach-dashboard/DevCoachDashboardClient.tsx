@@ -1960,17 +1960,19 @@ export default function CoachPage() {
 
       // Indoor Load Intelligence — fetch per-player composite score + McBurnie status.
       // RPC handles 28d baseline + indoor session detection internally; we just collect.
+      // One batched call for the squad (get_indoor_load_status_many runs the same per-player
+      // function for each id): 22 parallel requests here used to fill the database's connection
+      // pool and stall every other request on the page.
       try {
         const playerIds = rows.map((r) => r.player_id).filter(Boolean);
         if (playerIds.length) {
           const indoorMap: typeof playerIndoorStatus = {};
+          const { data: byPlayer } = await supabase.rpc("get_indoor_load_status_many", { p_player_ids: playerIds });
+          const statuses = (byPlayer ?? {}) as Record<string, Record<string, unknown> | null>;
           await Promise.all(
             playerIds.map(async (pid) => {
               try {
-                const { data } = await supabase.rpc("get_indoor_load_status", {
-                  p_player_id: pid,
-                });
-                const status = data as Record<string, unknown> | null;
+                const status = statuses[pid] ?? null;
                 if (!status) return;
                 const sessions7d = Number(
                   (status.recent_7d as Record<string, unknown> | null)?.sessions ?? 0,
@@ -1999,19 +2001,18 @@ export default function CoachPage() {
       // Decel Intelligence (MicroPulse's 4-dimension module, built on McBurnie 2022) per
       // player — feeds the verdict pipeline so a player flagged red on
       // /coach/decel-intelligence cannot show GREEN on the dashboard.
-      // Same fetch pattern as Indoor Load: parallel per-player RPC,
-      // skip silently when data is missing.
+      // Same fetch pattern as Indoor Load: one batched RPC for the squad
+      // (get_mcburnie_decel_status_many), skip silently when data is missing.
       try {
         const playerIds = rows.map((r) => r.player_id).filter(Boolean);
         if (playerIds.length) {
           const decelMap: typeof playerDecelStatus = {};
+          const { data: byPlayer } = await supabase.rpc("get_mcburnie_decel_status_many", { p_player_ids: playerIds });
+          const statuses = (byPlayer ?? {}) as Record<string, Record<string, unknown> | null>;
           await Promise.all(
             playerIds.map(async (pid) => {
               try {
-                const { data } = await supabase.rpc("get_mcburnie_decel_status", {
-                  p_player_id: pid,
-                });
-                const status = data as Record<string, unknown> | null;
+                const status = statuses[pid] ?? null;
                 if (!status) return;
                 const flag = status.overall_flag as "green" | "yellow" | "red" | "unknown" | undefined;
                 if (!flag) return;
