@@ -89,8 +89,9 @@ export async function loadRobustnessWatch(
   const [packBundle, cmj, trendRes, loadRes, sRpeRes] = await Promise.all([
     loadPlayerSignalPack(sb, teamId, playerId, asOf, voice),
     loadCmjFatigue(sb, teamId, playerId, asOf),
+    // There is no z_today column: the readiness z is stored in input_signals.readinessZ.
     sb.from("athlete_decision_history")
-      .select("decision_date, z_today")
+      .select("decision_date, z_today:input_signals->readinessZ")
       .eq("player_id", playerId)
       .gte("decision_date", trendSince)
       .lte("decision_date", asOf)
@@ -112,9 +113,10 @@ export async function loadRobustnessWatch(
     // input's sleep/soreness z are taken from the signal pack's own reads.
   ]);
 
-  const trendRows: DailyZ[] = ((trendRes.data ?? []) as Array<{ decision_date: string; z_today: number | null }>)
-    .map((r) => ({ date: r.decision_date, z: Number(r.z_today ?? 0) }))
-    .filter((r) => Number.isFinite(r.z));
+  // A day without a z (no check-in) is skipped, never counted as 0.
+  const trendRows: DailyZ[] = ((trendRes.data ?? []) as Array<{ decision_date: string; z_today: unknown }>)
+    .filter((r) => typeof r.z_today === "number" && Number.isFinite(r.z_today))
+    .map((r) => ({ date: r.decision_date, z: r.z_today as number }));
   const trend = computePlayerTrend(trendRows);
 
   const loadRows = ((loadRes.data ?? []) as Array<Record<string, unknown>>).map((r) => ({

@@ -8,8 +8,8 @@ import {
 } from "./index";
 
 /**
- * Pull the last 14 days of z_today for a player from
- * `athlete_decision_history` and compute the trend forecast.
+ * Pull the last 14 days of the readiness z (`athlete_decision_history.input_signals.readinessZ`)
+ * for a player and compute the trend forecast.
  * Returns the payload regardless of confidence — the UI decides whether
  * to render it.
  */
@@ -25,7 +25,8 @@ export async function loadPlayerTrend(
 
   const { data, error } = await sb
     .from("athlete_decision_history")
-    .select("decision_date, z_today")
+    // There is no z_today column: the readiness z is stored in input_signals.readinessZ.
+    .select("decision_date, z_today:input_signals->readinessZ")
     .eq("player_id", args.playerId)
     .gte("decision_date", startIso)
     .lte("decision_date", args.todayIso)
@@ -45,9 +46,10 @@ export async function loadPlayerTrend(
     };
   }
 
-  const rows: DailyZ[] = ((data ?? []) as Array<{ decision_date: string; z_today: number | null }>)
-    .map((r) => ({ date: r.decision_date, z: Number(r.z_today ?? 0) }))
-    .filter((r) => Number.isFinite(r.z));
+  // A day without a z (no check-in) is skipped, never counted as 0.
+  const rows: DailyZ[] = ((data ?? []) as Array<{ decision_date: string; z_today: unknown }>)
+    .filter((r) => typeof r.z_today === "number" && Number.isFinite(r.z_today))
+    .map((r) => ({ date: r.decision_date, z: r.z_today as number }));
 
   return computePlayerTrend(rows);
 }

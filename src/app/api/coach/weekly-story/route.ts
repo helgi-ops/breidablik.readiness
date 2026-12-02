@@ -21,6 +21,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
 import { isEliteTeam, ELITE_REQUIRED_RESPONSE } from "@/lib/micropulse/elite";
 import { EXCLUDE_PREV_CLUB_OR } from "@/lib/micropulse/load/previousClub";
+import { fetchAllPages } from "@/lib/supabasePaginate";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -158,17 +159,22 @@ async function gatherWeekFacts(
   const declining_players: string[] = [];
   const improving_players: string[] = [];
   if (playerIds.length > 0) {
-    const { data: zh } = await supabase
-      .from("athlete_decision_history")
-      .select("player_id, z_today, decision_date")
-      .in("player_id", playerIds)
-      .gte("decision_date", twentyEightAgoIso)
-      .lte("decision_date", todayIso);
+    // There is no z_today column: the readiness z is stored in input_signals.readinessZ.
+    // Team-wide 28 days can pass the 1000-row cap, so page.
+    const zh = await fetchAllPages<{ player_id: string; z_today: unknown; decision_date: string }>((from, to) =>
+      supabase
+        .from("athlete_decision_history")
+        .select("player_id, z_today:input_signals->readinessZ, decision_date")
+        .in("player_id", playerIds)
+        .gte("decision_date", twentyEightAgoIso)
+        .lte("decision_date", todayIso)
+        .order("player_id").order("decision_date")
+        .range(from, to)).catch(() => []);
     const byPlayer = new Map<string, Array<{ d: string; z: number }>>();
-    for (const r of (zh ?? []) as Array<{ player_id: string; z_today: number | null; decision_date: string }>) {
-      if (r.z_today == null || !Number.isFinite(r.z_today)) continue;
+    for (const r of zh) {
+      if (typeof r.z_today !== "number" || !Number.isFinite(r.z_today)) continue;
       const arr = byPlayer.get(r.player_id) ?? [];
-      arr.push({ d: r.decision_date, z: Number(r.z_today) });
+      arr.push({ d: r.decision_date, z: r.z_today });
       byPlayer.set(r.player_id, arr);
     }
     for (const [pid, arr] of byPlayer) {
