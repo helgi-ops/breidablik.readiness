@@ -2874,8 +2874,13 @@ export default function CoachPage() {
     }
   }
 
-  async function loadWeekGrid(entryDate: string): Promise<any[]> {
+  async function loadWeekGrid(entryDate: string, knownTeamId?: string | null): Promise<any[]> {
     try {
+      // The caller's team is the one ensureCoachAccess resolved from profiles.team_id (team switching
+      // writes profiles.team_id and reloads), i.e. the same team this lookup finds first — so skip the
+      // getUser + profiles round-trips when it is known. Without it, resolve as before.
+      let teamId: string | null = knownTeamId ?? null;
+      if (!teamId) {
       const { data: auth } = await supabase.auth.getUser();
       const uid = auth?.user?.id;
       if (!uid) return [];
@@ -2886,7 +2891,7 @@ export default function CoachPage() {
         .or(`id.eq.${uid},user_id.eq.${uid}`)
         .maybeSingle();
 
-      const teamId =
+      teamId =
         (prof as any)?.team_id ??
         (
           await supabase
@@ -2897,6 +2902,7 @@ export default function CoachPage() {
             .limit(1)
         ).data?.[0]?.team_id ??
         null;
+      }
       if (!teamId) return [];
 
       // Primary source: saved Week Setup (coach_week_setup) for the current week.
@@ -3323,86 +3329,167 @@ export default function CoachPage() {
 
       console.log("[loadToday] start, entryDate=", entryDate, "teamIdOverride=", teamIdOverride);
 
+      // First paint used to wait on ~10 round-trips one after another. Now everything that only needs the
+      // team + date starts at once; only the reads of views that join stage4_decisions (the readiness board
+      // and the team signal) wait for the Stage4 bootstrap, as before. State is still applied in the same order.
+      const effectiveTeamId = teamIdOverride ?? coachTeamId;
+
       // Ensure Stage4 rows exist (best effort)
-      try {
-        console.log("[loadToday] stage4_bootstrap...");
-        await supabase.rpc("stage4_bootstrap_for_date", { p_date: entryDate });
-        console.log("[loadToday] stage4_bootstrap OK");
-      } catch (e: any) {
-        console.warn("stage4_bootstrap_for_date failed (loadToday, continuing):", e?.message ?? e);
-      }
+      const bootstrapP = (async () => {
+        try {
+          console.log("[loadToday] stage4_bootstrap...");
+          await supabase.rpc("stage4_bootstrap_for_date", { p_date: entryDate });
+          console.log("[loadToday] stage4_bootstrap OK");
+        } catch (e: any) {
+          console.warn("stage4_bootstrap_for_date failed (loadToday, continuing):", e?.message ?? e);
+        }
+      })();
 
       // md_day context for today (per team). Also pull days_since_prev /
       // days_to_next so the Planned-session-load card can build a
       // microcycle-aware OFF-day paragraph instead of a blank "Day off" line.
-      let ctxMd: string | null = null;
-      try {
-        // Team is already resolved by ensureCoachAccess (coachTeamId) / the override — don't re-fetch
-        // getUser + profiles here (was 2 extra serial round-trips on the first-paint path).
-        const teamId = teamIdOverride ?? coachTeamId;
-        if (teamId) {
-          const { data: ctxRow } = await supabase
-            .from("v_training_day_context_team")
-            .select("md_day, days_since_prev, days_to_next")
-            .eq("team_id", teamId)
-            .eq("date", entryDate)
-            .maybeSingle();
-          ctxMd = (ctxRow as any)?.md_day ?? null;
-          setMdContextToday(ctxMd);
-          setDaysSincePrevToday(((ctxRow as any)?.days_since_prev as number | null) ?? null);
-          setDaysToNextToday(((ctxRow as any)?.days_to_next as number | null) ?? null);
-        } else {
+      const ctxP = (async (): Promise<string | null> => {
+        try {
+          // Team is already resolved by ensureCoachAccess (coachTeamId) / the override — don't re-fetch
+          // getUser + profiles here (was 2 extra serial round-trips on the first-paint path).
+          const teamId = effectiveTeamId;
+          if (teamId) {
+            const { data: ctxRow } = await supabase
+              .from("v_training_day_context_team")
+              .select("md_day, days_since_prev, days_to_next")
+              .eq("team_id", teamId)
+              .eq("date", entryDate)
+              .maybeSingle();
+            const md = ((ctxRow as any)?.md_day ?? null) as string | null;
+            setMdContextToday(md);
+            setDaysSincePrevToday(((ctxRow as any)?.days_since_prev as number | null) ?? null);
+            setDaysToNextToday(((ctxRow as any)?.days_to_next as number | null) ?? null);
+            return md;
+          }
           setMdContextToday(null);
           setDaysSincePrevToday(null);
           setDaysToNextToday(null);
+          return null;
+        } catch {
+          setMdContextToday(null);
+          setDaysSincePrevToday(null);
+          setDaysToNextToday(null);
+          return null;
         }
-      } catch {
-        setMdContextToday(null);
-        setDaysSincePrevToday(null);
-        setDaysToNextToday(null);
-      }
+      })();
 
       // Yesterday's readiness snapshot for the same team. Used by the
       // Daily Briefing attention rows to show day-over-day deltas — coaches
       // care about WHAT CHANGED far more than absolute state. Small payload
-      // (one row per player), fired in parallel with the other context
-      // fetches above.
-      try {
-        const y = new Date(entryDate);
-        y.setDate(y.getDate() - 1);
-        const yesterdayISO = y.toLocaleDateString("en-CA", { timeZone: "Atlantic/Reykjavik" });
+      // (one row per player).
+      const ydayP = (async () => {
+        try {
+          const y = new Date(entryDate);
+          y.setDate(y.getDate() - 1);
+          const yesterdayISO = y.toLocaleDateString("en-CA", { timeZone: "Atlantic/Reykjavik" });
 
-        const effectiveTeamIdForYday = teamIdOverride ?? coachTeamId;
-        let yq = supabase
-          .from("v_coach_readiness_today_v8")
-          .select("player_id, final_color, total_score, is_imputed")
-          .eq("entry_date", yesterdayISO);
-        if (effectiveTeamIdForYday) yq = yq.eq("team_id", effectiveTeamIdForYday);
+          const effectiveTeamIdForYday = effectiveTeamId;
+          let yq = supabase
+            .from("v_coach_readiness_today_v8")
+            .select("player_id, final_color, total_score, is_imputed")
+            .eq("entry_date", yesterdayISO);
+          if (effectiveTeamIdForYday) yq = yq.eq("team_id", effectiveTeamIdForYday);
 
-        const { data: yData } = await yq;
-        const yMap: Record<string, { color: "green" | "yellow" | "red" | null; score: number | null; imputed?: boolean | null }> = {};
-        for (const r of (yData ?? []) as Array<{ player_id?: string; final_color?: string | null; total_score?: number | null; is_imputed?: boolean | null }>) {
-          const pid = String(r.player_id ?? "");
-          if (!pid) continue;
-          const c = String(r.final_color ?? "").toLowerCase();
-          yMap[pid] = {
-            color: c === "green" || c === "yellow" || c === "red" ? c : null,
-            score: typeof r.total_score === "number" ? r.total_score : null,
-            imputed: r.is_imputed === true,
-          };
+          const { data: yData } = await yq;
+          const yMap: Record<string, { color: "green" | "yellow" | "red" | null; score: number | null; imputed?: boolean | null }> = {};
+          for (const r of (yData ?? []) as Array<{ player_id?: string; final_color?: string | null; total_score?: number | null; is_imputed?: boolean | null }>) {
+            const pid = String(r.player_id ?? "");
+            if (!pid) continue;
+            const c = String(r.final_color ?? "").toLowerCase();
+            yMap[pid] = {
+              color: c === "green" || c === "yellow" || c === "red" ? c : null,
+              score: typeof r.total_score === "number" ? r.total_score : null,
+              imputed: r.is_imputed === true,
+            };
+          }
+          setYesterdayDeltas(yMap);
+        } catch {
+          setYesterdayDeltas({});
         }
-        setYesterdayDeltas(yMap);
-      } catch {
-        setYesterdayDeltas({});
-      }
+      })();
 
       // Team intelligence + plan preview + week grid are independent (each keys on teamId + date and
-      // sets its own state), so run them concurrently instead of three serial round-trips.
-      const [pp, grid] = await Promise.all([
+      // sets its own state), so run them concurrently.
+      const groupP = Promise.all([
         loadPlanPreview(),
-        loadWeekGrid(entryDate),
+        loadWeekGrid(entryDate, effectiveTeamId),
         loadTeamIntelligenceToday(teamIdOverride),
       ]);
+
+      const from = page * PAGE_SIZE;
+      const to = from + PAGE_SIZE - 1;
+
+      // The readiness board reads one day of the per-player view. Built as a
+      // reusable builder so we can re-run it for a carried-forward date below.
+      const buildReadinessQuery = (dateStr: string) => {
+        let q = supabase
+          .from("v_coach_readiness_today_v8")
+          .select("*", { count: "exact" })
+          .eq("entry_date", dateStr)
+          .order("total_score", { ascending: true })
+          .order("full_name", { ascending: true })
+          .range(from, to);
+        if (effectiveTeamId) q = q.eq("team_id", effectiveTeamId);
+        else if (teamFilter && teamFilter !== "all") q = q.eq("team", teamFilter);
+        if (filter !== "all") q = q.eq("final_color", filter);
+        if (search.trim().length > 0) q = q.ilike("full_name", `%${search.trim()}%`);
+        return q;
+      };
+
+      // The readiness board and the team signal join stage4_decisions → after the bootstrap.
+      const readinessP = bootstrapP.then(async () => {
+        let readinessDate = entryDate;
+        let { data, error, count } = await buildReadinessQuery(readinessDate);
+
+        // Carry-forward: a check-in team whose players haven't logged a check-in
+        // YET today (early morning, or a demo fixture dated to yesterday) would
+        // otherwise show a blank readiness board — and fall through to the
+        // GPS-only load cards. Instead, fall back to the most recent day that has
+        // rows and show it with an honest "as of <date>" note. A GPS-only team has
+        // no readiness rows at all, so the latest-date lookup finds nothing and
+        // the load-card view stands untouched. Only when the board is unfiltered
+        // (a filtered-to-empty result must not spuriously carry forward).
+        if (!error && (!data || data.length === 0) && filter === "all" && search.trim().length === 0) {
+          let latestQ = supabase
+            .from("v_coach_readiness_today_v8")
+            .select("entry_date")
+            .lte("entry_date", entryDate)
+            .order("entry_date", { ascending: false })
+            .limit(1);
+          if (effectiveTeamId) latestQ = latestQ.eq("team_id", effectiveTeamId);
+          else if (teamFilter && teamFilter !== "all") latestQ = latestQ.eq("team", teamFilter);
+          const { data: latestRows } = await latestQ;
+          const latestDate = (latestRows?.[0] as { entry_date?: string } | undefined)?.entry_date
+            ? String((latestRows![0] as { entry_date?: string }).entry_date).slice(0, 10)
+            : null;
+          if (latestDate && latestDate !== entryDate) {
+            readinessDate = latestDate;
+            ({ data, error, count } = await buildReadinessQuery(readinessDate));
+          }
+        }
+        return { data, error, count, readinessDate };
+      });
+      // Awaited below; this only keeps a network failure from surfacing as an unhandled rejection meanwhile.
+      readinessP.catch(() => {});
+
+      // Team readiness signal + unit alerts — keyed on the already-resolved team; teamFilter still wins
+      // when an explicit team is selected. Fetched now, applied after the readiness board as before.
+      const teamIdForTeamViews = (teamFilter && teamFilter !== "all") ? teamFilter : (effectiveTeamId ?? null);
+      const teamViewsP = bootstrapP.then(async () => {
+        if (!teamIdForTeamViews) return { signal: null as TeamSignal | null, units: [] as unknown[] };
+        const [signalRes, unitRes] = await Promise.all([
+          supabase.from("v_team_readiness_today").select("*").eq("team_id", teamIdForTeamViews).eq("entry_date", entryDate).maybeSingle(),
+          supabase.from("v_team_unit_alerts_today").select("*").eq("team_id", teamIdForTeamViews).eq("entry_date", entryDate).order("unit_order", { ascending: true }),
+        ]);
+        return { signal: ((signalRes.data as TeamSignal) ?? null), units: (unitRes.data ?? []) as unknown[] };
+      }).catch(() => ({ signal: null as TeamSignal | null, units: [] as unknown[] }));
+
+      const [ctxMd, , [pp, grid]] = await Promise.all([ctxP, ydayP, groupP]);
 
       // Auto-set OFF for yesterday (UI only)
       try {
@@ -3424,58 +3511,7 @@ export default function CoachPage() {
         // ignore
       }
 
-      const from = page * PAGE_SIZE;
-      const to = from + PAGE_SIZE - 1;
-
-      // Always filter by team — use coachTeamId (UUID) via team_id column
-      const effectiveTeamId = teamIdOverride ?? coachTeamId;
-
-      // The readiness board reads one day of the per-player view. Built as a
-      // reusable builder so we can re-run it for a carried-forward date below.
-      const buildReadinessQuery = (dateStr: string) => {
-        let q = supabase
-          .from("v_coach_readiness_today_v8")
-          .select("*", { count: "exact" })
-          .eq("entry_date", dateStr)
-          .order("total_score", { ascending: true })
-          .order("full_name", { ascending: true })
-          .range(from, to);
-        if (effectiveTeamId) q = q.eq("team_id", effectiveTeamId);
-        else if (teamFilter && teamFilter !== "all") q = q.eq("team", teamFilter);
-        if (filter !== "all") q = q.eq("final_color", filter);
-        if (search.trim().length > 0) q = q.ilike("full_name", `%${search.trim()}%`);
-        return q;
-      };
-
-      let readinessDate = entryDate;
-      let { data, error, count } = await buildReadinessQuery(readinessDate);
-
-      // Carry-forward: a check-in team whose players haven't logged a check-in
-      // YET today (early morning, or a demo fixture dated to yesterday) would
-      // otherwise show a blank readiness board — and fall through to the
-      // GPS-only load cards. Instead, fall back to the most recent day that has
-      // rows and show it with an honest "as of <date>" note. A GPS-only team has
-      // no readiness rows at all, so the latest-date lookup finds nothing and
-      // the load-card view stands untouched. Only when the board is unfiltered
-      // (a filtered-to-empty result must not spuriously carry forward).
-      if (!error && (!data || data.length === 0) && filter === "all" && search.trim().length === 0) {
-        let latestQ = supabase
-          .from("v_coach_readiness_today_v8")
-          .select("entry_date")
-          .lte("entry_date", entryDate)
-          .order("entry_date", { ascending: false })
-          .limit(1);
-        if (effectiveTeamId) latestQ = latestQ.eq("team_id", effectiveTeamId);
-        else if (teamFilter && teamFilter !== "all") latestQ = latestQ.eq("team", teamFilter);
-        const { data: latestRows } = await latestQ;
-        const latestDate = (latestRows?.[0] as { entry_date?: string } | undefined)?.entry_date
-          ? String((latestRows![0] as { entry_date?: string }).entry_date).slice(0, 10)
-          : null;
-        if (latestDate && latestDate !== entryDate) {
-          readinessDate = latestDate;
-          ({ data, error, count } = await buildReadinessQuery(readinessDate));
-        }
-      }
+      const { data, error, count, readinessDate } = await readinessP;
       // Drives the "showing the most recent check-in" note above the board.
       setReadinessAsOf(readinessDate !== entryDate ? readinessDate : null);
 
@@ -3487,27 +3523,10 @@ export default function CoachPage() {
         return;
       }
 
-      // Team readiness signal + unit alerts. Both key on the already-resolved team
-      // (effectiveTeamId = teamIdOverride ?? coachTeamId IS the auth-resolved team
-      // that ensureCoachAccess set on mount — so re-fetching getUser()/profiles here
-      // was 4 redundant serial round-trips), and they are independent → fetch
-      // concurrently. teamFilter still wins when an explicit team is selected.
-      try {
-        const teamIdForTeamViews = (teamFilter && teamFilter !== "all") ? teamFilter : (effectiveTeamId ?? null);
-        if (teamIdForTeamViews) {
-          const [signalRes, unitRes] = await Promise.all([
-            supabase.from("v_team_readiness_today").select("*").eq("team_id", teamIdForTeamViews).eq("entry_date", entryDate).maybeSingle(),
-            supabase.from("v_team_unit_alerts_today").select("*").eq("team_id", teamIdForTeamViews).eq("entry_date", entryDate).order("unit_order", { ascending: true }),
-          ]);
-          setTeamSignal((signalRes.data as TeamSignal) ?? null);
-          setUnitAlerts(unitRes.data ?? []);
-        } else {
-          setTeamSignal(null);
-          setUnitAlerts([]);
-        }
-      } catch {
-        setTeamSignal(null);
-        setUnitAlerts([]);
+      {
+        const tv = await teamViewsP;
+        setTeamSignal(tv.signal);
+        setUnitAlerts(tv.units);
       }
 
       const raw: any[] = (data ?? []) as any[];
