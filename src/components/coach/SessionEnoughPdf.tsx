@@ -59,7 +59,7 @@ export function SessionEnoughPdfPage({ enough, teamName, sessionDate }: { enough
   const pdfVars = ENOUGH_VARS.filter((k) => k !== "frDistance" && k !== "strideHi");
   const cols: Col[] = [
     { label: "Player", flex: 1.6 },
-    ...pdfVars.map((k): Col => ({ label: `${ENOUGH_LABEL[k].en}${isContextOnly(k) ? " (info only)" : enough.team.find((t) => t.key === k)?.focus === false ? " (not focus)" : ""} (session / target)`, flex: 1.15, align: "right" })),
+    ...pdfVars.map((k): Col => ({ label: `${ENOUGH_LABEL[k].en}${isContextOnly(k) ? " (info)" : enough.team.find((t) => t.key === k)?.focus === false ? " (not focus)" : ""}`, flex: 1.15, align: "right" })),
     { label: "Verdict", width: 66 },
     { label: "Match reference", width: 92 },
   ];
@@ -109,7 +109,7 @@ export function SessionEnoughPdfPage({ enough, teamName, sessionDate }: { enough
         ) : null}
       </Section>
 
-      <Section title="Per player" hint="Each cell: session / the day's target for that player. Green ≥85% of target, amber 60-84%, red <60%. Shortened sessions are shown but not judged.">
+      <Section title="Per player" hint="Each cell: session / the day's target for that player ((info) = shown, not judged; (not focus) = not judged on this day-type). Green ≥85% of target, amber 60-84%, red <60%. Shortened sessions are shown but not judged.">
         <Table cols={cols} rows={rows} size={8} dense />
       </Section>
 

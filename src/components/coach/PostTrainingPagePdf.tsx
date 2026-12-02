@@ -2,8 +2,9 @@
  * PDF of the Post-Training page — what the coach sees on /coach/post-training, in print, so the page can be sent
  * without going through the dashboard. Same data the page fetched (no second fetch) and the same layered read:
  *  page 1  "Did we do enough?" summary + the drill that carried the most → session vs plan (verdict, confidence,
- *          facts, team table) → return-to-training
- *  page 2  per player: actual / planned
+ *          facts; one "read together" line when the two checks disagree)
+ *  page 2  return-to-training → all metrics (team plan vs actual) → per player: actual / planned
+ *          (no plan: return-to-training stays on page 1)
  *  then    the "Did we do enough?" page and the drills page (shared with the dashboard report).
  * Rule-computed, no AI; never the readiness colour. The dashboard's fuller report (GPS / RPE / IMA pages) stays.
  */
@@ -64,7 +65,38 @@ function PostTrainingPageDocument({ d }: { d: PostTrainingPagePdfData }) {
     orientation: "landscape" as const,
     note: "Rule-computed from the captured session and the pre-session plan - no AI. Never the readiness colour.",
   };
+  // The two checks read different things (movement vs the day's match-based target; GPS vs the coach's plan), so
+  // they can disagree. When they do, say how to read them together instead of printing a red and a green box.
+  const ev = d.enough?.state === "ok" ? d.enough.verdict : null;
+  const plOk = hasPlan && pl && (pl.status === "on" || pl.status === "over" || pl.status === "well_over");
+  const plShort = hasPlan && pl && (pl.status === "under" || pl.status === "well_under");
+  const day = pva?.mdLabel ?? d.enough?.mdLabel ?? "the day";
+  const together = ev && ev !== "yes" && plOk
+    ? `Read together: the session landed on the plan, so the plan asked for less movement than ${day} should give.`
+    : ev === "yes" && plShort
+      ? `Read together: under the plan, but the movement still reached what ${day} should give.`
+      : null;
   const kicker = hasPlan && pva?.mdLabel ? `${pva.mdLabel} · ${pva.loadType}` : undefined;
+
+  const rttSection = (mt = 4) => (returning.length ? (
+    <Section title="Return-to-training - how the ramp is going" wrap={false} mt={mt}>
+      <Table
+        cols={[{ label: "Player", flex: 1 }, { label: "RTP stage", width: 170 }, { label: "Week load", width: 90, align: "right" }, { label: "Recommended", width: 90, align: "right" }, { label: "vs ramp", width: 120 }]}
+        rows={returning.map((p) => {
+          const st = p.thisWeek?.status;
+          const vs = !p.thisWeek ? (p.started ? "-" : "not started")
+            : st === "over" ? `+${p.thisWeek.deltaPct}% over`
+            : st === "under" ? `${p.thisWeek.deltaPct}%${p.thisWeek.inProgress ? " so far" : ""}`
+            : "on plan";
+          const stage = p.rtpStatus ? `${p.rtpStatus.replace(/_/g, " ")} · ${p.rtpStage ?? 0}/5` : (p.currentlyInjured ? "injured" : "returned");
+          return [p.name, stage, p.thisWeek ? fmt(p.thisWeek.loadActual) : "-", p.thisWeek ? fmt(p.thisWeek.loadTarget) : "-",
+            st === "over" ? <Status key="v" tone="red" text={vs} size={8} /> : st === "on" ? <Status key="v" tone="green" text={vs} size={8} /> : vs];
+        })}
+        dense
+      />
+      <Provenance>Over the ramp = ease off; under is usually fine (a partial week reads &quot;so far&quot;).</Provenance>
+    </Section>
+  ) : null);
 
   return (
     <Document title={`Post-Training Report - ${d.sessionDate}`} author="MicroPulse">
@@ -76,15 +108,23 @@ function PostTrainingPageDocument({ d }: { d: PostTrainingPagePdfData }) {
             tone={hasPlan && pl ? TONE_OF[pl.status] : "neutral"}
             label={hasPlan && pl ? `Player Load · ${WORD[pl.status]}` : "No plan"}
             headline={pva?.summary ?? "No pre-session plan was available for this date, so there is nothing to compare against."}
-            body={hasPlan && pva && pva.readinessAdjustPct !== 0 ? `Targets are the readiness-adjusted plan (${pva.readinessAdjustPct > 0 ? "+" : ""}${pva.readinessAdjustPct}% applied before the session).` : undefined}
+            body={[
+              together,
+              hasPlan && pva && pva.readinessAdjustPct !== 0 ? `Targets are the readiness-adjusted plan (${pva.readinessAdjustPct > 0 ? "+" : ""}${pva.readinessAdjustPct}% applied before the session).` : null,
+            ].filter(Boolean).join(" ") || undefined}
             confidence={confidence}
           />
           <FactRow facts={facts} />
         </Section>
 
-        {/* The table stays in one piece — it moves to the next page rather than split. */}
-        <Section title="All metrics - team plan vs actual" wrap={false}>
-          {hasPlan && pva ? (
+        {/* With a plan, page 1 is the read; return-to-training (also named in the facts above) opens page 2. */}
+        {!(hasPlan && pva) ? rttSection() : null}
+      </BrandPage>
+
+      {hasPlan && pva ? (
+        <BrandPage {...pageProps}>
+          {rttSection(0)}
+          <Section title="All metrics - team plan vs actual" hint="Per player, the squad mean." wrap={false} mt={returning.length ? 4 : 0}>
             <Table
               cols={[{ label: "Metric (per player)", flex: 1 }, { label: "Planned", width: 100, align: "right" }, { label: "Actual", width: 100, align: "right" }, { label: "% of plan", width: 80, align: "right", strong: true }, { label: "", width: 100 }]}
               rows={PVA_KPIS.filter((k) => avail.has(k)).map((k) => {
@@ -94,46 +134,23 @@ function PostTrainingPageDocument({ d }: { d: PostTrainingPagePdfData }) {
               })}
               dense
             />
+            <Provenance>{`On plan = 85-115% of target (green). Over/under = 60-85% or 115-140% (amber). Well over/under = beyond ±40% (red). Planned = the readiness-adjusted pre-session target; actual = the session mean captured by ${d.gpsClub ? "GPS" : "IMA"}. How hard it felt = session-RPE (Foster 2001).`}</Provenance>
+          </Section>
+          {pva.players.length ? (
+            <Section title="Per player - actual / planned" hint="Status reflects Player Load adherence. Sorted by who ran hottest vs their plan.">
+              <Table
+                cols={[{ label: "Player", flex: 1.5 }, ...d.headKpis.map((k): Col => ({ label: PVA_LABEL[k], flex: 1, align: "right" })), { label: "PL % of plan", width: 70, align: "right" }, { label: "", width: 80 }]}
+                rows={pva.players.map((pp) => [
+                  pp.name,
+                  ...d.headKpis.map((k) => `${fmt(pp.byKpi[k].actual)} / ${fmt(pp.byKpi[k].planned)}`),
+                  pp.pctOfPlan != null ? `${pp.pctOfPlan}%` : "-",
+                  pp.status === "na" ? "" : <Status key="s" tone={TONE_OF[pp.status]} text={WORD[pp.status]} size={7.5} />,
+                ])}
+                size={8}
+                dense
+              />
+            </Section>
           ) : null}
-          <Provenance>{`On plan = 85-115% of target (green). Over/under = 60-85% or 115-140% (amber). Well over/under = beyond ±40% (red). Planned = the readiness-adjusted pre-session target; actual = the session mean captured by ${d.gpsClub ? "GPS" : "IMA"}. How hard it felt = session-RPE (Foster 2001).`}</Provenance>
-        </Section>
-
-        {returning.length ? (
-          <Section title="Return-to-training - how the ramp is going" wrap={false}>
-            <Table
-              cols={[{ label: "Player", flex: 1 }, { label: "RTP stage", width: 170 }, { label: "Week load", width: 90, align: "right" }, { label: "Recommended", width: 90, align: "right" }, { label: "vs ramp", width: 120 }]}
-              rows={returning.map((p) => {
-                const st = p.thisWeek?.status;
-                const vs = !p.thisWeek ? (p.started ? "-" : "not started")
-                  : st === "over" ? `+${p.thisWeek.deltaPct}% over`
-                  : st === "under" ? `${p.thisWeek.deltaPct}%${p.thisWeek.inProgress ? " so far" : ""}`
-                  : "on plan";
-                const stage = p.rtpStatus ? `${p.rtpStatus.replace(/_/g, " ")} · ${p.rtpStage ?? 0}/5` : (p.currentlyInjured ? "injured" : "returned");
-                return [p.name, stage, p.thisWeek ? fmt(p.thisWeek.loadActual) : "-", p.thisWeek ? fmt(p.thisWeek.loadTarget) : "-",
-                  st === "over" ? <Status key="v" tone="red" text={vs} size={8} /> : st === "on" ? <Status key="v" tone="green" text={vs} size={8} /> : vs];
-              })}
-              dense
-            />
-            <Provenance>Over the ramp = ease off; under is usually fine (a partial week reads &quot;so far&quot;).</Provenance>
-          </Section>
-        ) : null}
-      </BrandPage>
-
-      {hasPlan && pva && pva.players.length ? (
-        <BrandPage {...pageProps}>
-          <Section title="Per player - actual / planned" hint="Status reflects Player Load adherence. Sorted by who ran hottest vs their plan." mt={0}>
-            <Table
-              cols={[{ label: "Player", flex: 1.5 }, ...d.headKpis.map((k): Col => ({ label: PVA_LABEL[k], flex: 1, align: "right" })), { label: "PL % of plan", width: 70, align: "right" }, { label: "", width: 80 }]}
-              rows={pva.players.map((pp) => [
-                pp.name,
-                ...d.headKpis.map((k) => `${fmt(pp.byKpi[k].actual)} / ${fmt(pp.byKpi[k].planned)}`),
-                pp.pctOfPlan != null ? `${pp.pctOfPlan}%` : "-",
-                pp.status === "na" ? "" : <Status key="s" tone={TONE_OF[pp.status]} text={WORD[pp.status]} size={7.5} />,
-              ])}
-              size={8}
-              dense
-            />
-          </Section>
         </BrandPage>
       ) : null}
 

@@ -31,7 +31,8 @@ const fmt = (n: number | null | undefined, k?: MetricKey, IS = false) => {
   return Math.round(n).toLocaleString("en-US");
 };
 
-export default function SessionDrillsCard({ drills }: { drills: DrillReport | null | undefined }) {
+/** `bare` = only the per-drill / per-set table, the plan and the players, unboxed (the Post-Training page shows the rest). */
+export default function SessionDrillsCard({ drills, bare = false }: { drills: DrillReport | null | undefined; bare?: boolean }) {
   const [lang] = useLang();
   const IS = lang === "IS";
   const L = (b: Bi) => (IS ? b.is : b.en);
@@ -41,6 +42,7 @@ export default function SessionDrillsCard({ drills }: { drills: DrillReport | nu
   const sub = L({ en: "Where the session's load came from — each drill and each set. Shown, not judged.", is: "Hvaðan álag æfingarinnar kom — hver æfing og hvert sett. Sýnt, ekki dæmt." });
 
   if (drills.state === "no_periods") {
+    if (bare) return null;
     return (
       <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
         <h3 className="text-base font-semibold text-slate-900">{title}</h3>
@@ -55,48 +57,8 @@ export default function SessionDrillsCard({ drills }: { drills: DrillReport | nu
   const stood = drills.units.flatMap((u) => u.stoodOut.map((s) => ({ ...s, drill: u.label })));
   const missed = drills.units.flatMap((u) => u.missedSets.map((m) => ({ ...m, drill: u.label })));
 
-  return (
-    <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-base font-semibold text-slate-900">{title}</h3>
-        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-          {drills.units.length} {L({ en: "drills / periods", is: "æfingar / kaflar" })}
-        </span>
-        <span className="ml-auto text-xs text-slate-400">{drills.sessionDate}</span>
-      </div>
-      <p className="mt-0.5 text-[11px] text-slate-400">{sub}</p>
-
-      {/* (0) One sentence */}
-      {drills.verdict && (
-        <div className="mt-3 rounded-lg border-l-4 border-[#2740e6] bg-[#2740e6]/5 px-3 py-2 text-[15px] font-semibold leading-snug text-slate-900">
-          {L(drills.verdict)}
-        </div>
-      )}
-
-      {/* (1) The plain facts */}
-      {drills.facts.length > 0 && (
-        <ul className="mt-2 space-y-1 text-[13px] leading-snug text-slate-700">
-          {drills.facts.map((f, i) => <li key={i} className="flex gap-2"><span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />{L(f)}</li>)}
-        </ul>
-      )}
-      <p className={`mt-2 text-[11.5px] ${lowTie ? "text-amber-700" : "text-slate-500"}`}>{L(c.note)}</p>
-
-      {/* Share bars: each drill's share of the session's Player Load */}
-      <div className="mt-3 space-y-1">
-        {drills.units.map((u) => (
-          <div key={u.key} className="flex items-center gap-2 text-[11.5px]">
-            <span className={`w-40 shrink-0 truncate ${u.tied ? "text-slate-800" : "italic text-slate-500"}`} title={u.label}>{u.label}</span>
-            <div className="h-2 min-w-0 flex-1 rounded bg-slate-100">
-              <div className={`h-full rounded ${u.warmup ? "bg-slate-300" : "bg-[#2740e6]"}`} style={{ width: `${Math.min(100, u.share.pl ?? 0)}%` }} />
-            </div>
-            <span className="w-24 shrink-0 text-right tabular-nums text-slate-500">{u.share.pl != null ? `${Math.round(u.share.pl)}%` : "—"} · {fmt(u.m.min, "min", IS)} {L({ en: "min", is: "mín" })}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* (2) Behind the numbers */}
-      <ShowDetails label={{ EN: "Show details — each drill and set, the plan, players", IS: "Sýna nánar — hver æfing og sett, planið, leikmenn" }}>
-        <div className="space-y-4 p-3">
+  const details = (
+        <div className={`space-y-4 ${bare ? "" : "p-3"}`}>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-[11.5px]">
               <thead>
@@ -178,6 +140,51 @@ export default function SessionDrillsCard({ drills }: { drills: DrillReport | nu
 
           <p className="text-[10.5px] leading-snug text-slate-500"><span className="font-semibold">{L({ en: "How it's calculated", is: "Útreikningur" })}: </span>{L(drills.method)}</p>
         </div>
+  );
+  if (bare) return details;
+
+  return (
+    <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-base font-semibold text-slate-900">{title}</h3>
+        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+          {drills.units.length} {L({ en: "drills / periods", is: "æfingar / kaflar" })}
+        </span>
+        <span className="ml-auto text-xs text-slate-400">{drills.sessionDate}</span>
+      </div>
+      <p className="mt-0.5 text-[11px] text-slate-400">{sub}</p>
+
+      {/* (0) One sentence */}
+      {drills.verdict && (
+        <div className="mt-3 rounded-lg border-l-4 border-[#2740e6] bg-[#2740e6]/5 px-3 py-2 text-[15px] font-semibold leading-snug text-slate-900">
+          {L(drills.verdict)}
+        </div>
+      )}
+
+      {/* (1) The plain facts */}
+      {drills.facts.length > 0 && (
+        <ul className="mt-2 space-y-1 text-[13px] leading-snug text-slate-700">
+          {drills.facts.map((f, i) => <li key={i} className="flex gap-2"><span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />{L(f)}</li>)}
+        </ul>
+      )}
+      <p className={`mt-2 text-[11.5px] ${lowTie ? "text-amber-700" : "text-slate-500"}`}>{L(c.note)}</p>
+
+      {/* Share bars: each drill's share of the session's Player Load */}
+      <div className="mt-3 space-y-1">
+        {drills.units.map((u) => (
+          <div key={u.key} className="flex items-center gap-2 text-[11.5px]">
+            <span className={`w-40 shrink-0 truncate ${u.tied ? "text-slate-800" : "italic text-slate-500"}`} title={u.label}>{u.label}</span>
+            <div className="h-2 min-w-0 flex-1 rounded bg-slate-100">
+              <div className={`h-full rounded ${u.warmup ? "bg-slate-300" : "bg-[#2740e6]"}`} style={{ width: `${Math.min(100, u.share.pl ?? 0)}%` }} />
+            </div>
+            <span className="w-24 shrink-0 text-right tabular-nums text-slate-500">{u.share.pl != null ? `${Math.round(u.share.pl)}%` : "—"} · {fmt(u.m.min, "min", IS)} {L({ en: "min", is: "mín" })}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* (2) Behind the numbers */}
+      <ShowDetails label={{ EN: "Show details — each drill and set, the plan, players", IS: "Sýna nánar — hver æfing og sett, planið, leikmenn" }}>
+        {details}
       </ShowDetails>
     </div>
   );

@@ -1,26 +1,38 @@
 "use client";
 
 /**
- * PostTrainingCard — on-screen "did we hit the plan?" surface, the post-session
- * mirror of LoadPlanCard. Fetches /api/coach/post-training (the pre-session PLAN
- * diffed against the ACTUAL session GPS) and shows the variance per KPI at team
- * level and per player, so a coach who runs the system can read the session
- * without downloading anything. The PDF download remains for consulting/sending.
+ * PostTrainingCard — the Post-Training page. Two rule-based checks read one session:
+ *   "Did we do enough?" (movement vs what the MD-day should give, from each player's own match — sessionEnough)
+ *   "Session vs plan"   (GPS vs the coach's readiness-adjusted pre-session plan — plannedVsActual)
+ * plus where the load came from (drillReport) and return-to-training.
+ *
+ * Layered read (docs/explainability-first.md):
+ *   (0) ONE verdict that reads both checks together (they can disagree: on plan but light for the day), its
+ *       counterfactual and its confidence;
+ *   (1) four plain facts, where the load came from, and the players to look at — no click;
+ *   (2) "Behind the numbers": the per-player table (movement + plan in one), all metrics, the movement and drill
+ *       tables, return-to-training and the method — closed until opened.
+ * Rules decide; no AI. Never the readiness colour. The PDF prints the same data (PostTrainingPagePdf).
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { useLang } from "@/lib/lang";
 import {
   PVA_KPIS, PVA_LABEL,
   type PlannedVsActual, type PvaStatus, type KpiCompare,
 } from "@/lib/micropulse/loadPlan/plannedVsActual";
-import { Download } from "lucide-react";
+import { ChevronDown, Download, Lightbulb } from "lucide-react";
+import PagePurpose from "@/components/coach/PagePurpose";
 import SessionEnoughCard from "@/components/coach/SessionEnoughCard";
 import SessionDrillsCard from "@/components/coach/SessionDrillsCard";
 import type { DrillReport } from "@/lib/micropulse/drillReport";
-import type { SessionEnough } from "@/lib/micropulse/sessionEnough";
+import {
+  DAY_TYPE_LABEL, ENOUGH_LABEL, ENOUGH_TECH, isContextOnly,
+  type PlayerVerdict, type SessionEnough, type TeamVerdict,
+} from "@/lib/micropulse/sessionEnough";
 
+type Bi = { en: string; is: string };
 type Rpe = { rpe: number | null; sessionLoad: number | null; durationMin: number | null; n: number };
 type RttSummaryPlayer = {
   playerId: string;
@@ -42,370 +54,610 @@ type Resp = {
   drills?: DrillReport | null;
   error?: string;
 };
+type Tone = "green" | "amber" | "red" | "rtp" | "cobalt" | "neutral";
 
-const fmt = (n: number | null) => (n == null ? "—" : Math.round(n).toLocaleString("en-US"));
+const fmt = (n: number | null | undefined) => (n == null ? "—" : Math.round(n).toLocaleString("en-US"));
 
-// Status → colour + short word. on=green, over/under=amber, well_*=red, na=slate.
-const STATUS_TINT: Record<PvaStatus, string> = {
-  on: "bg-emerald-100 text-emerald-800",
-  over: "bg-amber-100 text-amber-800",
-  well_over: "bg-rose-100 text-rose-800",
-  under: "bg-amber-100 text-amber-800",
-  well_under: "bg-rose-100 text-rose-800",
-  na: "bg-slate-100 text-slate-500",
+// Status colour always comes with its word. Tailwind emerald/amber/rose are remapped to the brand ramps in globals.css.
+const TONE_DOT: Record<Tone, string> = {
+  green: "bg-emerald-600", amber: "bg-amber-500", red: "bg-rose-600", rtp: "bg-[#7a5cc4]", cobalt: "bg-[#2740e6]", neutral: "bg-slate-400",
 };
-const STATUS_DOT: Record<PvaStatus, string> = {
-  on: "bg-emerald-500", over: "bg-amber-400", well_over: "bg-rose-500",
-  under: "bg-amber-400", well_under: "bg-rose-500", na: "bg-slate-300",
+const TONE_TEXT: Record<Tone, string> = {
+  green: "text-emerald-800", amber: "text-amber-800", red: "text-rose-800", rtp: "text-[#4f3590]", cobalt: "text-[#2740e6]", neutral: "text-slate-600",
 };
-const STATUS_WORD: Record<PvaStatus, string> = {
-  on: "on plan", over: "over", well_over: "well over",
-  under: "under", well_under: "well under", na: "—",
+const TONE_CHIP: Record<Tone, string> = {
+  green: "bg-emerald-50 text-emerald-800", amber: "bg-amber-50 text-amber-800", red: "bg-rose-50 text-rose-800",
+  rtp: "bg-[#efe9fa] text-[#4f3590]", cobalt: "bg-[#e6e9fc] text-[#2740e6]", neutral: "bg-slate-100 text-slate-700",
 };
-const pctTxt = (k: KpiCompare) => (k.pctOfPlan == null ? "—" : `${k.pctOfPlan}%`);
+const PVA_TONE: Record<PvaStatus, Tone> = { on: "green", over: "amber", well_over: "red", under: "amber", well_under: "red", na: "neutral" };
+const PVA_WORD: Record<PvaStatus, Bi> = {
+  on: { en: "on plan", is: "á áætlun" }, over: { en: "over plan", is: "yfir áætlun" }, well_over: { en: "well over plan", is: "vel yfir áætlun" },
+  under: { en: "under plan", is: "undir áætlun" }, well_under: { en: "well under plan", is: "vel undir áætlun" }, na: { en: "—", is: "—" },
+};
+// "Did we do enough?" counts over the day as enough (overNote says it) — its statuses are toned on that scale.
+const ENOUGH_TONE: Record<PvaStatus, Tone> = { on: "green", over: "green", well_over: "amber", under: "amber", well_under: "red", na: "neutral" };
+const VERDICT_TONE: Record<TeamVerdict, Tone> = { yes: "green", mostly: "amber", no: "red" };
+const PLAYER: Record<PlayerVerdict, { word: Bi; tone: Tone; rank: number }> = {
+  short: { word: { en: "short", is: "vantaði" }, tone: "red", rank: 0 },
+  partly: { word: { en: "partly", is: "að hluta" }, tone: "amber", rank: 1 },
+  enough: { word: { en: "enough", is: "nóg" }, tone: "green", rank: 2 },
+  recovery: { word: { en: "recovering", is: "í endurheimt" }, tone: "neutral", rank: 3 },
+  partial_session: { word: { en: "shortened", is: "styttri æfing" }, tone: "neutral", rank: 4 },
+  no_data: { word: { en: "no data", is: "engin gögn" }, tone: "neutral", rank: 5 },
+};
+const LEVEL_RANK = { low: 0, moderate: 1, high: 2 } as const;
+type Level = keyof typeof LEVEL_RANK;
+const LEVEL_WORD: Record<Level, Bi> = { high: { en: "High", is: "Há" }, moderate: { en: "Moderate", is: "Miðlungs" }, low: { en: "Low", is: "Lág" } };
 
-export default function PostTrainingCard({ date }: { date?: string }) {
+/**
+ * One colour per drill in "Where the load came from" — only to tell the bars apart (shown, not judged).
+ * Deliberately no green / amber / red (those mean a verdict) and no RTP purple; cobalt leads. Warm-ups stay grey.
+ * Assigned in session order, so a drill keeps its colour whatever the sort.
+ */
+const DRILL_COLORS = ["#2740e6", "#0e8a8a", "#3d9be0", "#1b2a7a", "#b04a8c", "#5f7396"] as const;
+const WARMUP_COLOR = "#a8b0bd";
+function drillColors(units: Array<{ key: string; warmup: boolean }>): Map<string, string> {
+  const out = new Map<string, string>();
+  let i = 0;
+  for (const u of units) out.set(u.key, u.warmup ? WARMUP_COLOR : DRILL_COLORS[i++ % DRILL_COLORS.length]);
+  return out;
+}
+
+function Dot({ tone, size = "h-2 w-2" }: { tone: Tone; size?: string }) {
+  return <span aria-hidden="true" className={`inline-block shrink-0 rounded-full ${size} ${TONE_DOT[tone]}`} />;
+}
+function Chip({ tone, children }: { tone: Tone; children: React.ReactNode }) {
+  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${TONE_CHIP[tone]}`}><Dot tone={tone} />{children}</span>;
+}
+
+export default function PostTrainingCard({ date, onDateChange }: { date?: string; onDateChange?: (d: string) => void }) {
   const [data, setData] = useState<Resp | null>(null);
   const [rtt, setRtt] = useState<RttSummaryPlayer[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Which date the shown data/error belong to — loading is derived from it, so the effect sets state only after
+  // the fetch resolves.
+  const key = date ?? "";
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [showPlayers, setShowPlayers] = useState(true);
+  const [open, setOpen] = useState<string | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [lang] = useLang();
-  const L = (s: { EN: string; IS: string }) => (lang === "IS" ? s.IS : s.EN);
+  const IS = lang === "IS";
+  const L = (b: Bi) => (IS ? b.is : b.en);
+  const T = (en: string, is: string) => (IS ? is : en);
+  const today = new Date().toISOString().slice(0, 10);
 
-  const load = useCallback(async () => {
-    setLoading(true); setErr(null);
-    try {
-      const sb = getSupabaseClient();
-      const { data: { session } } = await sb.auth.getSession();
-      const headers = { Authorization: `Bearer ${session?.access_token ?? ""}` };
-      // The report and the return-to-training snapshot (same source as the PDF, so page == report) load side by
-      // side — the snapshot does not depend on the report.
-      const rttP = fetch("/api/coach/return-to-training/summary", { headers })
-        .then(async (r) => (r.ok ? (((await r.json()).players ?? []) as RttSummaryPlayer[]) : []))
-        .catch(() => [] as RttSummaryPlayer[]);
-      const res = await fetch(`/api/coach/post-training${date ? `?date=${date}` : ""}`, { headers });
-      const j = (await res.json()) as Resp;
-      if (!res.ok) { setErr(j.error ?? "Failed"); return; }
-      setData(j);
-      setRtt(await rttP);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Network error");
-    } finally { setLoading(false); }
-  }, [date]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let next: Resp | null = null;
+      let nextRtt: RttSummaryPlayer[] = [];
+      let nextErr: string | null = null;
+      try {
+        const sb = getSupabaseClient();
+        const { data: { session } } = await sb.auth.getSession();
+        const headers = { Authorization: `Bearer ${session?.access_token ?? ""}` };
+        // The report and the return-to-training snapshot (same source as the PDF) load side by side.
+        const rttP = fetch("/api/coach/return-to-training/summary", { headers })
+          .then(async (r) => (r.ok ? (((await r.json()).players ?? []) as RttSummaryPlayer[]) : []))
+          .catch(() => [] as RttSummaryPlayer[]);
+        const res = await fetch(`/api/coach/post-training${key ? `?date=${key}` : ""}`, { headers });
+        const j = (await res.json()) as Resp;
+        if (!res.ok) nextErr = j.error ?? "Failed";
+        else { next = j; nextRtt = await rttP; }
+      } catch (e) {
+        nextErr = e instanceof Error ? e.message : "Network error";
+      }
+      if (cancelled) return;
+      setErr(nextErr);
+      if (next) { setData(next); setRtt(nextRtt); }
+      setLoadedKey(key);
+    })();
+    return () => { cancelled = true; };
+  }, [key]);
+  const loading = loadedKey !== key;
 
-  if (loading) return <div className="rounded-xl border border-slate-200 p-4 text-sm text-slate-500">Loading post-training report…</div>;
-  if (err) return <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{err}</div>;
-  if (!data) return null;
-
-  if (!data.sessionDate) {
-    return (
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
-        <h3 className="mb-1 text-base font-semibold text-slate-900">Post-Training Report</h3>
-        <p className="text-sm text-slate-600">No captured session was found on or before this date. Once a session&apos;s data is in the system, this page compares it against the pre-session plan.</p>
-      </div>
-    );
-  }
-
-  const pva = data.plannedVsActual;
-  const teamBy = (k: string) => pva?.team.find((t) => t.kpi === k) ?? null;
-  // Capability-aware: only the KPIs the club has data for (Lite/Core lacks the
-  // accel/decel split + IMA but has the combined "efforts").
-  const avail = new Set(pva?.availableKpis ?? PVA_KPIS);
-  // The ~4 headline metrics, in preference order, filtered to what's available
-  // (Full → …ima; Lite → …efforts; indoor/basketball → the IMA counts appended
-  // last, which a GPS team never reaches because it fills 4 first). Used for both
-  // the headline tiles + per-player breakdown.
+  const pva = data?.plannedVsActual ?? null;
+  const enough = data?.enough ?? null;
+  const drills = data?.drills ?? null;
+  const avail = useMemo(() => new Set(pva?.availableKpis ?? PVA_KPIS), [pva]);
+  // The ~4 headline metrics (capability-aware) — also the PDF's per-player columns.
   const headKpis = (["totalDistance", "playerLoad", "hsr", "efforts", "ima", "sprint", "imaAccel", "imaDecel", "imaCod", "jumps", "impacts"] as const)
     .filter((k) => avail.has(k)).slice(0, 4);
-  // A club with no distance metric is indoor/no-GPS (basketball) — the actuals
-  // come from IMA / inertial sensors, so the "GPS" wording below would be wrong.
   const gpsClub = avail.has("totalDistance");
-  const captureNoun = gpsClub
-    ? { EN: "GPS", IS: "GPS" }
-    : { EN: "IMA", IS: "IMA" };
 
   const downloadPdf = async () => {
-    if (!data.sessionDate) return;
+    if (!data?.sessionDate) return;
     setPdfBusy(true);
     try {
       const { downloadPostTrainingPagePdf } = await import("@/components/coach/PostTrainingPagePdf");
       await downloadPostTrainingPagePdf({
         sessionDate: data.sessionDate, teamName: data.teamName, plannedVsActual: data.plannedVsActual, rpe: data.rpe,
-        playersCaptured: data.playersCaptured, enough: data.enough ?? null, drills: data.drills ?? null, rtt, headKpis: [...headKpis], gpsClub,
+        playersCaptured: data.playersCaptured, enough, drills, rtt, headKpis: [...headKpis], gpsClub,
       });
     } catch (e) {
       console.warn("Post-training PDF failed:", e);
     } finally { setPdfBusy(false); }
   };
 
-  return (
-    <>
-    <div className="mb-3 flex items-center justify-end">
-      <button
-        type="button"
-        onClick={() => void downloadPdf()}
-        disabled={pdfBusy}
-        title={L({ EN: "Download this page as a PDF (same data as on screen)", IS: "Sækja þessa síðu sem PDF (sömu gögn og á skjánum)" })}
-        className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-      >
-        <Download className="h-4 w-4" />
-        {pdfBusy ? L({ EN: "Generating…", IS: "Bý til…" }) : L({ EN: "Download PDF", IS: "Sækja PDF" })}
-      </button>
+  const header = (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0 space-y-1.5">
+        {data?.sessionDate && (pva?.mdLabel || enough?.mdLabel || enough?.dayType) && (
+          <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#2740e6]">
+            {[pva?.mdLabel ?? enough?.mdLabel, enough?.dayType ? L(DAY_TYPE_LABEL[enough.dayType]) : null].filter(Boolean).join(" · ")}
+          </div>
+        )}
+        <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl">{T("Post-training report", "Eftir æfingu")}</h1>
+        <PagePurpose en="review how today's session compared to the plan and to what the day should give" is="fara yfir hvernig æfing dagsins var miðað við áætlun og það sem dagurinn á að gefa" />
+        {data?.sessionDate && (
+          <div className="text-sm text-slate-500">
+            {[data.teamName, data.sessionDate, data.rpe?.durationMin != null ? `${fmt(data.rpe.durationMin)} ${T("min", "mín")}` : null,
+              data.playersCaptured != null ? `${data.playersCaptured} ${T("players", "leikmenn")}` : null].filter(Boolean).join(" · ")}
+          </div>
+        )}
+      </div>
+      <div className="flex flex-wrap items-end gap-2.5">
+        {onDateChange && (
+          <div className="flex flex-col gap-1">
+            <label htmlFor="pt-date" className="text-xs font-semibold text-slate-500">{T("Session", "Æfing")}</label>
+            <input
+              id="pt-date"
+              type="date"
+              value={date ?? ""}
+              max={today}
+              onChange={(e) => onDateChange(e.target.value)}
+              title={T("Pick a day (empty = most recent session)", "Veldu dag (tómt = nýjasta æfing)")}
+              className="h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
+            />
+          </div>
+        )}
+        {data?.sessionDate && (
+          <button
+            type="button"
+            onClick={() => void downloadPdf()}
+            disabled={pdfBusy}
+            title={T("Download this page as a PDF (same data as on screen)", "Sækja þessa síðu sem PDF (sömu gögn og á skjánum)")}
+            className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#2740e6] px-4 text-sm font-semibold text-white hover:bg-[#1f33b8] disabled:opacity-60"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            {pdfBusy ? T("Generating…", "Bý til…") : T("Download PDF", "Sækja PDF")}
+          </button>
+        )}
+      </div>
     </div>
-    <SessionEnoughCard enough={data.enough ?? null} />
-    <SessionDrillsCard drills={data.drills ?? null} />
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h3 className="text-base font-semibold text-slate-900">Post-Training Report</h3>
-        {data.teamName && <span className="rounded-md bg-slate-900/5 px-2 py-0.5 text-xs font-medium text-slate-700">{data.teamName}</span>}
-        {pva?.hasPlan && pva.mdLabel && <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{pva.mdLabel}</span>}
-        {pva?.hasPlan && <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs uppercase text-slate-600">{pva.loadType}</span>}
-        <span className="ml-auto text-xs text-slate-400">Session {data.sessionDate}{data.playersCaptured != null ? ` · ${data.playersCaptured} captured` : ""}</span>
+  );
+
+
+  const shell = (body: React.ReactNode) => <div className="space-y-5">{header}{body}</div>;
+
+  if (loading) return shell(<div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{T("Loading post-training report…", "Sæki skýrslu…")}</div>);
+  if (err) return shell(<div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">{err}</div>);
+  if (!data) return null;
+  if (!data.sessionDate) {
+    return shell(
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+        {T("No captured session was found on or before this date. Once a session's data is in the system, this page reads it against the plan and against what the day should give.",
+          "Engin skráð æfing fannst á eða fyrir þennan dag. Þegar gögn æfingar eru komin inn ber þessi síða hana saman við áætlun og það sem dagurinn á að gefa.")}
+      </div>,
+    );
+  }
+
+  // ── The two checks ─────────────────────────────────────────────────────────
+  const hasPlan = !!pva?.hasPlan;
+  const pl = hasPlan ? pva!.team.find((t) => t.kpi === "playerLoad") ?? null : null;
+  const enoughOk = !!enough && (enough.state === "ok" || enough.state === "no_md");
+  const ev: TeamVerdict | null = enough?.state === "ok" ? enough.verdict : null;
+  const md = pva?.mdLabel ?? enough?.mdLabel ?? null;
+  const mdTxt = md ?? T("the day", "daginn");
+  const plStatus: PvaStatus = pl?.status ?? "na";
+  const plUnder = plStatus === "under" || plStatus === "well_under";
+  const plAbove = plStatus === "over" || plStatus === "well_over";
+
+  // One headline that reads both checks together. Rules only.
+  let headline: string;
+  if (ev && pl && plStatus !== "na") {
+    if (ev === "yes") headline = plUnder
+      ? T(`Enough for ${mdTxt}, though under the plan.`, `Nóg fyrir ${mdTxt}, þó undir áætlun.`)
+      : plAbove ? T(`Enough for ${mdTxt} — and above the plan.`, `Nóg fyrir ${mdTxt} — og yfir áætlun.`)
+      : T(`Enough for ${mdTxt}, and on plan.`, `Nóg fyrir ${mdTxt}, og á áætlun.`);
+    else if (plUnder) headline = ev === "mostly"
+      ? T(`Under the plan, and only mostly enough for ${mdTxt}.`, `Undir áætlun, og bara að mestu nóg fyrir ${mdTxt}.`)
+      : T(`Under the plan, and not enough for ${mdTxt}.`, `Undir áætlun, og ekki nóg fyrir ${mdTxt}.`);
+    else headline = ev === "mostly"
+      ? T(`The session hit the plan — but the plan was a little light for ${mdTxt}.`, `Æfingin náði áætlun — en áætlunin var aðeins of létt fyrir ${mdTxt}.`)
+      : T(`The session hit the plan — but the plan was light for ${mdTxt}.`, `Æfingin náði áætlun — en áætlunin var of létt fyrir ${mdTxt}.`);
+  } else if (enoughOk) {
+    headline = L(enough!.headline);
+  } else if (hasPlan) {
+    headline = pva!.summary;
+  } else {
+    headline = T("No plan and no match reference for this session — the numbers below are shown, not judged.",
+      "Engin áætlun og ekkert leikviðmið fyrir þessa æfingu — tölurnar hér að neðan eru sýndar, ekki metnar.");
+  }
+  // The sentence under it: what each check found, in plain words.
+  const because: string[] = [];
+  // The movement fact, not the engine's headline (it opens with "No —" and would repeat the verdict above).
+  if (ev && pl && plStatus !== "na" && enoughOk) because.push(L(enough!.facts[0] ?? enough!.headline));
+  if (pl && pl.pctOfPlan != null) because.push(T(`Player Load reached ${pl.pctOfPlan}% of the plan (${fmt(pl.actual)} of ${fmt(pl.planned)}) — ${L(PVA_WORD[plStatus])}.`, `Player Load náði ${pl.pctOfPlan}% af áætlun (${fmt(pl.actual)} af ${fmt(pl.planned)}) — ${L(PVA_WORD[plStatus])}.`));
+  else if (!enoughOk && hasPlan && pva!.summary !== headline) because.push(pva!.summary);
+
+  // Confidence = the weaker of the two reads.
+  const squad = pva?.players.length || enough?.confidence.squad || data.playersCaptured || 0;
+  const captured = data.playersCaptured ?? 0;
+  const cov = squad > 0 ? captured / squad : 0;
+  const rpeLogged = !!(data.rpe && data.rpe.rpe != null);
+  const planLevel: Level = cov >= 0.8 && rpeLogged ? "high" : cov >= 0.5 ? "moderate" : "low";
+  const levels: Level[] = [...(hasPlan ? [planLevel] : []), ...(enoughOk ? [enough!.confidence.level] : [])];
+  const level: Level = levels.length ? levels.reduce((a, b) => (LEVEL_RANK[b] < LEVEL_RANK[a] ? b : a)) : planLevel;
+  const levelTone: Tone = level === "high" ? "green" : level === "moderate" ? "amber" : "neutral";
+
+  // First names unless two players share one (two Viktors → full names for both).
+  const allNames = [...(enough?.players ?? []).map((p) => p.name), ...(pva?.players ?? []).map((p) => p.name), ...rtt.map((p) => p.name)];
+  const firstCount = new Map<string, Set<string>>();
+  for (const n of allNames) { const f = n.split(" ")[0]; firstCount.set(f, (firstCount.get(f) ?? new Set()).add(n)); }
+  const firstName = (n: string) => { const f = n.split(" ")[0]; return (firstCount.get(f)?.size ?? 0) > 1 ? n : f; };
+
+  // ── Layer 1 facts ──────────────────────────────────────────────────────────
+  const judgedVars = enoughOk && ev ? enough!.team.filter((t) => t.focus && !isContextOnly(t.key) && t.pctOfTarget != null) : [];
+  const lowest = judgedVars.length ? judgedVars.reduce((a, b) => ((b.pctOfTarget ?? 999) < (a.pctOfTarget ?? 999) ? b : a)) : null;
+  const returning = rtt.filter((p) => p.currentlyInjured || p.started);
+  const overRamp = returning.filter((p) => p.thisWeek?.status === "over");
+  type Fact = { value: React.ReactNode; label: string; sub?: string; tone?: Tone; rtp?: boolean };
+  const facts: Fact[] = [];
+  if (lowest) facts.push({
+    value: `${lowest.pctOfTarget}%`,
+    label: judgedVars.length > 1 ? T(`Lowest movement vs ${mdTxt} target`, `Lægsta hreyfing miðað við markmið ${mdTxt}`) : T(`Movement vs ${mdTxt} target`, `Hreyfing miðað við markmið ${mdTxt}`),
+    sub: judgedVars.map((t) => `${L(ENOUGH_LABEL[t.key])} ${fmt(t.actual)} ${T("of", "af")} ${fmt(t.dayTarget)}`).join(" · ") + T(" per player", " á leikmann"),
+    tone: ENOUGH_TONE[lowest.status],
+  });
+  if (pl) facts.push({
+    value: pl.pctOfPlan == null ? "—" : `${pl.pctOfPlan}%`,
+    label: T("Player Load vs plan", "Player Load miðað við áætlun"),
+    sub: `${fmt(pl.actual)} ${T("of", "af")} ${fmt(pl.planned)} ${T("planned", "áætlað")}${pva!.readinessAdjustPct !== 0 ? T(` · targets readiness-adjusted ${pva!.readinessAdjustPct > 0 ? "+" : ""}${pva!.readinessAdjustPct}%`, ` · markmið leiðrétt fyrir ástandi ${pva!.readinessAdjustPct > 0 ? "+" : ""}${pva!.readinessAdjustPct}%`) : ""}`,
+    tone: PVA_TONE[plStatus],
+  });
+  facts.push(rpeLogged
+    ? { value: <>{data.rpe!.rpe}<span className="text-lg text-slate-500">/10</span></>, label: T("How hard it felt", "Hve erfitt það var"),
+        sub: `${data.rpe!.n} ${data.rpe!.n === 1 ? T("response", "svar") : T("responses", "svör")}${data.rpe!.sessionLoad != null ? T(` · internal load ${fmt(data.rpe!.sessionLoad)} AU`, ` · innra álag ${fmt(data.rpe!.sessionLoad)} AU`) : ""}` }
+    : { value: "—", label: T("How hard it felt", "Hve erfitt það var"), sub: T("no effort logged yet", "engin áreynsla skráð enn") });
+  if (returning.length) facts.push({
+    value: <>{overRamp.length} <span className="text-lg">{T(`of ${returning.length}`, `af ${returning.length}`)}</span></>,
+    label: T("Over the return ramp", "Yfir upptröppun"),
+    sub: overRamp.length ? overRamp.map((p) => `${firstName(p.name)} +${p.thisWeek!.deltaPct}%`).join(" · ") + T(" this week — ease off", " í vikunni — draga úr") : T("all returning players within the ramp", "allir innan upptröppunar"),
+    rtp: true,
+  });
+  else facts.push({ value: `${captured}/${squad}`, label: gpsClub ? T("Players with GPS", "Leikmenn með GPS") : T("Players with data", "Leikmenn með gögn") });
+
+  // ── Players to look at ─────────────────────────────────────────────────────
+  const shortP = enoughOk ? enough!.players.filter((p) => p.verdict === "short") : [];
+  const partlyP = enoughOk ? enough!.players.filter((p) => p.verdict === "partly") : [];
+  const shortened = enoughOk ? enough!.players.filter((p) => p.verdict === "partial_session").length : 0;
+  const aboveP = hasPlan ? pva!.players.filter((p) => p.status === "over" || p.status === "well_over") : [];
+  const stood = (drills?.state === "ok" ? drills.units : []).flatMap((u) => u.stoodOut.map((s) => ({ ...s, drill: u.label })));
+  const lookGroups: { tone: Tone; title: string; body: string }[] = [];
+  if (overRamp.length) lookGroups.push({ tone: "rtp", title: T("Over the return ramp", "Yfir upptröppun"),
+    body: overRamp.map((p) => `${p.name}${p.rtpStage != null ? ` — ${T("stage", "stig")} ${p.rtpStage}/5` : ""}, ${fmt(p.thisWeek!.loadActual)} ${T("of", "af")} ${fmt(p.thisWeek!.loadTarget)} ${T("this week", "í vikunni")} (+${p.thisWeek!.deltaPct}%)`).join("; ") });
+  if (shortP.length) lookGroups.push({ tone: "red", title: `${T("Clearly short on movement", "Vantaði greinilega hreyfingu")} · ${shortP.length}`, body: shortP.map((p) => firstName(p.name)).join(", ") });
+  if (partlyP.length) lookGroups.push({ tone: "amber", title: `${T("Partly short", "Vantaði að hluta")} · ${partlyP.length}`, body: partlyP.map((p) => firstName(p.name)).join(", ") });
+  if (aboveP.length) lookGroups.push({ tone: "amber", title: `${T("Ran above plan", "Yfir áætlun")} · ${aboveP.length}`, body: aboveP.map((p) => `${firstName(p.name)} ${p.pctOfPlan ?? "—"}%`).join(", ") + T(" of planned Player Load", " af áætluðu Player Load") });
+  if (stood.length) lookGroups.push({ tone: "cobalt", title: T("Stood out in a drill", "Skáru sig úr í æfingu"),
+    body: stood.map((s) => `${s.name} — ${s.drill}, ${Math.round(Math.abs(s.ratio - 1) * 100)}% ${s.direction === "under" ? T("below", "undir") : T("above", "yfir")} ${T("the squad's intensity", "ákefð hópsins")}`).join("; ") });
+
+  // ── Per player: movement + plan in one table ───────────────────────────────
+  const focusVars = enoughOk ? enough!.team.filter((t) => !isContextOnly(t.key) && (!ev || t.focus)).map((t) => t.key) : [];
+  const plById = new Map((pva?.players ?? []).map((p) => [p.player_id, p]));
+  const ids = new Set<string>([...(enoughOk ? enough!.players.map((p) => p.playerId) : []), ...(pva?.players ?? []).map((p) => p.player_id)]);
+  const enById = new Map((enoughOk ? enough!.players : []).map((p) => [p.playerId, p]));
+  const rows = [...ids].map((id) => {
+    const e = enById.get(id) ?? null;
+    const p = plById.get(id) ?? null;
+    return { id, name: e?.name ?? p?.name ?? "—", e, p };
+  }).sort((a, b) => (a.e ? PLAYER[a.e.verdict].rank : 9) - (b.e ? PLAYER[b.e.verdict].rank : 9) || (a.p?.pctOfPlan ?? 999) - (b.p?.pctOfPlan ?? 999) || a.name.localeCompare(b.name));
+
+  const teamBy = (k: string) => pva?.team.find((t) => t.kpi === k) ?? null;
+
+  const panels: { id: string; title: string; hint: string; body: React.ReactNode }[] = [];
+  if (rows.length) panels.push({
+    id: "players",
+    title: T("Per player — movement and plan", "Hver leikmaður — hreyfing og áætlun"),
+    hint: T(`${rows.length} players · sorted shortest first`, `${rows.length} leikmenn · þeir sem vantaði mest efst`),
+    body: (
+      <>
+        <div className="overflow-x-auto rounded-xl border border-slate-100">
+          <table className="w-full min-w-[720px] text-[13px]">
+            <thead className="bg-slate-50 text-slate-500">
+              <tr className="text-right">
+                <th scope="col" className="px-3 py-2.5 text-left font-semibold">{T("Player", "Leikmaður")}</th>
+                {enoughOk && <th scope="col" className="px-3 py-2.5 text-left font-semibold">{ev ? T("Did enough?", "Nóg?") : T("Movement", "Hreyfing")}</th>}
+                {focusVars.map((k) => <th key={k} scope="col" className="px-3 py-2.5 font-semibold" title={ENOUGH_TECH[k]}>{L(ENOUGH_LABEL[k])}</th>)}
+                {hasPlan && <th scope="col" className="px-3 py-2.5 font-semibold">{T("Player Load vs plan", "Player Load miðað við áætlun")}</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-t border-slate-100 text-right tabular-nums">
+                  <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-semibold text-slate-800">{r.name}</th>
+                  {enoughOk && (
+                    <td className="px-3 py-2 text-left">
+                      {r.e ? <span className={`inline-flex items-center gap-1.5 font-semibold ${TONE_TEXT[PLAYER[r.e.verdict].tone]}`}><Dot tone={PLAYER[r.e.verdict].tone} size="h-[7px] w-[7px]" />{L(PLAYER[r.e.verdict].word)}</span> : <span className="text-slate-400">—</span>}
+                    </td>
+                  )}
+                  {focusVars.map((k) => {
+                    const c = r.e?.byVar[k];
+                    return (
+                      <td key={k} className="whitespace-nowrap px-3 py-2">
+                        {c ? <><span className={`font-semibold ${ev && !r.e!.recovering ? TONE_TEXT[ENOUGH_TONE[c.status]] : "text-slate-800"}`}>{fmt(c.actual)}</span><span className="text-slate-400"> / {fmt(c.dayTarget ?? c.matchRef)}</span></> : <span className="text-slate-400">—</span>}
+                      </td>
+                    );
+                  })}
+                  {hasPlan && (
+                    <td className="whitespace-nowrap px-3 py-2">
+                      {r.p && r.p.pctOfPlan != null
+                        ? <span className={`inline-flex items-center justify-end gap-1.5 ${TONE_TEXT[PVA_TONE[r.p.status]]}`}><span className="font-semibold">{r.p.pctOfPlan}%</span><span className="text-slate-500">{L(PVA_WORD[r.p.status])}</span></span>
+                        : <span className="text-slate-400">—</span>}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">
+          {ev
+            ? T("Movement cells: session / the day's target for that player (from his own matches). Enough = 85% of target or more on the judged movements. ", "Hreyfireitir: æfing / markmið dagsins fyrir leikmanninn (úr hans eigin leikjum). Nóg = 85% af markmiði eða meira í metnum hreyfingum. ")
+            : enoughOk ? T("Movement cells: session / the player's own match. Shown, not judged (no MD-day). ", "Hreyfireitir: æfing / eigin leikur leikmanns. Sýnt, ekki metið (enginn MD-dagur). ") : ""}
+          {hasPlan ? T("Player Load: on plan = 85–115% of the readiness-adjusted target.", "Player Load: á áætlun = 85–115% af markmiði leiðréttu fyrir ástandi.") : ""}
+        </p>
+      </>
+    ),
+  });
+  if (hasPlan) panels.push({
+    id: "team",
+    title: T("All metrics — team plan vs actual", "Allar mælingar — áætlun liðs vs raun"),
+    hint: T("Per player, the squad mean · readiness-adjusted targets", "Á leikmann, meðaltal hópsins · markmið leiðrétt fyrir ástandi"),
+    body: (
+      <>
+        <div className="overflow-x-auto rounded-xl border border-slate-100">
+          <table className="w-full min-w-[520px] text-[13px]">
+            <thead className="bg-slate-50 text-slate-500">
+              <tr className="text-right">
+                <th scope="col" className="px-3 py-2.5 text-left font-semibold">{T("Metric", "Mæling")}</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">{T("Planned", "Áætlað")}</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">{T("Actual", "Raun")}</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">{T("% of plan", "% af áætlun")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {PVA_KPIS.filter((k) => avail.has(k)).map((k) => {
+                const t = teamBy(k) as KpiCompare | null;
+                const st = t?.status ?? "na";
+                return (
+                  <tr key={k} className="border-t border-slate-100 text-right tabular-nums">
+                    <th scope="row" className="px-3 py-2 text-left font-semibold text-slate-800">{PVA_LABEL[k]}</th>
+                    <td className="px-3 py-2 text-slate-500">{fmt(t?.planned)}</td>
+                    <td className="px-3 py-2 font-semibold text-slate-900">{fmt(t?.actual)}</td>
+                    <td className="px-3 py-2">
+                      {t?.pctOfPlan == null ? <span className="text-slate-400">—</span>
+                        : <span className={`inline-flex items-center justify-end gap-1.5 font-semibold ${TONE_TEXT[PVA_TONE[st]]}`}><Dot tone={PVA_TONE[st]} size="h-[7px] w-[7px]" />{t.pctOfPlan}% {L(PVA_WORD[st])}</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">{T(
+          `On plan = 85–115% of target. Over/under = 60–85% or 115–140%. Well over/under = beyond ±40%. Planned = the readiness-adjusted pre-session target; actual = the session mean captured by ${gpsClub ? "GPS" : "IMA"}.`,
+          `Á áætlun = 85–115% af markmiði. Yfir/undir = 60–85% eða 115–140%. Vel yfir/undir = meira en ±40%. Áætlað = markmið fyrir æfingu leiðrétt fyrir ástandi; raun = meðaltal æfingar mælt með ${gpsClub ? "GPS" : "IMA"}.`)}</p>
+      </>
+    ),
+  });
+  if (enoughOk) panels.push({
+    id: "enough",
+    title: T("Did we do enough? — each movement type, week so far, method", "Gerðum við nóg? — hver hreyfing, vikan, útreikningur"),
+    hint: T("Against each player's own matches, scaled to the day", "Á móti eigin leikjum hvers leikmanns, kvarðað að deginum"),
+    body: <SessionEnoughCard enough={enough} bare />,
+  });
+  if (drills?.state === "ok" && drills.units.length) panels.push({
+    id: "drills",
+    title: T("Each drill and set — plan and players", "Hver æfing og sett — áætlun og leikmenn"),
+    hint: T("Minutes, Player Load, distance, high-speed running, accelerations per set", "Mínútur, Player Load, vegalengd, háhraðahlaup, hraðaaukningar á sett"),
+    body: <SessionDrillsCard drills={drills} bare />,
+  });
+  if (returning.length) panels.push({
+    id: "rtt",
+    title: T("Return-to-training — how the ramp is going", "Aftur í æfingar — hvernig upptröppun gengur"),
+    hint: T(`${returning.length} returning${overRamp.length ? ` · ${overRamp.length} over the ramp` : ""}`, `${returning.length} að koma til baka${overRamp.length ? ` · ${overRamp.length} yfir` : ""}`),
+    body: (
+      <>
+        <div className="overflow-x-auto rounded-xl border border-slate-100">
+          <table className="w-full min-w-[560px] text-[13px]">
+            <thead className="bg-slate-50 text-slate-500">
+              <tr className="text-right">
+                <th scope="col" className="px-3 py-2.5 text-left font-semibold">{T("Player", "Leikmaður")}</th>
+                <th scope="col" className="px-3 py-2.5 text-left font-semibold">{T("Stage", "Stig")}</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">{T("Week load", "Vikuálag")}</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">{T("Recommended", "Ráðlagt")}</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">{T("vs ramp", "vs upptröppun")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {returning.map((p) => {
+                const st = p.thisWeek?.status;
+                const tone: Tone = st === "over" ? "red" : st === "on" ? "green" : "neutral";
+                const vs = !p.thisWeek ? (p.started ? "—" : T("not started", "ekki byrjað"))
+                  : st === "over" ? `+${p.thisWeek.deltaPct}% ${T("over", "yfir")}`
+                  : st === "under" ? `${p.thisWeek.deltaPct}%${p.thisWeek.inProgress ? ` ${T("so far", "hingað til")}` : ""}`
+                  : T("on plan", "á áætlun");
+                const stage = p.rtpStatus ? `${p.rtpStatus.replace(/_/g, " ")} · ${p.rtpStage ?? 0}/5` : (p.currentlyInjured ? T("injured", "meiddur") : T("returned", "til baka"));
+                return (
+                  <tr key={p.playerId} className="border-t border-slate-100 text-right tabular-nums">
+                    <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-semibold text-slate-800">{p.name}</th>
+                    <td className="px-3 py-2 text-left text-slate-600">{stage}</td>
+                    <td className="px-3 py-2 text-slate-700">{p.thisWeek ? fmt(p.thisWeek.loadActual) : "—"}</td>
+                    <td className="px-3 py-2 text-slate-700">{p.thisWeek ? fmt(p.thisWeek.loadTarget) : "—"}</td>
+                    <td className={`px-3 py-2 font-semibold ${TONE_TEXT[tone]}`}>{vs}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">{T("Over the ramp = ease off; under is usually fine (a partial week reads “so far”). Same source as the PDF.", "Yfir upptröppun = draga úr; undir er yfirleitt í lagi (hálf vika sýnir „hingað til“). Sama heimild og PDF-ið.")}</p>
+      </>
+    ),
+  });
+
+  const cf = enoughOk && ev && ev !== "yes" ? enough!.counterfactual : null;
+
+  return shell(
+    <>
+      {/* (0) One verdict that reads both checks */}
+      <section aria-labelledby="pt-verdict" className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="flex flex-wrap">
+          <div className="min-w-0 flex-[999_1_520px] space-y-3 p-6">
+            <div className="flex flex-wrap items-center gap-2">
+              {ev && <Chip tone={VERDICT_TONE[ev]}>{ev === "yes" ? T(`Enough for ${mdTxt}`, `Nóg fyrir ${mdTxt}`) : ev === "mostly" ? T(`Mostly enough for ${mdTxt}`, `Að mestu nóg fyrir ${mdTxt}`) : T(`Not enough for ${mdTxt}`, `Ekki nóg fyrir ${mdTxt}`)}</Chip>}
+              {pl && plStatus !== "na" && <Chip tone={PVA_TONE[plStatus]}>{L(PVA_WORD[plStatus]).replace(/^./, (c) => c.toUpperCase())}</Chip>}
+              {!hasPlan && <Chip tone="neutral">{T("No pre-session plan", "Engin áætlun fyrir æfingu")}</Chip>}
+            </div>
+            <h2 id="pt-verdict" className="font-display text-2xl font-bold leading-snug tracking-tight text-slate-900 sm:text-[28px]">{headline}</h2>
+            {because.length > 0 && <p className="max-w-[72ch] text-[15px] text-slate-700">{because.join(" ")}</p>}
+            {enoughOk && enough!.focusNote && <p className="text-sm text-slate-500">{L(enough!.focusNote)}</p>}
+            {cf && (
+              <div className="flex items-start gap-2.5 rounded-xl bg-slate-50 px-3.5 py-3 text-sm text-slate-800">
+                <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#2740e6]" aria-hidden="true" />
+                <div><span className="font-semibold">{T("What would have made it a yes: ", "Hvað hefði gert þetta að já: ")}</span>{L(cf)}</div>
+              </div>
+            )}
+            {enoughOk && enough!.overNote && <p className="text-sm text-amber-800">{L(enough!.overNote)}</p>}
+          </div>
+          <div className="flex flex-[1_1_260px] flex-col gap-2.5 border-t border-slate-100 bg-slate-50/60 p-6 text-[13px] sm:border-l sm:border-t-0">
+            <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">{T("Confidence", "Vissa")}</div>
+            <div className={`font-display text-2xl font-extrabold ${TONE_TEXT[levelTone]}`}>{L(LEVEL_WORD[level])}</div>
+            <dl className="space-y-1.5 border-t border-slate-100 pt-2">
+              <div className="flex justify-between gap-2"><dt className="text-slate-500">{gpsClub ? T("GPS captured", "Með GPS") : T("With data", "Með gögn")}</dt><dd className="font-semibold text-slate-900">{captured} / {squad}</dd></div>
+              {enoughOk && <div className="flex justify-between gap-2"><dt className="text-slate-500">{T("Judged vs match", "Metnir á móti leik")}</dt><dd className="font-semibold text-slate-900">{enough!.confidence.judged} / {enough!.confidence.squad}</dd></div>}
+              {enoughOk && <div className="flex justify-between gap-2"><dt className="text-slate-500">{T("Own match reference", "Eigið leikviðmið")}</dt><dd className="font-semibold text-slate-900">{enough!.confidence.ownRef} {T("players", "leikm.")}</dd></div>}
+              <div className="flex justify-between gap-2"><dt className="text-slate-500">{T("Effort logged", "Áreynsla skráð")}</dt><dd className="font-semibold text-slate-900">{rpeLogged ? `${data.rpe!.n} ${data.rpe!.n === 1 ? T("response", "svar") : T("responses", "svör")}` : T("none", "engin")}</dd></div>
+            </dl>
+            <p className="border-t border-slate-100 pt-2 text-xs text-slate-500">{level === "low" ? T("Thin coverage — read with caution. ", "Þunn þekja — lesið með varúð. ") : ""}{T("Rule-computed from the captured session and the pre-session plan. No AI.", "Reiknað eftir reglum úr skráðri æfingu og áætlun. Engin gervigreind.")}</p>
+          </div>
+        </div>
+      </section>
+
+      {/* (1) Plain facts */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
+        {facts.map((f, i) => (
+          <div key={i} className={`flex flex-col gap-1 rounded-xl border border-slate-200 bg-white p-4 ${f.rtp ? "shadow-[inset_4px_0_0_#7a5cc4]" : ""}`}>
+            <div className={`font-display text-[32px] font-extrabold leading-none ${f.rtp ? "text-[#4f3590]" : f.tone ? TONE_TEXT[f.tone] : "text-slate-900"}`}>{f.value}</div>
+            <div className="font-semibold text-slate-900">{f.label}</div>
+            {f.sub && <div className="text-[13px] text-slate-500">{f.sub}</div>}
+          </div>
+        ))}
       </div>
 
-      {/* One-sentence verdict — the headline a busy coach reads first */}
-      {pva && (
-        <div className="mb-3 rounded-lg border-l-4 border-indigo-400 bg-indigo-50/50 px-3 py-2 text-sm font-medium text-slate-800">
-          {pva.summary}
-        </div>
-      )}
-
-      {/* Confidence — how much of the squad this read actually saw (principle #4: every verdict shows its confidence) */}
-      {(() => {
-        const squad = pva?.players.length ?? data.playersCaptured ?? 0;
-        const captured = data.playersCaptured ?? 0;
-        const cov = squad > 0 ? captured / squad : 0;
-        const rpeLogged = !!(data.rpe && data.rpe.rpe != null);
-        const rpeN = data.rpe?.n ?? 0;
-        const level: "high" | "moderate" | "low" =
-          cov >= 0.8 && rpeLogged ? "high" : cov >= 0.5 ? "moderate" : "low";
-        const levelLabel = { high: { EN: "high", IS: "há" }, moderate: { EN: "moderate", IS: "miðlungs" }, low: { EN: "low", IS: "lág" } }[level];
-        const tone =
-          level === "high" ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-          : level === "moderate" ? "bg-amber-100 text-amber-800 border-amber-200"
-          : "bg-slate-100 text-slate-600 border-slate-200";
-        const covTxt = squad > 0 ? `${captured}/${squad} ${L(gpsClub ? { EN: "GPS captured", IS: "með GPS" } : { EN: "with data", IS: "með gögn" })}` : L({ EN: "no squad list", IS: "enginn hóplisti" });
-        const rpeTxt = rpeLogged
-          ? `${L({ EN: "effort logged", IS: "áreynsla skráð" })} (${rpeN})`
-          : L({ EN: "no effort logged", IS: "engin áreynsla skráð" });
-        const thin = cov < 0.5 || !rpeLogged;
-        return (
-          <div className="mb-3 flex flex-wrap items-center gap-1.5">
-            <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${tone}`}
-              title={L({
-                EN: `Confidence reflects how much of the squad this read saw: ${gpsClub ? "GPS" : "movement (IMA)"} coverage (players captured vs squad) and whether effort (session-RPE) was logged. Thin coverage → read with caution.`,
-                IS: `Vissa endurspeglar hve stóran hluta hópsins þessi lestur sá: ${gpsClub ? "GPS-þekju" : "hreyfiþekju (IMA)"} (leikmenn með gögn af hópi) og hvort áreynsla (session-RPE) var skráð. Þunn þekja → lesið með varúð.`,
-              })}
-            >
-              {L({ EN: "Confidence", IS: "Vissa" })}: {L(levelLabel)} · {covTxt} · {rpeTxt}
-            </span>
-            {thin && (
-              <span className="text-[11px] text-slate-400">
-                {L({ EN: "thin coverage — read with caution", IS: "þunn þekja — lesið með varúð" })}
-              </span>
-            )}
+      {/* (1) Where the load came from + players to look at */}
+      <div className="flex flex-wrap gap-4">
+        <section aria-labelledby="pt-drills" className="min-w-0 flex-[999_1_520px] space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 id="pt-drills" className="font-display text-xl font-bold text-slate-900">{T("Where the load came from", "Hvaðan álagið kom")}</h3>
+            <span className="text-xs text-slate-500">{T("Share of the session's Player Load · shown, not judged", "Hlutur af Player Load æfingar · sýnt, ekki metið")}</span>
           </div>
-        );
-      })()}
-
-      {/* How hard it felt — internal load (session-RPE behind a tooltip, not the primary label) */}
-      {data.rpe && data.rpe.rpe != null && (
-        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-          <span
-            className="cursor-help"
-            title={L({
-              EN: "How hard the session felt — session-RPE: each player's rating of perceived exertion on a 0–10 scale (Foster 2001).",
-              IS: "Hve erfið æfingin var — session-RPE: hver leikmaður gefur upplifaða áreynslu á kvarða 0–10 (Foster 2001).",
-            })}
-          >
-            {L({ EN: "How hard it felt", IS: "Hve erfitt það var" })}: <strong className="text-slate-900">{data.rpe.rpe}</strong>/10
-          </span>
-          {data.rpe.sessionLoad != null && (
+          {drills?.state === "ok" && drills.units.length ? (
             <>
-              <span className="text-slate-300">·</span>
-              <span
-                className="cursor-help"
-                title={L({
-                  EN: "Internal load — session-RPE load (sRPE): effort rating × session minutes, in arbitrary units (AU). Foster 2001.",
-                  IS: "Innra álag — session-RPE álag (sRPE): áreynslueinkunn × mínútur, í handahófseiningum (AU). Foster 2001.",
-                })}
-              >
-                {L({ EN: "Internal load", IS: "Innra álag" })} <strong className="text-slate-900">{fmt(data.rpe.sessionLoad)}</strong> AU
-              </span>
+              {drills.verdict && <p className="text-sm text-slate-800">{L(drills.verdict)}</p>}
+              <ul className="space-y-3.5">
+                {(() => { const colorOf = drillColors(drills.units); return [...drills.units].sort((a, b) => (b.share.pl ?? 0) - (a.share.pl ?? 0)).map((u) => (
+                  <li key={u.key} className="space-y-1.5">
+                    <div className="flex flex-wrap justify-between gap-2 text-sm">
+                      <span><span aria-hidden="true" className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ backgroundColor: colorOf.get(u.key) }} /><span className={`font-semibold ${u.tied ? "text-slate-900" : "italic text-slate-600"}`}>{u.label}</span>
+                        <span className="text-slate-500"> · {u.m.min == null ? "—" : Math.round(u.m.min)} {T("min", "mín")}{u.sets.length > 1 ? ` · ${u.sets.length} ${T("sets", "sett")}` : ""}{!u.tied ? ` · ${T("not tied to a drill", "ekki tengt æfingu")}` : ""}</span></span>
+                      <span className="font-display font-bold tabular-nums text-slate-900">{u.share.pl == null ? "—" : `${Math.round(u.share.pl)}%`}</span>
+                    </div>
+                    <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-full rounded-full" style={{ width: `${Math.min(100, u.share.pl ?? 0)}%`, backgroundColor: colorOf.get(u.key) }} />
+                    </div>
+                    {(u.plan || (u.setChangePct != null && Math.abs(u.setChangePct) >= 10)) && (
+                      <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[13px] text-slate-500">
+                        {u.plan && (
+                          <>
+                            <span>{T("Plan", "Áætlun")}: <span className="font-semibold text-slate-900">{fmt(u.m.pl)} {T("of", "af")} {fmt(u.plan.plannedPl)} Player Load{u.plan.pctOfPlan != null ? ` (${u.plan.pctOfPlan}%)` : ""}</span></span>
+                            <span className={`inline-flex items-center gap-1.5 font-semibold ${TONE_TEXT[PVA_TONE[u.plan.status]]}`}><Dot tone={PVA_TONE[u.plan.status]} size="h-[7px] w-[7px]" />{L(PVA_WORD[u.plan.status])}</span>
+                            {u.plan.sets?.setsDiffer && <span>{T(`ran ${u.plan.sets.sets} of ${u.plan.plannedSets} sets`, `${u.plan.sets.sets} af ${u.plan.plannedSets} settum keyrð`)}</span>}
+                          </>
+                        )}
+                        {u.setChangePct != null && Math.abs(u.setChangePct) >= 10 && (
+                          <span>{T(`last set ${Math.round(Math.abs(u.setChangePct))}% ${u.setChangePct < 0 ? "less" : "more"} intense than the first`, `síðasta sett ${Math.round(Math.abs(u.setChangePct))}% ${u.setChangePct < 0 ? "minni" : "meiri"} ákefð en það fyrsta`)}</span>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                )); })()}
+              </ul>
+              {drills.notRun.length > 0 && (
+                <p className="text-[13px] text-amber-800">{T("Planned but not run: ", "Planað en ekki keyrt: ")}{drills.notRun.map((n) => n.label).join(", ")}</p>
+              )}
+              <p className="text-xs text-slate-500">{L(drills.confidence.note)}</p>
             </>
+          ) : (
+            <p className="text-sm text-slate-600">{T(
+              "No Catapult periods that day, so the session can't be split into drills. Cut each drill (or each set) into its own period, named with the drill code, e.g. “S04 4v4+2 L1”.",
+              "Engir Catapult-kaflar þann dag, svo ekki er hægt að skipta æfingunni í æfingar. Klipptu hverja æfingu (eða hvert sett) í eigin kafla, nefndan með kóða æfingar, t.d. „S04 4v4+2 L1“.")}</p>
           )}
-          {data.rpe.durationMin != null && <><span className="text-slate-300">·</span><span>{fmt(data.rpe.durationMin)} min</span></>}
-          <span className="text-slate-300">·</span>
-          <span className="text-slate-400">{data.rpe.n} {data.rpe.n === 1 ? L({ EN: "response", IS: "svar" }) : L({ EN: "responses", IS: "svör" })}</span>
-        </div>
-      )}
+        </section>
 
-      {/* Return-to-training — how each returning player's ramp is going. Same
-          source as the PDF report (one verdict, visible everywhere). */}
-      {(() => {
-        const returning = rtt.filter((p) => p.currentlyInjured || p.started);
-        if (returning.length === 0) return null;
-        const over = returning.filter((p) => p.thisWeek?.status === "over");
-        return (
-          <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-            <div className="mb-1.5 flex items-center justify-between">
-              <div className="text-sm font-semibold text-slate-800">{L({ EN: "Return-to-training — how the ramp is going", IS: "Aftur í æfingar — hvernig upptröppun gengur" })}</div>
-              <div className="text-[11px] text-slate-500">{returning.length}{over.length > 0 ? ` · ${over.length} ${L({ EN: "over ramp", IS: "yfir" })}` : ""}</div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead><tr className="text-left text-slate-400">
-                  <th className="py-1 pr-2 font-medium">{L({ EN: "Player", IS: "Leikmaður" })}</th>
-                  <th className="py-1 pr-2 font-medium">{L({ EN: "RTP stage", IS: "RTP stig" })}</th>
-                  <th className="py-1 pr-2 text-right font-medium">{L({ EN: "Week load", IS: "Vikuálag" })}</th>
-                  <th className="py-1 pr-2 text-right font-medium">{L({ EN: "Recommended", IS: "Ráðlagt" })}</th>
-                  <th className="py-1 pr-2 text-right font-medium">{L({ EN: "vs ramp", IS: "vs upptröppun" })}</th>
-                </tr></thead>
-                <tbody>
-                  {returning.map((p) => {
-                    const st = p.thisWeek?.status;
-                    const color = st === "over" ? "text-rose-600" : st === "under" ? "text-slate-400" : "text-emerald-600";
-                    const vs = !p.thisWeek ? (p.started ? "—" : L({ EN: "not started", IS: "ekki byrjað" }))
-                      : st === "over" ? `+${p.thisWeek.deltaPct}% ${L({ EN: "over", IS: "yfir" })}`
-                      : st === "under" ? `${p.thisWeek.deltaPct}%${p.thisWeek.inProgress ? ` ${L({ EN: "so far", IS: "hingað til" })}` : ""}`
-                      : L({ EN: "on plan", IS: "á áætlun" });
-                    const stage = p.rtpStatus ? `${p.rtpStatus.replace(/_/g, " ")} · ${p.rtpStage ?? 0}/5` : (p.currentlyInjured ? L({ EN: "injured", IS: "meiddur" }) : L({ EN: "returned", IS: "til baka" }));
-                    return (
-                      <tr key={p.playerId} className="border-t border-slate-100">
-                        <td className="py-1 pr-2 font-medium text-slate-800">{p.name}</td>
-                        <td className="py-1 pr-2 text-slate-600">{stage}</td>
-                        <td className="py-1 pr-2 text-right tabular-nums text-slate-700">{p.thisWeek ? fmt(p.thisWeek.loadActual) : "—"}</td>
-                        <td className="py-1 pr-2 text-right tabular-nums text-slate-700">{p.thisWeek ? fmt(p.thisWeek.loadTarget) : "—"}</td>
-                        <td className={`py-1 pr-2 text-right font-semibold ${color}`}>{vs}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <p className="mt-1.5 text-[10px] text-slate-400">{L({ EN: "Over the ramp = ease off; under is usually fine (a partial week reads “so far”). Same source as the PDF report.", IS: "Yfir upptröppun = draga úr; undir er yfirleitt í lagi (hálf vika sýnir “hingað til”). Sama heimild og PDF-reportíð." })}</p>
+        <section aria-labelledby="pt-look" className="min-w-0 flex-[1_1_320px] space-y-3.5 rounded-2xl border border-slate-200 bg-white p-6">
+          <h3 id="pt-look" className="font-display text-xl font-bold text-slate-900">{T("Players to look at", "Leikmenn að skoða")}</h3>
+          {lookGroups.length ? (
+            <ul className="divide-y divide-slate-100">
+              {lookGroups.map((g, i) => (
+                <li key={i} className="space-y-1 py-3 first:pt-0">
+                  <div className={`flex items-center gap-2 text-[13px] font-bold ${TONE_TEXT[g.tone]}`}><Dot tone={g.tone} />{g.title}</div>
+                  <div className="text-sm text-slate-700">{g.body}</div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-600">{T("Nobody stands out: no one short, above plan or over a return ramp.", "Enginn sker sig úr: enginn undir, yfir áætlun eða yfir upptröppun.")}</p>
+          )}
+          {shortened > 0 && <p className="text-xs text-slate-500">{T(`${shortened} shortened session${shortened === 1 ? "" : "s"} (left early or modified) shown but not judged.`, `${shortened} styttri æfing${shortened === 1 ? "" : "ar"} (fór fyrr eða breytt) sýnd en ekki metin.`)}</p>}
+        </section>
+      </div>
+
+      {/* (2) Behind the numbers */}
+      {panels.length > 0 && (
+        <section aria-labelledby="pt-details" className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-6 py-4">
+            <h3 id="pt-details" className="font-display text-xl font-bold text-slate-900">{T("Behind the numbers", "Á bak við tölurnar")}</h3>
+            <span className="text-xs text-slate-500">{T("For the S&C read · same data as the PDF", "Fyrir S&C · sömu gögn og í PDF")}</span>
           </div>
-        );
-      })()}
-
-      {!pva?.hasPlan ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          {pva?.summary ?? "No pre-session plan was available for this date, so there is nothing to compare against."}
-        </div>
-      ) : (
-        <>
-          {pva.readinessAdjustPct !== 0 && (
-            <p className="mb-2 text-[11px] text-slate-500">Targets shown are the readiness-adjusted plan ({pva.readinessAdjustPct > 0 ? "+" : ""}{pva.readinessAdjustPct}% applied before the session).</p>
-          )}
-
-          {/* Headline KPIs: planned → actual with adherence tint */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {headKpis.map((k) => {
-              const t = teamBy(k);
-              const st = t?.status ?? "na";
-              return (
-                <div key={k} className="rounded-lg border border-slate-200 bg-slate-50/60 p-2 text-center">
-                  <div className="text-lg font-bold text-slate-900">{fmt(t?.actual ?? null)}</div>
-                  <div className="text-[10px] text-slate-500">{PVA_LABEL[k]}</div>
-                  <div className="mt-0.5 text-[10px] text-slate-400">plan {fmt(t?.planned ?? null)}</div>
-                  <div className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${STATUS_TINT[st]}`}>{pctTxt(t as KpiCompare)} · {STATUS_WORD[st]}</div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* All 7 KPIs — team planned vs actual */}
-          <details className="mt-3 rounded-lg border border-slate-200" open>
-            <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium text-slate-700">
-              All metrics — team plan vs actual
-            </summary>
-            <div className="overflow-x-auto px-1 pb-2">
-              <table className="w-full text-xs">
-                <thead className="text-slate-500">
-                  <tr className="border-b border-slate-200">
-                    <th className="px-2 py-1 text-left font-semibold">Metric</th>
-                    <th className="px-2 py-1 text-right font-semibold">Planned</th>
-                    <th className="px-2 py-1 text-right font-semibold">Actual</th>
-                    <th className="px-2 py-1 text-right font-semibold">% of plan</th>
-                    <th className="px-2 py-1 text-left font-semibold">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {PVA_KPIS.filter((k) => avail.has(k)).map((k) => {
-                    const t = teamBy(k);
-                    const st = t?.status ?? "na";
-                    return (
-                      <tr key={k} className="border-b border-slate-100">
-                        <td className="px-2 py-1.5 font-medium text-slate-800">{PVA_LABEL[k]}</td>
-                        <td className="px-2 py-1.5 text-right tabular-nums text-slate-600">{fmt(t?.planned ?? null)}</td>
-                        <td className="px-2 py-1.5 text-right font-semibold tabular-nums text-slate-900">{fmt(t?.actual ?? null)}</td>
-                        <td className="px-2 py-1.5 text-right tabular-nums text-slate-600">{t ? pctTxt(t) : "—"}</td>
-                        <td className="px-2 py-1.5">
-                          <span className="inline-flex items-center gap-1.5">
-                            <span className={`inline-block h-2 w-2 rounded-full ${STATUS_DOT[st]}`} />
-                            <span className="text-[11px] text-slate-600">{STATUS_WORD[st]}</span>
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              <p className="px-2 pt-1.5 text-[10px] leading-relaxed text-slate-400">
-                On plan = 85–115% of target (green). Over/under = 60–85% or 115–140% (amber). Well over/under = beyond ±40% (red). Planned = the readiness-adjusted pre-session target; actual = the session-mean captured by {L(captureNoun)}.
-              </p>
-            </div>
-          </details>
-
-          {/* Per-player adherence */}
-          <button type="button" onClick={() => setShowPlayers((v) => !v)} className="mt-3 text-xs font-medium text-indigo-600 hover:text-indigo-700">
-            {showPlayers ? "Hide" : "Show"} per-player breakdown ({pva.players.length})
-          </button>
-          {showPlayers && pva.players.length > 0 && (
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-100 text-slate-600">
-                  <tr>
-                    <th className="px-2 py-1 text-left">Player</th>
-                    {headKpis.map((k) => <th key={k} className="px-2 py-1 text-right">{PVA_LABEL[k]}</th>)}
-                    <th className="px-2 py-1 text-right">PL % plan</th>
-                    <th className="px-2 py-1 text-left">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pva.players.map((pp) => {
-                    const cell = (k: typeof PVA_KPIS[number]) => {
-                      const c = pp.byKpi[k];
-                      return (
-                        <td key={k} className="px-2 py-1 text-right tabular-nums">
-                          <span className="text-slate-900">{fmt(c.actual)}</span>
-                          <span className="text-[10px] text-slate-400"> / {fmt(c.planned)}</span>
-                        </td>
-                      );
-                    };
-                    return (
-                      <tr key={pp.player_id} className="border-t border-slate-100">
-                        <td className="whitespace-nowrap px-2 py-1 font-medium text-slate-800">{pp.name}</td>
-                        {headKpis.map(cell)}
-                        <td className="px-2 py-1 text-right tabular-nums text-slate-700">{pp.pctOfPlan != null ? `${pp.pctOfPlan}%` : "—"}</td>
-                        <td className="whitespace-nowrap px-2 py-1">
-                          <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${STATUS_TINT[pp.status]}`}>{STATUS_WORD[pp.status]}</span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              <p className="px-2 pt-1.5 text-[10px] text-slate-400">Each cell shows actual / planned. Status reflects Player Load adherence. Sorted by who ran hottest vs their plan.</p>
-            </div>
-          )}
-        </>
+          {panels.map((p) => {
+            const isOpen = open === p.id;
+            return (
+              <div key={p.id} className="border-b border-slate-100 last:border-b-0">
+                <button
+                  type="button"
+                  onClick={() => setOpen(isOpen ? null : p.id)}
+                  aria-expanded={isOpen}
+                  aria-controls={`pt-panel-${p.id}`}
+                  className="flex min-h-14 w-full items-center justify-between gap-3 px-6 py-3 text-left hover:bg-slate-50/60"
+                >
+                  <span className="flex flex-col gap-0.5">
+                    <span className="text-[15px] font-semibold text-slate-900">{p.title}</span>
+                    <span className="text-[13px] text-slate-500">{p.hint}</span>
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-[#2740e6]">
+                    {isOpen ? T("Hide", "Fela") : T("Show", "Sýna")}
+                    <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+                  </span>
+                </button>
+                {isOpen && <div id={`pt-panel-${p.id}`} className="px-6 pb-6">{p.body}</div>}
+              </div>
+            );
+          })}
+        </section>
       )}
-    </div>
-    </>
+    </>,
   );
 }
