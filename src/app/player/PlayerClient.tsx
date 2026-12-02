@@ -15,6 +15,7 @@ import { playTimerDone } from "@/lib/client/timerChime";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabaseClient";
+import { reportLoadTime } from "@/lib/client/reportLoadTime";
 import { getJsonCached, invalidateJsonCached } from "@/lib/client/getJsonCached";
 import { throttleAsync } from "@/lib/client/throttleAsync";
 import { canonicalLift } from "@/lib/client/oneRepMax";
@@ -5883,6 +5884,7 @@ export default function PlayerClient() {
 
   useEffect(() => {
     const run = async () => {
+      let loadOk = true;
       setLoading(true);
       setError("");
 
@@ -6638,6 +6640,7 @@ export default function PlayerClient() {
         ]);
         autoRetriedRef.current = false;
       } catch (e: any) {
+        loadOk = false;
         console.error("PlayerPage load error:", e);
         setError(e?.message ?? "Óþekkt villa.");
         // One quiet retry: most failures here are a brief overload (statement
@@ -6650,6 +6653,7 @@ export default function PlayerClient() {
       } finally {
         setLoading(false);
         setFirstLoadDone(true);
+        reportLoadTime("player_today", loadOk); // once per full page load; see reportLoadTime
       }
     };
 

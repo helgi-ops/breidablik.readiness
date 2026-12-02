@@ -12,6 +12,7 @@ import { RtpTab } from "./RtpTab";
 import { OnboardingChecklist } from "./OnboardingChecklist";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
+import { reportLoadTime } from "@/lib/client/reportLoadTime";
 import { getJsonCached } from "@/lib/client/getJsonCached";
 import { getSessionUser } from "@/lib/client/sessionUser";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -3322,6 +3323,7 @@ export default function CoachPage() {
       return;
     }
     loadTodayRunning.current = true;
+    let loadOk = true;
     try {
       setError("");
       setLoading(true);
@@ -3719,12 +3721,14 @@ export default function CoachPage() {
           // already logged inside hydrateExternalLoad
         });
     } catch (e: any) {
+      loadOk = false;
       setError(e?.message ?? "Unknown error");
       setRows([]);
       setTotal(0);
     } finally {
       setLoading(false);
       loadTodayRunning.current = false;
+      reportLoadTime("coach_today", loadOk); // once per full page load; see reportLoadTime
     }
   }
 

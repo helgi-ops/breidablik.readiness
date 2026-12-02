@@ -12,6 +12,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
 import { normalizeUsagePath } from "@/lib/analytics/usagePath";
+import { sanitizeLoadTimeMeta } from "@/lib/analytics/loadTime";
 import { verifiedUserForToken } from "@/lib/notifications/auth";
 
 export const runtime = "nodejs";
@@ -23,8 +24,7 @@ export async function POST(req: NextRequest) {
     if (!token) return NextResponse.json({ ok: false }, { status: 401 });
 
     const supabase = getSupabase();
-    const userRes = { user: await verifiedUserForToken(supabase, token) };
-    const user = userRes?.user;
+    const user = await verifiedUserForToken(supabase, token);
     if (!user) return NextResponse.json({ ok: false }, { status: 401 });
 
     const body = (await req.json().catch(() => ({}))) as {
@@ -41,7 +41,10 @@ export async function POST(req: NextRequest) {
       .eq("id", user.id)
       .maybeSingle();
 
-    const eventType = body.event_type === "feature" ? "feature" : "page_view";
+    // load_time (page-load timing from the device) is kept apart from page_view, which usage/adoption count.
+    const loadMeta = body.event_type === "load_time" ? sanitizeLoadTimeMeta(body.meta) : null;
+    if (body.event_type === "load_time" && !loadMeta) return NextResponse.json({ ok: false }, { status: 400 });
+    const eventType = loadMeta ? "load_time" : body.event_type === "feature" ? "feature" : "page_view";
 
     await supabase.from("usage_events").insert({
       user_id: user.id,
@@ -50,7 +53,7 @@ export async function POST(req: NextRequest) {
       path: normalizeUsagePath(body.path),
       event_type: eventType,
       feature: body.feature ? String(body.feature).slice(0, 120) : null,
-      meta: body.meta ?? null,
+      meta: loadMeta ?? body.meta ?? null,
     });
 
     return NextResponse.json({ ok: true });
