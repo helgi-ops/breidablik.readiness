@@ -250,6 +250,12 @@ export type ActualSpec = {
   goalkeepers?: number;
   surface?: Surface;
   note?: string;
+  /** Sets as run, when the coach corrects what was read from the Catapult periods. */
+  sets?: number;
+  /** Length of one set in minutes, when the coach corrects it. */
+  set_minutes?: number;
+  /** Rest between sets in seconds (the upload carries no period clock times, so it is entered by hand). */
+  rest_between_sets_s?: number;
 };
 
 /** A clean actual_spec from a request body, or null when nothing in it is set. */
@@ -269,11 +275,72 @@ export function sanitizeActualSpec(v: unknown): ActualSpec | null {
   num("outfield_players", 1, 30, true);
   num("neutrals", 0, 10, true);
   num("goalkeepers", 0, 2, true);
+  num("sets", 1, 20, true);
+  num("set_minutes", 0.5, 60, false);
+  num("rest_between_sets_s", 0, 900, true);
   const surface = oneOf(SURFACES, o.surface);
   if (surface) out.surface = surface;
   const note = typeof o.note === "string" ? o.note.trim().slice(0, 200) : "";
   if (note) out.note = note;
   return Object.keys(out).length ? out : null;
+}
+
+/** Sets as run, for one drill in a saved session. */
+export type SetsSummary = {
+  /** Sets run (the coach's correction, else the Catapult periods counted). */
+  sets: number;
+  /** Each set's length in minutes as read from the periods (empty when corrected or not measured per set). */
+  perSet: number[];
+  /** Mean set length in minutes (the coach's correction, else read). null = no time measured. */
+  setMinutes: number | null;
+  /** Rest between sets in seconds: the coach's entry, else the drill's definition. */
+  restS: number | null;
+  restFrom: "coach" | "definition" | null;
+  plannedSets: number;
+  /** Planned length of one set: the drill's own duration. */
+  plannedSetMinutes: number | null;
+  /** Where sets / length came from. */
+  source: "periods" | "coach";
+  /** Sets run ≠ sets planned. */
+  setsDiffer: boolean;
+};
+
+/**
+ * Sets and set length for one drill as run: read from the Catapult periods (one period per set, "… L1 … L4"),
+ * overridden by the coach's correction (actual_spec). Null when there is nothing measured or entered — a drill
+ * matched to one unsplit period stays silent unless the coach enters sets. Pure.
+ */
+export function setsSummary(
+  actual: { bouts?: number; bout_minutes?: Array<number | null>; duration_min?: number | null; matched_by?: string } | null | undefined,
+  spec: ActualSpec | null | undefined,
+  drill: { duration_min?: number | null; rest_between_reps_s?: number | null } | null | undefined,
+  plannedSets: number,
+): SetsSummary | null {
+  const coachSets = spec?.sets != null || spec?.set_minutes != null;
+  const split = actual?.matched_by === "code" && (actual.bouts ?? 0) >= 1;
+  if (!coachSets && !split && spec?.rest_between_sets_s == null) return null;
+  const readSets = split ? (actual!.bouts as number) : null;
+  const perSet = split && !coachSets ? (actual!.bout_minutes ?? []).filter((m): m is number => m != null) : [];
+  const sets = spec?.sets ?? readSets ?? plannedSets;
+  let setMinutes: number | null = spec?.set_minutes ?? null;
+  if (setMinutes == null && split) {
+    if (perSet.length) setMinutes = perSet.reduce((a, b) => a + b, 0) / perSet.length;
+    else if (actual!.duration_min != null && readSets) setMinutes = actual!.duration_min / readSets;
+  }
+  if (setMinutes != null) setMinutes = Math.round(setMinutes * 10) / 10;
+  const restS = spec?.rest_between_sets_s ?? drill?.rest_between_reps_s ?? null;
+  const restFrom = spec?.rest_between_sets_s != null ? "coach" : drill?.rest_between_reps_s != null ? "definition" : null;
+  return {
+    sets,
+    perSet: perSet.map((m) => Math.round(m * 10) / 10),
+    setMinutes,
+    restS,
+    restFrom,
+    plannedSets,
+    plannedSetMinutes: drill?.duration_min ?? null,
+    source: coachSets || !split ? "coach" : "periods",
+    setsDiffer: sets !== plannedSets,
+  };
 }
 
 /** Area per player as run: the spec's values, the drill's own where the spec left them out. */

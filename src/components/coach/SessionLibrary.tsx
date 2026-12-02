@@ -21,7 +21,7 @@ import { movementSummaryText } from "@/lib/micropulse/drillActuals/movementRead"
 import { profileFromDrillLoadRow, mergeLoadFactors, DEFAULT_LOAD_FACTORS, type LoadFactors } from "@/lib/micropulse/load/drillLoadProfile";
 import { classifyDrillStimulus, stimulusColorClasses, type StimulusType } from "@/lib/drill-stimulus";
 import type { Drill } from "./CoachDrillLibrary";
-import { SURFACES, SURFACE_LABEL, actualAreaPerPlayer, type ActualSpec } from "@/lib/micropulse/drillCatalogue";
+import { SURFACES, SURFACE_LABEL, actualAreaPerPlayer, setsSummary, type ActualSpec, type SetsSummary } from "@/lib/micropulse/drillCatalogue";
 import { downloadSessionPdf, type SessionPdfData } from "./SessionPdf";
 import SessionPublishDialog from "./SessionPublishDialog";
 import type { RosterRow, SessionGroup } from "@/lib/micropulse/pitchSession/sessionRecipients";
@@ -51,6 +51,10 @@ const SL_COPY = {
     ranDiffHint: "Skráðu aðeins það sem var öðruvísi en í skilgreiningu æfingarinnar; hitt er tekið úr henni.",
     rdLength: "Lengd (m)", rdWidth: "Breidd (m)", rdOutfield: "Útileikm.", rdNeutrals: "Hlutl.", rdGk: "Markm.", rdSurface: "Undirlag", rdNote: "Athugasemd",
     rdClear: "Taka frávik af", rdCancel: "Hætta við", rdSave: "Vista frávik", rdPlanned: "planað", rdM2: "m²/leikm",
+    rdSets: "Sett", rdSetMin: "Mín/sett", rdRest: "Hvíld (sek)",
+    setsRun: "Keyrt", setsUnit: "sett", minUnit: "mín", secUnit: "sek", restLbl: "hvíld", plannedLbl: "planað",
+    setsFromPeriods: "lesið úr Catapult-köflum", setsFromCoach: "leiðrétt af þjálfara", restFromDef: "úr skilgreiningu",
+    setsDiffer: (p: number, r: number) => `Planað ${p} sett, keyrð ${r}`,
   },
   EN: {
     title: "Saved sessions", loading: "Loading…", empty: "No saved sessions yet.",
@@ -76,6 +80,10 @@ const SL_COPY = {
     ranDiffHint: "Enter only what differed from the drill's definition; the rest is taken from it.",
     rdLength: "Length (m)", rdWidth: "Width (m)", rdOutfield: "Outfield", rdNeutrals: "Neutrals", rdGk: "GK", rdSurface: "Surface", rdNote: "Note",
     rdClear: "Remove deviation", rdCancel: "Cancel", rdSave: "Save deviation", rdPlanned: "planned", rdM2: "m²/player",
+    rdSets: "Sets", rdSetMin: "Min/set", rdRest: "Rest (s)",
+    setsRun: "Ran", setsUnit: "sets", minUnit: "min", secUnit: "s", restLbl: "rest", plannedLbl: "planned",
+    setsFromPeriods: "read from the Catapult periods", setsFromCoach: "corrected by the coach", restFromDef: "from the definition",
+    setsDiffer: (p: number, r: number) => `Planned ${p} sets, ran ${r}`,
   },
 } as const;
 
@@ -476,6 +484,7 @@ export default function SessionLibrary({ teamId, onBuildSession }: { teamId: str
                             <PerDrillBars session={s} drillMap={drillMap} lang={lang} />
                             <RanDifferently
                               session={s}
+                              drillMap={drillMap}
                               lang={lang}
                               busy={busyId === s.id}
                               onSave={async (index, spec) => {
@@ -601,9 +610,32 @@ function ranDifferentlyText(spec: ActualSpec, drill: Drill, lang: "IS" | "EN"): 
   return parts.join(" · ");
 }
 
+/** A number with one decimal, Icelandic decimal comma. */
+function fmt1(n: number, lang: "IS" | "EN"): string {
+  const s = (Math.round(n * 10) / 10).toFixed(1);
+  return lang === "IS" ? s.replace(".", ",") : s;
+}
+
+/** "Ran: 4 sets × 4.0 min (4.2 · 3.9 · 4.0 · 4.0) · rest 2 min · planned 4 × 4 min — read from the Catapult periods". */
+function setsLineText(s: SetsSummary, lang: "IS" | "EN"): string {
+  const t = SL_COPY[lang];
+  const parts: string[] = [];
+  let head = `${t.setsRun}: ${s.sets} ${t.setsUnit}`;
+  if (s.setMinutes != null) head += ` × ${fmt1(s.setMinutes, lang)} ${t.minUnit}`;
+  if (s.perSet.length > 1) head += ` (${s.perSet.map((m) => fmt1(m, lang)).join(" · ")})`;
+  parts.push(head);
+  if (s.restS != null) {
+    const rest = s.restS >= 60 && s.restS % 30 === 0 ? `${fmt1(s.restS / 60, lang).replace(/[.,]0$/, "")} ${t.minUnit}` : `${s.restS} ${t.secUnit}`;
+    parts.push(`${t.restLbl} ${rest}${s.restFrom === "definition" ? ` (${t.restFromDef})` : ""}`);
+  }
+  parts.push(`${t.plannedLbl} ${s.plannedSets}${s.plannedSetMinutes != null ? ` × ${fmt1(s.plannedSetMinutes, lang).replace(/[.,]0$/, "")} ${t.minUnit}` : ` ${t.setsUnit}`}`);
+  return `${parts.join(" · ")} — ${s.source === "coach" ? t.setsFromCoach : t.setsFromPeriods}`;
+}
+
 /** Per drill: record how it was actually run when it differed from its definition (actual_spec). */
-function RanDifferently({ session, lang, busy, onSave }: {
+function RanDifferently({ session, drillMap, lang, busy, onSave }: {
   session: SavedSession;
+  drillMap: Map<string, Drill>;
   lang: "IS" | "EN";
   busy: boolean;
   onSave: (index: number, spec: ActualSpec | null) => Promise<void>;
@@ -618,12 +650,24 @@ function RanDifferently({ session, lang, busy, onSave }: {
     setDraft(Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, String(v ?? "")])));
     setOpen(open === i ? null : i);
   };
-  const field = (k: string, label: string, w = "w-16") => (
+  const field = (k: string, label: string, w = "w-16", placeholder?: string, step?: string) => (
     <label className="text-[10px] text-slate-600">
       <span className="block">{label}</span>
-      <input type="number" value={draft[k] ?? ""} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} className={`${w} rounded border border-slate-300 bg-white px-1.5 py-1 text-xs`} />
+      <input type="number" step={step} placeholder={placeholder} value={draft[k] ?? ""} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} className={`${w} rounded border border-slate-300 bg-white px-1.5 py-1 text-xs placeholder:text-slate-400`} />
     </label>
   );
+  // What was read from the periods (or the definition) shows greyed in the empty set fields, so the coach
+  // sees it and types only a correction; an untouched field stays out of the deviation.
+  const readHint = (i: number) => {
+    const it = items[i];
+    const drill = drillMap.get(it.drill_id);
+    const s = setsSummary(it.actual, null, drill, it.sets);
+    return {
+      sets: String(s?.sets ?? it.sets),
+      setMin: s?.setMinutes != null ? String(s.setMinutes) : drill?.duration_min != null ? String(drill.duration_min) : "",
+      rest: drill?.rest_between_reps_s != null ? String(drill.rest_between_reps_s) : "",
+    };
+  };
   return (
     <div className="mt-3 flex flex-wrap gap-1.5">
       {items.map((it, i) => (
@@ -641,6 +685,13 @@ function RanDifferently({ session, lang, busy, onSave }: {
         <div className="w-full rounded border border-slate-200 bg-white p-2.5">
           <div className="text-[11px] font-semibold text-slate-700">{t.ranDiffTitle}: {items[open].drill_name}</div>
           <div className="mb-2 text-[10px] text-slate-500">{t.ranDiffHint}</div>
+          <div className="mb-2 flex flex-wrap items-end gap-2">
+            {(() => { const h = readHint(open); return (<>
+              {field("sets", t.rdSets, "w-14", h.sets)}
+              {field("set_minutes", t.rdSetMin, "w-16", h.setMin, "0.1")}
+              {field("rest_between_sets_s", t.rdRest, "w-16", h.rest)}
+            </>); })()}
+          </div>
           <div className="flex flex-wrap items-end gap-2">
             {field("field_length_m", t.rdLength)}
             {field("field_width_m", t.rdWidth)}
@@ -691,7 +742,8 @@ function PerDrillBars({ session, drillMap, lang }: { session: SavedSession; dril
     const movement = it.actual ? movementSummaryText(it.actual, lang) : null;
     const spec = it.actual_spec ?? null;
     const specText = spec && drill ? ranDifferentlyText(spec, drill, lang) : null;
-    return { name: it.drill_name, sets: it.sets, planned, delivered, stim, matchedBy: it.actual?.matched_by ?? null, code: it.actual?.drill_code ?? null, bouts: it.actual?.bouts ?? null, noGps, movement, specText };
+    const setsRun = setsSummary(it.actual, spec, drill, it.sets);
+    return { name: it.drill_name, sets: it.sets, planned, delivered, stim, matchedBy: it.actual?.matched_by ?? null, code: it.actual?.drill_code ?? null, bouts: it.actual?.bouts ?? null, noGps, movement, specText, setsRun };
   });
   const max = Math.max(1, ...rows.map((r) => Math.max(r.planned, r.delivered ?? 0)));
   return (
@@ -706,7 +758,7 @@ function PerDrillBars({ session, drillMap, lang }: { session: SavedSession; dril
                 // How the Catapult period was tied to this drill: code / name are sure, a coach's manual
                 // match is sure, order is a guess (low trust).
                 const m = MATCH_LABEL[r.matchedBy] ?? MATCH_LABEL.order;
-                const text = r.matchedBy === "code" && r.code ? `${r.code}${r.bouts && r.bouts > 1 ? ` · ${r.bouts} ${lang === "IS" ? "lotur" : "bouts"}` : ""}` : (lang === "IS" ? m.is : m.en);
+                const text = r.matchedBy === "code" && r.code ? `${r.code}${r.bouts && r.bouts > 1 ? ` · ${r.bouts} ${SL_COPY[lang].setsUnit}` : ""}` : (lang === "IS" ? m.is : m.en);
                 return <span title={lang === "IS" ? m.titleIs : m.titleEn} className={`ml-1 rounded px-1 py-0.5 text-[9px] font-semibold ${m.cls}`}>{text}</span>;
               })()}
               {r.noGps && <span className="ml-1 rounded bg-slate-100 px-1 py-0.5 text-[9px] font-semibold text-slate-600">{SL_COPY[lang].noGps}</span>}
@@ -714,6 +766,12 @@ function PerDrillBars({ session, drillMap, lang }: { session: SavedSession; dril
           </div>
           <div className="h-1 w-full rounded bg-slate-200"><div className="h-full rounded bg-slate-300" style={{ width: `${(r.planned / max) * 100}%` }} /></div>
           <div className="mt-0.5 h-1.5 w-full rounded bg-slate-100"><div className="h-full rounded" style={{ width: `${((r.delivered ?? 0) / max) * 100}%`, backgroundColor: r.delivered == null ? "transparent" : (r.stim ? STIM_HEX[r.stim] : "#2740e6") }} /></div>
+          {r.setsRun && (
+            <div className={`mt-0.5 text-[10px] leading-snug ${r.setsRun.setsDiffer ? "rounded bg-[#de9328]/10 px-1.5 py-0.5 text-[#8a5a14]" : "text-slate-600"}`}>
+              {r.setsRun.setsDiffer && <b>{SL_COPY[lang].setsDiffer(r.setsRun.plannedSets, r.setsRun.sets)} · </b>}
+              {setsLineText(r.setsRun, lang)}
+            </div>
+          )}
           {r.movement && <div className="mt-0.5 text-[10px] leading-snug text-slate-500" title="IMA (Catapult inertial movement analysis), per player">{r.movement}</div>}
           {r.specText && <div className="mt-0.5 rounded bg-[#de9328]/10 px-1.5 py-0.5 text-[10px] leading-snug text-[#8a5a14]">{SL_COPY[lang].ranDiffTitle}: {r.specText}</div>}
         </div>

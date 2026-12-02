@@ -6,6 +6,7 @@ import {
   DEFAULT_EVIDENCE,
   actualAreaPerPlayer,
   sanitizeActualSpec,
+  setsSummary,
   areaPerPlayer,
   codeFitsCategory,
   deriveCategoryCode,
@@ -137,3 +138,42 @@ describe("ran differently (actual_spec)", () => {
   });
 });
 
+
+describe("sets as run (setsSummary)", () => {
+  const drill = { duration_min: 4, rest_between_reps_s: 120 };
+  const read = { matched_by: "code", bouts: 4, bout_minutes: [4.2, 3.9, 4.0, 4.0], duration_min: 16.1 };
+
+  it("reads sets and set length from the periods, rest from the definition", () => {
+    const s = setsSummary(read, null, drill, 4)!;
+    expect(s).toMatchObject({ sets: 4, setMinutes: 4, perSet: [4.2, 3.9, 4, 4], restS: 120, restFrom: "definition", plannedSets: 4, plannedSetMinutes: 4, source: "periods", setsDiffer: false });
+  });
+
+  it("flags fewer sets than planned", () => {
+    const s = setsSummary({ ...read, bouts: 3, bout_minutes: [4, 4, 4] }, null, drill, 4)!;
+    expect(s.sets).toBe(3);
+    expect(s.setsDiffer).toBe(true);
+  });
+
+  it("lets the coach's correction win over what was read", () => {
+    const s = setsSummary(read, { sets: 5, set_minutes: 3.5, rest_between_sets_s: 90 }, drill, 4)!;
+    expect(s).toMatchObject({ sets: 5, setMinutes: 3.5, perSet: [], restS: 90, restFrom: "coach", source: "coach", setsDiffer: true });
+  });
+
+  it("splits the total time on an older actual without per-set lengths", () => {
+    const s = setsSummary({ matched_by: "code", bouts: 4, duration_min: 16 }, null, drill, 4)!;
+    expect(s.setMinutes).toBe(4);
+    expect(s.perSet).toEqual([]);
+  });
+
+  it("stays silent for one unsplit period unless the coach enters sets", () => {
+    expect(setsSummary({ matched_by: "name", duration_min: 12 }, null, drill, 3)).toBeNull();
+    expect(setsSummary(null, null, drill, 3)).toBeNull();
+    expect(setsSummary({ matched_by: "name", duration_min: 12 }, { sets: 3, set_minutes: 4 }, drill, 3)!.source).toBe("coach");
+  });
+
+  it("sanitizes the set fields", () => {
+    expect(sanitizeActualSpec({ sets: "4", set_minutes: "3.5", rest_between_sets_s: "90" })).toEqual({ sets: 4, set_minutes: 3.5, rest_between_sets_s: 90 });
+    expect(sanitizeActualSpec({ sets: 0, set_minutes: 0.2, rest_between_sets_s: 2000 })).toBeNull();
+    expect(sanitizeActualSpec({ sets: 2.5 })).toBeNull();
+  });
+});

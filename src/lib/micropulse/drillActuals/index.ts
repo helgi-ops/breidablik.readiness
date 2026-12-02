@@ -197,6 +197,8 @@ export type DrillActual = PeriodMetrics & {
   /** Code matches: how many bouts (periods) were summed, and the drill code. */
   bouts?: number;
   drill_code?: string;
+  /** Code matches: each set's length in minutes (mean per player), in set order. null = no time in that period. */
+  bout_minutes?: Array<number | null>;
   /** Indoors: Player Load but no distance → GPS metrics are a missing reading (absent on older actuals). */
   no_gps?: boolean;
 };
@@ -371,10 +373,19 @@ export function combineBouts(groups: PeriodGroup[]): { perPlayer: PeriodMetrics;
   return { perPlayer, nPlayers: Math.max(0, ...groups.map((g) => g.nPlayers)) };
 }
 
-function codeActual(groups: PeriodGroup[], code: string): DrillActual {
-  const sorted = [...groups].sort((a, b) => a.order - b.order);
+/** Sets in set order: by the number in the name ("L2"), then by period order; a set without a number comes last. */
+function sortBouts(groups: PeriodGroup[]): PeriodGroup[] {
+  const no = (g: PeriodGroup) => parsePeriodCode(g.periodName)?.bout ?? Number.POSITIVE_INFINITY;
+  return [...groups].sort((a, b) => no(a) - no(b) || a.order - b.order);
+}
+
+export function codeActual(groups: PeriodGroup[], code: string): DrillActual {
+  const sorted = sortBouts(groups);
   const { perPlayer, nPlayers } = combineBouts(sorted);
-  const actual: DrillActual = { ...perPlayer, n_players: nPlayers, matched_by: "code", period_name: sorted[0].periodName, bouts: sorted.length, drill_code: code };
+  const actual: DrillActual = {
+    ...perPlayer, n_players: nPlayers, matched_by: "code", period_name: sorted[0].periodName, bouts: sorted.length, drill_code: code,
+    bout_minutes: sorted.map((g) => (g.perPlayer.duration_min != null ? Math.round(g.perPlayer.duration_min * 10) / 10 : null)),
+  };
   if (periodHasNoGps(perPlayer.player_load, perPlayer.distance_m)) actual.no_gps = true;
   return actual;
 }
