@@ -21,7 +21,7 @@ import { movementSummaryText } from "@/lib/micropulse/drillActuals/movementRead"
 import { profileFromDrillLoadRow, mergeLoadFactors, DEFAULT_LOAD_FACTORS, type LoadFactors } from "@/lib/micropulse/load/drillLoadProfile";
 import { classifyDrillStimulus, stimulusColorClasses, type StimulusType } from "@/lib/drill-stimulus";
 import type { Drill } from "./CoachDrillLibrary";
-import { SURFACES, SURFACE_LABEL, actualAreaPerPlayer, setsSummary, type ActualSpec, type SetsSummary } from "@/lib/micropulse/drillCatalogue";
+import { SURFACES, SURFACE_LABEL, ranDifferentlyText, setsSummary, type ActualSpec, type SetsSummary } from "@/lib/micropulse/drillCatalogue";
 import { downloadSessionPdf, type SessionPdfData } from "./SessionPdf";
 import SessionPublishDialog from "./SessionPublishDialog";
 import type { RosterRow, SessionGroup } from "@/lib/micropulse/pitchSession/sessionRecipients";
@@ -588,27 +588,6 @@ function ActBtn({ children, onClick, disabled }: { children: React.ReactNode; on
 const STIM_HEX: Record<StimulusType, string> = {
   mechanical: "#f43f5e", locomotive: "#0ea5e9", mixed: "#a855f7", technical: "#10b981",
 };
-
-/** The deviation in words: "35×25 m · 8+2 · 87.5 m²/player (planned 75)". */
-function ranDifferentlyText(spec: ActualSpec, drill: Drill, lang: "IS" | "EN"): string {
-  const t = SL_COPY[lang];
-  const parts: string[] = [];
-  if (spec.field_length_m != null || spec.field_width_m != null) {
-    parts.push(`${spec.field_length_m ?? drill.field_length_m ?? "?"}×${spec.field_width_m ?? drill.field_width_m ?? "?"} m`);
-  }
-  if (spec.outfield_players != null || spec.neutrals != null) {
-    parts.push(`${spec.outfield_players ?? drill.outfield_players ?? "?"}+${spec.neutrals ?? 0}`);
-  }
-  if (spec.goalkeepers != null) parts.push(`${t.rdGk} ${spec.goalkeepers}`);
-  if (spec.surface) parts.push(lang === "IS" ? SURFACE_LABEL[spec.surface].is : SURFACE_LABEL[spec.surface].en);
-  const app = actualAreaPerPlayer(spec, drill);
-  if (app != null) {
-    const planned = drill.area_per_player_m2;
-    parts.push(`${Math.round(app * 10) / 10} ${t.rdM2}${planned != null ? ` (${t.rdPlanned} ${Math.round(planned * 10) / 10})` : ""}`);
-  }
-  if (spec.note) parts.push(`„${spec.note}“`);
-  return parts.join(" · ");
-}
 
 /** A number with one decimal, Icelandic decimal comma. */
 function fmt1(n: number, lang: "IS" | "EN"): string {

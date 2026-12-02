@@ -1,0 +1,184 @@
+"use client";
+
+/**
+ * SessionDrillsCard — the drills of the session on the Post-Training page: which drill carried the load, where the
+ * day's judged movement came from, how the sets changed, the plan against what was run, and who stood out.
+ * Layered read: (0) one sentence → (1) the plain facts + confidence → (2) per-drill / per-set table, plan and players
+ * behind "Show details". Shown, not judged (drillReport engine) — never the readiness colour.
+ */
+
+import { Fragment } from "react";
+import ShowDetails from "@/components/common/ShowDetails";
+import { useLang } from "@/lib/lang";
+import type { PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
+import { METRIC_LABEL, type DrillReport, type MetricKey } from "@/lib/micropulse/drillReport";
+
+type Bi = { en: string; is: string };
+
+const COLS: MetricKey[] = ["min", "pl", "dist", "hsr", "sprint", "accel", "decel", "cod"];
+const STATUS_TINT: Record<PvaStatus, string> = {
+  on: "bg-emerald-100 text-emerald-800", over: "bg-amber-100 text-amber-800", well_over: "bg-rose-100 text-rose-800",
+  under: "bg-amber-100 text-amber-800", well_under: "bg-rose-100 text-rose-800", na: "bg-slate-100 text-slate-500",
+};
+const STATUS_WORD: Record<PvaStatus, Bi> = {
+  on: { en: "on plan", is: "á plani" }, over: { en: "over", is: "yfir" }, well_over: { en: "well over", is: "vel yfir" },
+  under: { en: "under", is: "undir" }, well_under: { en: "well under", is: "vel undir" }, na: { en: "—", is: "—" },
+};
+
+const fmt = (n: number | null | undefined, k?: MetricKey, IS = false) => {
+  if (n == null) return "—";
+  if (k === "min") { const s = (Math.round(n * 10) / 10).toFixed(1); return IS ? s.replace(".", ",") : s; }
+  return Math.round(n).toLocaleString("en-US");
+};
+
+export default function SessionDrillsCard({ drills }: { drills: DrillReport | null | undefined }) {
+  const [lang] = useLang();
+  const IS = lang === "IS";
+  const L = (b: Bi) => (IS ? b.is : b.en);
+  if (!drills) return null;
+
+  const title = L({ en: "The drills", is: "Æfingarnar" });
+  const sub = L({ en: "Where the session's load came from — each drill and each set. Shown, not judged.", is: "Hvaðan álag æfingarinnar kom — hver æfing og hvert sett. Sýnt, ekki dæmt." });
+
+  if (drills.state === "no_periods") {
+    return (
+      <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
+        <h3 className="text-base font-semibold text-slate-900">{title}</h3>
+        <p className="mt-1 text-sm text-slate-600">{L({ en: "No Catapult periods that day, so the session can't be split into drills. Cut each drill (or each set) into its own period, named with the drill code, e.g. “S04 4v4+2 L1”.", is: "Engir Catapult-kaflar þann dag, svo ekki er hægt að skipta æfingunni í æfingar. Klipptu hverja æfingu (eða hvert sett) í eigin kafla, nefndan með kóða æfingar, t.d. „S04 4v4+2 L1“." })}</p>
+      </div>
+    );
+  }
+
+  const c = drills.confidence;
+  const lowTie = c.tiedPct != null && c.tiedPct < c.targetPct;
+  const planned = drills.units.filter((u) => u.plan);
+  const stood = drills.units.flatMap((u) => u.stoodOut.map((s) => ({ ...s, drill: u.label })));
+  const missed = drills.units.flatMap((u) => u.missedSets.map((m) => ({ ...m, drill: u.label })));
+
+  return (
+    <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-base font-semibold text-slate-900">{title}</h3>
+        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+          {drills.units.length} {L({ en: "drills / periods", is: "æfingar / kaflar" })}
+        </span>
+        <span className="ml-auto text-xs text-slate-400">{drills.sessionDate}</span>
+      </div>
+      <p className="mt-0.5 text-[11px] text-slate-400">{sub}</p>
+
+      {/* (0) One sentence */}
+      {drills.verdict && (
+        <div className="mt-3 rounded-lg border-l-4 border-[#2740e6] bg-[#2740e6]/5 px-3 py-2 text-[15px] font-semibold leading-snug text-slate-900">
+          {L(drills.verdict)}
+        </div>
+      )}
+
+      {/* (1) The plain facts */}
+      {drills.facts.length > 0 && (
+        <ul className="mt-2 space-y-1 text-[13px] leading-snug text-slate-700">
+          {drills.facts.map((f, i) => <li key={i} className="flex gap-2"><span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />{L(f)}</li>)}
+        </ul>
+      )}
+      <p className={`mt-2 text-[11.5px] ${lowTie ? "text-amber-700" : "text-slate-500"}`}>{L(c.note)}</p>
+
+      {/* Share bars: each drill's share of the session's Player Load */}
+      <div className="mt-3 space-y-1">
+        {drills.units.map((u) => (
+          <div key={u.key} className="flex items-center gap-2 text-[11.5px]">
+            <span className={`w-40 shrink-0 truncate ${u.tied ? "text-slate-800" : "italic text-slate-500"}`} title={u.label}>{u.label}</span>
+            <div className="h-2 min-w-0 flex-1 rounded bg-slate-100">
+              <div className={`h-full rounded ${u.warmup ? "bg-slate-300" : "bg-[#2740e6]"}`} style={{ width: `${Math.min(100, u.share.pl ?? 0)}%` }} />
+            </div>
+            <span className="w-24 shrink-0 text-right tabular-nums text-slate-500">{u.share.pl != null ? `${Math.round(u.share.pl)}%` : "—"} · {fmt(u.m.min, "min", IS)} {L({ en: "min", is: "mín" })}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* (2) Behind the numbers */}
+      <ShowDetails label={{ EN: "Show details — each drill and set, the plan, players", IS: "Sýna nánar — hver æfing og sett, planið, leikmenn" }}>
+        <div className="space-y-4 p-3">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-[11.5px]">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-slate-500">
+                  <th className="py-1 pr-2 font-medium">{L({ en: "Drill / set", is: "Æfing / sett" })}</th>
+                  <th className="py-1 pr-2 text-right font-medium">{L({ en: "Players", is: "Leikm." })}</th>
+                  {COLS.map((k) => <th key={k} className="py-1 pr-2 text-right font-medium">{L(METRIC_LABEL[k])}</th>)}
+                  <th className="py-1 pr-2 text-right font-medium" title={L({ en: "Player Load per minute", is: "Player Load á mínútu" })}>{L({ en: "PL/min", is: "PL/mín" })}</th>
+                  <th className="py-1 text-right font-medium">{L({ en: "Share of PL", is: "Hlutur PL" })}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {drills.units.map((u) => (
+                  <Fragment key={u.key}>
+                    <tr className="border-b border-slate-100 font-semibold text-slate-800">
+                      <td className="py-1 pr-2">{u.label}{!u.tied && <span className="ml-1 text-[10px] font-normal text-slate-400">{L({ en: "(not tied to a drill)", is: "(ekki tengt æfingu)" })}</span>}</td>
+                      <td className="py-1 pr-2 text-right tabular-nums">{u.players}</td>
+                      {COLS.map((k) => <td key={k} className="py-1 pr-2 text-right tabular-nums">{fmt(u.m[k], k, IS)}</td>)}
+                      <td className="py-1 pr-2 text-right tabular-nums">{u.plPerMin == null ? "—" : u.plPerMin.toFixed(1)}</td>
+                      <td className="py-1 text-right tabular-nums">{u.share.pl == null ? "—" : `${Math.round(u.share.pl)}%`}</td>
+                    </tr>
+                    {u.sets.length > 1 && u.sets.map((s, i) => (
+                      <tr key={`${u.key}-${i}`} className="text-slate-500">
+                        <td className="py-0.5 pl-4 pr-2">{L({ en: "Set", is: "Sett" })} {s.boutNo ?? i + 1}</td>
+                        <td className="py-0.5 pr-2 text-right tabular-nums">{s.players}</td>
+                        {COLS.map((k) => <td key={k} className="py-0.5 pr-2 text-right tabular-nums">{fmt(s.m[k], k, IS)}</td>)}
+                        <td className="py-0.5 pr-2 text-right tabular-nums">{s.plPerMin == null ? "—" : s.plPerMin.toFixed(1)}</td>
+                        <td className="py-0.5 text-right" />
+                      </tr>
+                    ))}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-1 text-[10.5px] text-slate-400">{L({ en: "Per player: a set is the mean of the players in it; a drill adds its sets up.", is: "Á leikmann: sett er meðaltal leikmanna í því; æfing er summa settanna." })}</p>
+          </div>
+
+          {(planned.length > 0 || drills.notRun.length > 0) && (
+            <div>
+              <div className="mb-1 text-[12px] font-semibold text-slate-800">{L({ en: "Planned vs run", is: "Planað vs keyrt" })}</div>
+              <ul className="space-y-1 text-[11.5px] text-slate-700">
+                {planned.map((u) => {
+                  const p = u.plan!;
+                  return (
+                    <li key={u.key} className="flex flex-wrap items-center gap-x-2">
+                      <span className="font-medium">{u.label}</span>
+                      <span className="tabular-nums text-slate-500">{L({ en: "Player Load", is: "Player Load" })} {fmt(u.m.pl)} / {fmt(p.plannedPl)}</span>
+                      <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${STATUS_TINT[p.status]}`}>{p.pctOfPlan != null ? `${p.pctOfPlan}% · ` : ""}{L(STATUS_WORD[p.status])}</span>
+                      {p.sets && <span className={p.sets.setsDiffer ? "text-amber-700" : "text-slate-500"}>{L({ en: `${p.sets.sets} of ${p.plannedSets} sets`, is: `${p.sets.sets} af ${p.plannedSets} settum` })}{p.sets.setMinutes != null ? ` × ${fmt(p.sets.setMinutes, "min", IS)} ${L({ en: "min", is: "mín" })}` : ""}</span>}
+                      {p.ranDifferently && <span className="rounded bg-[#de9328]/10 px-1.5 py-0.5 text-[10px] text-[#8a5a14]">{L({ en: "Ran differently", is: "Keyrt öðruvísi" })}: {L(p.ranDifferently)}</span>}
+                    </li>
+                  );
+                })}
+                {drills.notRun.map((n) => (
+                  <li key={n.drillId} className="text-slate-500">{n.label} — {L({ en: `planned ${n.sets} sets, not run`, is: `planað ${n.sets} sett, ekki keyrt` })}</li>
+                ))}
+              </ul>
+              <p className="mt-1 text-[10.5px] text-slate-400">{L({ en: "Planned = the drill's load in the library × planned sets. Same bands as the plan check above.", is: "Planað = álag æfingarinnar í safninu × plönuð sett. Sömu mörk og í samanburðinum við planið." })}</p>
+            </div>
+          )}
+
+          {(stood.length > 0 || missed.length > 0) && (
+            <div>
+              <div className="mb-1 text-[12px] font-semibold text-slate-800">{L({ en: "Players", is: "Leikmenn" })}</div>
+              <ul className="space-y-0.5 text-[11.5px] text-slate-700">
+                {stood.map((s) => (
+                  <li key={`${s.playerId}-${s.drill}`}>
+                    <span className="font-medium">{s.name}</span> — {s.drill}: {L({ en: `${Math.round(Math.abs(s.ratio - 1) * 100)}% ${s.direction === "under" ? "below" : "above"} the squad's intensity`, is: `${Math.round(Math.abs(s.ratio - 1) * 100)}% ${s.direction === "under" ? "undir" : "yfir"} ákefð hópsins` })}
+                  </li>
+                ))}
+                {missed.map((m) => (
+                  <li key={`${m.playerId}-${m.drill}-missed`} className="text-slate-500">
+                    <span className="font-medium text-slate-700">{m.name}</span> — {m.drill}: {L({ en: `${m.ran} of ${m.of} sets`, is: `${m.ran} af ${m.of} settum` })}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <p className="text-[10.5px] leading-snug text-slate-500"><span className="font-semibold">{L({ en: "How it's calculated", is: "Útreikningur" })}: </span>{L(drills.method)}</p>
+        </div>
+      </ShowDetails>
+    </div>
+  );
+}

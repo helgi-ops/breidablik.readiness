@@ -18,6 +18,7 @@ import { buildPlannedVsActual, type ActualKpis, type PlanForCompare } from "@/li
 import { imaCodTotal } from "@/lib/micropulse/catapultCapability";
 import { loadSessionEnough } from "@/lib/micropulse/sessionEnough/loader";
 import { longRunLoadMetres } from "@/lib/micropulse/longRuns";
+import { loadDrillReport } from "@/lib/micropulse/drillReport/loader";
 
 export const runtime = "nodejs";
 
@@ -123,6 +124,8 @@ export async function GET(req: NextRequest) {
   // "Did we do enough?" — this session's IMA vs the players' real match demand for the MD-day
   // (Vector Pro football only; degrades to a labelled state, never fails the report).
   const enough = await loadSessionEnough(sb, teamId, sessionDate).catch(() => null);
+  // The drills and their sets — where the load came from (shown, not judged; never fails the report).
+  const drills = await loadDrillReport(sb, teamId, sessionDate, enough).catch(() => null);
 
-  return NextResponse.json({ ok: true, sessionDate, teamName, plannedVsActual, rpe, playersCaptured: actualById.size, enough });
+  return NextResponse.json({ ok: true, sessionDate, teamName, plannedVsActual, rpe, playersCaptured: actualById.size, enough, drills });
 }

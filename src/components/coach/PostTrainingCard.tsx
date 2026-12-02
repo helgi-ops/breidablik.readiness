@@ -16,6 +16,8 @@ import {
   type PlannedVsActual, type PvaStatus, type KpiCompare,
 } from "@/lib/micropulse/loadPlan/plannedVsActual";
 import SessionEnoughCard from "@/components/coach/SessionEnoughCard";
+import SessionDrillsCard from "@/components/coach/SessionDrillsCard";
+import type { DrillReport } from "@/lib/micropulse/drillReport";
 import type { SessionEnough } from "@/lib/micropulse/sessionEnough";
 
 type Rpe = { rpe: number | null; sessionLoad: number | null; durationMin: number | null; n: number };
@@ -36,6 +38,7 @@ type Resp = {
   rpe: Rpe | null;
   playersCaptured?: number;
   enough?: SessionEnough | null;
+  drills?: DrillReport | null;
   error?: string;
 };
 
@@ -125,6 +128,7 @@ export default function PostTrainingCard({ date }: { date?: string }) {
   return (
     <>
     <SessionEnoughCard enough={data.enough ?? null} />
+    <SessionDrillsCard drills={data.drills ?? null} />
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h3 className="text-base font-semibold text-slate-900">Post-Training Report</h3>

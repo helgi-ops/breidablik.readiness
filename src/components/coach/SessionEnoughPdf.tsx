@@ -20,6 +20,29 @@ const fmt = (n: number | null) => (n == null ? "-" : Math.round(n).toLocaleStrin
 /** Seconds → m:ss (Football Movement Profile time). */
 const fmtDur = (s: number | null) => (s == null ? "-" : `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`);
 
+/**
+ * The front-page summary of "Did we do enough?" in the Post-Training PDF: the verdict, its confidence and up to three
+ * plain facts, plus one line on the drill that carried the most load. The full page follows later in the report.
+ */
+export function SessionEnoughPdfSummary({ enough, topDrill }: { enough: SessionEnough | null | undefined; topDrill?: string | null }) {
+  const ok = !!enough && (enough.state === "ok" || enough.state === "no_md");
+  if (!ok && !topDrill) return null;
+  if (!ok) return <View style={{ marginBottom: 8 }}><Bullets items={[topDrill as string]} /></View>;
+  const v = enough!.verdict;
+  const c = enough!.confidence;
+  return (
+    <View style={{ marginBottom: 4 }}>
+      <Verdict
+        tone={v ? VERDICT_TONE[v] : "neutral"}
+        label={`Did we do enough? · ${v ? VERDICT_LABEL[v] : "Not judged"}`}
+        headline={enough!.headline.en}
+        confidence={`Confidence: ${c.level} · ${c.judged}/${c.squad} judged · full page later in the report`}
+      />
+      <Bullets items={[...enough!.facts.slice(0, 3).map((f) => f.en), ...(topDrill ? [topDrill] : [])]} />
+    </View>
+  );
+}
+
 export function SessionEnoughPdfPage({ enough, teamName, sessionDate }: { enough: SessionEnough | null | undefined; teamName: string; sessionDate: string }) {
   if (!enough || (enough.state !== "ok" && enough.state !== "no_md")) return null;
   const v = enough.verdict;

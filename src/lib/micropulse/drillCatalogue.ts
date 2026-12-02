@@ -285,6 +285,34 @@ export function sanitizeActualSpec(v: unknown): ActualSpec | null {
   return Object.keys(out).length ? out : null;
 }
 
+/**
+ * "Ran differently" in words: the pitch, players, keepers, surface, area per player against the plan, and the note.
+ * Sets, set length and rest are left out — they have their own line. Empty when only those were entered.
+ */
+export function ranDifferentlyText(
+  spec: ActualSpec,
+  drill: { field_length_m?: number | null; field_width_m?: number | null; outfield_players?: number | null; neutrals?: number | null; total_players?: number | null; area_per_player_m2?: number | null },
+  lang: "IS" | "EN" | "is" | "en",
+): string {
+  const is = lang === "IS" || lang === "is";
+  const parts: string[] = [];
+  if (spec.field_length_m != null || spec.field_width_m != null) {
+    parts.push(`${spec.field_length_m ?? drill.field_length_m ?? "?"}×${spec.field_width_m ?? drill.field_width_m ?? "?"} m`);
+  }
+  if (spec.outfield_players != null || spec.neutrals != null) {
+    parts.push(`${spec.outfield_players ?? drill.outfield_players ?? "?"}+${spec.neutrals ?? 0}`);
+  }
+  if (spec.goalkeepers != null) parts.push(`${is ? "Markm." : "GK"} ${spec.goalkeepers}`);
+  if (spec.surface) parts.push(is ? SURFACE_LABEL[spec.surface].is : SURFACE_LABEL[spec.surface].en);
+  const app = actualAreaPerPlayer(spec, drill);
+  if (app != null) {
+    const planned = drill.area_per_player_m2;
+    parts.push(`${Math.round(app * 10) / 10} ${is ? "m²/leikm" : "m²/player"}${planned != null ? ` (${is ? "planað" : "planned"} ${Math.round(planned * 10) / 10})` : ""}`);
+  }
+  if (spec.note) parts.push(`„${spec.note}“`);
+  return parts.join(" · ");
+}
+
 /** Sets as run, for one drill in a saved session. */
 export type SetsSummary = {
   /** Sets run (the coach's correction, else the Catapult periods counted). */

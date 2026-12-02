@@ -77,6 +77,7 @@ import {
 import ExplainabilityDrawer from "@/components/performanceIntelligence/ExplainabilityDrawer";
 import type { ImaSessionProfile } from "@/lib/micropulse/imaDayProfile";
 import type { SessionEnough } from "@/lib/micropulse/sessionEnough";
+import type { DrillReport } from "@/lib/micropulse/drillReport";
 import PerformanceIntelligencePanel from "@/components/performanceIntelligence/PerformanceIntelligencePanel";
 import SessionDraftCard from "@/components/sessionBuilder/SessionDraftCard";
 import SessionDraftDetails from "@/components/sessionBuilder/SessionDraftDetails";
@@ -420,6 +421,8 @@ export type PostTrainingReportData = {
   ima: ImaSessionProfile | null;
   /** "Did we do enough?" — session IMA vs match demand for the MD-day (Vector Pro football; null otherwise). */
   enough?: SessionEnough | null;
+  /** The drills — load per drill and per set from the Catapult periods (null without periods). */
+  drills?: DrillReport | null;
   /** Load explainability — team metrics today vs the recent norm and the
    *  peak-load (≈ match) day, the player distribution, and per-player spikes. */
   loadSummary: {
@@ -6443,6 +6446,19 @@ export default function CoachPage() {
         console.warn("Session-enough fetch for report failed:", e);
       }
 
+      // The drills — where the load came from, per drill and per set (same engine as the Post-Training page).
+      let drills: DrillReport | null = null;
+      try {
+        const { data: sess } = await supabase.auth.getSession();
+        const token = sess?.session?.access_token;
+        if (token) {
+          const res = await fetch(`/api/coach/drill-report?date=${sessionDate}`, { headers: { Authorization: `Bearer ${token}` } });
+          if (res.ok) { const j = await res.json(); drills = (j.drills ?? null) as DrillReport | null; }
+        }
+      } catch (e) {
+        console.warn("Drill report fetch for report failed:", e);
+      }
+
       const reportData: PostTrainingReportData = {
         teamName: (rowsWithAdaptive[0] as any)?.team ?? "Team",
         sessionDate,
@@ -6459,6 +6475,7 @@ export default function CoachPage() {
         plannedVsActual,
         rttSummary,
         enough,
+        drills,
       };
 
       if (reportPlayers.length === 0) {

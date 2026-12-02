@@ -19,7 +19,8 @@ import {
 } from "@/components/pdf/brand";
 import type { ImaPlayerDay } from "@/lib/micropulse/imaDayProfile";
 import { PVA_KPIS, PVA_LABEL, type PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
-import { SessionEnoughPdfPage } from "@/components/coach/SessionEnoughPdf";
+import { SessionEnoughPdfPage, SessionEnoughPdfSummary } from "@/components/coach/SessionEnoughPdf";
+import { SessionDrillsPdfPage } from "@/components/coach/SessionDrillsPdf";
 import type {
   ReadinessRiskReportData,
   ReadinessRiskReportPlayer,
@@ -392,6 +393,8 @@ function PostTrainingReportDocument({ data }: { data: PostTrainingReportData }) 
     <Document title={`Post-Training Report - ${data.sessionDate}`} author="MicroPulse">
       {/* ══ Page 1: the day — verdict, facts, who to watch, load detail, plan, RTT, RPE ══ */}
       <BrandPage {...pageProps} title="Post-Training Report" kicker={data.mdDay} subtitle={subtitle}>
+        {/* "Did we do enough?" summary first (full page later) + the drill that carried the most load. */}
+        <SessionEnoughPdfSummary enough={data.enough} topDrill={data.drills?.state === "ok" ? data.drills.verdict?.en ?? null : null} />
         <Verdict
           tone={verdictTone}
           label={verdictLabel}
@@ -620,6 +623,9 @@ function PostTrainingReportDocument({ data }: { data: PostTrainingReportData }) 
 
       {/* ══ Did we do enough? — session IMA vs match demand (Vector Pro football; skipped otherwise) ══ */}
       <SessionEnoughPdfPage enough={data.enough} teamName={data.teamName} sessionDate={data.sessionDate} />
+
+      {/* ══ The drills — where the load came from, each drill and each set (needs Catapult periods) ══ */}
+      <SessionDrillsPdfPage drills={data.drills} teamName={data.teamName} sessionDate={data.sessionDate} />
 
       {/* ══ External Load — GPS ══ */}
       <BrandPage {...pageProps}>
