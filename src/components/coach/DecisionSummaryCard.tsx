@@ -3102,7 +3102,11 @@ const DecisionSummaryCard: FC<{
   // per-player modal so coaches don't have to navigate to a separate
   // page to read it. Works on RPE × duration alone — no GPS needed.
   const [fosterByPlayer, setFosterByPlayer] = useState<Map<string, FosterMetrics>>(new Map());
-  const playerIds = useMemo(() => rows.map((r) => r.player_id), [rows]);
+  // Keyed on the joined ids, not on `rows`: the parent passes a fresh `rows` array on every render, so a
+  // `[rows]` memo re-fired both team-wide fetches below on every dashboard re-render (12× unfamiliar-load
+  // and 10× session_rpe_entries in one Today load, 2 Dec 2026). Now they re-run only when the squad changes.
+  const playerIdsKey = rows.map((r) => r.player_id).join(",");
+  const playerIds = useMemo(() => (playerIdsKey ? playerIdsKey.split(",") : []), [playerIdsKey]);
 
   // Unfamiliar-Load drift per player (movement-signature engine) — one team-wide
   // fetch on mount, indexed by player_id. Drives the small card-face indicator

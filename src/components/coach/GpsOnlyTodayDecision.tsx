@@ -279,7 +279,11 @@ export function GpsOnlyLoadSummary({ data, lang, isKinexon = false }: { data: Lo
   // on each card. Fetched once for the team; each card shows its own if flagged.
   const [ufMap, setUfMap] = useState<Map<string, UnfamiliarItem>>(new Map());
   const ufDate = data?.date;
+  // Wait for the verdict data: before it arrives the cards don't render, and fetching then meant a
+  // second, identical team-wide fetch once the date came in.
+  const hasData = data != null;
   useEffect(() => {
+    if (!hasData) return;
     let alive = true;
     (async () => {
       try {
@@ -296,7 +300,7 @@ export function GpsOnlyLoadSummary({ data, lang, isKinexon = false }: { data: Lo
       } catch { /* non-blocking */ }
     })();
     return () => { alive = false; };
-  }, [ufDate]);
+  }, [hasData, ufDate]);
   if (!data) return null;
   const players = data.players ?? [];
   const counts = data.team.counts;
