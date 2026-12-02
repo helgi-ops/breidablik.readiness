@@ -15,6 +15,7 @@ import {
   PVA_KPIS, PVA_LABEL,
   type PlannedVsActual, type PvaStatus, type KpiCompare,
 } from "@/lib/micropulse/loadPlan/plannedVsActual";
+import { Download } from "lucide-react";
 import SessionEnoughCard from "@/components/coach/SessionEnoughCard";
 import SessionDrillsCard from "@/components/coach/SessionDrillsCard";
 import type { DrillReport } from "@/lib/micropulse/drillReport";
@@ -69,6 +70,7 @@ export default function PostTrainingCard({ date }: { date?: string }) {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [showPlayers, setShowPlayers] = useState(true);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [lang] = useLang();
   const L = (s: { EN: string; IS: string }) => (lang === "IS" ? s.IS : s.EN);
 
@@ -77,17 +79,17 @@ export default function PostTrainingCard({ date }: { date?: string }) {
     try {
       const sb = getSupabaseClient();
       const { data: { session } } = await sb.auth.getSession();
-      const res = await fetch(`/api/coach/post-training${date ? `?date=${date}` : ""}`, {
-        headers: { Authorization: `Bearer ${session?.access_token ?? ""}` },
-      });
+      const headers = { Authorization: `Bearer ${session?.access_token ?? ""}` };
+      // The report and the return-to-training snapshot (same source as the PDF, so page == report) load side by
+      // side — the snapshot does not depend on the report.
+      const rttP = fetch("/api/coach/return-to-training/summary", { headers })
+        .then(async (r) => (r.ok ? (((await r.json()).players ?? []) as RttSummaryPlayer[]) : []))
+        .catch(() => [] as RttSummaryPlayer[]);
+      const res = await fetch(`/api/coach/post-training${date ? `?date=${date}` : ""}`, { headers });
       const j = (await res.json()) as Resp;
       if (!res.ok) { setErr(j.error ?? "Failed"); return; }
       setData(j);
-      // Return-to-training snapshot — same source as the PDF, so page == report.
-      try {
-        const rttRes = await fetch("/api/coach/return-to-training/summary", { headers: { Authorization: `Bearer ${session?.access_token ?? ""}` } });
-        if (rttRes.ok) { const rj = await rttRes.json(); setRtt((rj.players ?? []) as RttSummaryPlayer[]); }
-      } catch { /* non-fatal */ }
+      setRtt(await rttP);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Network error");
     } finally { setLoading(false); }
@@ -125,8 +127,34 @@ export default function PostTrainingCard({ date }: { date?: string }) {
     ? { EN: "GPS", IS: "GPS" }
     : { EN: "IMA", IS: "IMA" };
 
+  const downloadPdf = async () => {
+    if (!data.sessionDate) return;
+    setPdfBusy(true);
+    try {
+      const { downloadPostTrainingPagePdf } = await import("@/components/coach/PostTrainingPagePdf");
+      await downloadPostTrainingPagePdf({
+        sessionDate: data.sessionDate, teamName: data.teamName, plannedVsActual: data.plannedVsActual, rpe: data.rpe,
+        playersCaptured: data.playersCaptured, enough: data.enough ?? null, drills: data.drills ?? null, rtt, headKpis: [...headKpis], gpsClub,
+      });
+    } catch (e) {
+      console.warn("Post-training PDF failed:", e);
+    } finally { setPdfBusy(false); }
+  };
+
   return (
     <>
+    <div className="mb-3 flex items-center justify-end">
+      <button
+        type="button"
+        onClick={() => void downloadPdf()}
+        disabled={pdfBusy}
+        title={L({ EN: "Download this page as a PDF (same data as on screen)", IS: "Sækja þessa síðu sem PDF (sömu gögn og á skjánum)" })}
+        className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+      >
+        <Download className="h-4 w-4" />
+        {pdfBusy ? L({ EN: "Generating…", IS: "Bý til…" }) : L({ EN: "Download PDF", IS: "Sækja PDF" })}
+      </button>
+    </div>
     <SessionEnoughCard enough={data.enough ?? null} />
     <SessionDrillsCard drills={data.drills ?? null} />
     <div className="rounded-xl border border-slate-200 bg-white p-4">

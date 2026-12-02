@@ -11,7 +11,7 @@ export default function PostTrainingPage() {
   const today = new Date().toISOString().slice(0, 10);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6">
+    <div className="mx-auto max-w-6xl px-4 py-6">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-slate-900">Post-Training Report</h1>
@@ -24,7 +24,8 @@ export default function PostTrainingPage() {
             teams), where did the load come from (each drill and each set), and did the session land where the plan
             asked? All read the captured session — at squad level and per player — so you can review on screen
             without downloading.
-            The PDF report is still available from the dashboard for consulting or sending to a team.
+            Download this page as a PDF to send it; the dashboard&apos;s fuller report (GPS, RPE and IMA pages) is still
+            under Export → Post-Training.
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-3">

@@ -19,6 +19,7 @@ import { imaCodTotal } from "@/lib/micropulse/catapultCapability";
 import { loadSessionEnough } from "@/lib/micropulse/sessionEnough/loader";
 import { longRunLoadMetres } from "@/lib/micropulse/longRuns";
 import { loadDrillReport } from "@/lib/micropulse/drillReport/loader";
+import { buildLoadPlanForTeam } from "@/lib/micropulse/loadPlan/forTeam";
 
 export const runtime = "nodejs";
 
@@ -95,37 +96,39 @@ export async function GET(req: NextRequest) {
     impacts: mean(vals.map((v) => v.impacts ?? null)),
   };
 
-  // Planned side — reuse the load-plan endpoint for the same session date.
-  let plan: PlanForCompare | null = null;
-  let teamName: string | null = null;
-  try {
-    const planRes = await fetch(`${url.origin}/api/coach/load-plan?date=${sessionDate}`, { headers: { Authorization: `Bearer ${token}` } });
-    if (planRes.ok) {
-      const j = await planRes.json();
-      plan = (j?.plan ?? null) as PlanForCompare | null;
-      teamName = (j?.plan as { teamName?: string } | null)?.teamName ?? null;
-    }
-  } catch { /* fall through → comparison reports no-plan */ }
+  // Everything below only needs the team + session date, so it runs side by side (it used to run one after
+  // another, the plan through a second HTTP call to /api/coach/load-plan).
+  const rpeQuery = sb.from("session_rpe_entries").select("rpe, session_load, duration_minutes").in("player_id", playerIds).eq("session_date", sessionDate);
+  const [planOut, { data: rpeRows }, enoughAndDrills] = await Promise.all([
+    // Planned side — the same builder /api/coach/load-plan uses (no duplication of the plan engine).
+    Promise.all([
+      buildLoadPlanForTeam(sb, teamId, sessionDate, {}).catch(() => null),
+      sb.from("teams").select("name").eq("id", teamId).maybeSingle(),
+    ]),
+    rpeQuery,
+    // "Did we do enough?" — this session's IMA vs the players' real match demand for the MD-day (Vector Pro
+    // football only; degrades to a labelled state, never fails the report). Then the drills and their sets —
+    // where the load came from (shown, not judged; never fails the report). The drills name first the
+    // movement types "Did we do enough?" judges, so they wait for it.
+    (async () => {
+      const enough = await loadSessionEnough(sb, teamId, sessionDate).catch(() => null);
+      const drills = await loadDrillReport(sb, teamId, sessionDate, enough).catch(() => null);
+      return { enough, drills };
+    })(),
+  ]);
+  const [built, teamRes] = planOut;
+  const teamName = ((teamRes as { data: { name: string | null } | null }).data?.name) ?? null;
+  const plan: PlanForCompare | null = built ? ({ ...built.plan, teamName } as unknown as PlanForCompare) : null;
+  const { enough, drills } = enoughAndDrills;
 
   const plannedVsActual = buildPlannedVsActual(plan, teamActual, actualById);
 
   // Session RPE (Foster) — team mean for the day.
-  const { data: rpeRows } = await sb
-    .from("session_rpe_entries")
-    .select("rpe, session_load, duration_minutes")
-    .in("player_id", playerIds)
-    .eq("session_date", sessionDate);
   const rpes = ((rpeRows ?? []) as Array<{ rpe: number | null; session_load: number | null; duration_minutes: number | null }>);
   const avg = (xs: Array<number | null>) => { const v = xs.filter((x): x is number => x != null); return v.length ? Math.round((v.reduce((s, x) => s + x, 0) / v.length) * 10) / 10 : null; };
   const rpe = rpes.length
     ? { rpe: avg(rpes.map((r) => r.rpe)), sessionLoad: avg(rpes.map((r) => r.session_load)), durationMin: avg(rpes.map((r) => r.duration_minutes)), n: rpes.length }
     : null;
-
-  // "Did we do enough?" — this session's IMA vs the players' real match demand for the MD-day
-  // (Vector Pro football only; degrades to a labelled state, never fails the report).
-  const enough = await loadSessionEnough(sb, teamId, sessionDate).catch(() => null);
-  // The drills and their sets — where the load came from (shown, not judged; never fails the report).
-  const drills = await loadDrillReport(sb, teamId, sessionDate, enough).catch(() => null);
 
   return NextResponse.json({ ok: true, sessionDate, teamName, plannedVsActual, rpe, playersCaptured: actualById.size, enough, drills });
 }
