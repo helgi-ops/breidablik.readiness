@@ -610,10 +610,10 @@ export default function HeartRateIntelligencePage() {
                   {teamSession.avgPctHrMax != null && (
                     <div className="flex items-baseline gap-1 text-[11px] text-slate-500"
                       title={IS
-                        ? `Meðal %HRmax fyrir ${teamSession.calibratedCount} leikmenn með kvarðaða HRmax — leikviðmið ≈85% (Bangsbo)`
-                        : `Mean %HRmax across the ${teamSession.calibratedCount} players with a calibrated HRmax — match reference ≈85% (Bangsbo)`}>
+                        ? `Meðal %HRmax fyrir ${teamSession.calibratedCount + teamSession.estimatedCount} leikmenn: ${teamSession.calibratedCount} með mælt/stillt hámark, ${teamSession.estimatedCount} áætlað út frá aldri (Tanaka 2001; dugar fyrir meðaltal hóps, ±15 slög hjá einum — Cicone 2018) — leikviðmið ≈85% (Bangsbo)`
+                        : `Mean %HRmax across ${teamSession.calibratedCount + teamSession.estimatedCount} players: ${teamSession.calibratedCount} with a measured/set max, ${teamSession.estimatedCount} estimated from age (Tanaka 2001; fair for a group mean, ±15 bpm for one player — Cicone 2018) — match reference ≈85% (Bangsbo)`}>
                       <span className="tabular-nums font-medium text-slate-700">{teamSession.avgPctHrMax}%</span> {IS ? "meðal %HRmax" : "avg %HRmax"}
-                      <span className="text-slate-400"> ({teamSession.calibratedCount} {IS ? "kvarðaðir" : "calibrated"})</span>
+                      <span className="text-slate-400"> ({teamSession.calibratedCount} {IS ? "mæld" : "measured"}{teamSession.estimatedCount > 0 ? ` · ${teamSession.estimatedCount} ${IS ? "út frá aldri" : "from age"}` : ""})</span>
                     </div>
                   )}
                   {/* Team avg-HR trend across the last belt sessions (dashed = usual). */}

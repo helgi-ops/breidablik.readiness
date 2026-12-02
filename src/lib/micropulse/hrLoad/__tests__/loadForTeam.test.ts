@@ -14,6 +14,7 @@ function stubClient(tables: Record<string, Rows>): SupabaseClient {
     select(cols?: string): Builder;
     eq(col: string, val: unknown): Builder;
     gte(col: string, val: unknown): Builder;
+    not(col: string, op: string, val: unknown): Builder;
     order(col: string, opts?: unknown): Builder;
     range(from: number, to: number): Builder;
     maybeSingle(): Promise<{ data: Record<string, unknown> | null; error: null }>;
@@ -23,6 +24,7 @@ function stubClient(tables: Record<string, Rows>): SupabaseClient {
       select: () => b,
       eq: () => b,
       gte: () => b,
+      not: () => b,
       order: () => b,
       // First page returns all rows; a page < 1000 rows ends fetchAllPages' loop.
       range: (from: number) => (from === 0 ? b : makeEmpty()),
@@ -215,16 +217,17 @@ test("driver %HRmax is withheld for an age-estimated HRmax (only calibrated gets
   assert.equal(s!.drivers[1].pctAvgHrMax, 84);        // observed HRmax → % shown
 });
 
-test("summarizeLatestTeamSession excludes age-estimated HRmax from the team %HRmax", () => {
+test("summarizeLatestTeamSession counts age-estimated HRmax in the team %HRmax, and says how many", () => {
   const reads = [
     stubRead("2026-07-23", [[5, 600]], { avgHr: 150, maxHr: 180, pctAvg: 88 }, "estimated"),
     stubRead("2026-07-23", [[5, 600]], { avgHr: 140, maxHr: 170, pctAvg: 80 }, "set"),
   ];
   const s = summarizeLatestTeamSession(reads);
   assert.ok(s);
-  assert.equal(s!.avgPctHrMax, 80);   // only the calibrated player counts
-  assert.equal(s!.calibratedCount, 1);
-  assert.equal(s!.avgHrBpm, 145);     // bpm average still uses both
+  assert.equal(s!.avgPctHrMax, 84);   // both count (group mean — user-approved 2026-12-02)
+  assert.equal(s!.calibratedCount, 1); // measured / set
+  assert.equal(s!.estimatedCount, 1);  // from age, labelled
+  assert.equal(s!.avgHrBpm, 145);
 });
 
 test("summarizeLatestTeamSession returns null with no belt sessions", () => {

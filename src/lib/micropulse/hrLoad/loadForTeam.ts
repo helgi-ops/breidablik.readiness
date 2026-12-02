@@ -20,6 +20,12 @@ import {
 import { fetchAllPages } from "@/lib/supabasePaginate";
 
 export const HR_WINDOW_DAYS = 28;
+/**
+ * How far back the "highest beat seen" HRmax looks (user-approved 2026-12-02). A 28-day window misses every max
+ * effort in the off-season; a year holds the pre-season tests and the matches. Field peaks (Yo-Yo IR, matches) match
+ * a lab HRmax (Krustrup 2003), and a measured max beats any age formula for one player (Cicone 2018: ±15 bpm).
+ */
+export const HRMAX_PEAK_WINDOW_DAYS = 365;
 
 export interface PlayerHrRead {
   playerId: string;
@@ -73,8 +79,9 @@ export interface TeamSessionSummary {
   tiers: { key: "low" | "mod" | "high"; minutes: number; pct: number }[];
   avgHrBpm: number | null;   // mean of avg_heart_rate across the players (bpm)
   peakHrBpm: number | null;  // highest max_heart_rate seen in the session (bpm)
-  avgPctHrMax: number | null;// mean %HRmax across CALIBRATED players only (set/observed HRmax)
-  calibratedCount: number;   // how many players contributed to avgPctHrMax
+  avgPctHrMax: number | null;// mean %HRmax across players with any HRmax (set / seen / age estimate)
+  calibratedCount: number;   // of those, how many have a set or seen HRmax
+  estimatedCount: number;    // of those, how many use the age estimate (Tanaka 2001) — labelled on the surface
   drivers: SessionDriver[];  // who pushed the intensity (top few by high-band minutes)
 }
 
@@ -135,11 +142,12 @@ export function summarizeLatestTeamSession(reads: PlayerHrRead[]): TeamSessionSu
 
   const avgHrs = onDate.map((r) => r.latestHr!.avgHr).filter((v): v is number => v != null);
   const maxHrs = onDate.map((r) => r.latestHr!.maxHr).filter((v): v is number => v != null);
-  // %HRmax is only comparable when HRmax is measured/set — an age estimate must not
-  // count toward the team figure (same honesty gate as the per-player %HRmax pill).
-  const pctVals = onDate
-    .filter((r) => (r.hrMaxSource === "set" || r.hrMaxSource === "observed") && r.latestHr!.pctAvg != null)
-    .map((r) => r.latestHr!.pctAvg as number);
+  // The team figure counts age-estimated HRmax too (user-approved 2026-12-02): an age formula is fair for a group
+  // mean (Tanaka 2001, ~7 bpm mean error) though not for one player (±15 bpm, Cicone 2018). How many are estimates is
+  // shown beside it. Per-player figures (pill, drivers, match anchor) still need a set or seen HRmax.
+  const withPct = onDate.filter((r) => r.hrMaxSource !== "none" && r.latestHr!.pctAvg != null);
+  const pctVals = withPct.map((r) => r.latestHr!.pctAvg as number);
+  const measured = withPct.filter((r) => r.hrMaxSource === "set" || r.hrMaxSource === "observed").length;
 
   // Who pushed the intensity — the players with the most time in the high bands (6–8)
   // in this session. Top 3 with any high-band time; a plain "who drove it" read.
@@ -168,7 +176,8 @@ export function summarizeLatestTeamSession(reads: PlayerHrRead[]): TeamSessionSu
     avgHrBpm: avgHrs.length ? Math.round(avgHrs.reduce((a, b) => a + b, 0) / avgHrs.length) : null,
     peakHrBpm: maxHrs.length ? Math.max(...maxHrs) : null,
     avgPctHrMax: pctVals.length ? Math.round(pctVals.reduce((a, b) => a + b, 0) / pctVals.length) : null,
-    calibratedCount: pctVals.length,
+    calibratedCount: measured,
+    estimatedCount: pctVals.length - measured,
     drivers,
   };
 }
@@ -212,11 +221,14 @@ export function resolveHrMax(
   return { effective: null, source: "none" };
 }
 
-/** Effective %HRmax: prefer Catapult's own value, else compute from configured HRmax. */
-function effectivePct(raw: number | null, hr: number | null, hrMax: number | null): number | null {
-  if (raw != null) return raw;
+/**
+ * Effective %HRmax: from the player's HRmax on our ladder (set > highest seen in a year > age estimate) first, so the
+ * figure follows the coach's choice. Catapult's own % uses the HRmax in OpenField (often its 220 − age default, which
+ * overestimates young athletes) — only a fallback when we hold no HRmax.
+ */
+export function effectivePct(raw: number | null, hr: number | null, hrMax: number | null): number | null {
   if (hrMax && hrMax > 0 && hr != null) return Math.round((hr / hrMax) * 100);
-  return null;
+  return raw;
 }
 
 export async function loadHrForTeam(
@@ -228,7 +240,8 @@ export async function loadHrForTeam(
   const start = windowStartISO(windowDays);
 
   // load + rpe are team-wide over `windowDays` (28d) — page past the 1000-row cap.
-  const [playersRes, loadRows, rpeRows, teamRes] = await Promise.all([
+  const peakStart = windowStartISO(HRMAX_PEAK_WINDOW_DAYS);
+  const [playersRes, loadRows, rpeRows, teamRes, peakRows] = await Promise.all([
     sb.from("players").select("id, full_name, position, hr_max, date_of_birth").eq("team_id", teamId).eq("is_active", true),
     fetchAllPages<Record<string, unknown>>((from, to) =>
       sb.from("player_external_load_daily")
@@ -240,6 +253,11 @@ export async function loadHrForTeam(
         .eq("team_id", teamId).gte("session_date", start)
         .order("session_date", { ascending: true }).range(from, to)),
     sb.from("teams").select("gender").eq("id", teamId).maybeSingle(),
+    // Belt days only (max HR set) over a year — for the "highest beat seen" HRmax.
+    fetchAllPages<Record<string, unknown>>((from, to) =>
+      sb.from("player_external_load_daily").select("player_id, date, max_heart_rate")
+        .eq("team_id", teamId).gte("date", peakStart).not("max_heart_rate", "is", null)
+        .order("date", { ascending: true }).order("player_id", { ascending: true }).range(from, to)),
   ]);
 
   // Team gender drives the age-formula choice (Gulati for women, else Tanaka). "M"/"F".
@@ -265,8 +283,8 @@ export async function loadHrForTeam(
     return r;
   };
   const latestByPlayer = new Map<string, { date: string; zonesSec: Array<number | null>; bpm: Array<number | null>; avgHr: number | null; maxHr: number | null; pctAvgRaw: number | null; pctMaxRaw: number | null }>();
-  // Highest belt-observed HR across the window — an empirical HRmax proxy (best when a
-  // genuine maximal effort was captured).
+  // Highest belt-observed HR over the last year (HRMAX_PEAK_WINDOW_DAYS, filled from peakRows) — an empirical
+  // HRmax proxy (best when a genuine maximal effort was captured).
   const peakByPlayer = new Map<string, number>();
   // Flat belt samples for the per-date team-average HR trend (sparkline + norm).
   const trendSamples: Array<{ date: string; avgHr: number | null; maxHr: number | null }> = [];
@@ -284,7 +302,6 @@ export async function loadHrForTeam(
     const r = ensure(pid, date);
     r.hrZonesSec = zonesSec;
     r.pctMaxHr = pctMaxRaw; // Catapult's own %HRmax gates confidence directly; app-derived %HRmax is applied via the ladder below.
-    if (maxHr != null) peakByPlayer.set(pid, Math.max(peakByPlayer.get(pid) ?? 0, maxHr));
     // A belt sample = any HR (zone time or an avg HR). Feeds the team trend.
     if (zonesSec.some((v) => v !== null) || avgHr != null) trendSamples.push({ date, avgHr, maxHr });
     if (zonesSec.some((v) => v !== null)) {
@@ -293,6 +310,10 @@ export async function loadHrForTeam(
     }
   }
   const teamHrTrend = aggregateTeamHrTrend(trendSamples);
+  for (const row of peakRows as Array<Record<string, unknown>>) {
+    const pid = String(row.player_id ?? ""); const m = numOf(row.max_heart_rate);
+    if (pid && m != null) peakByPlayer.set(pid, Math.max(peakByPlayer.get(pid) ?? 0, m));
+  }
 
   // Resolve each player's effective HRmax + provenance, and let a MEASURED/OBSERVED
   // HRmax (never a mere age estimate) lift the calibration gate when Catapult sent no

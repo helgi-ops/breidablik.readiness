@@ -6,8 +6,9 @@
  * - a set = the mean over the players who wore a belt in it; peak = the highest beat;
  * - a drill = per player, the average weighted by each set's minutes, the peak the highest, band seconds added;
  *   then the mean over the players with a belt in any set;
- * - % of max = Catapult's own figure, else bpm / the player's HRmax (coach-set > highest beat seen > age estimate);
- *   the squad's % counts only players whose HRmax is set or seen — never an age estimate;
+ * - % of max = bpm / the player's HRmax (coach-set > highest beat seen in a year, when above the age estimate > age
+ *   estimate, Tanaka 2001); Catapult's own % only when we hold no HRmax. The squad's % counts age estimates too
+ *   (fair for a group mean, not for one player — Cicone 2018), and says how many are estimates;
  * - high heart rate = OpenField HR bands 6–8 (low 1–3, moderate 4–5);
  * - "match intensity" = the squad's mean ≥ 85% of max (Bangsbo 2014, MATCH_INTENSITY_ANCHORS).
  * No belt → null, shown as "—", never 0. Pure.
@@ -35,10 +36,12 @@ export type HrRead = {
   of: number;
   /** Squad mean of each player's average, bpm. */
   avg: number | null;
-  /** Squad mean % of max — players with a set or seen HRmax only. */
+  /** Squad mean % of max (set, seen or age-estimated HRmax). */
   pctAvg: number | null;
-  /** How many players are behind pctAvg. */
+  /** How many players are behind pctAvg … */
   pctPlayers: number;
+  /** … and how many of them use the age estimate. */
+  pctEstimated: number;
   /** Highest beat of anyone, bpm. */
   peak: number | null;
   /** Mean minutes per belted player in low (1–3) / moderate (4–5) / high (6–8) bands; null when no bands sent. */
@@ -65,13 +68,12 @@ export function hrSampleOf(r: Record<string, unknown>, minutes: number | null): 
   };
 }
 
-/** Catapult's own % of max, else bpm / HRmax (same as Heart Rate Intelligence). */
+/** bpm / the player's HRmax on the ladder, else Catapult's own % (same as Heart Rate Intelligence). */
 function pctOf(s: HrSample, hrMax: PlayerHrMax | undefined): number | null {
-  if (s.pctAvg != null) return s.pctAvg;
   if (s.avg != null && hrMax?.effective && hrMax.effective > 0) return (s.avg / hrMax.effective) * 100;
-  return null;
+  return s.pctAvg;
 }
-const calibrated = (h: PlayerHrMax | undefined) => h?.source === "set" || h?.source === "observed";
+const hasMax = (h: PlayerHrMax | undefined) => !!h && h.source !== "none" && !!h.effective;
 
 /** Several periods of one player → one reading: average weighted by minutes, peak the highest, bands added. */
 export function combineSamples(parts: HrSample[], hrMax?: PlayerHrMax): HrSample | null {
@@ -101,7 +103,8 @@ export function squadHr(byPlayer: Map<string, HrSample | null>, hrMax: Map<strin
   if (!worn.length) return null;
   const avgs = worn.map(([, s]) => s.avg).filter((v): v is number => v != null);
   const peaks = worn.map(([, s]) => s.max).filter((v): v is number => v != null);
-  const pcts = worn.filter(([p]) => calibrated(hrMax.get(p))).map(([p, s]) => pctOf(s, hrMax.get(p))).filter((v): v is number => v != null);
+  const withPct = worn.filter(([p]) => hasMax(hrMax.get(p))).map(([p, s]) => ({ p, v: pctOf(s, hrMax.get(p)) })).filter((x): x is { p: string; v: number } => x.v != null);
+  const pcts = withPct.map((x) => x.v);
   const banded = worn.filter(([, s]) => s.zones.some((z) => z != null));
   const tierMin = (bands: readonly number[]) => r1((mean(banded.map(([, s]) => bands.reduce((a, b) => a + (s.zones[b - 1] ?? 0), 0))) ?? 0) / 60);
   const avg = mean(avgs), pctAvg = mean(pcts);
@@ -111,6 +114,7 @@ export function squadHr(byPlayer: Map<string, HrSample | null>, hrMax: Map<strin
     avg: avg == null ? null : Math.round(avg),
     pctAvg: pctAvg == null ? null : Math.round(pctAvg),
     pctPlayers: pcts.length,
+    pctEstimated: withPct.filter((x) => hrMax.get(x.p)?.source === "estimated").length,
     peak: peaks.length ? Math.max(...peaks) : null,
     tiers: banded.length ? { low: tierMin(HR_TIERS.low), mod: tierMin(HR_TIERS.mod), high: tierMin(HR_TIERS.high) } : null,
     atMatchIntensity: pctAvg != null && pctAvg >= HR_MATCH_PCT,
@@ -146,6 +150,6 @@ export function hottestDrillFact(units: Array<{ label: string; warmup: boolean; 
 }
 
 export const HR_METHOD: Bi = {
-  en: `Heart rate comes from the players' chest belts in Catapult. A set is the mean of the players who wore a belt in it; a drill weights each player's sets by their minutes; the session uses each player's whole-day reading. % of max uses Catapult's own figure, else the player's max heart rate (set by the coach, else the highest beat seen in 28 days, else an age estimate — ${HRMAX_CITATION}); the squad's % counts only players whose max is set or seen. High heart rate = OpenField heart-rate bands 6–8 (low 1–3, moderate 4–5); the bands are set in OpenField, so they are an order, not exact % zones. Match intensity = a squad mean of ${HR_MATCH_PCT}% of max or more (${BANGSBO_CITATION}). Shown, not judged.`,
-  is: `Púlsinn kemur úr púlsbeltum leikmanna í Catapult. Sett er meðaltal þeirra sem voru með belti í því; æfing vegur sett hvers leikmanns eftir mínútum; æfingin í heild notar dagstölu hvers leikmanns. % af hámarki er tala Catapult, annars hámarkspúls leikmanns (sem þjálfari setti, annars hæsti púls síðustu 28 daga, annars áætlun út frá aldri — ${HRMAX_CITATION}); %-tala hópsins telur aðeins leikmenn með sett eða mælt hámark. Hár púls = púlsbönd 6–8 í OpenField (lágt 1–3, miðlungs 4–5); böndin eru stillt í OpenField og eru því röð, ekki nákvæm %-svæði. Leikákefð = meðaltal hópsins ${HR_MATCH_PCT}% af hámarki eða meira (${BANGSBO_CITATION}). Sýnt, ekki dæmt.`,
+  en: `Heart rate comes from the players' chest belts in Catapult. A set is the mean of the players who wore a belt in it; a drill weights each player's sets by their minutes; the session uses each player's whole-day reading. % of max = heart rate / the player's max heart rate: set by the coach, else the highest beat seen on a belt in the last year when it is above the age estimate, else the age estimate (${HRMAX_CITATION}). The squad's % counts age estimates too and says how many: an age formula is fair for a group mean but can miss one player by ±15 bpm (Cicone 2018), so a measured max (a Yo-Yo test or a match, Krustrup 2003) is better. High heart rate = OpenField heart-rate bands 6–8 (low 1–3, moderate 4–5); the bands are set in OpenField, so they are an order, not exact % zones. Match intensity = a squad mean of ${HR_MATCH_PCT}% of max or more (${BANGSBO_CITATION}). Shown, not judged.`,
+  is: `Púlsinn kemur úr púlsbeltum leikmanna í Catapult. Sett er meðaltal þeirra sem voru með belti í því; æfing vegur sett hvers leikmanns eftir mínútum; æfingin í heild notar dagstölu hvers leikmanns. % af hámarki = púls / hámarkspúls leikmanns: sá sem þjálfari setti, annars hæsti púls á belti síðasta árið ef hann er yfir aldursáætlun, annars aldursáætlun (${HRMAX_CITATION}). %-tala hópsins telur aldursáætlanir með og segir hve margar: aldursformúla dugar fyrir meðaltal hóps en getur skeikað ±15 slögum hjá einum leikmanni (Cicone 2018), svo mælt hámark (Yo-Yo próf eða leikur, Krustrup 2003) er betra. Hár púls = púlsbönd 6–8 í OpenField (lágt 1–3, miðlungs 4–5); böndin eru stillt í OpenField og eru því röð, ekki nákvæm %-svæði. Leikákefð = meðaltal hópsins ${HR_MATCH_PCT}% af hámarki eða meira (${BANGSBO_CITATION}). Sýnt, ekki dæmt.`,
 };

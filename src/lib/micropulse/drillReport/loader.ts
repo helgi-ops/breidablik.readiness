@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import type { SessionEnough } from "@/lib/micropulse/sessionEnough";
 import { estimateHrMax } from "@/lib/micropulse/hrLoad";
-import { ageFromDob, resolveHrMax, HR_WINDOW_DAYS } from "@/lib/micropulse/hrLoad/loadForTeam";
+import { ageFromDob, resolveHrMax, HRMAX_PEAK_WINDOW_DAYS } from "@/lib/micropulse/hrLoad/loadForTeam";
 import type { PlayerHrMax } from "./hr";
 import { buildDrillReport, type DrillLoadRow, type DrillReport, type LibDrill, type PlanItem, type ReportPlayer } from "./index";
 
@@ -53,31 +53,32 @@ export async function loadDrillReport(sb: SupabaseClient, teamId: string, date: 
   let dayRows: Array<Record<string, unknown> & { player_id: string }> = [];
   const { data: team } = await sb.from("teams").select("sport, gender").eq("id", teamId).maybeSingle();
   if (playerIds.length) {
-    // Heart rate over the 28 days up to the session (same window as Heart Rate Intelligence): the session's own
-    // day rows + each player's highest beat, for the HRmax ladder (coach-set > highest seen > age estimate).
-    const from = new Date(`${date}T00:00:00Z`); from.setUTCDate(from.getUTCDate() - HR_WINDOW_DAYS);
-    const [{ data: pl }, hrRows] = await Promise.all([
+    // The session's own day rows (heart rate) + each player's highest beat over the year up to the session, for the
+    // HRmax ladder (coach-set > highest seen > age estimate) — the same ladder and window as Heart Rate Intelligence.
+    const from = new Date(`${date}T00:00:00Z`); from.setUTCDate(from.getUTCDate() - HRMAX_PEAK_WINDOW_DAYS);
+    const [{ data: pl }, peakRows, dayHr] = await Promise.all([
       // Ids come from the team's own rows; a player who has since moved team still has a name here.
       sb.from("players").select("id, full_name, position, hr_max, date_of_birth").in("id", playerIds),
-      fetchAllPages<Record<string, unknown> & { player_id: string }>((f, t) =>
-        sb.from("player_external_load_daily").select(DAY_HR_COLS)
+      fetchAllPages<{ player_id: string; max_heart_rate: number | null }>((f, t) =>
+        sb.from("player_external_load_daily").select("player_id, date, max_heart_rate")
           .eq("team_id", teamId).in("player_id", playerIds)
           .gte("date", from.toISOString().slice(0, 10)).lte("date", date)
           .not("max_heart_rate", "is", null)
           .order("date", { ascending: true }).order("player_id", { ascending: true })
-          .range(f, t) as unknown as PromiseLike<{ data: Array<Record<string, unknown> & { player_id: string }> | null; error: { message: string } | null }>,
-      ).catch(() => [] as Array<Record<string, unknown> & { player_id: string }>),
+          .range(f, t) as unknown as PromiseLike<{ data: Array<{ player_id: string; max_heart_rate: number | null }> | null; error: { message: string } | null }>,
+      ).catch(() => [] as Array<{ player_id: string; max_heart_rate: number | null }>),
+      sb.from("player_external_load_daily").select(DAY_HR_COLS).eq("team_id", teamId).in("player_id", playerIds).eq("date", date),
     ]);
     const plRows = (pl ?? []) as Array<{ id: string; full_name: string | null; position: string | null; hr_max: number | null; date_of_birth: string | null }>;
     players = plRows.map((p) => ({ id: p.id, name: p.full_name ?? "", position: p.position }));
     const peak = new Map<string, number>();
-    for (const r of hrRows) { const m = Number(r.max_heart_rate); if (Number.isFinite(m)) peak.set(r.player_id, Math.max(peak.get(r.player_id) ?? 0, m)); }
+    for (const r of peakRows) { const m = Number(r.max_heart_rate); if (r.max_heart_rate != null && Number.isFinite(m)) peak.set(r.player_id, Math.max(peak.get(r.player_id) ?? 0, m)); }
     const sex = ((team as { gender?: string | null } | null)?.gender ?? null) as "M" | "F" | null;
     for (const p of plRows) {
       const set = p.hr_max != null && Number.isFinite(Number(p.hr_max)) ? Number(p.hr_max) : null;
       hrMax.set(p.id, resolveHrMax(set, peak.get(p.id) ?? null, estimateHrMax(ageFromDob(p.date_of_birth), sex)));
     }
-    dayRows = hrRows.filter((r) => String(r.date).slice(0, 10) === date);
+    dayRows = ((dayHr.data ?? []) as Array<Record<string, unknown> & { player_id: string }>);
   }
 
   const judged = enough && enough.state === "ok" ? enough.team.filter((t) => t.focus).map((t) => t.key) : [];

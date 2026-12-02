@@ -61,6 +61,11 @@ export default function SessionHeartRate({ drills, IS }: { drills: DrillReport |
                 {h.pctAvg != null ? T(`${h.pctAvg}% of max`, `${h.pctAvg}% af hámarki`) : T("% of max: —", "% af hámarki: —")}
                 {h.atMatchIntensity && <span className="font-semibold text-[#2740e6]"> · {T("match intensity", "leikákefð")}</span>}
               </dd>
+              {h.pctAvg != null && h.pctEstimated > 0 && (
+                <dd className="text-xs text-slate-500">
+                  {T(`max from age for ${h.pctEstimated} of ${h.pctPlayers}`, `hámark út frá aldri hjá ${h.pctEstimated} af ${h.pctPlayers}`)}
+                </dd>
+              )}
             </div>
             <div className="rounded-xl bg-slate-50 p-3.5">
               <dt className="text-[13px] text-slate-500">{T("Highest", "Hæsti púls")}</dt>
@@ -104,8 +109,13 @@ export default function SessionHeartRate({ drills, IS }: { drills: DrillReport |
 
           {h.pctAvg == null && (
             <p className="text-xs text-slate-500">{T(
-              "% of max is left out: no player has a max heart rate that is set or has been seen on a belt, and an age estimate is not used for the squad figure.",
-              "% af hámarki er sleppt: enginn leikmaður hefur hámarkspúls sem er settur eða hefur mælst á belti, og áætlun út frá aldri er ekki notuð í tölu hópsins.")}</p>
+              "% of max is left out: no player with a belt has a max heart rate — none set, none seen on a belt, and no date of birth for an age estimate.",
+              "% af hámarki er sleppt: enginn leikmaður með belti hefur hámarkspúls — enginn settur, enginn mældur á belti og enginn fæðingardagur fyrir aldursáætlun.")}</p>
+          )}
+          {h.pctAvg != null && h.pctEstimated > 0 && (
+            <p className="text-xs text-slate-500">{T(
+              `${h.pctEstimated} of ${h.pctPlayers} players have no measured max yet, so theirs is estimated from age (fair for the squad's average, can miss one player by ±15 bpm). A Yo-Yo test or a hard match gives a measured max.`,
+              `${h.pctEstimated} af ${h.pctPlayers} leikmönnum hafa ekki mælt hámark, svo það er áætlað út frá aldri (dugar fyrir meðaltal hópsins, getur skeikað ±15 slögum hjá einum). Yo-Yo próf eða erfiður leikur gefur mælt hámark.`)}</p>
           )}
           {!perDrill && (
             <p className="text-xs text-slate-500">{T(

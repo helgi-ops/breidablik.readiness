@@ -47,15 +47,14 @@ describe("drill report heart rate", () => {
     expect(u.hr?.tiers?.high).toBe(3); // (60 + 120) s
   });
 
-  it("the squad's % of max counts only players whose max is set or seen, never an age estimate", () => {
-    const rows = [base({ player_id: "p1", ...hrRow(170, 190) }), base({ player_id: "p2", ...hrRow(160, 185) })];
-    const hrMax = new Map<string, PlayerHrMax>([["p1", { effective: 200, source: "set" }], ["p2", { effective: 190, source: "estimated" }]]);
-    const r = buildDrillReport({ sessionDate: "2026-12-01", rows, drills: [], plan: null, players: players(2), hrMax });
-    expect(r.units[0].hr?.pctAvg).toBe(85);
-    expect(r.units[0].hr?.pctPlayers).toBe(1);
-    expect(r.units[0].hr?.atMatchIntensity).toBe(true); // ≥ 85% (Bangsbo 2014)
-    const est = buildDrillReport({ sessionDate: "2026-12-01", rows, drills: [], plan: null, players: players(2), hrMax: new Map([["p1", { effective: 200, source: "estimated" }]]) });
-    expect(est.units[0].hr?.pctAvg).toBeNull();
+  it("the squad's % of max counts age estimates too and says how many; % comes from our HRmax before Catapult's", () => {
+    const rows = [base({ player_id: "p1", ...hrRow(170, 190, 0, 87) }), base({ player_id: "p2", ...hrRow(160, 185) }), base({ player_id: "p3", ...hrRow(150, 170) })];
+    const hrMax = new Map<string, PlayerHrMax>([["p1", { effective: 200, source: "set" }], ["p2", { effective: 200, source: "estimated" }], ["p3", { effective: null, source: "none" }]]);
+    const r = buildDrillReport({ sessionDate: "2026-12-01", rows, drills: [], plan: null, players: players(3), hrMax });
+    expect(r.units[0].hr?.pctAvg).toBe(83); // (85 + 80) / 2 — p1 uses 170/200, not Catapult's 87; p3 has no max
+    expect(r.units[0].hr?.pctPlayers).toBe(2);
+    expect(r.units[0].hr?.pctEstimated).toBe(1);
+    expect(r.units[0].hr?.atMatchIntensity).toBe(false); // 82.5% < 85% (Bangsbo 2014)
   });
 
   it("match intensity flag sits at 85%, not 84%", () => {

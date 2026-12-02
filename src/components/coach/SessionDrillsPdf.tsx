@@ -32,7 +32,7 @@ export function HeartRatePdfSection({ drills }: { drills: DrillReport | null | u
   return (
     <Section title="Heart rate" hint="Chest belts, whole session. Shown, not judged." wrap={false}>
       <FactRow facts={[
-        { value: h.avg != null ? `${h.avg} bpm` : "-", label: "Average heart rate", sub: h.pctAvg != null ? `${h.pctAvg}% of max${h.atMatchIntensity ? " · match intensity" : ""}` : "% of max: no max heart rate set or seen" },
+        { value: h.avg != null ? `${h.avg} bpm` : "-", label: "Average heart rate", sub: h.pctAvg != null ? `${h.pctAvg}% of max${h.atMatchIntensity ? " · match intensity" : ""}${h.pctEstimated ? ` · max from age for ${h.pctEstimated} of ${h.pctPlayers}` : ""}` : "% of max: no max heart rate for anyone" },
         { value: h.peak != null ? `${h.peak} bpm` : "-", label: "Highest heart rate" },
         { value: `${hi} min`, label: "High heart rate", sub: h.tiers ? `per player · low ${h.tiers.low.toFixed(1)} / moderate ${h.tiers.mod.toFixed(1)} min` : undefined },
         { value: `${h.belts} of ${h.of}`, label: "Wore a belt" },
