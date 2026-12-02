@@ -26,7 +26,9 @@ import { ChevronDown, Download, Lightbulb } from "lucide-react";
 import PagePurpose from "@/components/coach/PagePurpose";
 import SessionEnoughCard from "@/components/coach/SessionEnoughCard";
 import SessionDrillsCard from "@/components/coach/SessionDrillsCard";
+import SessionHeartRate from "@/components/coach/SessionHeartRate";
 import type { DrillReport } from "@/lib/micropulse/drillReport";
+import { hrLine } from "@/lib/micropulse/drillReport/hr";
 import {
   DAY_TYPE_LABEL, ENOUGH_LABEL, ENOUGH_TECH, isContextOnly,
   type PlayerVerdict, type SessionEnough, type TeamVerdict,
@@ -557,6 +559,9 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
         ))}
       </div>
 
+      {/* (1) Heart rate: the session, the hottest drill, low / moderate / high */}
+      {drills && <SessionHeartRate drills={drills} IS={IS} />}
+
       {/* (1) Where the load came from + players to look at */}
       <div className="flex flex-wrap gap-4">
         <section aria-labelledby="pt-drills" className="min-w-0 flex-[999_1_520px] space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
@@ -592,6 +597,7 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
                         )}
                       </div>
                     )}
+                    {drills.units.some((x) => x.hr) && <div className="text-[13px] text-slate-500">{hrLine(u.hr, IS ? "is" : "en")}</div>}
                   </li>
                 )); })()}
               </ul>

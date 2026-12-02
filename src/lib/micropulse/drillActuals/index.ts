@@ -117,9 +117,73 @@ export type PeriodRow = {
   /** Raw IMA Free Running counts per band (index 0 = band 1 … 7 = band 8), when the source sent them.
    *  Turned into long_runs / long_run_strides by `applyLongRuns` once the athlete's band edges are known. */
   frBands?: FrPeriodBands;
+  /** Heart rate in this period, when the athlete wore a belt (Catapult API; CSV avg/max only). */
+  hr?: PeriodHr;
 };
 
 export type FrPeriodBands = { events: Array<number | null>; strides: Array<number | null> };
+
+/**
+ * Heart rate for one athlete in one period (Catapult per-period HR, belt worn). Kept OFF PeriodMetrics on
+ * purpose: it lands on player_drill_load only and never feeds drill-library averages or template
+ * calibration. zones = seconds in OpenField HR bands 1..8 (index 0 = band 1).
+ */
+export type PeriodHr = {
+  avg: number | null;
+  max: number | null;
+  pctAvg: number | null;
+  pctMax: number | null;
+  zones: Array<number | null>;
+};
+
+/** player_drill_load HR columns, in write order. */
+export const PERIOD_HR_COLUMNS = [
+  "avg_heart_rate", "max_heart_rate", "pct_avg_heart_rate", "pct_max_heart_rate",
+  "hr_zone_1_time_s", "hr_zone_2_time_s", "hr_zone_3_time_s", "hr_zone_4_time_s",
+  "hr_zone_5_time_s", "hr_zone_6_time_s", "hr_zone_7_time_s", "hr_zone_8_time_s",
+] as const;
+
+/**
+ * One athlete's period parts (normally one; two when a period name repeats) → one HR reading.
+ * Average and %-of-max-average are weighted by each part's minutes (1 when unknown); peak and %-of-max-peak
+ * are the highest; zone seconds are summed. Parts without a belt reading are ignored; none → null.
+ */
+export function combinePeriodHr(parts: Array<{ hr: PeriodHr | undefined | null; durationMin: number | null }>): PeriodHr | null {
+  const worn = parts.filter((p) => p.hr && (p.hr.avg != null || p.hr.max != null));
+  if (!worn.length) return null;
+  const wAvg = (pick: (h: PeriodHr) => number | null): number | null => {
+    let s = 0, w = 0;
+    for (const p of worn) {
+      const v = pick(p.hr!);
+      if (v == null) continue;
+      const wt = p.durationMin != null && p.durationMin > 0 ? p.durationMin : 1;
+      s += v * wt; w += wt;
+    }
+    return w > 0 ? Math.round((s / w) * 10) / 10 : null;
+  };
+  const peak = (pick: (h: PeriodHr) => number | null): number | null => {
+    const vs = worn.map((p) => pick(p.hr!)).filter((v): v is number => v != null);
+    return vs.length ? Math.max(...vs) : null;
+  };
+  const zones = Array.from({ length: 8 }, (_, i) => {
+    const vs = worn.map((p) => p.hr!.zones[i] ?? null);
+    return vs.every((v) => v == null) ? null : Math.round(vs.reduce((a: number, v) => a + (v ?? 0), 0));
+  });
+  return { avg: wAvg((h) => h.avg), max: peak((h) => h.max), pctAvg: wAvg((h) => h.pctAvg), pctMax: peak((h) => h.pctMax), zones };
+}
+
+/** PeriodHr → the player_drill_load HR columns (all null when no belt reading). */
+export function periodHrColumns(hr: PeriodHr | null): Record<(typeof PERIOD_HR_COLUMNS)[number], number | null> {
+  const z = (i: number) => hr?.zones[i] ?? null;
+  return {
+    avg_heart_rate: hr?.avg ?? null,
+    max_heart_rate: hr?.max ?? null,
+    pct_avg_heart_rate: hr?.pctAvg ?? null,
+    pct_max_heart_rate: hr?.pctMax ?? null,
+    hr_zone_1_time_s: z(0), hr_zone_2_time_s: z(1), hr_zone_3_time_s: z(2), hr_zone_4_time_s: z(3),
+    hr_zone_5_time_s: z(4), hr_zone_6_time_s: z(5), hr_zone_7_time_s: z(6), hr_zone_8_time_s: z(7),
+  };
+}
 
 /**
  * Long runs (≥18 s) and their strides for one period, from its per-band counts and the band edges the
@@ -292,6 +356,15 @@ export function csvRawToMetrics(raw: Record<string, string>): PeriodMetrics {
   };
 }
 
+/** CSV heart rate: the OpenField export carries avg/max only (no bands). Null when no belt reading. */
+export function csvRawToHr(raw: Record<string, string>): PeriodHr | null {
+  const ok = (v: number | null, lo: number, hi: number) => (v != null && v >= lo && v <= hi ? v : null);
+  const avg = ok(num(raw.avgHeartRate), 30, 220);
+  const max = ok(num(raw.maxHeartRate), 30, 230);
+  if (avg == null && max == null) return null;
+  return { avg, max, pctAvg: null, pctMax: null, zones: Array(8).fill(null) };
+}
+
 /**
  * Convert parsed Catapult CSV rows to PeriodRow[], dropping session-total and
  * unnamed rows. `order` is assigned by first appearance of each period name
@@ -310,7 +383,8 @@ export function csvRowsToPeriodRows(
     if (!athleteKey) continue;
     const norm = normPeriodName(periodName);
     if (!orderByNorm.has(norm)) orderByNorm.set(norm, nextOrder++);
-    out.push({ periodName, order: orderByNorm.get(norm)!, athleteKey, metrics: csvRawToMetrics(r.raw) });
+    const hr = csvRawToHr(r.raw);
+    out.push({ periodName, order: orderByNorm.get(norm)!, athleteKey, metrics: csvRawToMetrics(r.raw), ...(hr ? { hr } : {}) });
   }
   return out;
 }
@@ -675,6 +749,7 @@ export async function writePlayerDrillLoad(
   type Acc = {
     playerId: string; norm: string; periodName: string; order: number; athleteKey: string;
     sum: Partial<Record<keyof PeriodMetrics, number>>; has: Set<keyof PeriodMetrics>;
+    hrParts: Array<{ hr: PeriodHr | undefined; durationMin: number | null }>;
   };
   const groups = new Map<string, Acc>();
   for (const r of periodRows) {
@@ -684,12 +759,13 @@ export async function writePlayerDrillLoad(
     if (!playerId) continue; // unmatched athlete — skip (same as the daily path)
     const key = `${playerId}::${norm}`;
     let g = groups.get(key);
-    if (!g) { g = { playerId, norm, periodName: r.periodName, order: r.order, athleteKey: r.athleteKey, sum: {}, has: new Set() }; groups.set(key, g); }
+    if (!g) { g = { playerId, norm, periodName: r.periodName, order: r.order, athleteKey: r.athleteKey, sum: {}, has: new Set(), hrParts: [] }; groups.set(key, g); }
     g.order = Math.min(g.order, r.order);
     for (const k of PERIOD_METRIC_KEYS) {
       const v = r.metrics[k];
       if (v != null) { g.sum[k] = (g.sum[k] ?? 0) + v; g.has.add(k); }
     }
+    g.hrParts.push({ hr: r.hr, durationMin: r.metrics.duration_min });
   }
   if (!groups.size) return { ok: true, rows: 0, players: 0 };
 
@@ -734,6 +810,7 @@ export async function writePlayerDrillLoad(
       external_athlete_id: g.athleteKey || null,
     };
     for (const k of PERIOD_METRIC_KEYS) row[k] = g.has.has(k) ? (g.sum[k] as number) : null;
+    Object.assign(row, periodHrColumns(combinePeriodHr(g.hrParts)));
     rows.push(row);
   }
 

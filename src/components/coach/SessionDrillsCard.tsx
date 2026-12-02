@@ -12,6 +12,7 @@ import ShowDetails from "@/components/common/ShowDetails";
 import { useLang } from "@/lib/lang";
 import type { PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
 import { METRIC_LABEL, type DrillReport, type MetricKey } from "@/lib/micropulse/drillReport";
+import type { HrRead } from "@/lib/micropulse/drillReport/hr";
 
 type Bi = { en: string; is: string };
 
@@ -30,6 +31,19 @@ const fmt = (n: number | null | undefined, k?: MetricKey, IS = false) => {
   if (k === "min") { const s = (Math.round(n * 10) / 10).toFixed(1); return IS ? s.replace(".", ",") : s; }
   return Math.round(n).toLocaleString("en-US");
 };
+
+/** The four heart-rate cells of a drill or set row: average, % of max, peak, minutes high (per player). "—" = no belts. */
+function HrCells({ hr, cls, IS }: { hr: HrRead | null; cls: string; IS: boolean }) {
+  const hi = hr?.tiers ? (Math.round(hr.tiers.high * 10) / 10).toFixed(1) : null;
+  return (
+    <>
+      <td className={`${cls} border-l border-slate-100 pl-2 text-right tabular-nums`}>{hr?.avg ?? "—"}</td>
+      <td className={`${cls} text-right tabular-nums`}>{hr?.pctAvg != null ? `${hr.pctAvg}%` : "—"}</td>
+      <td className={`${cls} text-right tabular-nums`}>{hr?.peak ?? "—"}</td>
+      <td className={`${cls} text-right tabular-nums`}>{hi == null ? "—" : IS ? hi.replace(".", ",") : hi}</td>
+    </>
+  );
+}
 
 /** `bare` = only the per-drill / per-set table, the plan and the players, unboxed (the Post-Training page shows the rest). */
 export default function SessionDrillsCard({ drills, bare = false }: { drills: DrillReport | null | undefined; bare?: boolean }) {
@@ -56,6 +70,8 @@ export default function SessionDrillsCard({ drills, bare = false }: { drills: Dr
   const planned = drills.units.filter((u) => u.plan);
   const stood = drills.units.flatMap((u) => u.stoodOut.map((s) => ({ ...s, drill: u.label })));
   const missed = drills.units.flatMap((u) => u.missedSets.map((m) => ({ ...m, drill: u.label })));
+  // Heart-rate columns only on days with belts in the periods (recorded from 1 Dec 2026).
+  const showHr = drills.units.some((u) => u.hr);
 
   const details = (
         <div className={`space-y-4 ${bare ? "" : "p-3"}`}>
@@ -67,7 +83,15 @@ export default function SessionDrillsCard({ drills, bare = false }: { drills: Dr
                   <th className="py-1 pr-2 text-right font-medium">{L({ en: "Players", is: "Leikm." })}</th>
                   {COLS.map((k) => <th key={k} className="py-1 pr-2 text-right font-medium">{L(METRIC_LABEL[k])}</th>)}
                   <th className="py-1 pr-2 text-right font-medium" title={L({ en: "Player Load per minute", is: "Player Load á mínútu" })}>{L({ en: "PL/min", is: "PL/mín" })}</th>
-                  <th className="py-1 text-right font-medium">{L({ en: "Share of PL", is: "Hlutur PL" })}</th>
+                  <th className="py-1 pr-2 text-right font-medium">{L({ en: "Share of PL", is: "Hlutur PL" })}</th>
+                  {showHr && (
+                    <>
+                      <th className="border-l border-slate-100 py-1 pl-2 pr-2 text-right font-medium" title={L({ en: "Average heart rate, beats per minute", is: "Meðalpúls, slög á mínútu" })}>{L({ en: "Avg HR", is: "Meðalpúls" })}</th>
+                      <th className="py-1 pr-2 text-right font-medium">{L({ en: "% of max", is: "% af hám." })}</th>
+                      <th className="py-1 pr-2 text-right font-medium">{L({ en: "Peak HR", is: "Hæsti púls" })}</th>
+                      <th className="py-1 text-right font-medium" title={L({ en: "Minutes per player in heart-rate bands 6–8", is: "Mínútur á leikmann í púlsböndum 6–8" })}>{L({ en: "High HR min", is: "Hár púls mín" })}</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -78,7 +102,8 @@ export default function SessionDrillsCard({ drills, bare = false }: { drills: Dr
                       <td className="py-1 pr-2 text-right tabular-nums">{u.players}</td>
                       {COLS.map((k) => <td key={k} className="py-1 pr-2 text-right tabular-nums">{fmt(u.m[k], k, IS)}</td>)}
                       <td className="py-1 pr-2 text-right tabular-nums">{u.plPerMin == null ? "—" : u.plPerMin.toFixed(1)}</td>
-                      <td className="py-1 text-right tabular-nums">{u.share.pl == null ? "—" : `${Math.round(u.share.pl)}%`}</td>
+                      <td className="py-1 pr-2 text-right tabular-nums">{u.share.pl == null ? "—" : `${Math.round(u.share.pl)}%`}</td>
+                      {showHr && <HrCells hr={u.hr} cls="py-1 pr-2" IS={IS} />}
                     </tr>
                     {u.sets.length > 1 && u.sets.map((s, i) => (
                       <tr key={`${u.key}-${i}`} className="text-slate-500">
@@ -86,14 +111,15 @@ export default function SessionDrillsCard({ drills, bare = false }: { drills: Dr
                         <td className="py-0.5 pr-2 text-right tabular-nums">{s.players}</td>
                         {COLS.map((k) => <td key={k} className="py-0.5 pr-2 text-right tabular-nums">{fmt(s.m[k], k, IS)}</td>)}
                         <td className="py-0.5 pr-2 text-right tabular-nums">{s.plPerMin == null ? "—" : s.plPerMin.toFixed(1)}</td>
-                        <td className="py-0.5 text-right" />
+                        <td className="py-0.5 pr-2 text-right" />
+                        {showHr && <HrCells hr={s.hr} cls="py-0.5 pr-2" IS={IS} />}
                       </tr>
                     ))}
                   </Fragment>
                 ))}
               </tbody>
             </table>
-            <p className="mt-1 text-[10.5px] text-slate-400">{L({ en: "Per player: a set is the mean of the players in it; a drill adds its sets up.", is: "Á leikmann: sett er meðaltal leikmanna í því; æfing er summa settanna." })}</p>
+            <p className="mt-1 text-[10.5px] text-slate-400">{L({ en: "Per player: a set is the mean of the players in it; a drill adds its sets up.", is: "Á leikmann: sett er meðaltal leikmanna í því; æfing er summa settanna." })}{showHr ? ` ${L({ en: "Heart rate: the mean of the players with a belt; a drill weights each player's sets by minutes; peak = the highest beat; — = no belts.", is: "Púls: meðaltal leikmanna með belti; æfing vegur sett hvers leikmanns eftir mínútum; hæsti púls = hæsta slag; — = engin belti." })}` : ""}</p>
           </div>
 
           {(planned.length > 0 || drills.notRun.length > 0) && (

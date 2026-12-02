@@ -931,11 +931,27 @@ export function normalizeCatapultPeriodStats(args: { payload: unknown }): Period
     const frEvents = Array.from({ length: 8 }, (_, i) => extractMetric(f, [`ima_v2_free_run_band${i + 1}_event_count`]));
     const frStrides = Array.from({ length: 8 }, (_, i) => extractMetric(f, [`ima_v2_free_run_band${i + 1}_total_strides`]));
     const frBands = frEvents.some((v) => v != null) || frStrides.some((v) => v != null) ? { events: frEvents, strides: frStrides } : undefined;
+    // Heart rate per period (requested as CATAPULT_PERIOD_HR_RAW_PARAMETERS) — same extraction and plausibility
+    // ranges as the daily row. No belt = no avg/max → no hr (band seconds alone are not a reading).
+    const hrM = extractHeartRateMetrics(f);
+    const hrZones = [hrM.hrZone1TimeS, hrM.hrZone2TimeS, hrM.hrZone3TimeS, hrM.hrZone4TimeS, hrM.hrZone5TimeS, hrM.hrZone6TimeS, hrM.hrZone7TimeS, hrM.hrZone8TimeS];
+    // The extractor maps 0 s → null; with a belt on and bands sent, an empty band is a real 0.
+    const zonesSent = hrZones.some((z) => z != null);
+    const hr = hrM.avgHeartRate != null || hrM.maxHeartRate != null
+      ? {
+          avg: hrM.avgHeartRate,
+          max: hrM.maxHeartRate,
+          pctAvg: hrM.pctAvgHeartRate,
+          pctMax: hrM.pctMaxHeartRate,
+          zones: zonesSent ? hrZones.map((z) => z ?? 0) : hrZones,
+        }
+      : undefined;
     out.push({
       periodName,
       order: orderByName.get(norm)!,
       athleteKey: athleteId,
       ...(frBands ? { frBands } : {}),
+      ...(hr ? { hr } : {}),
       metrics: {
         player_load: playerLoad,
         player_load_per_min: extractMetric(f, ["player_load_per_minute", "player_load_per_min"]) ?? ima.playerLoadPerMin ?? null,

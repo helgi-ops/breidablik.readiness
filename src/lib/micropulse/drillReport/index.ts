@@ -11,6 +11,7 @@ import { isWarmupPeriod, summarizePeriods, MATCHED_TARGET_PCT } from "@/lib/micr
 import { statusOf, type PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
 import { positionGroup } from "@/lib/micropulse/positionStyle";
 import { ENOUGH_LABEL, OUTLIER_OVER_VS_SQUAD, OUTLIER_UNDER_VS_SQUAD, type Bi, type EnoughVar } from "@/lib/micropulse/sessionEnough";
+import { HR_METHOD, combineSamples, hottestDrillFact, hrSampleOf, squadHr, type HrRead, type HrSample, type PlayerHrMax } from "./hr";
 
 /** One player's row for one period (player_drill_load). */
 export type DrillLoadRow = {
@@ -32,6 +33,18 @@ export type DrillLoadRow = {
   ima_decel: number | null;
   ima_cod_total: number | null;
   long_runs: number | null;
+  /** Heart rate in the period (belt worn); absent/null = no reading. Filled from 2026-12-01. */
+  avg_heart_rate?: number | null;
+  max_heart_rate?: number | null;
+  pct_avg_heart_rate?: number | null;
+  hr_zone_1_time_s?: number | null;
+  hr_zone_2_time_s?: number | null;
+  hr_zone_3_time_s?: number | null;
+  hr_zone_4_time_s?: number | null;
+  hr_zone_5_time_s?: number | null;
+  hr_zone_6_time_s?: number | null;
+  hr_zone_7_time_s?: number | null;
+  hr_zone_8_time_s?: number | null;
 };
 
 export type LibDrill = {
@@ -107,7 +120,7 @@ export function metricsOf(r: DrillLoadRow): Metrics {
 const emptyMetrics = (): Metrics => Object.fromEntries(METRIC_KEYS.map((k) => [k, null])) as Metrics;
 const perMin = (pl: number | null, min: number | null) => (pl != null && min != null && min > 0 ? Math.round((pl / min) * 100) / 100 : null);
 
-export type DrillSet = { label: string; boutNo: number | null; players: number; m: Metrics; plPerMin: number | null };
+export type DrillSet = { label: string; boutNo: number | null; players: number; m: Metrics; plPerMin: number | null; hr: HrRead | null };
 export type StoodOut = { playerId: string; name: string; direction: "under" | "over"; ratio: number };
 export type MissedSets = { playerId: string; name: string; ran: number; of: number };
 export type UnitPlan = {
@@ -138,6 +151,8 @@ export type DrillUnit = {
   plan: UnitPlan | null;
   stoodOut: StoodOut[];
   missedSets: MissedSets[];
+  /** The squad's heart rate in the drill (null = no belts). */
+  hr: HrRead | null;
 };
 
 export type DrillReport = {
@@ -151,6 +166,8 @@ export type DrillReport = {
   judged: EnoughVar[];
   confidence: { tiedPct: number | null; targetPct: number; players: number; periods: number; note: Bi };
   method: Bi;
+  /** Heart rate: the session as a whole (day rows), the hottest drill, how it is counted. */
+  hr: { session: HrRead | null; fact: Bi | null; method: Bi };
 };
 
 const stripBout = (s: string) => s.replace(/\s+L\d{1,2}\s*$/i, "").trim();
@@ -170,6 +187,10 @@ export function buildDrillReport(args: {
   players: ReportPlayer[];
   judged?: EnoughVar[];
   sport?: string | null;
+  /** Each player's HRmax and where it came from (Heart Rate Intelligence's ladder). */
+  hrMax?: Map<string, PlayerHrMax>;
+  /** The day's whole-session rows (player_external_load_daily) of the players in the report, for the session's heart rate. */
+  dayRows?: Array<Record<string, unknown> & { player_id: string }>;
 }): DrillReport {
   const { sessionDate, rows } = args;
   const judged = (args.judged ?? []).filter((k) => ENOUGH_TO_METRIC[k]);
@@ -177,6 +198,17 @@ export function buildDrillReport(args: {
   const who = new Map(args.players.map((p) => [p.id, p]));
   const isGk = (id: string) => positionGroup(who.get(id)?.position ?? null, args.sport ?? null) === "GK";
   const nameOf = (id: string) => who.get(id)?.name?.trim() || null;
+  const hrMax = args.hrMax ?? new Map<string, PlayerHrMax>();
+  // The session's heart rate: each player's whole-day reading (the day rows), over the players in the report.
+  const sessionHr = (() => {
+    const byPlayer = new Map<string, HrSample | null>();
+    for (const p of new Set(rows.map((r) => r.player_id))) byPlayer.set(p, null);
+    for (const d of args.dayRows ?? []) {
+      if (!byPlayer.has(d.player_id) || byPlayer.get(d.player_id)) continue;
+      byPlayer.set(d.player_id, hrSampleOf(d, null));
+    }
+    return squadHr(byPlayer, hrMax);
+  })();
 
   const method: Bi = {
     en: "Each Catapult period is one set; periods named with a drill code and L1, L2 … are the sets of that drill. A set is the mean per player who took part; a drill is its sets added up (top speed: the highest). Shares are of the squad's total over all periods that day. Intensity = Player Load per minute. A player stands out at 0.8× or 1.2× the squad's median intensity in a drill (not with fewer than 5 players, not goalkeepers, and nobody when more than a third would). Shown, not judged: no study gives a target per drill.",
@@ -188,11 +220,12 @@ export function buildDrillReport(args: {
       state: "no_periods", sessionDate, verdict: null, facts: [], units: [], notRun: [], judged,
       confidence: { tiedPct: null, targetPct: MATCHED_TARGET_PCT, players: 0, periods: 0, note: { en: "No Catapult periods that day.", is: "Engir Catapult-kaflar þann dag." } },
       method,
+      hr: { session: null, fact: null, method: HR_METHOD },
     };
   }
 
   // ── Group: a drill (every period tied to it) or, untied, the period on its own. Sets = periods.
-  type SetAcc = { norm: string; name: string; boutNo: number | null; order: number; byPlayer: Map<string, Metrics> };
+  type SetAcc = { norm: string; name: string; boutNo: number | null; order: number; byPlayer: Map<string, Metrics>; hrByPlayer: Map<string, HrSample | null> };
   type UnitAcc = { key: string; drillId: string | null; code: string | null; name: string; order: number; sets: Map<string, SetAcc> };
   const units = new Map<string, UnitAcc>();
   for (const r of rows) {
@@ -206,11 +239,12 @@ export function buildDrillReport(args: {
     u.order = Math.min(u.order, order);
     let s = u.sets.get(r.period_norm);
     if (!s) {
-      s = { norm: r.period_norm, name: r.period_name ?? r.period_norm, boutNo: num(r.bout_no) ?? parsePeriodCode(r.period_name)?.bout ?? null, order, byPlayer: new Map() };
+      s = { norm: r.period_norm, name: r.period_name ?? r.period_norm, boutNo: num(r.bout_no) ?? parsePeriodCode(r.period_name)?.bout ?? null, order, byPlayer: new Map(), hrByPlayer: new Map() };
       u.sets.set(r.period_norm, s);
     }
     s.order = Math.min(s.order, order);
     s.byPlayer.set(r.player_id, metricsOf(r));
+    s.hrByPlayer.set(r.player_id, hrSampleOf(r, num(r.duration_min)));
   }
 
   // Squad totals over every period, for the shares.
@@ -235,7 +269,7 @@ export function buildDrillReport(args: {
         const vals = [...s.byPlayer.values()].map((x) => x[k]).filter((v): v is number => v != null);
         m[k] = vals.length ? r1(PEAK.has(k) ? Math.max(...vals) : vals.reduce((a, b) => a + b, 0) / vals.length) : null;
       }
-      return { label: s.boutNo != null ? `L${s.boutNo}` : s.name, boutNo: s.boutNo, players: s.byPlayer.size, m, plPerMin: perMin(m.pl, m.min) };
+      return { label: s.boutNo != null ? `L${s.boutNo}` : s.name, boutNo: s.boutNo, players: s.byPlayer.size, m, plPerMin: perMin(m.pl, m.min), hr: squadHr(s.hrByPlayer, hrMax) };
     });
     const m = emptyMetrics();
     for (const k of METRIC_KEYS) {
@@ -244,6 +278,8 @@ export function buildDrillReport(args: {
     }
     const allPlayers = new Set<string>();
     for (const s of sets) for (const p of s.byPlayer.keys()) allPlayers.add(p);
+    // The drill's heart rate: per player, the sets combined (weighted by minutes), then the squad.
+    const unitHr = squadHr(new Map([...allPlayers].map((p) => [p, combineSamples(sets.map((s) => s.hrByPlayer.get(p)).filter((x): x is HrSample => x != null), hrMax.get(p))])), hrMax);
 
     // Shares of the squad's day: this unit's squad total / the day's.
     const share: DrillUnit["share"] = {};
@@ -302,7 +338,7 @@ export function buildDrillReport(args: {
 
     out.push({
       key: u.key, drillId: u.drillId, code: d?.drill_code ?? u.code, label, tied: !!u.drillId, warmup, order: u.order,
-      players: allPlayers.size, sets: setRows, m, plPerMin: perMin(m.pl, m.min), share, setChangePct, plan, stoodOut, missedSets,
+      players: allPlayers.size, sets: setRows, m, plPerMin: perMin(m.pl, m.min), share, setChangePct, plan, stoodOut, missedSets, hr: unitHr,
     });
   }
   out.sort((a, b) => a.order - b.order);
@@ -377,5 +413,5 @@ export function buildDrillReport(args: {
     });
   }
 
-  return { state: "ok", sessionDate, verdict, facts, units: out, notRun, judged, confidence, method };
+  return { state: "ok", sessionDate, verdict, facts, units: out, notRun, judged, confidence, method, hr: { session: sessionHr, fact: hottestDrillFact(out), method: HR_METHOD } };
 }

@@ -6,9 +6,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import type { SessionEnough } from "@/lib/micropulse/sessionEnough";
+import { estimateHrMax } from "@/lib/micropulse/hrLoad";
+import { ageFromDob, resolveHrMax, HR_WINDOW_DAYS } from "@/lib/micropulse/hrLoad/loadForTeam";
+import type { PlayerHrMax } from "./hr";
 import { buildDrillReport, type DrillLoadRow, type DrillReport, type LibDrill, type PlanItem, type ReportPlayer } from "./index";
 
-const ROW_COLS = "player_id, period_norm, period_name, period_order, drill_id, drill_code, bout_no, matched_by, duration_min, player_load, distance_m, vel_b5, vel_b6, max_velocity, ima_accel, ima_decel, ima_cod_total, long_runs";
+const ROW_COLS = "player_id, period_norm, period_name, period_order, drill_id, drill_code, bout_no, matched_by, duration_min, player_load, distance_m, vel_b5, vel_b6, max_velocity, ima_accel, ima_decel, ima_cod_total, long_runs, avg_heart_rate, max_heart_rate, pct_avg_heart_rate, hr_zone_1_time_s, hr_zone_2_time_s, hr_zone_3_time_s, hr_zone_4_time_s, hr_zone_5_time_s, hr_zone_6_time_s, hr_zone_7_time_s, hr_zone_8_time_s";
+const DAY_HR_COLS = "player_id, date, avg_heart_rate, max_heart_rate, pct_avg_heart_rate, hr_zone_1_time_s, hr_zone_2_time_s, hr_zone_3_time_s, hr_zone_4_time_s, hr_zone_5_time_s, hr_zone_6_time_s, hr_zone_7_time_s, hr_zone_8_time_s";
 const DRILL_COLS = "id, drill_name, drill_code, player_load, duration_min, rest_between_reps_s, field_length_m, field_width_m, outfield_players, neutrals, total_players, area_per_player_m2";
 
 export async function loadDrillReport(sb: SupabaseClient, teamId: string, date: string, enough?: SessionEnough | null): Promise<DrillReport> {
@@ -45,13 +49,37 @@ export async function loadDrillReport(sb: SupabaseClient, teamId: string, date: 
 
   const playerIds = [...new Set(rows.map((r) => r.player_id))];
   let players: ReportPlayer[] = [];
+  const hrMax = new Map<string, PlayerHrMax>();
+  let dayRows: Array<Record<string, unknown> & { player_id: string }> = [];
+  const { data: team } = await sb.from("teams").select("sport, gender").eq("id", teamId).maybeSingle();
   if (playerIds.length) {
-    // Ids come from the team's own rows; a player who has since moved team still has a name here.
-    const { data } = await sb.from("players").select("id, full_name, position").in("id", playerIds);
-    players = ((data ?? []) as Array<{ id: string; full_name: string | null; position: string | null }>).map((p) => ({ id: p.id, name: p.full_name ?? "", position: p.position }));
+    // Heart rate over the 28 days up to the session (same window as Heart Rate Intelligence): the session's own
+    // day rows + each player's highest beat, for the HRmax ladder (coach-set > highest seen > age estimate).
+    const from = new Date(`${date}T00:00:00Z`); from.setUTCDate(from.getUTCDate() - HR_WINDOW_DAYS);
+    const [{ data: pl }, hrRows] = await Promise.all([
+      // Ids come from the team's own rows; a player who has since moved team still has a name here.
+      sb.from("players").select("id, full_name, position, hr_max, date_of_birth").in("id", playerIds),
+      fetchAllPages<Record<string, unknown> & { player_id: string }>((f, t) =>
+        sb.from("player_external_load_daily").select(DAY_HR_COLS)
+          .eq("team_id", teamId).in("player_id", playerIds)
+          .gte("date", from.toISOString().slice(0, 10)).lte("date", date)
+          .not("max_heart_rate", "is", null)
+          .order("date", { ascending: true }).order("player_id", { ascending: true })
+          .range(f, t) as unknown as PromiseLike<{ data: Array<Record<string, unknown> & { player_id: string }> | null; error: { message: string } | null }>,
+      ).catch(() => [] as Array<Record<string, unknown> & { player_id: string }>),
+    ]);
+    const plRows = (pl ?? []) as Array<{ id: string; full_name: string | null; position: string | null; hr_max: number | null; date_of_birth: string | null }>;
+    players = plRows.map((p) => ({ id: p.id, name: p.full_name ?? "", position: p.position }));
+    const peak = new Map<string, number>();
+    for (const r of hrRows) { const m = Number(r.max_heart_rate); if (Number.isFinite(m)) peak.set(r.player_id, Math.max(peak.get(r.player_id) ?? 0, m)); }
+    const sex = ((team as { gender?: string | null } | null)?.gender ?? null) as "M" | "F" | null;
+    for (const p of plRows) {
+      const set = p.hr_max != null && Number.isFinite(Number(p.hr_max)) ? Number(p.hr_max) : null;
+      hrMax.set(p.id, resolveHrMax(set, peak.get(p.id) ?? null, estimateHrMax(ageFromDob(p.date_of_birth), sex)));
+    }
+    dayRows = hrRows.filter((r) => String(r.date).slice(0, 10) === date);
   }
-  const { data: team } = await sb.from("teams").select("sport").eq("id", teamId).maybeSingle();
 
   const judged = enough && enough.state === "ok" ? enough.team.filter((t) => t.focus).map((t) => t.key) : [];
-  return buildDrillReport({ sessionDate: date, rows, drills, plan, players, judged, sport: (team as { sport?: string | null } | null)?.sport ?? null });
+  return buildDrillReport({ sessionDate: date, rows, drills, plan, players, judged, sport: (team as { sport?: string | null } | null)?.sport ?? null, hrMax, dayRows });
 }

@@ -108,6 +108,14 @@ export const CATAPULT_PERIOD_FR_RAW_PARAMETERS = Array.from({ length: 8 }, (_, i
   `ima_v2_free_run_band${b}_total_strides`,
 ]);
 
+// Heart rate per PERIOD (drill / set). Like the IMA raw counts, the default group isn't expanded per period,
+// so these are requested by name. Verified live 2026-12-02 on a Breiðablik session: avg/max/% per athlete per
+// period, and the 8 band durations sum to the period length. Only belted athletes carry a value.
+export const CATAPULT_PERIOD_HR_RAW_PARAMETERS = [
+  "mean_heart_rate", "max_heart_rate", "percentage_avg_heart_rate", "percentage_max_heart_rate",
+  ...Array.from({ length: 8 }, (_, i) => `heart_rate_band${i + 1}_total_duration`),
+];
+
 // RAW metabolic (FMP) distance for the per-period query — the display-name
 // metabolic params also return 0 here, but the raw fmp_* HMLD field computes
 // per-period. Kept short: only the high-metabolic-load-distance the drill card shows.
@@ -1073,7 +1081,10 @@ export async function fetchActivityPeriodStats(activityId: string): Promise<unkn
   // (the display-name IMA/metabolic params return 0 for this org and the default
   // group isn't expanded per-period — see CATAPULT_PERIOD_IMA_RAW_PARAMETERS).
   const attempts: string[][] = [
-    // Richest first: + the Free Running band counts (long runs per drill). An org that rejects them
+    // Richest of all: + heart rate per period. An org without HR (or that rejects a name) falls through to
+    // exactly the earlier sets below.
+    [...CATAPULT_BASE_PARAMETERS, ...CATAPULT_PERIOD_IMA_RAW_PARAMETERS, ...CATAPULT_PERIOD_FR_RAW_PARAMETERS, ...CATAPULT_PERIOD_METABOLIC_RAW_PARAMETERS, ...CATAPULT_IMA_PARAMETERS, ...CATAPULT_METABOLIC_PARAMETERS, ...CATAPULT_PERIOD_HR_RAW_PARAMETERS],
+    // Next: + the Free Running band counts (long runs per drill). An org that rejects them
     // falls through to the sets below, which are exactly the earlier behaviour.
     [...CATAPULT_BASE_PARAMETERS, ...CATAPULT_PERIOD_IMA_RAW_PARAMETERS, ...CATAPULT_PERIOD_FR_RAW_PARAMETERS, ...CATAPULT_PERIOD_METABOLIC_RAW_PARAMETERS, ...CATAPULT_IMA_PARAMETERS, ...CATAPULT_METABOLIC_PARAMETERS],
     [...CATAPULT_BASE_PARAMETERS, ...CATAPULT_PERIOD_IMA_RAW_PARAMETERS, ...CATAPULT_PERIOD_FR_RAW_PARAMETERS, ...CATAPULT_PERIOD_METABOLIC_RAW_PARAMETERS],

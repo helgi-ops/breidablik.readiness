@@ -14,7 +14,7 @@ import { PVA_KPIS, PVA_LABEL, type PlannedVsActual, type PvaKpi, type PvaStatus 
 import type { SessionEnough } from "@/lib/micropulse/sessionEnough";
 import type { DrillReport } from "@/lib/micropulse/drillReport";
 import { SessionEnoughPdfPage, SessionEnoughPdfSummary } from "@/components/coach/SessionEnoughPdf";
-import { SessionDrillsPdfPage } from "@/components/coach/SessionDrillsPdf";
+import { HeartRatePdfSection, SessionDrillsPdfPage } from "@/components/coach/SessionDrillsPdf";
 
 export type PostTrainingPagePdfData = {
   sessionDate: string;
@@ -116,6 +116,8 @@ function PostTrainingPageDocument({ d }: { d: PostTrainingPagePdfData }) {
           />
           <FactRow facts={facts} />
         </Section>
+
+        <HeartRatePdfSection drills={d.drills} />
 
         {/* With a plan, page 1 is the read; return-to-training (also named in the facts above) opens page 2. */}
         {!(hasPlan && pva) ? rttSection() : null}

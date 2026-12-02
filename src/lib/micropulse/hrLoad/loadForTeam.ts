@@ -182,7 +182,7 @@ function windowStartISO(windowDays: number): string {
 }
 
 /** Whole years from an ISO date_of_birth to today; null if absent/unparseable. */
-function ageFromDob(dob: string | null): number | null {
+export function ageFromDob(dob: string | null): number | null {
   if (!dob) return null;
   const b = new Date(dob);
   if (Number.isNaN(b.getTime())) return null;
@@ -199,7 +199,7 @@ function ageFromDob(dob: string | null): number | null {
  * beat, and the formula is only an estimate). An age estimate is a fallback, never a
  * measured value — the caller must NOT let it lift the calibration confidence gate.
  */
-function resolveHrMax(
+export function resolveHrMax(
   coachSet: number | null,
   observedPeak: number | null,
   estimate: number | null,

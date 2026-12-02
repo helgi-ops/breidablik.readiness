@@ -3,15 +3,44 @@
  * same layered read: <Verdict> (the drill that carried the most, rule-computed) → plain facts → per-drill / per-set
  * table → plan vs run → players → method. Shown, not judged; no AI. Renders nothing without periods.
  */
-import { BrandPage, Bullets, Provenance, Section, Status, Table, Verdict, type Col, type Tone } from "@/components/pdf/brand";
+import { BrandPage, Bullets, FactRow, Provenance, Section, Status, Table, Verdict, type Col, type Tone } from "@/components/pdf/brand";
 import type { PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
 import { METRIC_LABEL, type DrillReport, type MetricKey } from "@/lib/micropulse/drillReport";
+import type { HrRead } from "@/lib/micropulse/drillReport/hr";
 
 const COLS: MetricKey[] = ["min", "pl", "dist", "hsr", "sprint", "accel", "decel", "cod"];
 const PLAN_TONE: Record<PvaStatus, Tone> = { on: "green", over: "amber", well_over: "red", under: "amber", well_under: "red", na: "neutral" };
 const PLAN_WORD: Record<PvaStatus, string> = { on: "on plan", over: "over", well_over: "well over", under: "under", well_under: "well under", na: "-" };
 
 const fmt = (n: number | null | undefined, k?: MetricKey) => (n == null ? "-" : k === "min" ? (Math.round(n * 10) / 10).toFixed(1) : Math.round(n).toLocaleString("en-US"));
+
+/** Belts · average · % of max · peak · minutes high (per player). "-" = no belts. */
+const hrCells = (h: HrRead | null): string[] => [
+  h ? `${h.belts} of ${h.of}` : "-",
+  h?.avg != null ? `${h.avg}` : "-",
+  h?.pctAvg != null ? `${h.pctAvg}%${h.atMatchIntensity ? " · match" : ""}` : "-",
+  h?.peak != null ? `${h.peak}` : "-",
+  h?.tiers ? (Math.round(h.tiers.high * 10) / 10).toFixed(1) : "-",
+];
+
+/** "Heart rate" for page 1: the session as a whole in four plain facts + the hottest drill. Nothing without belts. */
+export function HeartRatePdfSection({ drills }: { drills: DrillReport | null | undefined }) {
+  const h = drills?.state === "ok" ? drills.hr.session : null;
+  if (!drills || !h) return null;
+  const hi = h.tiers ? (Math.round(h.tiers.high * 10) / 10).toFixed(1) : "-";
+  const perDrill = drills.units.some((u) => u.hr);
+  return (
+    <Section title="Heart rate" hint="Chest belts, whole session. Shown, not judged." wrap={false}>
+      <FactRow facts={[
+        { value: h.avg != null ? `${h.avg} bpm` : "-", label: "Average heart rate", sub: h.pctAvg != null ? `${h.pctAvg}% of max${h.atMatchIntensity ? " · match intensity" : ""}` : "% of max: no max heart rate set or seen" },
+        { value: h.peak != null ? `${h.peak} bpm` : "-", label: "Highest heart rate" },
+        { value: `${hi} min`, label: "High heart rate", sub: h.tiers ? `per player · low ${h.tiers.low.toFixed(1)} / moderate ${h.tiers.mod.toFixed(1)} min` : undefined },
+        { value: `${h.belts} of ${h.of}`, label: "Wore a belt" },
+      ]} />
+      {drills.hr.fact || !perDrill ? <Bullets items={[...(drills.hr.fact ? [drills.hr.fact.en] : []), ...(!perDrill ? ["Heart rate per drill and per set is recorded from 1 Dec 2026."] : [])]} /> : null}
+    </Section>
+  );
+}
 
 export function SessionDrillsPdfPage({ drills, teamName, sessionDate }: { drills: DrillReport | null | undefined; teamName: string; sessionDate: string }) {
   if (!drills || drills.state !== "ok" || !drills.units.length) return null;
@@ -45,6 +74,20 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate }: { drills
     }
   }
 
+  // Heart rate per drill and set — only on days with belts in the periods (recorded from 1 Dec 2026).
+  const showHr = drills.units.some((u) => u.hr);
+  const hrRows: string[][] = [];
+  const hrIsSet: boolean[] = [];
+  if (showHr) {
+    hrRows.push(["Whole session", ...hrCells(drills.hr.session)]);
+    hrIsSet.push(false);
+    for (const u of drills.units) {
+      hrRows.push([u.label, ...hrCells(u.hr)]);
+      hrIsSet.push(false);
+      if (u.sets.length > 1) u.sets.forEach((s, i) => { hrRows.push([`    Set ${s.boutNo ?? i + 1}`, ...hrCells(s.hr)]); hrIsSet.push(true); });
+    }
+  }
+
   const planned = drills.units.filter((u) => u.plan);
   const players = [
     ...drills.units.flatMap((u) => u.stoodOut.map((s) => `${s.name} - ${u.label}: ${Math.round(Math.abs(s.ratio - 1) * 100)}% ${s.direction === "under" ? "below" : "above"} the squad's intensity`)),
@@ -68,6 +111,19 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate }: { drills
       <Section title="Each drill and set" hint="Per player: a set is the mean of the players in it; a drill adds its sets up. Share = of the squad's total over every period that day.">
         <Table cols={cols} rows={rows} size={7.75} dense rowTone={(i) => (isSet[i] ? null : "neutral")} />
       </Section>
+
+      {showHr ? (
+        <Section title="Heart rate" hint="Chest belts. A set = the mean of the players with a belt; a drill weights each player's sets by minutes; high = heart-rate bands 6-8, minutes per player. Shown, not judged." wrap={false}>
+          {drills.hr.fact ? <Bullets items={[drills.hr.fact.en]} /> : null}
+          <Table
+            cols={[{ label: "Drill / set", flex: 2.2 }, { label: "Belts", width: 50, align: "right" }, { label: "Avg HR (bpm)", flex: 1, align: "right" }, { label: "% of max", flex: 1, align: "right" }, { label: "Peak HR", flex: 1, align: "right" }, { label: "High HR (min)", flex: 1, align: "right" }]}
+            rows={hrRows}
+            size={7.75}
+            dense
+            rowTone={(i) => (hrIsSet[i] ? null : "neutral")}
+          />
+        </Section>
+      ) : null}
 
       {planned.length || drills.notRun.length ? (
         <Section title="Planned vs run" hint="Planned = the drill's load in the library × planned sets. Same bands as the plan check: on plan 85-115%." wrap={false}>
@@ -98,7 +154,7 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate }: { drills
         </Section>
       ) : null}
 
-      <Provenance>{`How it's calculated: ${drills.method.en}`}</Provenance>
+      <Provenance>{`How it's calculated: ${drills.method.en}${showHr ? ` ${drills.hr.method.en}` : ""}`}</Provenance>
     </BrandPage>
   );
 }
