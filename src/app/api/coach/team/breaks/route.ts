@@ -12,6 +12,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServer as getAdmin } from "@/lib/supabaseServer";
 import { getTeamReturnPhase } from "@/lib/notifications/teamBreaks";
+import { verifiedUserForToken } from "@/lib/notifications/auth";
 
 export const runtime = "nodejs";
 
@@ -22,7 +23,7 @@ async function requireCoachTeam(req: Request, requestedTeamId?: string | null) {
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (!token) return { error: "Unauthorized", status: 401 } as const;
   const sb = getAdmin();
-  const { data: u } = await sb.auth.getUser(token);
+  const u = { user: await verifiedUserForToken(sb, token) };
   const userId = u?.user?.id;
   if (!userId) return { error: "Unauthorized", status: 401 } as const;
   const { data: prof } = await sb.from("profiles").select("role, team_id").eq("id", userId).maybeSingle();

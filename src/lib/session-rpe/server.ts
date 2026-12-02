@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getUserIdFromBearer, requireCoachUserId, resolvePlayerIdForUser } from "@/lib/notifications/auth";
+import { getUserIdFromBearer, requireCoachProfile, resolvePlayerIdForUser } from "@/lib/notifications/auth";
 
 export type CoachProfile = {
   id: string;
@@ -30,14 +30,11 @@ export async function requireCoachAccessForTeam(
   req: Request,
   requestedTeamId?: string | null
 ): Promise<{ coachUserId: string; teamId: string | null; role: string }> {
-  const coachUserId = await requireCoachUserId(sb, req);
-
-  const { data, error } = await sb.from("profiles").select("id, role, team_id").eq("id", coachUserId).maybeSingle();
-  if (error) throw new Error(error.message);
-
-  const prof = (data ?? null) as CoachProfile | null;
-  const role = String(prof?.role ?? "").toLowerCase();
-  const ownTeamId = prof?.team_id ?? null;
+  // One profiles read (role + team) instead of a role check followed by a second read of the same row.
+  const coach = await requireCoachProfile(sb, req);
+  const coachUserId = coach.userId;
+  const role = coach.role.toLowerCase();
+  const ownTeamId = coach.teamId;
 
   // Admin: unrestricted — may act on any requested team (or none). This is the
   // documented admin cross-team model (see memory admin-cross-team-send).

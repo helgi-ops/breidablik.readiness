@@ -16,6 +16,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
 import { checkCheckinVariability, checkinRepeatRate } from "@/lib/micropulse/dataQuality";
+import { verifiedUserForToken } from "@/lib/notifications/auth";
 
 export const runtime = "nodejs";
 
@@ -25,8 +26,8 @@ export async function GET(req: NextRequest) {
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (!token) return NextResponse.json({ error: "Missing auth" }, { status: 401 });
 
-  const { data: userRes, error: uErr } = await supabase.auth.getUser(token);
-  if (uErr || !userRes?.user) return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+  const userRes = { user: await verifiedUserForToken(supabase, token) };
+  if (!userRes?.user) return NextResponse.json({ error: "Invalid token" }, { status: 401 });
 
   const { data: prof } = await supabase.from("profiles").select("team_id, role").eq("id", userRes.user.id).maybeSingle();
   const role = String(prof?.role ?? "").toUpperCase();

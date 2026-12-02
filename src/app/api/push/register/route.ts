@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { verifiedUserForToken } from "@/lib/notifications/auth";
 
 export const runtime = "nodejs";
 
@@ -45,9 +46,7 @@ async function getAuthUserIdFromBearer(sb: ReturnType<typeof getAdminClient>, re
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (!token) return null;
 
-  const { data, error } = await sb.auth.getUser(token);
-  if (error || !data?.user?.id) return null;
-  return data.user.id;
+  return (await verifiedUserForToken(sb, token))?.id ?? null;
 }
 
 async function resolvePlayerIdForUser(sb: ReturnType<typeof getAdminClient>, userId: string): Promise<string | null> {

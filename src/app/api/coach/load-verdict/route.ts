@@ -21,6 +21,7 @@ import { resolveCapabilities } from "@/lib/micropulse/interpretation/resolveCapa
 import { DIMENSIONS } from "@/lib/micropulse/interpretation/registry";
 import { computeIntensityVerdict, type IntensityVerdict } from "@/lib/micropulse/intensityVerdict";
 import { oneRowPerDate } from "@/lib/micropulse/load/oneRowPerDate";
+import { verifiedUserForToken } from "@/lib/notifications/auth";
 
 export const runtime = "nodejs";
 
@@ -30,7 +31,7 @@ async function authenticate(req: NextRequest) {
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (!token) return { error: "Missing auth", status: 401 } as const;
-  const { data: userRes } = await supabase.auth.getUser(token);
+  const userRes = { user: await verifiedUserForToken(supabase, token) };
   if (!userRes?.user) return { error: "Invalid token", status: 401 } as const;
   const { data: prof } = await supabase.from("profiles").select("team_id, role").eq("id", userRes.user.id).maybeSingle();
   const role = String(prof?.role ?? "").toUpperCase();

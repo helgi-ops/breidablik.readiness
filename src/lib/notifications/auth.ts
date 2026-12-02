@@ -77,22 +77,43 @@ export async function getUserIdFromBearer(
   return getUserIdFromCookieSession();
 }
 
-export async function requireCoachUserId(sb: SupabaseClient, req: Request): Promise<string> {
+/**
+ * Drop-in for `sb.auth.getUser(token)` in routes that already pulled the Bearer token out themselves: the token
+ * is verified locally (no /auth/v1/user call), and a session that still owes a two-step code gets no user.
+ * No cookie fallback, so a route that answered 401 for a bad token still does. Used by the routes every coach or
+ * player page load hits (2 Dec 2026: 26 /auth/v1/user calls from the server per coach Today load).
+ */
+export async function verifiedUserForToken(sb: SupabaseClient, token: string): Promise<{ id: string } | null> {
+  if (!token || tokenNeedsCode(token)) return null;
+  const id = await verifiedUserIdFromToken(sb, token);
+  return id ? { id } : null;
+}
+
+/** The signed-in coach with role + primary team from ONE profiles read. Throws "Unauthorized" / "Forbidden". */
+export async function requireCoachProfile(
+  sb: SupabaseClient,
+  req: Request,
+): Promise<{ userId: string; role: string; teamId: string | null }> {
   const userId = await getUserIdFromBearer(sb, req);
   if (!userId) {
     throw new Error("Unauthorized");
   }
 
-  const { data, error } = await sb.from("profiles").select("role").eq("id", userId).maybeSingle();
+  const { data, error } = await sb.from("profiles").select("role, team_id").eq("id", userId).maybeSingle();
   if (error) throw new Error(error.message);
 
-  const role = String((data as { role?: string | null } | null)?.role ?? "").toUpperCase();
+  const prof = data as { role?: string | null; team_id?: string | null } | null;
+  const role = String(prof?.role ?? "").toUpperCase();
   const isCoach = role === "COACH" || role === "ADMIN" || role === "STAFF";
   if (!isCoach) {
     throw new Error("Forbidden");
   }
 
-  return userId;
+  return { userId, role, teamId: prof?.team_id ?? null };
+}
+
+export async function requireCoachUserId(sb: SupabaseClient, req: Request): Promise<string> {
+  return (await requireCoachProfile(sb, req)).userId;
 }
 
 /**

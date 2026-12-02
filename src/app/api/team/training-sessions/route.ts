@@ -19,6 +19,7 @@ export const runtime = "nodejs";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
 import { signMediaPath } from "@/lib/micropulse/library/media";
+import { verifiedUserForToken } from "@/lib/notifications/auth";
 
 
 function todayIso(): string {
@@ -38,8 +39,8 @@ export async function GET(req: NextRequest) {
     if (!token)
       return NextResponse.json({ ok: false, error: "Missing authentication" }, { status: 401 });
 
-    const { data: userRes, error: uErr } = await supabase.auth.getUser(token);
-    if (uErr || !userRes?.user)
+    const userRes = { user: await verifiedUserForToken(supabase, token) };
+    if (!userRes?.user)
       return NextResponse.json({ ok: false, error: "Invalid token" }, { status: 401 });
 
     const userId = userRes.user.id;

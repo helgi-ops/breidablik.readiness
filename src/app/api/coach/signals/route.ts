@@ -18,6 +18,7 @@ export const maxDuration = 45;
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { computeTeamSignals, writeTeamSignals } from "@/lib/micropulse/coachSignals/computeTeam";
+import { verifiedUserForToken } from "@/lib/notifications/auth";
 
 function env(name: string): string {
   const v = process.env[name];
@@ -36,8 +37,8 @@ async function requireCoach(req: Request): Promise<{ teamId: string }> {
   const token = authz.startsWith("Bearer ") ? authz.slice(7) : "";
   if (!token) throw new Error("Unauthorized");
   const sb = admin();
-  const { data: userRes, error } = await sb.auth.getUser(token);
-  if (error || !userRes?.user?.id) throw new Error("Unauthorized");
+  const userRes = { user: await verifiedUserForToken(sb, token) };
+  if (!userRes.user?.id) throw new Error("Unauthorized");
   const { data: prof } = await sb.from("profiles").select("role, team_id").eq("id", userRes.user.id).maybeSingle();
   const role = String((prof as { role?: string } | null)?.role ?? "").toUpperCase();
   if (!["COACH", "ADMIN", "STAFF"].includes(role)) throw new Error("Forbidden");

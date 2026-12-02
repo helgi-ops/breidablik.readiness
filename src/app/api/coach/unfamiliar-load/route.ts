@@ -17,6 +17,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { computeMovementSignature, componentValue, MOVEMENT_COMPONENTS, type MovementDayRow, type GroupBaseline, type ComponentKey, type Bi } from "@/lib/micropulse/movementSignature";
+import { verifiedUserForToken } from "@/lib/notifications/auth";
 
 export const runtime = "nodejs";
 
@@ -31,7 +32,7 @@ export async function GET(req: NextRequest) {
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (!token) return NextResponse.json({ error: "Missing auth" }, { status: 401 });
-  const { data: userRes } = await sb.auth.getUser(token);
+  const userRes = { user: await verifiedUserForToken(sb, token) };
   if (!userRes?.user) return NextResponse.json({ error: "Invalid token" }, { status: 401 });
   const { data: prof } = await sb.from("profiles").select("team_id, role").eq("id", userRes.user.id).maybeSingle();
   const role = String(prof?.role ?? "").toUpperCase();
@@ -192,7 +193,7 @@ export async function POST(req: NextRequest) {
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (!token) return NextResponse.json({ error: "Missing auth" }, { status: 401 });
-  const { data: userRes } = await sb.auth.getUser(token);
+  const userRes = { user: await verifiedUserForToken(sb, token) };
   if (!userRes?.user) return NextResponse.json({ error: "Invalid token" }, { status: 401 });
   const userId = userRes.user.id;
   const { data: prof } = await sb.from("profiles").select("team_id, role").eq("id", userId).maybeSingle();

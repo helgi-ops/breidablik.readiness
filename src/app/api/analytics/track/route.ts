@@ -12,6 +12,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
 import { normalizeUsagePath } from "@/lib/analytics/usagePath";
+import { verifiedUserForToken } from "@/lib/notifications/auth";
 
 export const runtime = "nodejs";
 
@@ -22,7 +23,7 @@ export async function POST(req: NextRequest) {
     if (!token) return NextResponse.json({ ok: false }, { status: 401 });
 
     const supabase = getSupabase();
-    const { data: userRes } = await supabase.auth.getUser(token);
+    const userRes = { user: await verifiedUserForToken(supabase, token) };
     const user = userRes?.user;
     if (!user) return NextResponse.json({ ok: false }, { status: 401 });
 
