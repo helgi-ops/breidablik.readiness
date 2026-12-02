@@ -16,6 +16,7 @@ import type {
   ValdTestSummary,
 } from "./types";
 import { buildValdDailySnapshot } from "@/lib/micropulse/vald/snapshot";
+import { fetchAllPages } from "@/lib/supabasePaginate";
 
 type ValdAccountRow = {
   id: string;
@@ -45,6 +46,8 @@ type SyncSummary = {
   normalized_forcedecks: number;
   normalized_nordbord: number;
   normalized_forceframe: number;
+  /** NordBord/ForceFrame tests left as they were (raw payload unchanged, already on the same player). */
+  normalized_unchanged: number;
   /** NordBord/ForceFrame /tests/{id}/metrics rows written to vald_test_metrics. */
   device_metric_rows: number;
   mapping_missing: number;
@@ -70,6 +73,7 @@ function emptySummary(): SyncSummary {
     normalized_forcedecks: 0,
     normalized_nordbord: 0,
     normalized_forceframe: 0,
+    normalized_unchanged: 0,
     device_metric_rows: 0,
     mapping_missing: 0,
     invalid_payloads: 0,
@@ -174,12 +178,29 @@ async function upsertRawTest(args: {
     payloadHash,
   });
 
-  const { data: existing } = await sb
+  const { data: exact } = await sb
     .from("vald_raw_tests")
     .select("id, payload_hash, source_updated_at")
     .eq("team_id", args.teamId)
     .eq("ingestion_key", ingestionKey)
     .maybeSingle();
+
+  // The ingestion key embeds the payload hash, so a test whose payload changed (VALD added
+  // `hasRepetitions` to every NordBord test on 2 Dec 2026) never matched its own earlier row and
+  // was inserted AGAIN — a second raw row and a second normalized result for the same test. Fall
+  // back to the same VALD test id (latest row) so a changed payload UPDATES that row instead.
+  let existing = exact as Record<string, unknown> | null;
+  if (!existing && args.summary.testId) {
+    const { data: sameTest } = await sb
+      .from("vald_raw_tests")
+      .select("id, payload_hash, source_updated_at")
+      .eq("team_id", args.teamId)
+      .eq("vald_test_id", args.summary.testId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    existing = (sameTest as Record<string, unknown> | null) ?? null;
+  }
 
   if (existing) {
     const shouldUpdate = shouldReingestValdPayload({
@@ -197,6 +218,7 @@ async function upsertRawTest(args: {
         sync_run_id: args.syncRunId,
         payload: args.summary.raw,
         payload_hash: payloadHash,
+        ingestion_key: ingestionKey,
         source_updated_at: args.summary.sourceUpdatedAt ?? null,
       })
       .eq("id", String((existing as Record<string, unknown>).id))
@@ -264,6 +286,27 @@ async function getMappedValdAthleteIds(teamId: string): Promise<Set<string>> {
     .eq("is_active", true);
   if (error) throw error;
   return new Set(((data ?? []) as Array<Record<string, unknown>>).map((row) => String(row.vald_athlete_id)));
+}
+
+/**
+ * raw_test_id → the microplayer ids its normalized rows carry, across the three result tables, for one
+ * team. Lets the sync skip re-writing a test whose raw payload is unchanged and whose normalized rows
+ * already point at the same player (NordBord/ForceFrame back-fill ~150 such tests on every run).
+ */
+async function loadNormalizedOwners(teamId: string): Promise<Map<string, Set<string | null>>> {
+  const sb = getSupabaseServer();
+  const owners = new Map<string, Set<string | null>>();
+  for (const table of ["vald_forcedecks_results", "vald_nordbord_results", "vald_forceframe_results"] as const) {
+    const rows = await fetchAllPages<{ raw_test_id: string; microplayer_id: string | null }>((from, to) =>
+      sb.from(table).select("raw_test_id, microplayer_id").eq("team_id", teamId).order("raw_test_id").order("trial_number").range(from, to));
+    for (const r of rows) {
+      const key = String(r.raw_test_id);
+      const set = owners.get(key) ?? new Set<string | null>();
+      set.add(r.microplayer_id ?? null);
+      owners.set(key, set);
+    }
+  }
+  return owners;
 }
 
 async function upsertNormalized(args: {
@@ -494,6 +537,11 @@ export async function syncValdData(request: ValdSyncRequest): Promise<ValdSyncRe
     }
     summary.tests_seen = tests.length;
 
+    // Unchanged raw payload + normalized rows already on the same player → nothing to rewrite.
+    // forceReprocess (the "Resync" button) always rewrites, e.g. after a normalizer change.
+    const normalizedOwners = request.forceReprocess ? null : await loadNormalizedOwners(teamId);
+    const playerByAthlete = new Map<string, string | null>();
+
     for (const test of tests) {
       const raw = await upsertRawTest({
         teamId,
@@ -508,12 +556,28 @@ export async function syncValdData(request: ValdSyncRequest): Promise<ValdSyncRe
 
       try {
         const product = provider.getProductFromPayload(test.raw);
-        const microplayerId = await resolveMicroplayerId(teamId, test.athleteId);
+        if (!playerByAthlete.has(test.athleteId)) {
+          playerByAthlete.set(test.athleteId, await resolveMicroplayerId(teamId, test.athleteId));
+        }
+        const microplayerId = playerByAthlete.get(test.athleteId) ?? null;
         if (!microplayerId) {
           summary.mapping_missing += 1;
           warnings.push(`No MicroPulse player mapping for VALD athlete ${test.athleteId}.`);
         } else {
           impactedPlayers.push(microplayerId);
+        }
+
+        const owners = normalizedOwners?.get(raw.rawTestId);
+        // Only the periodic devices (re-read from a 3-year window every run). ForceDecks is just the
+        // requested days and also feeds the battery metrics, so it always goes through; with device
+        // metrics switched on, each test still needs its own fetch.
+        const periodicDevice = product === "nordbord" || product === "forceframe";
+        if (
+          periodicDevice && !VALD_RUNTIME.fetchDeviceMetrics &&
+          raw.action === "skipped" && owners && owners.size === 1 && owners.has(microplayerId)
+        ) {
+          summary.normalized_unchanged += 1;
+          continue;
         }
 
         // ForceDecks: expand trials so each jump gets its own row
@@ -618,10 +682,13 @@ export async function syncValdData(request: ValdSyncRequest): Promise<ValdSyncRe
     await rebuildSnapshots(teamId, impactedPlayers, dateFrom, dateTo);
 
     // Always rebuild today's snapshot for every team player so the coach view
-    // stays current even for players who haven't been tested recently.
+    // stays current even for players who haven't been tested recently — except
+    // the ones rebuildSnapshots just built for today (same inputs, same output).
     const today = todayIso();
+    const builtToday = dateFrom <= today && today <= dateTo ? new Set(impactedPlayers) : new Set<string>();
     const allPlayerIds = players.map((p) => p.id);
     for (const playerId of allPlayerIds) {
+      if (builtToday.has(playerId)) continue;
       await buildValdDailySnapshot(teamId, playerId, today);
     }
 
