@@ -2379,7 +2379,8 @@ export default function DevPlayerClient() {
   const isAtLeastPro = planTier === "PRO" || planTier === "ELITE";
   const isElite = planTier === "ELITE";
   const isPwa = usePwaMode();
-  const unreadChatCount = useUnreadCount(chatPlayerId, "player");
+  // Re-read when the player leaves the chat tab, so messages just read stop counting.
+  const unreadChatCount = useUnreadCount(chatPlayerId, "player", activeTab === "chat");
 
   // GPS-only team mode: hide check-in / RPE / wearable / decision UI for
   // players whose team is running on objective-data-only mode.

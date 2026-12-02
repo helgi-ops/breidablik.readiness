@@ -2,20 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
+import { throttleAsync } from "@/lib/client/throttleAsync";
 
 export function useUnreadCount(
   playerId: string | null,
-  viewerRole: "player" | "coach"
+  viewerRole: "player" | "coach",
+  refreshKey?: string | number | boolean
 ): number {
   const supabase = getSupabaseClient();
   const [count, setCount] = useState(0);
 
   // Fetch unread count
   const fetchUnreadCount = async () => {
-    if (!playerId) {
-      setCount(0);
-      return;
-    }
+    if (!playerId) return; // no player → the hook returns 0 below
 
     try {
       const { data } = await supabase.auth.getSession();
@@ -46,42 +45,27 @@ export function useUnreadCount(
     }
   };
 
-  // Initial fetch on mount and when playerId changes
-  useEffect(() => {
-    fetchUnreadCount();
-  }, [playerId, viewerRole]);
-
-  // Subscribe to realtime changes
+  // Fetch on open, when playerId / refreshKey change (e.g. leaving the chat tab), and when the app comes back
+  // to the foreground. No Realtime channel: one per app open held a connection for a badge (2 Dec 2026).
   useEffect(() => {
     if (!playerId) return;
+    void fetchUnreadCount();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerId, viewerRole, refreshKey]);
 
-    const channel = supabase
-      .channel(`unread-count-${playerId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "player_coach_messages",
-          filter: `player_id=eq.${playerId}`,
-        },
-        (payload: any) => {
-          const msg = payload.new;
-          // Increment if message is from the OTHER role
-          if (
-            (viewerRole === "player" && msg.sender_role !== "player") ||
-            (viewerRole === "coach" && msg.sender_role === "player")
-          ) {
-            setCount((prev) => prev + 1);
-          }
-        }
-      )
-      .subscribe();
-
+  useEffect(() => {
+    if (!playerId) return;
+    const refresh = throttleAsync(fetchUnreadCount, 4000);
+    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    const onPageShow = (e: PageTransitionEvent) => { if (e.persisted) void refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pageshow", onPageShow);
     return () => {
-      supabase.removeChannel(channel);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", onPageShow);
     };
-  }, [supabase, playerId, viewerRole]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerId, viewerRole]);
 
-  return count;
+  return playerId ? count : 0;
 }

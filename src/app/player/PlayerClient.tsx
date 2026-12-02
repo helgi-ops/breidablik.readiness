@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { getJsonCached, invalidateJsonCached } from "@/lib/client/getJsonCached";
+import { throttleAsync } from "@/lib/client/throttleAsync";
 import { canonicalLift } from "@/lib/client/oneRepMax";
 import { workingTargetKg, type WorkingEntry } from "@/lib/client/workingOneRm";
 import { flagUi, normalizeFlag, type Flag } from "@/lib/flagUi";
@@ -4765,7 +4766,8 @@ export default function PlayerClient() {
   // app-switch returns. We only PROMOTE a found row (never clobber loaded
   // metrics with a transient null), so this can only clear a false prompt.
   useEffect(() => {
-    const refreshCheckin = async () => {
+    // One return to the app fires pageshow + visibilitychange + focus together: one read, at most every 4 s.
+    const refreshCheckin = throttleAsync(async () => {
       const playerId = profile?.player_id ?? selectedPlayerId;
       if (!playerId) return;
       const safeDay = sanitizeDay(day);
@@ -4778,7 +4780,7 @@ export default function PlayerClient() {
         .eq("entry_date", safeDay)
         .maybeSingle();
       if (mrow) setMetrics(mrow as unknown as MetricsRow);
-    };
+    }, 4000);
     // Returning to the app also pulls fresh coach data (template, plan, GPS) —
     // this is what removes the "close and reopen to see new info" ritual. Guarded
     // to at most once per 4s so a quick app-switch doesn't refetch repeatedly.
