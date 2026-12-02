@@ -84,6 +84,10 @@ export const loadMonitoringLinks: SidebarLink[] = [
   // it's a pre-training load/readiness report ("what does the squad look like before this
   // session"), a monitoring surface, not a planning tool. Route unchanged (/coach/load-plan).
   { href: "/coach/load-plan",             label: { EN: "Pre-session report", IS: "Æfingaskýrsla (fyrir)" } },
+  // Post-training report ("Did we do enough?" + the drills + Session vs plan) — the twin of the pre-session
+  // report. Was reachable only via a Today signal chip (which shows only when something stands
+  // out), so coaches could not find it on a normal day. Sidebar link added Dec 2026.
+  { href: "/coach/post-training",         label: { EN: "Post-training report", IS: "Æfingaskýrsla (eftir)" } },
 ];
 
 // Match / game analysis — post-match and match-referenced surfaces. Split out of
