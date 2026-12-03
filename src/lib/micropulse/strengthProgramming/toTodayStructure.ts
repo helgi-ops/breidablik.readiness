@@ -42,7 +42,7 @@ export type TodayStructureItem = {
   exerciseId?: string;
   /** Safe swap options (the exercise's curated `alternatives`, localized) the
    *  player may switch to on the Today card. Absent = no player swap offered. */
-  alternatives?: { id: string; name: string }[];
+  alternatives?: { id: string; name: string; /** One of the player's own picks (2026-12-03). */ mine?: true }[];
   /** Speed loss (%) at which the set stops (`ExerciseDose.velocityLossCap`) — read by the player's "All the details"
    *  (lota 8, `todayLiftRx.ts`). Absent on sessions sent before 2026-11-14. */
   vlCap?: number;
@@ -93,6 +93,19 @@ export function strengthSessionToTodayStructure(
   const palettePool = new Set<string>(Object.values(session.teamPalette ?? {}).flat().filter((x): x is string => typeof x === "string"));
   // What today's safety rules rule out (soreness, decel streak, sprint drop …) — never offered as a swap.
   const blocked = new Set<string>(session.blockedExerciseIds ?? []);
+  // The player's own picks, as swap options in the group of the exercise on the card (2026-12-03): a player who picked
+  // 3 leg lifts can swap between them on Today. Only picks still on the coach's list and not ruled out today.
+  const pickSwapsFor = (exerciseId: string): string[] => {
+    const picks = session.playerPicks;
+    if (!picks) return [];
+    for (const [slot, ids] of Object.entries(picks) as [string, string[] | undefined][]) {
+      const inSlot = (session.teamPalette as Record<string, string[] | undefined> | undefined)?.[slot] ?? [];
+      const isHere = inSlot.includes(exerciseId) || (ids ?? []).includes(exerciseId);
+      if (!isHere) continue;
+      return (ids ?? []).filter((id) => id !== exerciseId && !blocked.has(id) && (!palettePool.size || palettePool.has(id)) && EXERCISES_BY_ID.has(id));
+    }
+    return [];
+  };
 
   // Screen-driven correctives lead the session as one movement-prep / activation
   // block (name + dose + cue→method + source→note) — the same item shape, so the
@@ -169,7 +182,11 @@ export function strengthSessionToTodayStructure(
           const chosen = palettePool.size
             ? resolved.filter((a) => palettePool.has(a.id))
             : resolved;
-          const alts = chosen.map((a) => ({ id: a.id, name: (isIS ? a.nameIS : a.nameEN) || a.nameEN }));
+          // The player's own picks in this group come first (his swaps), then the curated safe alternatives.
+          const mine = pickSwapsFor(lib.id).map((id) => EXERCISES_BY_ID.get(id)!);
+          const mineIds = new Set(mine.map((a) => a.id));
+          const alts = [...mine, ...chosen.filter((a) => !mineIds.has(a.id))]
+            .map((a) => ({ id: a.id, name: (isIS ? a.nameIS : a.nameEN) || a.nameEN, ...(mineIds.has(a.id) ? { mine: true as const } : {}) }));
           if (alts.length > 0) item.alternatives = alts;
         }
         return item;

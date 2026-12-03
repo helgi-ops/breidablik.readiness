@@ -28,6 +28,8 @@ import SessionEnoughCard from "@/components/coach/SessionEnoughCard";
 import SessionDrillsCard from "@/components/coach/SessionDrillsCard";
 import SessionHeartRate from "@/components/coach/SessionHeartRate";
 import type { DrillReport } from "@/lib/micropulse/drillReport";
+import type { ExplosiveSession } from "@/lib/micropulse/explosiveEfforts/session";
+import { KIND_LABEL } from "@/lib/micropulse/explosiveEfforts";
 import { hrLine } from "@/lib/micropulse/drillReport/hr";
 import {
   DAY_TYPE_LABEL, ENOUGH_LABEL, ENOUGH_TECH, isContextOnly,
@@ -54,11 +56,14 @@ type Resp = {
   playersCaptured?: number;
   enough?: SessionEnough | null;
   drills?: DrillReport | null;
+  explosive?: ExplosiveSession | null;
   error?: string;
 };
 type Tone = "green" | "amber" | "red" | "rtp" | "cobalt" | "neutral";
 
 const fmt = (n: number | null | undefined) => (n == null ? "—" : Math.round(n).toLocaleString("en-US"));
+const fmt1 = (n: number | null | undefined) => (n == null ? "—" : String(Math.round(n * 10) / 10));
+const MIN_USUAL = 3;
 
 // Status colour always comes with its word. Tailwind emerald/amber/rose are remapped to the brand ramps in globals.css.
 const TONE_DOT: Record<Tone, string> = {
@@ -161,6 +166,7 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
   const pva = data?.plannedVsActual ?? null;
   const enough = data?.enough ?? null;
   const drills = data?.drills ?? null;
+  const explosive = data?.explosive ?? null;
   const avail = useMemo(() => new Set(pva?.availableKpis ?? PVA_KPIS), [pva]);
   // The ~4 headline metrics (capability-aware) — also the PDF's per-player columns.
   const headKpis = (["totalDistance", "playerLoad", "hsr", "efforts", "ima", "sprint", "imaAccel", "imaDecel", "imaCod", "jumps", "impacts"] as const)
@@ -174,7 +180,7 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
       const { downloadPostTrainingPagePdf } = await import("@/components/coach/PostTrainingPagePdf");
       await downloadPostTrainingPagePdf({
         sessionDate: data.sessionDate, teamName: data.teamName, plannedVsActual: data.plannedVsActual, rpe: data.rpe,
-        playersCaptured: data.playersCaptured, enough, drills, rtt, headKpis: [...headKpis], gpsClub,
+        playersCaptured: data.playersCaptured, enough, drills, rtt, headKpis: [...headKpis], gpsClub, explosive,
       });
     } catch (e) {
       console.warn("Post-training PDF failed:", e);
@@ -322,6 +328,20 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
     ? { value: <>{data.rpe!.rpe}<span className="text-lg text-slate-500">/10</span></>, label: T("How hard it felt", "Hve erfitt það var"),
         sub: `${data.rpe!.n} ${data.rpe!.n === 1 ? T("response", "svar") : T("responses", "svör")}${data.rpe!.sessionLoad != null ? T(` · internal load ${fmt(data.rpe!.sessionLoad)} AU`, ` · innra álag ${fmt(data.rpe!.sessionLoad)} AU`) : ""}` }
     : { value: "—", label: T("How hard it felt", "Hve erfitt það var"), sub: T("no effort logged yet", "engin áreynsla skráð enn") });
+  if (explosive?.mean != null) {
+    const gamesShare = drills?.state === "ok" ? drills.units.filter((u) => u.kind !== "other").reduce((s, u) => s + (u.share.expl ?? 0), 0) : 0;
+    facts.push({
+      value: fmt1(explosive.mean),
+      label: T("Explosive efforts per player", "Sprengiátök á leikmann"),
+      sub: [
+        explosive.pctOfUsual != null
+          ? T(`${explosive.pctOfUsual}% of a usual training day (${fmt1(explosive.usual)})`, `${explosive.pctOfUsual}% af venjulegum æfingadegi (${fmt1(explosive.usual)})`)
+          : T(`usual day builds from ${MIN_USUAL} sessions (${explosive.usualSessions} so far)`, `venjulegur dagur myndast eftir ${MIN_USUAL} æfingar (${explosive.usualSessions} komnar)`),
+        gamesShare > 0 ? T(`${Math.round(gamesShare)}% from SSG and possession`, `${Math.round(gamesShare)}% úr SSG og halda bolta`) : null,
+      ].filter(Boolean).join(" · "),
+      tone: "cobalt",
+    });
+  }
   if (returning.length) facts.push({
     value: <>{overRamp.length} <span className="text-lg">{T(`of ${returning.length}`, `af ${returning.length}`)}</span></>,
     label: T("Over the return ramp", "Yfir upptröppun"),
@@ -350,6 +370,8 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
   const plById = new Map((pva?.players ?? []).map((p) => [p.player_id, p]));
   const ids = new Set<string>([...(enoughOk ? enough!.players.map((p) => p.playerId) : []), ...(pva?.players ?? []).map((p) => p.player_id)]);
   const enById = new Map((enoughOk ? enough!.players : []).map((p) => [p.playerId, p]));
+  const explById = new Map((explosive?.players ?? []).map((p) => [p.playerId, p.value]));
+  const hasExpl = explById.size > 0;
   const rows = [...ids].map((id) => {
     const e = enById.get(id) ?? null;
     const p = plById.get(id) ?? null;
@@ -372,6 +394,7 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
                 <th scope="col" className="px-3 py-2.5 text-left font-semibold">{T("Player", "Leikmaður")}</th>
                 {enoughOk && <th scope="col" className="px-3 py-2.5 text-left font-semibold">{ev ? T("Did enough?", "Nóg?") : T("Movement", "Hreyfing")}</th>}
                 {focusVars.map((k) => <th key={k} scope="col" className="px-3 py-2.5 font-semibold" title={ENOUGH_TECH[k]}>{L(ENOUGH_LABEL[k])}</th>)}
+                {hasExpl && <th scope="col" className="px-3 py-2.5 font-semibold" title="Catapult Explosive Efforts">{T("Explosive efforts", "Sprengiátök")}</th>}
                 {hasPlan && <th scope="col" className="px-3 py-2.5 font-semibold">{T("Player Load vs plan", "Player Load miðað við áætlun")}</th>}
               </tr>
             </thead>
@@ -392,6 +415,7 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
                       </td>
                     );
                   })}
+                  {hasExpl && <td className="px-3 py-2 font-semibold text-slate-800">{explById.has(r.id) ? fmt(explById.get(r.id)) : <span className="font-normal text-slate-400">—</span>}</td>}
                   {hasPlan && (
                     <td className="whitespace-nowrap px-3 py-2">
                       {r.p && r.p.pctOfPlan != null
@@ -576,8 +600,8 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
                 {(() => { const colorOf = drillColors(drills.units); return [...drills.units].sort((a, b) => (b.share.pl ?? 0) - (a.share.pl ?? 0)).map((u) => (
                   <li key={u.key} className="space-y-1.5">
                     <div className="flex flex-wrap justify-between gap-2 text-sm">
-                      <span><span aria-hidden="true" className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ backgroundColor: colorOf.get(u.key) }} /><span className={`font-semibold ${u.tied ? "text-slate-900" : "italic text-slate-600"}`}>{u.label}</span>
-                        <span className="text-slate-500"> · {u.m.min == null ? "—" : Math.round(u.m.min)} {T("min", "mín")}{u.sets.length > 1 ? ` · ${u.sets.length} ${T("sets", "sett")}` : ""}{!u.tied ? ` · ${T("not tied to a drill", "ekki tengt æfingu")}` : ""}</span></span>
+                      <span><span aria-hidden="true" className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ backgroundColor: colorOf.get(u.key) }} />{u.kind !== "other" && <span className="mr-1.5 inline-block rounded bg-[#e6e9fc] px-1.5 py-0.5 align-[1px] text-[11px] font-bold text-[#2740e6]">{L(KIND_LABEL[u.kind])}</span>}<span className={`font-semibold ${u.tied ? "text-slate-900" : "italic text-slate-600"}`}>{u.label}</span>
+                        <span className="text-slate-500"> · {u.m.min == null ? "—" : Math.round(u.m.min)} {T("min", "mín")}{u.sets.length > 1 ? ` · ${u.sets.length} ${T("sets", "sett")}` : ""}{!u.tied ? ` · ${T("not tied to a drill", "ekki tengt æfingu")}` : ""}{u.m.expl != null && u.m.expl > 0 ? ` · ${fmt1(u.m.expl)} ${T("explosive", "sprengiátök")}${u.explPerMin != null ? ` (${u.explPerMin.toFixed(2)}/${T("min", "mín")})` : ""}` : ""}</span></span>
                       <span className="font-display font-bold tabular-nums text-slate-900">{u.share.pl == null ? "—" : `${Math.round(u.share.pl)}%`}</span>
                     </div>
                     <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">

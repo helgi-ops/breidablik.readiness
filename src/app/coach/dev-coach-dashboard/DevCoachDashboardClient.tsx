@@ -290,6 +290,8 @@ type ExternalLoadDailyRow = {
   tot_ds?: number | null;
   total_player_load?: number | null;
   player_load_per_minute?: number | null;
+  /** Catapult custom "Explosive Efforts" (IMA accel+decel+CoD high), a count. */
+  explosive_efforts?: number | null;
   source: string | null;
 };
 
@@ -554,6 +556,7 @@ type Row = {
   _catapult_signals?: CatapultExternalLoadSignals | null;
   _catapult_modifier?: CatapultReadinessModifier | null;
   _catapult_history?: CatapultDailyLoadRow[] | null;
+  _explosive_by_date?: Record<string, number> | null;
 };
 
 /** -----------------------------
@@ -3180,7 +3183,7 @@ export default function CoachPage() {
 
       const { data, error } = await supabase
         .from("player_external_load_daily")
-        .select("player_id, date, total_distance, high_speed_distance, sprint_distance, accelerations, decelerations, player_load, max_velocity, velocity_band5_total_distance, velocity_band6_total_distance, hir_dist, max_vel, accel_b2_3_tot_effs_gen2, accel_decel_efforts, tot_as, decel_b2_3_tot_effs_gen2, tot_ds, total_player_load, player_load_per_minute, source")
+        .select("player_id, date, total_distance, high_speed_distance, sprint_distance, accelerations, decelerations, player_load, max_velocity, velocity_band5_total_distance, velocity_band6_total_distance, hir_dist, max_vel, accel_b2_3_tot_effs_gen2, accel_decel_efforts, tot_as, decel_b2_3_tot_effs_gen2, tot_ds, total_player_load, player_load_per_minute, explosive_efforts, source")
         .in("source", ["catapult", "manual", "titan", "kinexon"])
         .in("player_id", playerIds)
         .gte("date", startDate)
@@ -3217,6 +3220,7 @@ export default function CoachPage() {
           tot_ds: toMaybeFinite(row.tot_ds),
           total_player_load: toMaybeFinite(row.total_player_load),
           player_load_per_minute: toMaybeFinite(row.player_load_per_minute),
+          explosive_efforts: toMaybeFinite(row.explosive_efforts),
           source: (row.source as string | null) ?? null,
         });
         byPlayer.set(playerId, listForPlayer);
@@ -3240,6 +3244,11 @@ export default function CoachPage() {
           _catapult_signals: catapultContext.signals,
           _catapult_modifier: catapultContext.modifier,
           _catapult_history: catapultRows,
+          // Explosive efforts per day (summed over sources) — the Decision Summary load chip reads it.
+          _explosive_by_date: playerRows.reduce<Record<string, number>>((acc, item) => {
+            if (item.explosive_efforts != null) acc[item.date] = (acc[item.date] ?? 0) + item.explosive_efforts;
+            return acc;
+          }, {}),
         };
       });
     } catch (e) {
@@ -9342,7 +9351,7 @@ export default function CoachPage() {
 
           {/* Decision Summary — per-player today (readiness; full-suite teams) */}
           {rows.length > 0 && !gpsOnly && (
-            <DecisionSummaryCard rows={rows.map((r) => {
+            <DecisionSummaryCard asOf={readinessAsOf} rows={rows.map((r) => {
               // FREE clubs: the readiness row and injury status only — no GPS/load, sRPE, signal or VBT
               // enrichment, so none of those chips can render.
               if (basicOnly) {
@@ -9586,6 +9595,7 @@ export default function CoachPage() {
                   velocityBand6TotalDistance: yRow.velocityBand6TotalDistance ?? null,
                   accelBand2to3Efforts: yRow.accelBand2to3Efforts ?? null,
                   decelBand2to3Efforts: yRow.decelBand2to3Efforts ?? null,
+                  explosiveEfforts: (r as { _explosive_by_date?: Record<string, number> | null })._explosive_by_date?.[String(yRow.date)] ?? null,
                 } : null,
                 _yesterday_mli: mliData?.mli ?? null,
                 _yesterday_mli_band: mliData?.band ?? null,

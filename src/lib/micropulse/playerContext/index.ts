@@ -55,6 +55,8 @@ import { fetchAsymmetryReview } from "../strengthProgramming/asymmetryReviewStor
 import type { AsymmetryReview } from "../strengthProgramming/asymmetryReview";
 import { fetchScreenFlags } from "../strengthProgramming/screenRulesLoader";
 import type { ScreenFlags } from "../strengthProgramming/screenRules";
+import { loadDsiForTeam } from "../strengthProgramming/loadDsiForTeam";
+import { dsiSessionReadFor, type DsiSessionRead } from "../strengthProgramming/dsiRule";
 
 export { strengthView };
 export { assertNoMedicalLeak } from "./wall";
@@ -110,6 +112,8 @@ export type PlayerContext = {
   asymmetryReview?: Domain<{ review?: AsymmetryReview }>;
   /** Overhead squat / single-leg balance findings that change the session (screenRules.ts, brief §4c). */
   screenFlags?: Domain<{ flags?: ScreenFlags }>;
+  /** The player's DSI third within the team, fresh tests only (dsiRule.ts, 2026-12-03). Absent = no read. */
+  dsi?: Domain<{ read?: DsiSessionRead }>;
 };
 
 export type BuildPlayerContextArgs = {
@@ -172,11 +176,13 @@ export async function buildPlayerContext(
   // The jump test that feeds today's dose: read only on the days it can change (needs today's MD day first).
   // NordBord / ForceFrame tests that can add a prevention set (fresh tests only).
   // The coach's asymmetry decision (a gap swaps the lift only after the coach confirmed it).
-  const [cmjTest, strengthTests, asymmetryReview, screenFlags] = await Promise.all([
+  const [cmjTest, strengthTests, asymmetryReview, screenFlags, dsiRead] = await Promise.all([
     fetchCmjDoseTest(sb, { teamId, playerId, todayIso, md: mdInfo.mdContext }),
     fetchStrengthTests(sb, playerId, todayIso),
     fetchAsymmetryReview(sb, playerId),
     fetchScreenFlags(sb, playerId, todayIso),
+    // Best-effort: a failed read is no DSI read (the session is built as before).
+    teamId ? loadDsiForTeam(sb, teamId).then((m) => dsiSessionReadFor(playerId, m, todayIso)).catch(() => null) : Promise.resolve(null),
   ]);
 
   const wellnessAvailable =
@@ -252,5 +258,6 @@ export async function buildPlayerContext(
     strengthTests: { data: strengthTests ? { tests: strengthTests } : {}, status: statusOf(strengthTests != null) },
     asymmetryReview: { data: asymmetryReview ? { review: asymmetryReview } : {}, status: statusOf(asymmetryReview != null) },
     screenFlags: { data: screenFlags ? { flags: screenFlags } : {}, status: statusOf(screenFlags != null) },
+    dsi: { data: dsiRead ? { read: dsiRead } : {}, status: statusOf(dsiRead != null) },
   };
 }

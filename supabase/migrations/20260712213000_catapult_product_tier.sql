@@ -1,0 +1,23 @@
+-- REVERTED. This migration briefly added team_settings.catapult_product ('core'|'pro').
+-- It should never have existed.
+--
+-- The tier was ALREADY modelled — and modelled better:
+--
+--   teams.catapult_data_tier_override  ('full' | 'lite' | 'auto')
+--   RPC get_catapult_data_tier(team_id) → 'full' | 'lite'
+--   src/lib/micropulse/catapultTier/  → getCatapultDataTier()
+--
+-- That system honours an explicit override and otherwise auto-detects from the
+-- last 30 days of data, defaulting to 'lite' ("under-promise, auto-promote when
+-- data starts flowing"). Adding catapult_product made it a FOURTH competing
+-- source of truth alongside plan_tier and catapult_plan_type — exactly the drift
+-- CLAUDE.md forbids: one source, one verdict, visible everywhere.
+--
+-- The data-quality engine now calls getCatapultDataTier() instead:
+--   full → IMA is expected; its absence is a FAULT.
+--   lite → limited Catapult data; absence of IMA is CORRECT and we stay quiet.
+--
+-- Dropped rather than left in place, because a stale duplicate of a tier field is
+-- worse than no field at all: the next person would not know which one to trust.
+
+alter table public.team_settings drop column if exists catapult_product;

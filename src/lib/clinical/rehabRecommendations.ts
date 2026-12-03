@@ -88,11 +88,11 @@ const CATEGORY_EXERCISES: Record<string, RehabExercise[]> = {
     { name: { en: "Seated (soleus) calf raise", is: "Sitjandi (soleus) kálfarís" }, why: { en: "Targets the soleus, the main brake in running.", is: "Beinir álagi á soleus, aðal-hemil í hlaupum." } },
   ],
   quad: [
-    { name: { en: "Spanish squat (isometric hold)", is: "Spænsk hnébeygja (ísómetrísk hald)" }, why: { en: "Knee-extensor isometric — analgesic loading without high speed.", is: "Ísómetrísk hné-réttistaða — verkjastillandi hleðsla án háhraða." } },
+    { name: { en: "Spanish squat (isometric hold)", is: "Spænsk hnébeygja (ísómetrísk hald)" }, why: { en: "Knee-extensor isometric — low-irritability loading without high speed.", is: "Ísómetrísk hné-réttistaða — hleðsla með lítilli ertingu, án háhraða." } },
     { name: { en: "Split squat isometric hold", is: "Split squat ísómetrísk hald" }, why: { en: "Rebuilds single-leg quad capacity before returning to sprint.", is: "Byggir upp einfætta framlæris-getu áður en farið er í sprett." } },
   ],
   knee: [
-    { name: { en: "Spanish squat (isometric hold)", is: "Spænsk hnébeygja (ísómetrísk hald)" }, why: { en: "Patellar-tendon isometric with a ~45-min analgesic window (Rio 2015).", is: "Patellar-sina ísómetrísk með ~45-mín verkjastillandi glugga (Rio 2015)." } },
+    { name: { en: "Spanish squat (isometric hold)", is: "Spænsk hnébeygja (ísómetrísk hald)" }, why: { en: "Patellar-tendon isometric — builds load tolerance (Kubo 2001); the ~45-min analgesia in Rio 2015 has not consistently replicated.", is: "Patellar-sina ísómetrísk — byggir upp álagsþol (Kubo 2001); ~45 mín verkjastilling í Rio 2015 hefur ekki alltaf tekist að endurtaka." } },
     { name: { en: "Single-leg decline squat", is: "Einfætt halla-hnébeygja" }, why: { en: "Progressive patellar-tendon loading through range.", is: "Stigvaxandi patellar-sina hleðsla í gegnum hreyfiferil." } },
     { name: { en: "Isometric split-squat hold", is: "Ísómetrísk split-squat hald" }, why: { en: "Controlled single-leg loading before change-of-direction work.", is: "Stýrð einfætt hleðsla áður en stefnubreytingar hefjast." } },
   ],

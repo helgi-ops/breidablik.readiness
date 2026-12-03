@@ -20,6 +20,7 @@ import { loadSessionEnough } from "@/lib/micropulse/sessionEnough/loader";
 import { longRunLoadMetres } from "@/lib/micropulse/longRuns";
 import { loadDrillReport } from "@/lib/micropulse/drillReport/loader";
 import { buildLoadPlanForTeam } from "@/lib/micropulse/loadPlan/forTeam";
+import { loadExplosiveSession } from "@/lib/micropulse/explosiveEfforts/session";
 
 export const runtime = "nodejs";
 
@@ -99,7 +100,7 @@ export async function GET(req: NextRequest) {
   // Everything below only needs the team + session date, so it runs side by side (it used to run one after
   // another, the plan through a second HTTP call to /api/coach/load-plan).
   const rpeQuery = sb.from("session_rpe_entries").select("rpe, session_load, duration_minutes").in("player_id", playerIds).eq("session_date", sessionDate);
-  const [planOut, { data: rpeRows }, enoughAndDrills] = await Promise.all([
+  const [planOut, { data: rpeRows }, enoughAndDrills, explosive] = await Promise.all([
     // Planned side — the same builder /api/coach/load-plan uses (no duplication of the plan engine).
     Promise.all([
       buildLoadPlanForTeam(sb, teamId, sessionDate, {}).catch(() => null),
@@ -115,6 +116,8 @@ export async function GET(req: NextRequest) {
       const drills = await loadDrillReport(sb, teamId, sessionDate, enough).catch(() => null);
       return { enough, drills };
     })(),
+    // Catapult Explosive Efforts — the session vs the squad's usual training day (shown, not judged).
+    loadExplosiveSession(sb, teamId, sessionDate, playerIds).catch(() => null),
   ]);
   const [built, teamRes] = planOut;
   const teamName = ((teamRes as { data: { name: string | null } | null }).data?.name) ?? null;
@@ -130,5 +133,5 @@ export async function GET(req: NextRequest) {
     ? { rpe: avg(rpes.map((r) => r.rpe)), sessionLoad: avg(rpes.map((r) => r.session_load)), durationMin: avg(rpes.map((r) => r.duration_minutes)), n: rpes.length }
     : null;
 
-  return NextResponse.json({ ok: true, sessionDate, teamName, plannedVsActual, rpe, playersCaptured: actualById.size, enough, drills });
+  return NextResponse.json({ ok: true, sessionDate, teamName, plannedVsActual, rpe, playersCaptured: actualById.size, enough, drills, explosive });
 }

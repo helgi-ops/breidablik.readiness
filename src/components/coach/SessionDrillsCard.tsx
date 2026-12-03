@@ -16,7 +16,7 @@ import type { HrRead } from "@/lib/micropulse/drillReport/hr";
 
 type Bi = { en: string; is: string };
 
-const COLS: MetricKey[] = ["min", "pl", "dist", "hsr", "sprint", "accel", "decel", "cod"];
+const COLS: MetricKey[] = ["min", "pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
 const STATUS_TINT: Record<PvaStatus, string> = {
   on: "bg-emerald-100 text-emerald-800", over: "bg-amber-100 text-amber-800", well_over: "bg-rose-100 text-rose-800",
   under: "bg-amber-100 text-amber-800", well_under: "bg-rose-100 text-rose-800", na: "bg-slate-100 text-slate-500",

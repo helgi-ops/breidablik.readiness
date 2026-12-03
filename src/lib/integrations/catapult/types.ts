@@ -75,6 +75,8 @@ export type CatapultSessionMetric = {
   metabolicPowerGen?: string | null;    // 'gen1' | 'gen2' | 'unknown'
   metabolicDataValid?: boolean;         // true only when ≥1 major field present + GNSS valid
   explosiveDistance?: number | null;
+  /** Catapult "Explosive Efforts" (OpenField param explosive_efforts) — a count. */
+  explosiveEfforts?: number | null;
   imaAccel?: number | null;
   imaDecel?: number | null;
   imaCod?: number | null;
@@ -285,6 +287,7 @@ export type NormalizedExternalLoad = {
     metabolicPowerGen?: string | null;
     metabolicDataValid?: boolean;
     explosiveDistance?: number | null;
+    explosiveEfforts?: number | null;
     imaAccel?: number | null;
     imaDecel?: number | null;
     imaCod?: number | null;

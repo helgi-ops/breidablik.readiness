@@ -8,7 +8,7 @@ import type { PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
 import { METRIC_LABEL, type DrillReport, type MetricKey } from "@/lib/micropulse/drillReport";
 import type { HrRead } from "@/lib/micropulse/drillReport/hr";
 
-const COLS: MetricKey[] = ["min", "pl", "dist", "hsr", "sprint", "accel", "decel", "cod"];
+const COLS: MetricKey[] = ["min", "pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
 const PLAN_TONE: Record<PvaStatus, Tone> = { on: "green", over: "amber", well_over: "red", under: "amber", well_under: "red", na: "neutral" };
 const PLAN_WORD: Record<PvaStatus, string> = { on: "on plan", over: "over", well_over: "well over", under: "under", well_under: "well under", na: "-" };
 

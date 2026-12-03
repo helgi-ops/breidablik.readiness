@@ -48,7 +48,7 @@ import { buildMdPlus1IsoLower } from "./mdTemplates/mdPlus1IsoLower";
 import { md1MinutesTier, type Md1Tier } from "./md1Tier";
 import { applyAdaptationRules, newAdaptationTrace, type AdaptationTrace } from "./adaptationRules";
 import { EXERCISE_LIBRARY as LIBRARY, EXERCISES_BY_ID, getExercise as lookupExercise } from "./exerciseLibrary";
-import { effectivePool, isPlayerPick, type PlayerExercisePicks } from "./playerPicks";
+import { effectivePool, isPlayerPick, sanitizePicks, type PlayerExercisePicks } from "./playerPicks";
 import { applyPlayerGoal } from "./playerGoal";
 import { applyGoalGiveBack, applyGoalNearMatch, applyGoalPlanGym, type GoalLiftResult, type GoalOwedLift } from "./goalPlanGym";
 import { applyNearMatchDose, applyWeekRule, finishNearMatch, matchWeekHeavyReps, nearMatchAudit, nearMatchDayOf, nearMatchLiftOf, noMatchWeekRule, weekRuleAudit, weekRuleLightAudit, weekRulePhaseOf, weekRuleSeasonOf, type NearMatchDay, type NoMatchWeekRule, type WeekRuleSeason } from "./weekRule";
@@ -67,6 +67,7 @@ import { applyCmjDose } from "./cmjDose";
 import { applyTestAddons } from "./testAddons";
 import { asymmetryReviewAudit, asymmetrySwapAllowed, confirmedNote } from "./asymmetryReview";
 import { applyScreenHeavySlot, screenWarmupBlock } from "./screenRules";
+import { applyDsiEmphasis } from "./dsiRule";
 import { missedDayAudit } from "./missedDay";
 import { buildStructuredBlocks } from "./structureBuilders";
 
@@ -962,6 +963,9 @@ function buildStrengthSessionCore(
     audit.push(...applyGoalNearMatch(tmpl.blocks, snap, (id) => safetyRulesOut(id, trace), (id) => trace.pinned.has(id), nearDay));
     finishNear?.();
   }
+  // DSI for every player (2026-12-03): the heavy two-leg lift a little lighter + fast (low DSI) or a little heavier
+  // (high DSI); goal-plan lifts and near-match days are left alone (dsiRule.ts).
+  if (individualised && !isBasketball) audit.push(...applyDsiEmphasis(tmpl.blocks, snap.dsiRead));
   if (individualised) {
     audit.push(...applyPlayerGoal(tmpl.blocks, snap, (id) => safetyRulesOut(id, trace), (id) => trace.pinned.has(id)));
   }
@@ -1083,6 +1087,8 @@ function buildStrengthSessionCore(
         });
   }
 
+  const usablePicks = individualised ? sanitizePicks(snap.playerExercisePicks, snap.teamPalette) : {};
+  const sessionPicks = Object.keys(usablePicks).length > 0 ? usablePicks : undefined;
   return {
     playerId: snap.playerId,
     playerName: snap.playerName,
@@ -1103,6 +1109,10 @@ function buildStrengthSessionCore(
     // exercise set, so it governs swaps for a standard session too — a player is
     // never offered an exercise the coach didn't approve.
     teamPalette: snap.teamPalette,
+    // The player's picks — the serializer offers his other picks in the same group as swaps. Only the picks
+    // that can matter: individualised mode, still on the coach's list. None left → the field is absent, so a
+    // session with no usable picks is exactly the session without picks.
+    ...(sessionPicks ? { playerPicks: sessionPicks } : {}),
     // The per-MD Off/lift map — so the meso layer can equate the weekly volume onto the
     // traditional lift days (the dropped Off days' volume is piled onto the lift days).
     mdStructures: snap.mdStructures,

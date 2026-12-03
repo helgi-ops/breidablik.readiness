@@ -485,6 +485,8 @@ export const FULL_HIDDEN_HREFS = new Set<string>([
 // total_distance, which a no-GPS team never has.
 export const NO_GPS_HIDDEN_HREFS = new Set<string>([
   "/coach/power-curve-intelligence",
+  // Catapult Explosive Efforts is GPS-derived — nothing to show without GPS.
+  "/coach/explosive-efforts",
   "/coach/hsr-intelligence",
   // Decel Intelligence is MicroPulse's B2-3 accel/decel module (built on McBurnie 2022) — it needs Catapult
   // accel/decel efforts, which a no-GPS indoor team (e.g. a Titan basketball club) never has.

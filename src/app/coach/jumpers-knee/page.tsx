@@ -10,7 +10,7 @@
  * Hamstring Rehab page (src/app/coach/hamstring-rehab/page.tsx).
  *
  * Sources (all in research/): Kongsgaard 2009 (HSR core), Silbernagel 2007
- * (pain-monitoring model), Rio 2015 (isometric analgesia), Malliaras 2015
+ * (pain-monitoring model), Rio 2015 (isometric analgesia — not consistently replicated), Malliaras 2015
  * (staged loading), plus the plyometric / control-chaos / RTS papers cited per
  * stage below.
  *
@@ -44,14 +44,14 @@ type Tab = "overview" | "s1" | "s2" | "s3" | "s4" | "testing" | "videos";
 
 // ── Stage exercise tables (English clinical doses) ──────────────────────────
 const S1: Row[] = [
-  { ex: "Spanish squat / wall-sit / leg-extension isometric hold (~60° knee flexion)", dose: "5 × 45 s · 2–3×/day", notes: "~70% MVC. Rest ~2 min between holds. Gives an analgesic window (~45 min). Stay at an acceptable pain level (≤5/10)." },
+  { ex: "Spanish squat / wall-sit / leg-extension isometric hold (~60° knee flexion)", dose: "5 × 45 s · 2–3×/day", notes: "~70% MVC. Rest ~2 min between holds. Builds load tolerance at low irritability; some players feel less pain afterwards, but that is not guaranteed. Stay at an acceptable pain level (≤5/10)." },
   { ex: "Isometric single-leg decline-squat hold (once tolerated)", dose: "5 × 30–45 s", notes: "Progress from double- to single-leg. Controlled, no bouncing." },
   { ex: "Non-provocative strength — posterior chain, calf, trunk, uninjured leg", dose: "normal load", notes: "Keep training everything that doesn't provoke the tendon. Don't detrain the rest of the body." },
   { ex: "Bike / cross-trainer", dose: "15–30 min easy", notes: "Maintain aerobic base, pain-free only." },
 ];
 const S2: Row[] = [
   { ex: "Leg press · squat · hack squat · decline squat", dose: "3–4 sets · slow 6 s tempo (3 s up / 3 s down)", notes: "3×/week on alternate days. Progressive load: 15RM (wk 1) → 12 → 10 → 8 → 6RM (wk ~12)." },
-  { ex: "Keep Stage 1 isometric holds on high-pain days", dose: "as needed", notes: "Use the analgesic window before training." },
+  { ex: "Keep Stage 1 isometric holds on high-pain days", dose: "as needed", notes: "Keeps the tendon loaded when isotonic work is too painful." },
   { ex: "Minimum programme length", dose: "≥ 12 weeks", notes: "Tendon adaptation is slow — this is not a two-week fix. Morning stiffness is the key day-to-day marker." },
 ];
 const S3: Row[] = [
@@ -67,7 +67,7 @@ const S4: Row[] = [
 const CITATIONS: { label: string; source: string }[] = [
   { label: "Kongsgaard et al. 2009 — Corticosteroid injections, eccentric decline squat & heavy slow resistance in patellar tendinopathy", source: "Scand J Med Sci Sports" },
   { label: "Silbernagel et al. — Continued sports activity using a pain-monitoring model", source: "Am J Sports Med 2007" },
-  { label: "Rio et al. 2015 — Isometric exercise reduced patellar tendon pain for at least 45 min (6 volleyball players)", source: "Br J Sports Med" },
+  { label: "Rio et al. 2015 — Isometric exercise reduced patellar tendon pain for at least 45 min (6 volleyball players); later trials have not consistently replicated the immediate effect", source: "Br J Sports Med" },
   { label: "Malliaras et al. 2015 — Patellar tendinopathy: clinical diagnosis, load management & staged loading", source: "J Orthop Sports Phys Ther" },
   { label: "Blanch & Gabbett / Taberner — control-chaos continuum (Stage 4 return grading)", source: "Br J Sports Med" },
   { label: "Baar 2019 — Case report: gelatin + heavy isometric (stress-relaxation) loading in one pro basketball player with patellar tendinopathy", source: "Int J Sport Nutr Exerc Metab" },
@@ -307,7 +307,7 @@ export default function JumpersKneePage() {
       </p>
       <p className="mt-1 text-xs text-slate-500">
         {isEN ? "Sources: " : "Heimildir: "}
-        Cook &amp; Purdam continuum · Malliaras 2015 · Kongsgaard 2009 (HSR) · Silbernagel (pain gate) · Rio 2015 (isometric analgesia)
+        Cook &amp; Purdam continuum · Malliaras 2015 · Kongsgaard 2009 (HSR) · Silbernagel (pain gate) · Rio 2015 (isometric analgesia, not consistently replicated)
       </p>
 
       {/* Medical disclaimer — always visible */}
@@ -422,7 +422,7 @@ export default function JumpersKneePage() {
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
-                { id: "s1" as Tab, t: isEN ? "1 · Isometric" : "1 · Ísómetrísk", s: isEN ? "pain relief + load tolerance" : "verkjastilling + þol" },
+                { id: "s1" as Tab, t: isEN ? "1 · Isometric" : "1 · Ísómetrísk", s: isEN ? "load tolerance (pain-guided)" : "álagsþol (verkjastýrt)" },
                 { id: "s2" as Tab, t: isEN ? "2 · HSR / isotonic" : "2 · HSR / isótónísk", s: isEN ? "tendon remodeling (≥12 wk)" : "sina-endurmótun (≥12 vk)" },
                 { id: "s3" as Tab, t: isEN ? "3 · Energy storage" : "3 · Orkugeymsla", s: isEN ? "plyometrics — force-plate gated" : "plyometrics — kraftplötu-hlið" },
                 { id: "s4" as Tab, t: isEN ? "4 · Return to sport" : "4 · Aftur í íþrótt", s: isEN ? "control → chaos" : "stýrt → óreiða" },
@@ -463,10 +463,10 @@ export default function JumpersKneePage() {
           <div className="space-y-4">
             <div>
               <h2 className="font-[family-name:var(--font-display)] text-lg font-semibold text-slate-900">{isEN ? "Stage 1 — Isometric loading" : "Fasi 1 — Ísómetrísk hleðsla"} <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-normal text-slate-500">{isEN ? "pain relief + load tolerance" : "verkjastilling + þol"}</span></h2>
-              <p className="mt-1 text-sm text-slate-600"><b>{isEN ? "Goal:" : "Markmið:"}</b> {isEN ? "settle an irritable, high-pain tendon and build load tolerance. Isometric quad loading gives an analgesic window (reduced tendon pain for up to ~45 min) and lets the player keep training around it." : "róa pirraða, verkjaða sin og byggja upp þol. Ísómetrísk quad-hleðsla gefur verkja-glugga (~45 mín) og leyfir leikmanni að æfa í kringum það."}</p>
+              <p className="mt-1 text-sm text-slate-600"><b>{isEN ? "Goal:" : "Markmið:"}</b> {isEN ? "settle an irritable, high-pain tendon and build load tolerance. Isometric quad loading is well tolerated and lets the player keep training around it. Some players feel less pain afterwards, but an immediate pain-relief effect has not consistently replicated, so it is not promised." : "róa pirraða, verkjaða sin og byggja upp þol. Ísómetrísk quad-hleðsla þolist vel og leyfir leikmanni að æfa í kringum verkinn. Sumir finna minni verk á eftir, en tafarlaus verkjastilling hefur ekki alltaf tekist að endurtaka, svo henni er ekki lofað."}</p>
             </div>
             <ExerciseTable rows={S1} isEN={isEN} />
-            <p className="text-xs text-slate-500">{isEN ? "Source: Rio et al. 2015 (isometric analgesia) + the isometric-dosing tendon set in research/." : "Heimild: Rio et al. 2015 (ísómetrísk verkjastilling) + ísómetríska skammta-settið í research/."}</p>
+            <p className="text-xs text-slate-500">{isEN ? "Source: isometric tendon-loading evidence in research/ (Kubo 2001, Oranchuk 2019, Baar 2017); Rio 2015 analgesia not consistently replicated." : "Heimild: rannsóknir á ísómetrísku sinaálagi í research/ (Kubo 2001, Oranchuk 2019, Baar 2017); verkjastilling Rio 2015 hefur ekki alltaf tekist að endurtaka."}</p>
             <PainGate isEN={isEN} reported={reported} provocationFull={PROVOCATION_FULL} provocationShort={PROVOCATION_SHORT} />
           </div>
         )}

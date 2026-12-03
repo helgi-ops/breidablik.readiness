@@ -15,6 +15,7 @@ import { getSupabaseServer as admin } from "@/lib/supabaseServer";
 import { computeLoadQuadrant } from "@/lib/client/loadQuadrant";
 import { computeVolumeLoad } from "@/lib/client/volumeLoad";
 import { computePersonalRecords } from "@/lib/client/personalRecords";
+import { getTeamMode, resolveWellnessForPlayer } from "@/lib/teamMode";
 
 export const runtime = "nodejs";
 
@@ -31,16 +32,27 @@ export async function GET(req: Request) {
   const sb = admin();
   const { data: u } = await sb.auth.getUser(token);
   if (!u?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const { data: pRow } = await sb.from("players").select("id").eq("user_id", u.user.id).maybeSingle();
+  const { data: pRow } = await sb.from("players").select("id, team_id, uses_wellness_features").eq("user_id", u.user.id).maybeSingle();
   if (!pRow) return NextResponse.json({ error: "Not a player account" }, { status: 403 });
-  const playerId = (pRow as { id: string }).id;
+  const player = pRow as { id: string; team_id: string | null; uses_wellness_features: boolean | null };
+  const playerId = player.id;
   const lang = new URL(req.url).searchParams.get("lang") === "EN" ? "EN" : "IS";
+
+  // Effective check-in mode (per-client override, else practice default). When
+  // check-in is OFF, the athlete has no readiness data to reason about — so the
+  // AI coach must stay load/strength-only and never cite a (stale) readiness
+  // colour. Mirrors the per-client gate in lib/client/momentum.ts.
+  const checkinOff = player.team_id
+    ? !resolveWellnessForPlayer(player.uses_wellness_features, (await getTeamMode(sb, player.team_id)).usesWellnessFeatures)
+    : false;
 
   // ── Gather real signals ───────────────────────────────────────────
   const today = new Date().toISOString().slice(0, 10);
   const [{ data: checks }, quad, vol, prs] = await Promise.all([
-    sb.from("readiness_entries").select("entry_date, total_score, color").eq("player_id", playerId)
-      .gte("entry_date", iso(13)).order("entry_date", { ascending: false }),
+    checkinOff
+      ? Promise.resolve({ data: [] as Array<{ entry_date: string; total_score: number | null; color: string | null }> })
+      : sb.from("readiness_entries").select("entry_date, total_score, color").eq("player_id", playerId)
+          .gte("entry_date", iso(13)).order("entry_date", { ascending: false }),
     computeLoadQuadrant(sb, playerId),
     computeVolumeLoad(sb, playerId),
     computePersonalRecords(sb, playerId),

@@ -70,5 +70,7 @@ export function strengthView(ctx: PlayerContext): PlayerStrengthSnapshot {
     ...(ctx.asymmetryReview?.data.review ? { asymmetryReview: ctx.asymmetryReview.data.review } : {}),
     // Overhead squat / single-leg balance findings (screenRules.ts), only when there is one.
     ...(ctx.screenFlags?.data.flags ? { screenFlags: ctx.screenFlags.data.flags } : {}),
+    // The player's DSI third within the team (dsiRule.ts), only when there is one.
+    ...(ctx.dsi?.data.read ? { dsiRead: ctx.dsi.data.read } : {}),
   };
 }

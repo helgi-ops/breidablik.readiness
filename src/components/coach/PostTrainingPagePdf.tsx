@@ -13,6 +13,7 @@ import { BrandPage, FactRow, Provenance, Section, Status, Table, Verdict, downlo
 import { PVA_KPIS, PVA_LABEL, type PlannedVsActual, type PvaKpi, type PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
 import type { SessionEnough } from "@/lib/micropulse/sessionEnough";
 import type { DrillReport } from "@/lib/micropulse/drillReport";
+import type { ExplosiveSession } from "@/lib/micropulse/explosiveEfforts/session";
 import { SessionEnoughPdfPage, SessionEnoughPdfSummary } from "@/components/coach/SessionEnoughPdf";
 import { HeartRatePdfSection, SessionDrillsPdfPage } from "@/components/coach/SessionDrillsPdf";
 
@@ -31,6 +32,8 @@ export type PostTrainingPagePdfData = {
   /** The page's headline KPIs (capability-aware, max 4) — the per-player table uses the same columns. */
   headKpis: PvaKpi[];
   gpsClub: boolean;
+  /** Catapult Explosive Efforts for the session (null = not sent). */
+  explosive?: ExplosiveSession | null;
 };
 
 const TONE_OF: Record<PvaStatus, Tone> = { on: "green", over: "amber", under: "amber", well_over: "red", well_under: "red", na: "neutral" };
@@ -57,6 +60,7 @@ function PostTrainingPageDocument({ d }: { d: PostTrainingPagePdfData }) {
   if (hasPlan && pl) facts.push({ value: pl.pctOfPlan == null ? "-" : `${pl.pctOfPlan}%`, label: "Player Load vs plan", sub: `${fmt(pl.actual)} of ${fmt(pl.planned)} planned · ${WORD[pl.status]}`, tone: TONE_OF[pl.status] });
   facts.push({ value: d.rpe?.rpe != null ? `${d.rpe.rpe}/10` : "-", label: "How hard it felt", sub: d.rpe ? `${d.rpe.n} ${d.rpe.n === 1 ? "response" : "responses"}${d.rpe.sessionLoad != null ? ` · internal load ${fmt(d.rpe.sessionLoad)} AU` : ""}` : "no effort logged" });
   facts.push({ value: `${captured}/${squad}`, label: d.gpsClub ? "Players with GPS" : "Players with data" });
+  if (d.explosive?.mean != null) facts.push({ value: String(d.explosive.mean), label: "Explosive efforts per player", sub: d.explosive.pctOfUsual != null ? `${d.explosive.pctOfUsual}% of a usual training day (${d.explosive.usual})` : `usual day builds from 3 sessions (${d.explosive.usualSessions} so far)`, tone: "cobalt" });
   if (returning.length) facts.push({ value: String(returning.length), label: "Return-to-training", sub: over.length ? `${over.length} over the ramp (${over.map((p) => p.name).join(", ")})` : "all within the ramp", tone: over.length ? "red" : "rtp" });
 
   const pageProps = {

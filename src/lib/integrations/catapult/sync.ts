@@ -256,6 +256,7 @@ function mergeNormalizedRows(rows: AggregatedRow[]): AggregatedRow[] {
       current.externalLoad.metabolicDataValid = true;
     }
     current.externalLoad.explosiveDistance = sumNullable(current.externalLoad.explosiveDistance, row.externalLoad.explosiveDistance);
+    current.externalLoad.explosiveEfforts = sumNullable(current.externalLoad.explosiveEfforts, row.externalLoad.explosiveEfforts);
     current.externalLoad.imaAccel = sumNullable(current.externalLoad.imaAccel, row.externalLoad.imaAccel);
     current.externalLoad.imaDecel = sumNullable(current.externalLoad.imaDecel, row.externalLoad.imaDecel);
     current.externalLoad.imaCod = sumNullable(current.externalLoad.imaCod, row.externalLoad.imaCod);
@@ -382,6 +383,7 @@ async function storeExternalLoadRows(rows: AggregatedRow[]): Promise<number> {
     metabolic_data_valid: row.externalLoad.metabolicDataValid ?? false,
     metabolic_data_source: row.externalLoad.metabolicDataValid ? "catapult" : null,
     explosive_distance: row.externalLoad.explosiveDistance ?? null,
+    explosive_efforts: row.externalLoad.explosiveEfforts ?? null,
     ima_accel: row.externalLoad.imaAccel ?? null,
     ima_decel: row.externalLoad.imaDecel ?? null,
     ima_cod: row.externalLoad.imaCod ?? null,

@@ -13,8 +13,11 @@
  * maintenance and the goal is kept.
  *
  * Goals step 3 (2026-11-18): "Stronger legs" and "More explosive" are retired (the 8-week gym goals on My goal replace
- * them, and the force-plate suggestion moved there). Only "Stronger hamstrings" is offered here; a retired goal still
- * stored gets one line saying it no longer adds a set.
+ * them, and the force-plate suggestion moved there).
+ *
+ * One goal on screen (2026-12-03): the player's goal is the 8-week goal on "My goal". This sheet is exercises only:
+ * the old on/off strength goal is no longer shown (the API still serves it for a coach and for a goal already stored).
+ * Leg groups come first, up to 3 each: the 1st goes in the session, the 2nd and 3rd are the player's own swaps on Today.
  */
 
 import * as React from "react";
@@ -40,6 +43,8 @@ type State =
     };
 
 const API = "/api/player/strength-picks";
+/** Legs first (the coach's brief, 2026-12-03), then power, then upper body. */
+const GROUP_ORDER = ["bilateral_strength", "unilateral_strength", "power_explosive", "upper_body"];
 
 async function call(method: "GET" | "PUT", body?: unknown) {
   const tok = (await getSupabaseClient().auth.getSession()).data.session?.access_token ?? "";
@@ -113,7 +118,6 @@ export default function PlayerExercisePicksSheet({ lang, onClose }: { lang?: "IS
   }, []);
 
   const save = async (slot: string, ids: string[]) => put(slot, { slot, ids });
-  const saveGoal = async (goal: string | null) => put("goal", { goal });
   const put = async (key: string, body: unknown) => {
     setBusy(key); setMsg(null); setSaved(false);
     try {
@@ -138,8 +142,8 @@ export default function PlayerExercisePicksSheet({ lang, onClose }: { lang?: "IS
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{T("My exercises & goal", "Mínar æfingar og markmið")}</div>
-            <h2 className="mt-0.5 text-lg font-semibold text-slate-900">{T("Choose your goal and the exercises you want in your strength session", "Veldu markmið og æfingarnar sem þú vilt í styrktaræfingunni þinni")}</h2>
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{T("My exercises", "Mínar æfingar")}</div>
+            <h2 className="mt-0.5 text-lg font-semibold text-slate-900">{T("Choose the exercises you want in your strength session", "Veldu æfingarnar sem þú vilt í styrktaræfingunni þinni")}</h2>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100" aria-label={T("Close", "Loka")}>✕</button>
         </div>
@@ -154,49 +158,16 @@ export default function PlayerExercisePicksSheet({ lang, onClose }: { lang?: "IS
         {typeof state === "object" && state.enabled ? (
           <div className="space-y-4">
             <p className="text-sm font-medium text-slate-800">
-              {T("In pre-season and off-season your goal adds one extra set on the right day; your picks go first when your session is built.", "Á undirbúnings- og hvíldartímabili bætir markmiðið við einu setti á réttum degi; valið þitt fer fremst þegar æfingin þín er sett saman.")}
+              {T("Pick the exercises you like. Your 1st choice goes in your session; your 2nd and 3rd are your swaps on Today.", "Veldu æfingarnar sem þér líkar. Fyrsta val fer í æfinguna þína; annað og þriðja eru þín skipti á Í dag.")}
             </p>
             <ul className="list-disc space-y-0.5 pl-4 text-xs text-slate-600">
-              <li>{T("In season your session is maintenance: no extra set. Your goal is kept and adds its set again in pre-season.", "Á tímabili er æfingin viðhald: ekkert aukasett. Markmiðið þitt er geymt og bætir við setti aftur á undirbúningstímabili.")}</li>
-              <li>{T("With no match in the next days, every strength session counts as a goal day.", "Ef enginn leikur er næstu daga telst hver styrktaræfing markmiðsdagur.")}</li>
+              <li>{T("Your coach and the app still set the sets, reps, load and rest, and keep you safe first: an exercise that isn't safe today is skipped.", "Þjálfarinn og appið ákveða áfram sett, endurtekningar, þyngd og hvíld og gæta öryggis fyrst: æfing sem er ekki örugg í dag er sleppt.")}</li>
+              <li>{T("If your legs are uneven (10% or more), you get your one-leg pick instead of a two-leg lift.", "Ef munur er á fótunum (10% eða meira) færðu einfótar-valið þitt í stað tvífótar lyftu.")}</li>
               <li>{T("It counts from the next session you get (not one already sent today).", "Það gildir frá næstu æfingu sem þú færð (ekki þeirri sem er þegar komin í dag).")}</li>
-              <li>{T("Your picks change which exercise, not the sets, reps or rest.", "Valið breytir hvaða æfing það er, ekki settum, endurtekningum eða hvíld.")}</li>
-              <li>{T("No extra set on a light or recovery day, in a week with two matches, or if something is sore: then the app keeps you safe first.", "Ekkert aukasett á léttum degi eða endurheimtardegi, í viku með tveimur leikjum eða ef eitthvað er aumt: þá gætir appið öryggis fyrst.")}</li>
-              <li>{T("Want to get stronger or more explosive? Those are 8-week plans now: open My goal on Today.", "Viltu verða sterkari eða sprengikraftsmeiri? Það eru nú 8 vikna áætlanir: opnaðu Markmiðið mitt á Í dag.")}</li>
+              <li>{T("Your 8-week goal (speed, jump, strength …) is chosen in My goal.", "8 vikna markmiðið þitt (hraði, stökk, styrkur …) velur þú í Markmiðið mitt.")}</li>
             </ul>
 
-            <section className="rounded-xl border border-slate-200 p-3" data-testid="goal-group">
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold text-slate-900">{T("My goal", "Markmiðið mitt")}</h3>
-                <span className="text-[11px] text-slate-400">{state.goalLocked ? T("Your coach chose this", "Þjálfarinn þinn valdi þetta") : T("On or off", "Af eða á")}</span>
-              </div>
-              {state.retiredGoal ? (
-                <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600" data-testid="retired-goal">{is ? state.retiredGoal.is : state.retiredGoal.en}</p>
-              ) : null}
-              <div className="mt-2 grid gap-2">
-                {state.goals.map((g) => {
-                  const on = state.goal === g.id;
-                  return (
-                    <button
-                      key={g.id}
-                      type="button"
-                      disabled={state.goalLocked || busy === "goal"}
-                      onClick={() => saveGoal(on ? null : g.id)}
-                      aria-pressed={on}
-                      className={`rounded-xl border px-3 py-2 text-left transition disabled:opacity-60 ${on ? "border-[#2740e6] bg-[#2740e6] text-white" : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"}`}
-                    >
-                      <span className="block text-sm font-semibold">{is ? g.is : g.en}</span>
-                      <span className={`block text-xs ${on ? "text-white/85" : "text-slate-500"}`}>{is ? g.whatIS : g.whatEN}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {!state.goal && !state.goalLocked ? (
-                <p className="mt-1.5 text-[11px] text-slate-400">{T("No goal: your session stays as your coach planned it.", "Ekkert markmið: æfingin er eins og þjálfarinn skipulagði hana.")}</p>
-              ) : null}
-            </section>
-
-            {state.groups.map((g) => {
+            {[...state.groups].sort((a, b) => GROUP_ORDER.indexOf(a.slot) - GROUP_ORDER.indexOf(b.slot)).map((g) => {
               const current = state.picks[g.slot] ?? [];
               const locked = state.locked.includes(g.slot);
               return (
@@ -204,7 +175,7 @@ export default function PlayerExercisePicksSheet({ lang, onClose }: { lang?: "IS
                   <div className="flex items-baseline justify-between gap-2">
                     <h3 className="text-sm font-semibold text-slate-900">{is ? g.label.is : g.label.en}</h3>
                     <span className="text-[11px] text-slate-400">
-                      {locked ? T("Your coach chose this", "Þjálfarinn þinn valdi þetta") : g.max === 1 ? T("Pick 1", "Veldu 1") : T(`Pick up to ${g.max}`, `Veldu allt að ${g.max}`)}
+                      {locked ? T("Your coach chose this", "Þjálfarinn þinn valdi þetta") : g.max === 1 ? T("Pick 1", "Veldu 1") : g.max >= 3 ? T(`Pick up to ${g.max}: 1st in the session, the rest are your swaps`, `Veldu allt að ${g.max}: 1. í æfinguna, hin eru þín skipti`) : T(`Pick up to ${g.max}`, `Veldu allt að ${g.max}`)}
                     </span>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2">

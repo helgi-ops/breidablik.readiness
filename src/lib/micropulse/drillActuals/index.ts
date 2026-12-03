@@ -67,6 +67,8 @@ export type PeriodMetrics = {
   // time for these runs, so their pace is unknown: jogs included, never running load.
   long_runs: number | null;
   long_run_strides: number | null;
+  // Catapult "Explosive Efforts" (count; GPS-derived accelerations). Null when the org's stats don't send it.
+  explosive_efforts: number | null;
 };
 
 /** The IMA detail keys (stored on player_drill_load and drill_library under the same names). */
@@ -86,13 +88,14 @@ export const PERIOD_METRIC_KEYS: (keyof PeriodMetrics)[] = [
   "ima_accel", "ima_decel", "ima_cod_total", "high_ima", "jumps",
   ...IMA_DETAIL_KEYS,
   ...LONG_RUN_KEYS,
+  "explosive_efforts",
 ];
 
 /** Metrics that need a satellite lock. Indoors they read 0 — a missing reading, not a 0-metre drill. */
 export const GPS_METRIC_KEYS = [
   "distance_m", "hir_total", "vel_b5", "vel_b6", "max_velocity",
   "accel_b23", "decel_b23", "accel_total", "decel_total",
-  "hmld_m", "metabolic_power_avg", "metabolic_power_peak",
+  "hmld_m", "metabolic_power_avg", "metabolic_power_peak", "explosive_efforts",
 ] as const satisfies readonly (keyof PeriodMetrics)[];
 
 /** Squad-mean distance under this, with real Player Load, = no GPS reading for that drill (indoors).
@@ -353,6 +356,7 @@ export function csvRawToMetrics(raw: Record<string, string>): PeriodMetrics {
     // The OpenField CSV export has no per-band run counts and no band edges → no long runs per drill.
     long_runs: null,
     long_run_strides: null,
+    explosive_efforts: num(raw.explosiveEfforts),
   };
 }
 
@@ -668,6 +672,7 @@ const TEMPLATE_MAP: Array<[keyof PeriodMetrics, string]> = [
   ["jumps", "jump_count"],
   ...IMA_DETAIL_KEYS.map((k) => [k, k] as [keyof PeriodMetrics, string]),
   ...LONG_RUN_KEYS.map((k) => [k, k] as [keyof PeriodMetrics, string]),
+  ["explosive_efforts", "explosive_efforts"],
 ];
 
 const GPS_KEY_SET = new Set<keyof PeriodMetrics>(GPS_METRIC_KEYS);

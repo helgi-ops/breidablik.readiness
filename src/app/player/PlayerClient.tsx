@@ -2391,7 +2391,8 @@ type SwappableItem = {
   position: number;
   name: string;
   exerciseId: string;
-  alternatives: { id: string; name: string }[];
+  /** `mine` = one of the player's own picks (2026-12-03). */
+  alternatives: { id: string; name: string; mine?: boolean }[];
   swapped: boolean;
 };
 
@@ -2409,7 +2410,7 @@ function collectSwappable(structure: unknown): SwappableItem[] {
         ? (it.alternatives as unknown[])
             .map((a) => a as Record<string, unknown>)
             .filter((a) => typeof a?.id === "string" && typeof a?.name === "string")
-            .map((a) => ({ id: a.id as string, name: a.name as string }))
+            .map((a) => ({ id: a.id as string, name: a.name as string, ...(a.mine === true ? { mine: true } : {}) }))
         : [];
       if (!exerciseId || alts.length === 0) return;
       const note = typeof it?.note === "string" ? it.note : "";
@@ -3192,7 +3193,7 @@ function SessionFocusScreen({
                             onClick={() => { onSwap(swapItem, alt); setSwapOpen(false); }}
                             className="rounded-full border border-zinc-300 bg-white px-2.5 py-1 text-[12px] font-medium text-zinc-700 active:bg-zinc-100 disabled:opacity-50"
                           >
-                            {alt.name}
+                            {alt.name}{alt.mine ? <span className="ml-1 text-[10px] font-semibold text-[#2740e6]">{isIS ? "Þitt val" : "Your pick"}</span> : null}
                           </button>
                         ))}
                       </div>
@@ -3812,7 +3813,7 @@ function TodaySessionCard({ structure, opts }: { structure: unknown; opts: Today
                           onClick={() => doSwap(item, alt)}
                           className="rounded-full border border-zinc-300 bg-white px-2.5 py-1 text-[12px] font-medium text-zinc-700 transition hover:border-[#2740e6] hover:bg-[#eef1fe] disabled:opacity-50"
                         >
-                          {alt.name}
+                          {alt.name}{alt.mine ? <span className="ml-1 text-[10px] font-semibold text-[#2740e6]">{isIS ? "Þitt val" : "Your pick"}</span> : null}
                         </button>
                       ))}
                     </div>

@@ -892,6 +892,36 @@ export function normalizeCatapultPeriodStats(args: { payload: unknown }): Period
     return firstNonEmptyArray(record, ["stats", "athletes", "periods", "data", "results", "items"]);
   })();
 
+  // Coaches often split one drill into sets that all carry the SAME name in OpenField
+  // (e.g. five periods called "SSG 10v10"). Downstream everything keys on the period
+  // name, so those sets would collapse into one summed row. Give each distinct period
+  // (period_id, else start_time) its own name: "SSG 10v10 1" … "SSG 10v10 5", numbered
+  // in start-time order. Names that occur once are left untouched.
+  const periodIdentity = (record: Record<string, unknown>): string | null => {
+    const id = record.period_id ?? record.periodId;
+    if (id != null && String(id) !== "") return `id:${String(id)}`;
+    const st = Number(record.start_time);
+    return Number.isFinite(st) ? `t:${st}` : null;
+  };
+  const setsByName = new Map<string, Map<string, number>>(); // lower name → identity → start_time
+  for (const row of rows) {
+    const record = asRecord(row);
+    if (!record) continue;
+    const name = firstString(record, ["period_name", "periodName", "period", "name", "tag", "title"]);
+    const ident = periodIdentity(record);
+    if (!name || !ident) continue;
+    const key = name.toLowerCase();
+    const m = setsByName.get(key) ?? new Map<string, number>();
+    const st = Number(record.start_time);
+    if (!m.has(ident)) m.set(ident, Number.isFinite(st) ? st : Number.MAX_SAFE_INTEGER);
+    setsByName.set(key, m);
+  }
+  const setNumber = new Map<string, number>(); // `${lower name}::${identity}` → 1-based set no.
+  for (const [key, m] of setsByName) {
+    if (m.size < 2) continue;
+    [...m.entries()].sort((a, b) => a[1] - b[1]).forEach(([ident], i) => setNumber.set(`${key}::${ident}`, i + 1));
+  }
+
   const orderByName = new Map<string, number>();
   let nextOrder = 0;
   const out: PeriodRow[] = [];
@@ -900,8 +930,11 @@ export function normalizeCatapultPeriodStats(args: { payload: unknown }): Period
     if (!record) continue;
     const athleteId = extractAthleteId(record);
     if (!athleteId) continue;
-    const periodName = firstString(record, ["period_name", "periodName", "period", "name", "tag", "title"]);
-    if (!periodName || /^(session|total|whole session)$/i.test(periodName)) continue;
+    const rawPeriodName = firstString(record, ["period_name", "periodName", "period", "name", "tag", "title"]);
+    if (!rawPeriodName || /^(session|total|whole session)$/i.test(rawPeriodName)) continue;
+    const ident = periodIdentity(record);
+    const setNo = ident ? setNumber.get(`${rawPeriodName.toLowerCase()}::${ident}`) : undefined;
+    const periodName = setNo ? `${rawPeriodName} ${setNo}` : rawPeriodName;
     const f = flattenMetricRecord(record);
     const norm = periodName.toLowerCase();
     if (!orderByName.has(norm)) orderByName.set(norm, nextOrder++);
@@ -995,6 +1028,7 @@ export function normalizeCatapultPeriodStats(args: { payload: unknown }): Period
         ima_cod_right: nz(ima.imaCodRight),
         ima_cod_med: nz(sum2(ima.imaCodLeftMedium ?? null, ima.imaCodRightMedium ?? null)),
         ima_cod_low: nz(sum2(ima.imaCodLeftLow ?? null, ima.imaCodRightLow ?? null)),
+        explosive_efforts: extractMetric(f, ["explosive_efforts", "explosiveEfforts"]),
         long_runs: null,        // filled by drillActuals.applyLongRuns from frBands + the athlete's edges
         long_run_strides: null,
       },
@@ -1212,6 +1246,7 @@ export function normalizeCatapultActivityStats(args: { activityId?: string | nul
       metabolicPowerGen: normalizedMetabolic.metabolicPowerGen,
       metabolicDataValid: normalizedMetabolic.metabolicDataValid,
       explosiveDistance: extractMetric(flattenedRecord, ["explosive_distance", "explosiveDistance"]),
+      explosiveEfforts: extractMetric(flattenedRecord, ["explosive_efforts", "explosiveEfforts"]),
       imaAccel: normalizedIma.imaAccel,
       imaDecel: normalizedIma.imaDecel,
       imaCod: normalizedIma.imaCod,
@@ -1516,6 +1551,7 @@ export function aggregateCatapultMetrics(metrics: CatapultSessionMetric[]): Cata
     // valid: true if ANY activity has valid metabolic data
     if (metric.metabolicDataValid) current.metabolicDataValid = true;
     current.explosiveDistance = sumNullable(current.explosiveDistance, metric.explosiveDistance);
+    current.explosiveEfforts = sumNullable(current.explosiveEfforts, metric.explosiveEfforts);
     current.imaAccel = sumNullable(current.imaAccel, metric.imaAccel);
     current.imaDecel = sumNullable(current.imaDecel, metric.imaDecel);
     current.imaCod = sumNullable(current.imaCod, metric.imaCod);
@@ -1672,6 +1708,7 @@ export function toNormalizedExternalLoad(metric: CatapultSessionMetric, playerId
       metabolicPowerGen: metric.metabolicPowerGen ?? null,
       metabolicDataValid: metric.metabolicDataValid ?? false,
       explosiveDistance: metric.explosiveDistance ?? null,
+      explosiveEfforts: metric.explosiveEfforts ?? null,
       imaAccel: metric.imaAccel ?? null,
       imaDecel: metric.imaDecel ?? null,
       imaCod: metric.imaCod ?? null,

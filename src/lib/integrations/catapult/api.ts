@@ -116,6 +116,9 @@ export const CATAPULT_PERIOD_HR_RAW_PARAMETERS = [
   ...Array.from({ length: 8 }, (_, i) => `heart_rate_band${i + 1}_total_duration`),
 ];
 
+// Catapult "Explosive Efforts" (a count) for the per-period query — asked by name like the raw IMA counts.
+export const CATAPULT_PERIOD_EXPLOSIVE_PARAMETERS = ["explosive_efforts"];
+
 // RAW metabolic (FMP) distance for the per-period query — the display-name
 // metabolic params also return 0 here, but the raw fmp_* HMLD field computes
 // per-period. Kept short: only the high-metabolic-load-distance the drill card shows.
@@ -1081,6 +1084,10 @@ export async function fetchActivityPeriodStats(activityId: string): Promise<unkn
   // (the display-name IMA/metabolic params return 0 for this org and the default
   // group isn't expanded per-period — see CATAPULT_PERIOD_IMA_RAW_PARAMETERS).
   const attempts: string[][] = [
+    // + Catapult "Explosive Efforts" per period (the default group isn't expanded per period, so it is asked by
+    // name; it arrives in the athlete-level stats for Breiðablik). An org that rejects the name falls through to
+    // exactly the sets below.
+    [...CATAPULT_BASE_PARAMETERS, ...CATAPULT_PERIOD_IMA_RAW_PARAMETERS, ...CATAPULT_PERIOD_FR_RAW_PARAMETERS, ...CATAPULT_PERIOD_METABOLIC_RAW_PARAMETERS, ...CATAPULT_IMA_PARAMETERS, ...CATAPULT_METABOLIC_PARAMETERS, ...CATAPULT_PERIOD_HR_RAW_PARAMETERS, ...CATAPULT_PERIOD_EXPLOSIVE_PARAMETERS],
     // Richest of all: + heart rate per period. An org without HR (or that rejects a name) falls through to
     // exactly the earlier sets below.
     [...CATAPULT_BASE_PARAMETERS, ...CATAPULT_PERIOD_IMA_RAW_PARAMETERS, ...CATAPULT_PERIOD_FR_RAW_PARAMETERS, ...CATAPULT_PERIOD_METABOLIC_RAW_PARAMETERS, ...CATAPULT_IMA_PARAMETERS, ...CATAPULT_METABOLIC_PARAMETERS, ...CATAPULT_PERIOD_HR_RAW_PARAMETERS],

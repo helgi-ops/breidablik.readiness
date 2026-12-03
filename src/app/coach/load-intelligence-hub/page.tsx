@@ -66,6 +66,7 @@ const Bodies = {
   heartRate: nextDynamic(() => import("../heart-rate-intelligence/page"), { ssr: false, loading: TabLoading }),
   ima: nextDynamic(() => import("../ima-intelligence/page"), { ssr: false, loading: TabLoading }),
   movement: nextDynamic(() => import("../movement-profile/page"), { ssr: false, loading: TabLoading }),
+  explosive: nextDynamic(() => import("../explosive-efforts/page"), { ssr: false, loading: TabLoading }),
 } as const;
 
 type TabKey = keyof typeof Bodies;
@@ -81,6 +82,8 @@ const TABS: Array<{ key: TabKey; href: string; label: { EN: string; IS: string }
   { key: "quadrant", href: "/coach/quadrant", label: { EN: "Quadrant", IS: "Quadrant" } },
   { key: "indoor", href: "/coach/indoor-load", label: { EN: "Indoor Load", IS: "Innandyra álag" } },
   { key: "decel", href: "/coach/decel-intelligence", label: { EN: "Decel", IS: "Hraðaminnkun" } },
+  // Catapult Explosive Efforts (GPS-derived) — hidden for no-GPS teams via NO_GPS_HIDDEN_HREFS. Hub-only, no sidebar link.
+  { key: "explosive", href: "/coach/explosive-efforts", label: { EN: "Explosive", IS: "Sprengiátök" } },
   { key: "heartRate", href: "/coach/heart-rate-intelligence", label: { EN: "Heart Rate", IS: "Púls" } },
   { key: "ima", href: "/coach/ima-intelligence", label: { EN: "IMA", IS: "IMA" } },
   // Football Movement Profile — Vector Pro football only (Lite and basketball have no FMP). Hub-only, no sidebar link.

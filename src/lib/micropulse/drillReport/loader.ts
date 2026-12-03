@@ -11,9 +11,9 @@ import { ageFromDob, resolveHrMax, HRMAX_PEAK_WINDOW_DAYS } from "@/lib/micropul
 import type { PlayerHrMax } from "./hr";
 import { buildDrillReport, type DrillLoadRow, type DrillReport, type LibDrill, type PlanItem, type ReportPlayer } from "./index";
 
-const ROW_COLS = "player_id, period_norm, period_name, period_order, drill_id, drill_code, bout_no, matched_by, duration_min, player_load, distance_m, vel_b5, vel_b6, max_velocity, ima_accel, ima_decel, ima_cod_total, long_runs, avg_heart_rate, max_heart_rate, pct_avg_heart_rate, hr_zone_1_time_s, hr_zone_2_time_s, hr_zone_3_time_s, hr_zone_4_time_s, hr_zone_5_time_s, hr_zone_6_time_s, hr_zone_7_time_s, hr_zone_8_time_s";
+const ROW_COLS = "player_id, period_norm, period_name, period_order, drill_id, drill_code, bout_no, matched_by, duration_min, player_load, distance_m, vel_b5, vel_b6, max_velocity, ima_accel, ima_decel, ima_cod_total, long_runs, explosive_efforts, avg_heart_rate, max_heart_rate, pct_avg_heart_rate, hr_zone_1_time_s, hr_zone_2_time_s, hr_zone_3_time_s, hr_zone_4_time_s, hr_zone_5_time_s, hr_zone_6_time_s, hr_zone_7_time_s, hr_zone_8_time_s";
 const DAY_HR_COLS = "player_id, date, avg_heart_rate, max_heart_rate, pct_avg_heart_rate, hr_zone_1_time_s, hr_zone_2_time_s, hr_zone_3_time_s, hr_zone_4_time_s, hr_zone_5_time_s, hr_zone_6_time_s, hr_zone_7_time_s, hr_zone_8_time_s";
-const DRILL_COLS = "id, drill_name, drill_code, player_load, duration_min, rest_between_reps_s, field_length_m, field_width_m, outfield_players, neutrals, total_players, area_per_player_m2";
+const DRILL_COLS = "id, drill_name, drill_code, category, player_load, duration_min, rest_between_reps_s, field_length_m, field_width_m, outfield_players, neutrals, total_players, area_per_player_m2";
 
 export async function loadDrillReport(sb: SupabaseClient, teamId: string, date: string, enough?: SessionEnough | null): Promise<DrillReport> {
   const rows = await fetchAllPages<DrillLoadRow>((from, to) =>

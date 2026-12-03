@@ -192,6 +192,9 @@ export type StrengthSession = {
    *  serializer restricts each item's safe-swap `alternatives` to the coach's
    *  chosen pool, so a player only swaps to an exercise the coach approved. */
   teamPalette?: import("./palette").PaletteSlots;
+  /** The player's own picks used for this build (2026-12-03): the serializer offers a player's other picks in the
+   *  same group as swaps on Today, ahead of the curated alternatives. Same safety and palette checks. */
+  playerPicks?: import("./playerPicks").PlayerExercisePicks;
   /** The team's per-MD method/Off map in force for this build — lets the meso layer equate the
    *  weekly volume onto the traditional lift days (the Off days are read from here). */
   mdStructures?: import("./structures").MdStructures;
@@ -355,6 +358,8 @@ export type PlayerStrengthSnapshot = {
   /** The latest overhead squat / single-leg balance findings (screenRules.ts, brief §4c), ≤ 56 days old, no pain or
    *  red flag. Absent = nothing that changes the session. */
   screenFlags?: import("./screenRules").ScreenFlags;
+  /** The player's DSI third within the team from fresh force-plate tests (dsiRule.ts, 2026-12-03). Absent = no read. */
+  dsiRead?: import("./dsiRule").DsiSessionRead;
   /** This week's MD-4 session was sent and not done (missedDay.ts, brief §5). Set only by the coach's preview. It
    *  changes nothing in the session: MD-3 and later keep their own; the audit says so. */
   missedDay?: import("./missedDay").MissedDay;

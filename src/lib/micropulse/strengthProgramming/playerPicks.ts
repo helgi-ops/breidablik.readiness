@@ -7,7 +7,7 @@
  * L/R → one leg at a time), the injury-prevention block (Nordic, Copenhagen), readiness easing — and the
  * safety rules always win (a pick a safety rule rules out today is passed over for that day).
  *
- * Limits we set: only exercises on the team's list; at most 2 per group (1 for upper body); only groups where
+ * Limits we set: only exercises on the team's list; at most 3 per leg group, 2 for power, 1 for upper body; only groups where
  * the list offers a real choice (≥ 2 exercises). Isometrics are not a player choice. The coach can change a
  * player's picks or lock a group (`locked`), and the switch for the team is off until the coach turns it on.
  * The coach can also turn it on for ONE player to test (`test_enabled` on the player's row, lota 2).
@@ -22,8 +22,10 @@ export const isPickSlot = (s: string): s is PickSlot => (PICK_SLOTS as readonly 
  *  in season (2 in pre-season). */
 export const PICK_MAX: Record<PickSlot, number> = {
   power_explosive: 2,
-  bilateral_strength: 2,
-  unilateral_strength: 2,
+  // 3 in each leg group (coach's call, 2026-12-03): the first pick goes in the session, the other two are the
+  // player's own swaps on Today (`strengthSessionToTodayStructure` offers them first).
+  bilateral_strength: 3,
+  unilateral_strength: 3,
   upper_body: 1,
 };
 

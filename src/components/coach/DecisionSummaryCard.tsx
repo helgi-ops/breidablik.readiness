@@ -69,11 +69,16 @@ export type PlayerLoadSnapshot = {
   velocityBand6TotalDistance: number | null;
   accelBand2to3Efforts: number | null;
   decelBand2to3Efforts: number | null;
+  /** Catapult custom "Explosive Efforts" = IMA accel + decel + CoD (left + right), high band. A count. */
+  explosiveEfforts?: number | null;
 };
 
 export type DecisionSummaryRow = {
   player_id: string;
   full_name: string;
+  /** Check-in day the row comes from (v_coach_readiness_today_v8.entry_date). When it is
+   *  before today the board is carrying a previous day forward and each card says so. */
+  entry_date?: string | null;
   _z_today?: number | null;
   _dz?: number | null;
   _final_recommendation_decision?: FinalRecommendationDecision | null;
@@ -1192,6 +1197,39 @@ const EstimatedMarker: FC<{ row: DecisionSummaryRow; lang?: Lang; size?: "sm" | 
   );
 };
 
+/** Today's date in Iceland (YYYY-MM-DD) — the day a check-in has to be from to count as "today". */
+const todayReykjavik = (): string => new Date().toLocaleDateString("en-CA", { timeZone: "Atlantic/Reykjavik" });
+
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_IS = ["jan", "feb", "mar", "apr", "maí", "jún", "júl", "ágú", "sep", "okt", "nóv", "des"];
+/** "1 Dec" / "1. des" from a YYYY-MM-DD string (no timezone shifts). */
+export const shortCheckinDate = (iso: string, lang: Lang): string => {
+  const [, m, d] = iso.slice(0, 10).split("-").map(Number);
+  if (!m || !d) return iso;
+  return lang === "IS" ? `${d}. ${MONTHS_IS[m - 1]}` : `${d} ${MONTHS_EN[m - 1]}`;
+};
+
+/**
+ * Marker for a card whose check-in is from an earlier day (the board carries the most recent
+ * day forward until players answer in the morning). Without it a coach reads yesterday's
+ * answers as today's — the verdict would be a claim about the wrong day.
+ */
+const StaleCheckinMarker: FC<{ row: DecisionSummaryRow; lang?: Lang }> = ({ row, lang = "EN" }) => {
+  const day = row.entry_date ? String(row.entry_date).slice(0, 10) : null;
+  if (!day || day >= todayReykjavik()) return null;
+  const label = shortCheckinDate(day, lang);
+  return (
+    <span
+      title={lang === "IS"
+        ? `Check-in frá ${label} — leikmaðurinn hefur ekki svarað í dag. Uppfærist þegar hann svarar.`
+        : `Check-in from ${label} — the player has not answered today. Updates when he does.`}
+      className="inline-flex items-center gap-1 rounded border border-dashed border-slate-400 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 whitespace-nowrap"
+    >
+      {lang === "IS" ? `frá ${label}` : `from ${label}`}
+    </span>
+  );
+};
+
 // Per-player Unfamiliar-Load drift (movement-signature engine, /api/coach/
 // unfamiliar-load). Shown as a small indicator on the card face and the full
 // plain-language story inside the detail modal (coach feedback: not inline).
@@ -1848,6 +1886,8 @@ function getLoadItems(row: DecisionSummaryRow): LoadItem[] {
       items.push({ label: "Accels", code: "Acc", value: Math.round(load.accelBand2to3Efforts), unit: "", tip: "Hard accelerations (band 2–3 efforts)" });
     if (load.decelBand2to3Efforts != null && load.decelBand2to3Efforts > 0)
       items.push({ label: "Braking", code: "Dec", value: Math.round(load.decelBand2to3Efforts), unit: "", tip: "Hard decelerations / braking (band 2–3 efforts)" });
+    if (load.explosiveEfforts != null && load.explosiveEfforts > 0)
+      items.push({ label: "Explosive", code: "Expl", value: Math.round(load.explosiveEfforts), unit: "", tip: "Explosive efforts — sharp accelerations, braking and cuts (Catapult IMA high: accel + decel + change of direction left + right). Shown, not judged." });
   }
   // Composite scores (fetched independently from MLI/Metabolic APIs)
   if (row._yesterday_mli != null)
@@ -2670,6 +2710,7 @@ const PlayerCard: FC<{ row: DecisionSummaryRow; onClick: () => void; lang?: Lang
               {row.full_name}
             </span>
             <EstimatedMarker row={row} lang={lang} />
+            <StaleCheckinMarker row={row} lang={lang} />
             {/* Unfamiliar-Load indicator — the coach sees there's a spike /
                 movement drift; the full text is in the detail (on open). */}
             {unfamiliar ? (
@@ -3087,7 +3128,10 @@ const DecisionSummaryCard: FC<{
    */
   scDetailPlayerId?: string | null;
   onScDetailClose?: () => void;
-}> = ({ rows, trainingMode = "auto", onPlayerClick, scDetailPlayerId = null, onScDetailClose }) => {
+  /** Set when the board is showing an earlier day's check-ins because none are logged
+   *  yet today (YYYY-MM-DD). The header then says which day the decisions are from. */
+  asOf?: string | null;
+}> = ({ rows, trainingMode = "auto", onPlayerClick, scDetailPlayerId = null, onScDetailClose, asOf = null }) => {
   const [selectedRow, setSelectedRow] = useState<DecisionSummaryRow | null>(null);
   const [lang] = useLang();
   // Smart filter — when ON, hide all green/FULL players and show only
@@ -3243,9 +3287,17 @@ const DecisionSummaryCard: FC<{
             <CardTitle className="text-lg font-semibold uppercase tracking-[0.18em] text-slate-900">
               Decision Summary
             </CardTitle>
-            <CardDescription className="mt-1 text-sm text-slate-500">
-              Per-player training decision today
-            </CardDescription>
+            {asOf ? (
+              <CardDescription className="mt-1 text-sm font-medium text-amber-700">
+                {lang === "IS"
+                  ? `Engin check-in komin í dag — ákvarðanir byggja á check-in frá ${shortCheckinDate(asOf, lang)}`
+                  : `No check-ins yet today — decisions are from the ${shortCheckinDate(asOf, lang)} check-in`}
+              </CardDescription>
+            ) : (
+              <CardDescription className="mt-1 text-sm text-slate-500">
+                Per-player training decision today
+              </CardDescription>
+            )}
           </div>
           {/* Quick tally + smart filter toggle */}
           <div className="flex items-center gap-2 flex-wrap">

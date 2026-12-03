@@ -461,7 +461,7 @@ export default function AchillesTendinopathyPage() {
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
-                { id: "s1" as Tab, t: isEN ? "1 · Isometric" : "1 · Ísómetrísk", s: isEN ? "pain relief + load tolerance" : "verkjastilling + þol" },
+                { id: "s1" as Tab, t: isEN ? "1 · Isometric" : "1 · Ísómetrísk", s: isEN ? "load tolerance (pain-guided)" : "álagsþol (verkjastýrt)" },
                 { id: "s2" as Tab, t: isEN ? "2 · HSR / eccentric" : "2 · HSR / eccentric", s: isEN ? "tendon remodeling (≥12 wk)" : "sina-endurmótun (≥12 vk)" },
                 { id: "s3" as Tab, t: isEN ? "3 · Energy storage" : "3 · Orkugeymsla", s: isEN ? "plyometrics — LSI ≥ 90%" : "plyometrics — LSI ≥ 90%" },
                 { id: "s4" as Tab, t: isEN ? "4 · Return to sport" : "4 · Aftur í íþrótt", s: isEN ? "control → chaos" : "stýrt → óreiða" },
@@ -500,11 +500,11 @@ export default function AchillesTendinopathyPage() {
         {/* ── STAGE 1 ── */}
         {tab === "s1" && (
           <div className="space-y-4">
-            <StageHead isEN={isEN} title={isEN ? "Stage 1 — Isometric loading" : "Fasi 1 — Ísómetrísk hleðsla"} tag={isEN ? "pain relief + load tolerance" : "verkjastilling + þol"}
-              goal={isEN ? "settle an irritable tendon and build load tolerance. Isometric plantarflexion gives an analgesic window and starts loading." : "róa pirraða sin og byggja upp þol. Ísómetrísk plantarflexion gefur verkja-glugga og byrjar hleðslu."} />
+            <StageHead isEN={isEN} title={isEN ? "Stage 1 — Isometric loading" : "Fasi 1 — Ísómetrísk hleðsla"} tag={isEN ? "load tolerance (pain-guided)" : "álagsþol (verkjastýrt)"}
+              goal={isEN ? "settle an irritable tendon and build load tolerance. Isometric plantarflexion starts loading at low irritability; pain relief is not guaranteed." : "róa pirraða sin og byggja upp þol. Ísómetrísk plantarflexion byrjar hleðslu með lítilli ertingu; verkjastilling er ekki tryggð."} />
             {isInsertional && <InsertionalNote isEN={isEN} />}
             <ExerciseTable rows={S1(variant)} isEN={isEN} />
-            <p className="text-xs text-slate-500">{isEN ? "Source: Silbernagel + isometric-analgesia tendon evidence, research/." : "Heimild: Silbernagel + ísómetrísk verkjastilling, research/."}</p>
+            <p className="text-xs text-slate-500">{isEN ? "Source: Silbernagel + isometric tendon-loading evidence, research/ (immediate analgesia not consistently replicated)." : "Heimild: Silbernagel + rannsóknir á ísómetrísku sinaálagi, research/ (tafarlaus verkjastilling ekki alltaf endurtekin)."}</p>
             <PainGate isEN={isEN} reported={reported} provocationFull={PROVOCATION_FULL} provocationShort={PROVOCATION_SHORT} />
           </div>
         )}

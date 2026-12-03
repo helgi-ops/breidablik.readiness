@@ -7,6 +7,7 @@ import { PLAYER_COPY } from "./playerCopy";
 import { createPortal } from "react-dom";
 import PlayerGoalSheet from "@/components/player/PlayerGoalSheet";
 import PlayerExercisePicksSheet, { useStrengthPicksEnabled } from "@/components/player/PlayerExercisePicksSheet";
+import PlayerSetupSteps from "@/components/player/PlayerSetupSteps";
 import Link from "next/link";
 import PlayerClient from "./PlayerClient";
 import { TodayOutlookTeaser, type TodayLoad } from "./TodayOutlook";
@@ -672,6 +673,8 @@ function TodayMorePortal({ activeTab, lang, onOpen, isBasketball }: { activeTab:
   // mode ("My goal" also when they have a goal plan to look at); checked lazily, cached (2026-11-17).
   const [picksOpen, setPicksOpen] = useState(false);
   const { picks: picksOn, goal: goalOn } = useStrengthPicksEnabled();
+  // Bumped when a sheet closes, so "Set up your training" re-reads what the player chose.
+  const [setupKey, setSetupKey] = useState(0);
   const is = lang === "IS";
 
   useEffect(() => {
@@ -725,6 +728,9 @@ function TodayMorePortal({ activeTab, lang, onOpen, isBasketball }: { activeTab:
 
   return createPortal(
     <div className="mt-3">
+      <ClientErrorBoundary>
+        <PlayerSetupSteps lang={lang} enabled={picksOn} refreshKey={setupKey} onOpenGoal={() => setGoalOpen(true)} onOpenPicks={() => setPicksOpen(true)} />
+      </ClientErrorBoundary>
       <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">{is ? "Skoða meira" : "See more"}</div>
       <div className="space-y-2">
         {items.map((it) => {
@@ -765,15 +771,15 @@ function TodayMorePortal({ activeTab, lang, onOpen, isBasketball }: { activeTab:
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-600"><IconActivity active={false} /></span>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-zinc-900">{is ? "Mínar æfingar og markmið" : "My exercises & goal"}</span>
-              <span className="block truncate text-xs text-zinc-500">{is ? "Veldu markmið og æfingar í styrktaræfinguna" : "Choose your goal and strength exercises"}</span>
+              <span className="block text-sm font-semibold text-zinc-900">{is ? "Mínar æfingar" : "My exercises"}</span>
+              <span className="block truncate text-xs text-zinc-500">{is ? "Veldu fótaæfingar og efri hluta í styrktaræfinguna" : "Choose your leg and upper-body exercises"}</span>
             </span>
             <span className="text-lg leading-none text-zinc-300">›</span>
           </button>
         ) : null}
       </div>
-      {goalOpen ? <PlayerGoalSheet lang={lang} onClose={() => setGoalOpen(false)} /> : null}
-      {picksOpen ? <PlayerExercisePicksSheet lang={lang} onClose={() => setPicksOpen(false)} /> : null}
+      {goalOpen ? <PlayerGoalSheet lang={lang} onClose={() => { setGoalOpen(false); setSetupKey((k) => k + 1); }} /> : null}
+      {picksOpen ? <PlayerExercisePicksSheet lang={lang} onClose={() => { setPicksOpen(false); setSetupKey((k) => k + 1); }} /> : null}
     </div>,
     mountNode,
   );

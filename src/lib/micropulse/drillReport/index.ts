@@ -11,6 +11,7 @@ import { isWarmupPeriod, summarizePeriods, MATCHED_TARGET_PCT } from "@/lib/micr
 import { statusOf, type PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
 import { positionGroup } from "@/lib/micropulse/positionStyle";
 import { ENOUGH_LABEL, OUTLIER_OVER_VS_SQUAD, OUTLIER_UNDER_VS_SQUAD, type Bi, type EnoughVar } from "@/lib/micropulse/sessionEnough";
+import { drillKind, KIND_LABEL, type DrillKind } from "@/lib/micropulse/explosiveEfforts";
 import { HR_METHOD, combineSamples, hottestDrillFact, hrSampleOf, squadHr, type HrRead, type HrSample, type PlayerHrMax } from "./hr";
 
 /** One player's row for one period (player_drill_load). */
@@ -33,6 +34,8 @@ export type DrillLoadRow = {
   ima_decel: number | null;
   ima_cod_total: number | null;
   long_runs: number | null;
+  /** Catapult Explosive Efforts in the period (null = not sent; filled from 2026-12-01). */
+  explosive_efforts?: number | null;
   /** Heart rate in the period (belt worn); absent/null = no reading. Filled from 2026-12-01. */
   avg_heart_rate?: number | null;
   max_heart_rate?: number | null;
@@ -54,6 +57,8 @@ export type LibDrill = {
   player_load: number | null;
   duration_min: number | null;
   rest_between_reps_s: number | null;
+  /** Library category (ssg, possession, warmup, …) — decides the drill kind. */
+  category?: string | null;
   field_length_m?: number | null;
   field_width_m?: number | null;
   outfield_players?: number | null;
@@ -65,7 +70,7 @@ export type LibDrill = {
 export type PlanItem = { drill_id: string; drill_name: string; sets: number; actual_spec?: ActualSpec | null };
 export type ReportPlayer = { id: string; name: string; position: string | null };
 
-export const METRIC_KEYS = ["min", "pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "longRuns", "maxV"] as const;
+export const METRIC_KEYS = ["min", "pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl", "longRuns", "maxV"] as const;
 export type MetricKey = (typeof METRIC_KEYS)[number];
 export type Metrics = Record<MetricKey, number | null>;
 
@@ -78,6 +83,7 @@ export const METRIC_LABEL: Record<MetricKey, Bi> = {
   accel: { en: "Accelerations", is: "Hraðaaukningar" },
   decel: { en: "Braking", is: "Hemlun" },
   cod: { en: "Changes of direction", is: "Stefnubreytingar" },
+  expl: { en: "Explosive efforts", is: "Sprengiátök" },
   longRuns: { en: "Long runs", is: "Löng hlaup" },
   maxV: { en: "Top speed", is: "Hámarkshraði" },
 };
@@ -113,7 +119,7 @@ export function metricsOf(r: DrillLoadRow): Metrics {
   return {
     min: num(r.duration_min), pl: num(r.player_load), dist: num(r.distance_m),
     hsr: b5 == null && b6 == null ? null : (b5 ?? 0) + (b6 ?? 0), sprint: b6,
-    accel: num(r.ima_accel), decel: num(r.ima_decel), cod: num(r.ima_cod_total), longRuns: num(r.long_runs), maxV: num(r.max_velocity),
+    accel: num(r.ima_accel), decel: num(r.ima_decel), cod: num(r.ima_cod_total), expl: num(r.explosive_efforts), longRuns: num(r.long_runs), maxV: num(r.max_velocity),
   };
 }
 
@@ -138,12 +144,16 @@ export type DrillUnit = {
   label: string;
   tied: boolean;
   warmup: boolean;
+  /** SSG / possession / other — the library category, else the period name. */
+  kind: DrillKind;
   order: number;
   players: number;
   sets: DrillSet[];
   /** Per player, the drill as a whole: totals summed over the sets, peaks the highest. */
   m: Metrics;
   plPerMin: number | null;
+  /** Explosive efforts per player per minute (null without the count or the minutes). */
+  explPerMin: number | null;
   /** Share (0–100) of the squad's total for the day, per metric. */
   share: Partial<Record<MetricKey, number | null>>;
   /** Intensity (load per minute) of the last set against the first, in % (null with fewer than two sets). */
@@ -337,8 +347,9 @@ export function buildDrillReport(args: {
     }
 
     out.push({
-      key: u.key, drillId: u.drillId, code: d?.drill_code ?? u.code, label, tied: !!u.drillId, warmup, order: u.order,
-      players: allPlayers.size, sets: setRows, m, plPerMin: perMin(m.pl, m.min), share, setChangePct, plan, stoodOut, missedSets, hr: unitHr,
+      key: u.key, drillId: u.drillId, code: d?.drill_code ?? u.code, label, tied: !!u.drillId, warmup,
+      kind: warmup ? "other" : drillKind(d?.category ?? null, label), order: u.order,
+      players: allPlayers.size, sets: setRows, m, plPerMin: perMin(m.pl, m.min), explPerMin: perMin(m.expl, m.min), share, setChangePct, plan, stoodOut, missedSets, hr: unitHr,
     });
   }
   out.sort((a, b) => a.order - b.order);
@@ -411,6 +422,17 @@ export function buildDrillReport(args: {
       en: `Stood out: ${three.map((s) => `${s.name} (${s.drill}, ${pct(s.ratio)} ${s.direction === "under" ? "below" : "above"} the squad's intensity)`).join(", ")}.`,
       is: `Skáru sig úr: ${three.map((s) => `${s.name} (${s.drill}, ${pct(s.ratio)} ${s.direction === "under" ? "undir" : "yfir"} ákefð hópsins)`).join(", ")}.`,
     });
+  }
+
+  // 5. Explosive efforts: how much came from SSG and possession drills, and the drill with the most per minute.
+  if ((dayTotal.expl ?? 0) > 0) {
+    const fromGames = out.filter((u) => u.kind !== "other").reduce((s, u) => s + (u.share.expl ?? 0), 0);
+    const best = [...out].filter((u) => u.explPerMin != null && (u.m.min ?? 0) >= 3).sort((a, b) => (b.explPerMin as number) - (a.explPerMin as number))[0];
+    const rate = (n: number, lang: "en" | "is") => (lang === "is" ? String(Math.round(n * 100) / 100).replace(".", ",") : String(Math.round(n * 100) / 100));
+    const parts: Bi[] = [];
+    if (fromGames > 0) parts.push({ en: `${fmtPct(fromGames)} of explosive efforts came from SSG and possession drills`, is: `${fmtPct(fromGames)} af sprengiátökum kom úr SSG og spilum til að halda bolta` });
+    if (best) parts.push({ en: `most per minute in ${best.label} (${rate(best.explPerMin as number, "en")} per player per min, ${KIND_LABEL[best.kind].en})`, is: `flest á mínútu í ${best.label} (${rate(best.explPerMin as number, "is")} á leikmann á mín, ${KIND_LABEL[best.kind].is})` });
+    if (parts.length) facts.push({ en: `${parts.map((p) => p.en).join("; ").replace(/^./, (c) => c.toUpperCase())}.`, is: `${parts.map((p) => p.is).join("; ").replace(/^./, (c) => c.toUpperCase())}.` });
   }
 
   return { state: "ok", sessionDate, verdict, facts, units: out, notRun, judged, confidence, method, hr: { session: sessionHr, fact: hottestDrillFact(out), method: HR_METHOD } };

@@ -56,6 +56,7 @@ export type CatapultMetricKey =
   | "accelB23Efforts"         // "Acceleration B2-3 Total Efforts (Gen 2)" → accel_b2_3_tot_effs_gen2
   | "decelB23Efforts"         // "Deceleration B2-3 Total Efforts (Gen 2)" → decel_b2_3_tot_effs_gen2
   | "accelDecelEfforts"       // "Accel&Decel Efforts" → accel_decel_efforts
+  | "explosiveEfforts"        // "Explosive Efforts" → explosive_efforts
   | "maxAcceleration"         // "Max Acceleration" → max_acceleration
   | "maxDeceleration"         // "Max Deceleration" → max_deceleration
   | "impacts"                 // "Impacts" (accelerometer impact count) → impacts
@@ -214,6 +215,8 @@ const METRIC_DEFINITIONS: readonly CatapultMetricDefinition[] = [
   { key: "accelDecelEfforts", label: "Accel & Decel Efforts", unit: "count",
     aliases: ["accel decel efforts", "acceldecel efforts", "accel and decel efforts",
               "accel & decel efforts", "acceleration deceleration efforts"] },
+  { key: "explosiveEfforts", label: "Explosive Efforts", unit: "count",
+    aliases: ["explosive efforts", "explosive effort count", "total explosive efforts", "explosive efforts total"] },
   { key: "maxAcceleration", label: "Max Acceleration", unit: "m/s²",
     aliases: ["max acceleration", "maximum acceleration", "peak acceleration", "max accel"] },
   { key: "maxDeceleration", label: "Max Deceleration", unit: "m/s²",

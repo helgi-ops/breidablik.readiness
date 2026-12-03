@@ -388,7 +388,7 @@ export default function AdductorGroinPage() {
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
-                { id: "s1" as Tab, t: isEN ? "1 · Isometric squeeze" : "1 · Ísómetrísk kreista", s: isEN ? "pain relief + load tolerance" : "verkjastilling + þol" },
+                { id: "s1" as Tab, t: isEN ? "1 · Isometric squeeze" : "1 · Ísómetrísk kreista", s: isEN ? "load tolerance (pain-guided)" : "álagsþol (verkjastýrt)" },
                 { id: "s2" as Tab, t: isEN ? "2 · Copenhagen / HSR" : "2 · Copenhagen / HSR", s: isEN ? "remodeling (~8–12 wk)" : "endurmótun (~8–12 vk)" },
                 { id: "s3" as Tab, t: isEN ? "3 · Energy storage" : "3 · Orkugeymsla", s: isEN ? "CoD — squeeze LSI ≥ 90%" : "CoD — kreistu LSI ≥ 90%" },
                 { id: "s4" as Tab, t: isEN ? "4 · Return to sport" : "4 · Aftur í íþrótt", s: isEN ? "cutting + kicking" : "skurðir + spörk" },
@@ -427,8 +427,8 @@ export default function AdductorGroinPage() {
         {/* ── STAGE 1 ── */}
         {tab === "s1" && (
           <div className="space-y-4">
-            <StageHead isEN={isEN} title={isEN ? "Stage 1 — Isometric adduction" : "Fasi 1 — Ísómetrísk aðleiðsla"} tag={isEN ? "pain relief + load tolerance" : "verkjastilling + þol"}
-              goal={isEN ? "settle an irritable groin and build load tolerance. Isometric adduction gives an analgesic window, activates the adductors and starts loading." : "róa pirraðan nára og byggja upp þol. Ísómetrísk aðleiðsla gefur verkja-glugga, virkjar aðleiðara og byrjar hleðslu."} />
+            <StageHead isEN={isEN} title={isEN ? "Stage 1 — Isometric adduction" : "Fasi 1 — Ísómetrísk aðleiðsla"} tag={isEN ? "load tolerance (pain-guided)" : "álagsþol (verkjastýrt)"}
+              goal={isEN ? "settle an irritable groin and build load tolerance. Isometric adduction activates the adductors and starts loading at low irritability; pain relief is not guaranteed." : "róa pirraðan nára og byggja upp þol. Ísómetrísk aðleiðsla virkjar aðleiðara og byrjar hleðslu með lítilli ertingu; verkjastilling er ekki tryggð."} />
             <ExerciseTable rows={S1} isEN={isEN} />
             <p className="text-xs text-slate-500">{isEN ? "Source: Hölmich (isometric adduction) + squeeze test (Thorborg/Serner)." : "Heimild: Hölmich (ísómetrísk aðleiðsla) + kreistupróf (Thorborg/Serner)."}</p>
             <PainGate isEN={isEN} reported={reported} provocationFull={PROVOCATION_FULL} provocationShort={PROVOCATION_SHORT} />
