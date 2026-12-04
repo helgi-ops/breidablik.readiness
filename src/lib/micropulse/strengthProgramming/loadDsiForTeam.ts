@@ -11,7 +11,7 @@ import "server-only";
 
 import { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
-import { BATTERY_CODES } from "@/lib/integrations/vald/battery";
+import { BATTERY_CODES, imtpAcceptedTrialRows, imtpRejectedTrials } from "@/lib/integrations/vald/battery";
 import { squadDsiThresholds, type DsiCoverageInput, type SquadDsiThresholds } from "./deriveDsi";
 import { suggestGoalFromDsi, type GoalSuggestion } from "./goalSuggestion";
 import { relForceTeamCutoff } from "./imtpTeamThirds";
@@ -70,7 +70,7 @@ export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string
     ).catch(() => [] as Record<string, unknown>[]),
     fetchAllPages<Record<string, unknown>>((from, to) =>
       sb.from("vald_test_metrics")
-        .select("microplayer_id, raw_test_id, test_timestamp, metric_code, limb, value")
+        .select("microplayer_id, raw_test_id, test_timestamp, trial_number, metric_code, limb, value")
         .in("microplayer_id", ids)
         .eq("test_type", "IMTP")
         .in("metric_code", [...BATTERY_CODES.imtpPeakForce, IMTP_N_PER_KG, ...IMTP_RFD_50, ...BATTERY_CODES.imtpRfd100, ...BATTERY_CODES.imtpRfd200, ...IMTP_RFD_250, ...BATTERY_CODES.imtpForce100, ...BATTERY_CODES.imtpForce200])
@@ -88,8 +88,12 @@ export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string
   );
   // IMTP: prefer Trial limb (fall back to Both) — match the per-player extractor.
   // Peak force and the per-kg value come in one query (2026-11-23, brief §4a): each is read from its own metric codes.
-  type ImtpRow = { microplayer_id?: string | null; raw_test_id?: string | null; test_timestamp?: string | null; metric_code?: string | null; limb?: string | null; value?: number | null };
-  const imtpAll = imtpRows as ImtpRow[];
+  type ImtpRow = { microplayer_id?: string | null; raw_test_id?: string | null; test_timestamp?: string | null; trial_number?: number | null; metric_code?: string | null; limb?: string | null; value?: number | null };
+  // Failed pulls (under 70 % of the test's best, battery IMTP_TRIAL_MIN_SHARE) are left out of every mean; counted per test for the page.
+  const rejected = imtpRejectedTrials(imtpRows as ImtpRow[]);
+  const imtpAll = imtpAcceptedTrialRows(imtpRows as ImtpRow[]);
+  const latestImtpTest = new Map<string, string>();
+  for (const r of imtpRows as ImtpRow[]) { const pid = String(r.microplayer_id ?? ""); if (pid && r.raw_test_id && !latestImtpTest.has(pid)) latestImtpTest.set(pid, String(r.raw_test_id)); }
   const byCodes = (codes: readonly string[]) => imtpAll.filter((r) => codes.includes(String(r.metric_code)));
   const trialMean = (rows: ImtpRow[]) => {
     const hasTrialByTest = new Set(rows.filter((r) => r.limb === "Trial").map((r) => String(r.raw_test_id)));
@@ -122,6 +126,7 @@ export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string
       imtpPeakForceN: i?.value ?? null,
       cmjTrialCount: c?.trialCount ?? null,
       imtpTrialCount: i?.trialCount ?? null,
+      imtpTrialsLeftOut: i ? (rejected.get(latestImtpTest.get(id) ?? "")?.size ?? 0) : null,
       // Test dates (2026-11-17): only the goal suggestion reads them (12-month limit); the DSI read does not.
       cmjTestDate: c?.date ?? null,
       imtpTestDate: i?.date ?? null,

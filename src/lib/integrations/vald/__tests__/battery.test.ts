@@ -57,3 +57,24 @@ describe("extractTestMetrics", () => {
     expect(batteryMetricMean(rows, ["MISSING_CODE"], "Trial")).toBeNull();
   });
 });
+
+import { imtpAcceptedTrialRows, imtpRejectedTrials, IMTP_TRIAL_MIN_SHARE } from "../battery";
+describe("IMTP trial acceptance (failed pull = under 70 % of the test's best)", () => {
+  const r = (test: string, t: number | null, v: number, code = "PEAK_VERTICAL_FORCE", limb = "Trial") => ({ raw_test_id: test, trial_number: t, metric_code: code, limb, value: v });
+  it("rejects only pulls under 70 % of the best of the same test; honest weaker pulls stay", () => {
+    expect(IMTP_TRIAL_MIN_SHARE).toBe(0.7);
+    // Breiðablik 4 Dec shapes: Stefan 1554 / 3255 / 2971 / 2865; Jónatan 3080 / 3133 / 357 / 2978.
+    const rows = [r("s", 0, 1554), r("s", 1, 3255), r("s", 2, 2971), r("s", 3, 2865), r("j", 0, 3080), r("j", 1, 3133), r("j", 2, 357), r("j", 3, 2978), r("e", 0, 2100), r("e", 1, 3000)];
+    const bad = imtpRejectedTrials(rows);
+    expect([...(bad.get("s") ?? [])]).toEqual([0]);
+    expect([...(bad.get("j") ?? [])]).toEqual([2]);
+    expect(bad.has("e")).toBe(false); // exactly 70 % stays
+  });
+  it("drops every metric and limb of a rejected trial; keeps rows without a trial number", () => {
+    const rows = [r("a", 0, 3000), r("a", 1, 900), r("a", 1, 5, "ISO_BM_REL_FORCE_PEAK"), r("a", 1, 400, "PEAK_VERTICAL_FORCE", "Left"), r("a", 0, 37, "ISO_BM_REL_FORCE_PEAK"), r("a", null, 1)];
+    expect(imtpAcceptedTrialRows(rows).map((x) => x.trial_number)).toEqual([0, 0, null]);
+  });
+  it("no trial numbers → nothing is dropped", () => {
+    expect(imtpAcceptedTrialRows([r("a", null, 3000), r("a", null, 100)])).toHaveLength(2);
+  });
+});

@@ -29,6 +29,8 @@ export type DsiOverviewPlayer = {
   imtpTestDate: string | null;
   cmjTrials: number | null;
   imtpTrials: number | null;
+  /** Failed pulls left out of the latest IMTP test (under 70 % of the test's best). */
+  imtpTrialsLeftOut: number;
   /** IMTP rate of force development 0–50 / 0–100 / 0–200 / 0–250 ms (N/s), same test as the peak force. RFD 0–100 ms
    *  feeds the team-thirds rule (imtpTeamThirds); the rest are context. */
   imtpRfd50Ns: number | null;
@@ -115,6 +117,7 @@ export function buildDsiOverview(
       imtpTestDate: v.imtpTestDate ?? null,
       cmjTrials: v.cmjTrialCount ?? null,
       imtpTrials: v.imtpTrialCount ?? null,
+      imtpTrialsLeftOut: v.imtpTrialsLeftOut ?? 0,
       imtpRfd50Ns: v.imtpRfd50Ns ?? null,
       imtpRfd100Ns: v.imtpRfd100Ns ?? null,
       imtpRfd200Ns: v.imtpRfd200Ns ?? null,
@@ -172,6 +175,8 @@ export type ImtpForceTime = {
   teamMedian: Record<ImtpForceTimeKey, number | null>;
   teamN: number;
   evidence: string;
+  /** Failed pulls left out of this test (under 70 % of the test's best). */
+  trialsLeftOut: number;
   /** In the team's lowest RFD 0–100 ms third → the reactive emphasis (lateral bound MD-4 / MD-3) while inSession. */
   rfdLowThird: { lower: number; n: number; inSession: boolean } | null;
   /** Pull per kg in the team's lowest third → the max-strength emphasis while inSession. */
@@ -194,6 +199,7 @@ export function imtpForceTimeFor(playerId: string, team: Map<string, DsiCoverage
     values, teamMedian,
     teamN: fresh.filter((v) => typeof v.imtpRfd100Ns === "number").length,
     evidence: classifyValdMetric("imtpRfd0100Ns", 1)?.citation ?? "",
+    trialsLeftOut: me.imtpTrialsLeftOut ?? 0,
     rfdLowThird: (() => { const r = rfdLowThirdFor(playerId, team, todayIso); return r ? { lower: r.lower, n: r.n, inSession: r.inSession } : null; })(),
     relLowThird: (() => { const r = relForceLowThirdFor(playerId, team, todayIso); return r ? { value: r.value, lower: r.lower, n: r.n, inSession: r.inSession } : null; })(),
   };

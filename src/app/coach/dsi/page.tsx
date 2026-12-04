@@ -158,7 +158,7 @@ export default function DsiPage() {
                   <td className="px-3 py-2">{dm(p.cmjTestDate)}{p.cmjTrials ? <span className="text-slate-400"> · {p.cmjTrials} {T("trials", "tilr.")}</span> : null}</td>
                   <td className="px-3 py-2">{p.imtpPeakForceN != null ? `${p.imtpPeakForceN} N` : "—"}</td>
                   <td className="px-3 py-2">{p.imtpRelNkg != null ? `${n1(p.imtpRelNkg)} N/kg` : "—"}</td>
-                  <td className="px-3 py-2">{dm(p.imtpTestDate)}{p.imtpTrials ? <span className="text-slate-400"> · {p.imtpTrials} {T("trials", "tilr.")}</span> : null}</td>
+                  <td className="px-3 py-2">{dm(p.imtpTestDate)}{p.imtpTrials ? <span className="text-slate-400"> · {p.imtpTrials} {T("trials", "tilr.")}</span> : null}{p.imtpTrialsLeftOut > 0 ? <span className="text-[#a83e28]" title={T("Under 70 % of the best pull of the test — a failed pull, left out", "Undir 70 % af besta togi prófsins — misheppnað tog, sleppt")}> · {p.imtpTrialsLeftOut} {T("left out", "sleppt")}</span> : null}</td>
                   <td className="px-3 py-2">{p.imtpRfd50Ns != null ? `${nN(p.imtpRfd50Ns)} N/s` : "—"}</td>
                   <td className="px-3 py-2">{p.imtpRfd100Ns != null ? `${nN(p.imtpRfd100Ns)} N/s` : "—"}</td>
                   <td className="px-3 py-2">{p.imtpRfd200Ns != null ? `${nN(p.imtpRfd200Ns)} N/s` : "—"}</td>
@@ -178,8 +178,8 @@ export default function DsiPage() {
       body: (
         <div className="space-y-3 text-sm text-slate-700">
           <p>{T(
-            `DSI = jump (CMJ) peak force ÷ mid-thigh pull (IMTP) peak force, each the mean of the latest test's trials. Only players with both tests from the last ${o.maxTestAgeDays} days count, and the team needs at least ${o.minSquad} of them. The team is split in thirds at ${n2(o.cutoffs?.lower)} and ${n2(o.cutoffs?.upper)}.`,
-            `DSI = hámarkskraftur í stökki (CMJ) ÷ hámarkskraftur í togi á miðju læri (IMTP), hvort um sig meðaltal tilrauna í nýjasta prófi. Aðeins leikmenn með bæði próf frá síðustu ${o.maxTestAgeDays} dögum teljast með og liðið þarf a.m.k. ${o.minSquad}. Liðinu er skipt í þriðjunga við ${n2(o.cutoffs?.lower)} og ${n2(o.cutoffs?.upper)}.`,
+            `DSI = jump (CMJ) peak force ÷ mid-thigh pull (IMTP) peak force, each the mean of the latest test's trials. A pull under 70 % of the best pull of the same test is a failed trial (false start, slipped grip) and is left out of every pull value — MicroPulse's rule; Comfort 2019 asks testers to repeat pulls until they are within 250 N of each other. Only players with both tests from the last ${o.maxTestAgeDays} days count, and the team needs at least ${o.minSquad} of them. The team is split in thirds at ${n2(o.cutoffs?.lower)} and ${n2(o.cutoffs?.upper)}.`,
+            `DSI = hámarkskraftur í stökki (CMJ) ÷ hámarkskraftur í togi á miðju læri (IMTP), hvort um sig meðaltal tilrauna í nýjasta prófi. Tog undir 70 % af besta togi sama prófs er misheppnuð tilraun (þjófstart, grip rann) og er sleppt úr öllum togtölum — regla MicroPulse; Comfort 2019 biður prófara að endurtaka tog þar til þau eru innan 250 N hvert frá öðru. Aðeins leikmenn með bæði próf frá síðustu ${o.maxTestAgeDays} dögum teljast með og liðið þarf a.m.k. ${o.minSquad}. Liðinu er skipt í þriðjunga við ${n2(o.cutoffs?.lower)} og ${n2(o.cutoffs?.upper)}.`,
           )}</p>
           <p>{T(
             `On a heavy day only, and only the heavy two-leg lift: lower third ${Math.abs(o.shifts.ballistic)} points lighter with "move the bar fast"; upper third ${o.shifts.maxStrength} points heavier (top ${o.shifts.maxStrengthTop}%), only when a set is 4 reps or fewer. Never a goal-plan lift, never close to a match, never a light or technique day. Sets, reps, readiness and every safety rule stay as they were.`,

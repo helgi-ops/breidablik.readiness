@@ -532,7 +532,7 @@ function ForceTimeTable({ ft, is }: { ft: ImtpForceTime | null; is: boolean }) {
     <div className="mt-3 border-t border-slate-100 pt-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="text-[12px] font-semibold text-slate-700">{is ? "Hve hratt krafturinn kemur (IMTP)" : "How fast the force comes (IMTP)"}</h4>
-        <span className="text-[10px] text-slate-400">{ft.testDate ?? "—"}{ft.old ? (is ? " · eldra en 12 mán." : " · older than 12 months") : ""}</span>
+        <span className="text-[10px] text-slate-400">{ft.testDate ?? "—"}{ft.old ? (is ? " · eldra en 12 mán." : " · older than 12 months") : ""}{ft.trialsLeftOut > 0 ? (is ? ` · ${ft.trialsLeftOut} misheppnuðu togi sleppt (undir 70 % af besta)` : ` · ${ft.trialsLeftOut} failed pull left out (under 70 % of the best)`) : ""}</span>
       </div>
       {ft.relLowThird && (
         <p className={`mt-1 text-[12px] font-semibold ${ft.relLowThird.inSession ? "text-[#de9328]" : "text-slate-500"}`}>

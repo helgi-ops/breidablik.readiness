@@ -55,4 +55,16 @@ describe("IMTP N/kg in the team read", () => {
     expect(map.get("p1")).toMatchObject({ imtpPeakForceN: 2500, imtpRfd50Ns: 8000, imtpRfd100Ns: 6250, imtpRfd200Ns: 5000, imtpRfd250Ns: 4400, imtpForce100N: 1200, imtpForce200N: 1700 });
     expect(map.get("p2")).toMatchObject({ imtpRfd50Ns: null, imtpRfd100Ns: null, imtpRfd200Ns: null, imtpRfd250Ns: null });
   });
+
+  it("a failed pull (under 70 % of the test's best) is left out of every value, and counted", async () => {
+    const t = (n: number, code: string, value: number, limb = "Trial") => ({ ...row("p1", "t9", "2026-12-04", code, value, limb), trial_number: n });
+    const map = await loadDsiForTeam(sbWith([
+      t(0, "PEAK_VERTICAL_FORCE", 3080), t(1, "PEAK_VERTICAL_FORCE", 3130), t(2, "PEAK_VERTICAL_FORCE", 357), t(3, "PEAK_VERTICAL_FORCE", 2980),
+      t(0, "ISO_BM_REL_FORCE_PEAK", 37.8), t(1, "ISO_BM_REL_FORCE_PEAK", 38.4), t(2, "ISO_BM_REL_FORCE_PEAK", 4.4), t(3, "ISO_BM_REL_FORCE_PEAK", 36.6),
+      t(0, "RFD_AT_100MS", 3250), t(1, "RFD_AT_100MS", 11890), t(2, "RFD_AT_100MS", 670), t(3, "RFD_AT_100MS", 8880),
+      t(2, "PEAK_VERTICAL_FORCE", 196, "Right"),
+    ]), "team");
+    expect(map.get("p1")).toMatchObject({ imtpTrialCount: 3, imtpTrialsLeftOut: 1, imtpRelNkg: 37.6, imtpRfd100Ns: 8007 });
+    expect(map.get("p1")!.imtpPeakForceN).toBeCloseTo(3063.33, 1);
+  });
 });

@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabaseClient";
 import ValdBenchmarkPanel from "@/components/coach/ValdBenchmarkPanel";
 import PlayerPersonalBestCard from "@/components/player/PlayerPersonalBestCard";
 import { resolveBenchmarkPop, type PopKey } from "@/lib/micropulse/vald/benchmarks";
-import { batteryMetricMean, BATTERY_CODES } from "@/lib/integrations/vald/battery";
+import { batteryMetricMean, BATTERY_CODES, imtpAcceptedTrialRows } from "@/lib/integrations/vald/battery";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -64,13 +64,14 @@ type ImtpSummary = {
   asymmetryPct: number | null;
 };
 
-type ValdMetricRow = { raw_test_id: string; test_timestamp: string; metric_code: string; limb: string; value: number | null };
+type ValdMetricRow = { raw_test_id: string; test_timestamp: string; trial_number?: number | null; metric_code: string; limb: string; value: number | null };
 
 /** Trial-mean the latest IMTP test's force/RFD codes, mirroring buildRtpAssessment. */
 function summarizeImtp(all: ValdMetricRow[]): ImtpSummary | null {
   if (!all.length) return null;
   const latestId = all[0].raw_test_id;
-  const rows = all.filter((r) => r.raw_test_id === latestId);
+  // Failed pulls (under 70 % of the test's best) are left out, like the team read.
+  const rows = imtpAcceptedTrialRows(all.filter((r) => r.raw_test_id === latestId));
   const leftN = batteryMetricMean(rows, BATTERY_CODES.imtpPeakForce, "Left");
   const rightN = batteryMetricMean(rows, BATTERY_CODES.imtpPeakForce, "Right");
   const asym = leftN != null && rightN != null && Math.max(leftN, rightN) > 0
@@ -241,7 +242,7 @@ export default function DevPlayerVALDTab() {
       // IMTP (long-form metrics) — latest test, for the benchmark panel context.
       supabase
         .from("vald_test_metrics")
-        .select("raw_test_id, test_timestamp, metric_code, limb, value")
+        .select("raw_test_id, test_timestamp, trial_number, metric_code, limb, value")
         .eq("microplayer_id", playerId)
         .eq("test_type", "IMTP")
         .order("test_timestamp", { ascending: false })

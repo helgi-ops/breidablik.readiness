@@ -16,7 +16,7 @@ import "server-only";
 import { buildRttForPlayer } from "@/lib/micropulse/rttForPlayer";
 import { aggregateTrialsByTest, type TrialMetricRow } from "@/lib/micropulse/vald/trialAggregate";
 import { ageYears as deriveAgeYears } from "@/lib/legal/age";
-import { batteryMetricMean, BATTERY_CODES, BATTERY_PRIMARY, classifyBatteryTestType } from "@/lib/integrations/vald/battery";
+import { batteryMetricMean, BATTERY_CODES, BATTERY_PRIMARY, classifyBatteryTestType, imtpAcceptedTrialRows } from "@/lib/integrations/vald/battery";
 import { resolveBenchmarkPop } from "@/lib/micropulse/vald/benchmarks";
 import { asymmetryStatus, buildRtpCriteria, buildRtpDomains, buildRtpRecommendations, rtpDecision } from "./clearanceCriteria";
 import { computeCodExposure, type CodExposureRow } from "./codExposure";
@@ -203,14 +203,15 @@ export async function buildRtpAssessment(sb: Sb, playerId: string, teamId: strin
   // ── IMTP (latest test, trial-mean) from vald_test_metrics ───────────────────
   const { data: imtpRows } = await sb
     .from("vald_test_metrics")
-    .select("raw_test_id, test_timestamp, metric_code, limb, value")
+    .select("raw_test_id, test_timestamp, trial_number, metric_code, limb, value")
     .eq("microplayer_id", playerId).eq("test_type", "IMTP")
     .order("test_timestamp", { ascending: false }).limit(800);
   let imtp: RtpImtp | null = null;
   if (imtpRows && imtpRows.length) {
     const latestImtpId = (imtpRows[0] as { raw_test_id: string }).raw_test_id;
-    const rows = (imtpRows as Array<{ raw_test_id: string; test_timestamp: string; metric_code: string; limb: string; value: number | null }>)
-      .filter((r) => r.raw_test_id === latestImtpId);
+    // Failed pulls (under 70 % of the test's best) are left out of every mean, like the team read.
+    const rows = imtpAcceptedTrialRows((imtpRows as Array<{ raw_test_id: string; test_timestamp: string; trial_number: number | null; metric_code: string; limb: string; value: number | null }>)
+      .filter((r) => r.raw_test_id === latestImtpId));
     const trialCount = rows.filter((r) => BATTERY_CODES.imtpPeakForce.includes(r.metric_code) && r.limb === "Trial").length || 1;
     const peakForceN = batteryMetricMean(rows, BATTERY_CODES.imtpPeakForce, "Trial") ?? batteryMetricMean(rows, BATTERY_CODES.imtpPeakForce, "Both");
     const relPeak = batteryMetricMean(rows, BATTERY_CODES.imtpRelForcePeak, "Trial") ?? batteryMetricMean(rows, BATTERY_CODES.imtpRelForcePeak, "Both");

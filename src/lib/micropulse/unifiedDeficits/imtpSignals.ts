@@ -20,7 +20,7 @@
  * readiness colour. Pure classifier + a server loader.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { BATTERY_CODES, batteryMetricMean } from "@/lib/integrations/vald/battery";
+import { BATTERY_CODES, batteryMetricMean, imtpAcceptedTrialRows } from "@/lib/integrations/vald/battery";
 import type { DeficitRow } from "./reconcile";
 import { loadDsiForTeamCached } from "@/lib/micropulse/strengthProgramming/loadDsiForTeam";
 import { IMTP_RULE_MAX_TEST_AGE_DAYS, relForceTeamCutoff, rfdTeamCutoff, type TeamCut } from "@/lib/micropulse/strengthProgramming/imtpTeamThirds";
@@ -97,13 +97,13 @@ export function imtpDeficitsFromMetrics(m: ImtpMetrics, thr = IMTP_THRESHOLDS): 
   return rows;
 }
 
-type MetricRow = { raw_test_id: string; test_timestamp: string | null; metric_code: string; limb: string; value: number | null };
+type MetricRow = { raw_test_id: string; test_timestamp: string | null; trial_number: number | null; metric_code: string; limb: string; value: number | null };
 
 /** Pull the latest test of a type and trial-mean its rows for the given code sets. */
 async function latestTestMetrics(sb: SupabaseClient, playerId: string, testTypePattern: string, since: string): Promise<{ rows: MetricRow[]; date: string | null }> {
   const { data } = await sb
     .from("vald_test_metrics")
-    .select("raw_test_id, test_timestamp, metric_code, limb, value")
+    .select("raw_test_id, test_timestamp, trial_number, metric_code, limb, value")
     .eq("microplayer_id", playerId)
     .ilike("test_type", testTypePattern)
     .gte("test_timestamp", since)
@@ -112,7 +112,9 @@ async function latestTestMetrics(sb: SupabaseClient, playerId: string, testTypeP
   const all = (data ?? []) as MetricRow[];
   if (!all.length) return { rows: [], date: null };
   const latestId = all[0].raw_test_id;
-  return { rows: all.filter((r) => r.raw_test_id === latestId), date: all[0].test_timestamp?.slice(0, 10) ?? null };
+  const latest = all.filter((r) => r.raw_test_id === latestId);
+  // IMTP: failed pulls (under 70 % of the test's best) are left out, like the team read.
+  return { rows: /imtp/i.test(testTypePattern) ? imtpAcceptedTrialRows(latest) : latest, date: all[0].test_timestamp?.slice(0, 10) ?? null };
 }
 
 /** Server: read the player's latest IMTP (+ CMJ for DSI) and derive the rows. */

@@ -146,6 +146,45 @@ export function batteryMetricMean(
 }
 
 /**
+ * IMTP trial acceptance (2026-12-04): a pull whose peak force is under 70 % of the best pull of the same test is a failed
+ * / aborted trial (false start, slipped grip) and is left out of every trial mean (all metrics and limbs of that trial).
+ * The 70 % is MicroPulse's rule. Comfort et al. 2019 (Strength Cond J 41(2):57–79) ask testers to repeat pulls until peak
+ * forces are within 250 N, and note a percentage may suit stronger and weaker athletes better; used after the fact, 250 N
+ * also threw out honest pulls (Breiðablik 4 Dec: 87–91 % of best), so the cut sits in the clear gap between failed pulls
+ * (11–55 % of best on 4 Dec) and real ones (≥ 87 %).
+ */
+export const IMTP_TRIAL_MIN_SHARE = 0.7;
+export const IMTP_TRIAL_RULE_SOURCE = "MicroPulse rule: a pull under 70 % of the test's best is a failed trial (context: Comfort 2019, trials within 250 N)";
+
+type TrialRow = { raw_test_id?: string | null; code?: string; metric_code?: string | null; limb?: string | null; value?: number | null; trial_number?: number | null; trialNumber?: number | null };
+const trialNo = (r: TrialRow) => (typeof r.trial_number === "number" ? r.trial_number : typeof r.trialNumber === "number" ? r.trialNumber : null);
+
+/** Per test (raw_test_id, "" when absent): the trial numbers whose peak force is under 70 % of that test's best. */
+export function imtpRejectedTrials(rows: readonly TrialRow[]): Map<string, Set<number>> {
+  const peaks = new Map<string, Array<{ t: number; v: number }>>();
+  for (const r of rows) {
+    const t = trialNo(r);
+    if (t == null || r.limb !== "Trial" || (r.code ?? r.metric_code) !== "PEAK_VERTICAL_FORCE" || typeof r.value !== "number" || !Number.isFinite(r.value)) continue;
+    const k = String(r.raw_test_id ?? "");
+    (peaks.get(k) ?? peaks.set(k, []).get(k)!).push({ t, v: r.value });
+  }
+  const out = new Map<string, Set<number>>();
+  for (const [k, list] of peaks) {
+    const best = Math.max(...list.map((x) => x.v));
+    const bad = new Set(list.filter((x) => x.v < best * IMTP_TRIAL_MIN_SHARE).map((x) => x.t));
+    if (bad.size) out.set(k, bad);
+  }
+  return out;
+}
+
+/** The IMTP rows without the rejected trials (imtpRejectedTrials). Rows with no trial number are kept. */
+export function imtpAcceptedTrialRows<R extends TrialRow>(rows: R[]): R[] {
+  const bad = imtpRejectedTrials(rows);
+  if (!bad.size) return rows;
+  return rows.filter((r) => { const t = trialNo(r); return t == null || !bad.get(String(r.raw_test_id ?? ""))?.has(t); });
+}
+
+/**
  * RTP-relevant VALD result codes. IMTP codes verified live; the jump/reactive
  * codes are the real VALD names confirmed from the CMJ vocabulary (shared with
  * DJ/SLDJ), plus aliases for the reactive-only codes that CMJ doesn't carry.

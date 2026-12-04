@@ -24,6 +24,8 @@ export interface DsiCoverageInput {
   imtpPeakForceN: number | null; // isometric term — IMTP trial-mean peak force
   cmjTrialCount?: number | null;
   imtpTrialCount?: number | null;
+  /** IMTP pulls of the latest test left out as failed (under 70 % of the test's best). */
+  imtpTrialsLeftOut?: number | null;
   /** Date of each latest test (YYYY-MM-DD) — only the goal suggestion reads them (it ignores tests older than
    *  12 months); the DSI read itself does not (2026-11-17). */
   cmjTestDate?: string | null;
