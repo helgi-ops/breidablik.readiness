@@ -33,9 +33,9 @@ export type DsiSessionRead = { tier: DsiSessionTier; ratio: number; squadN: numb
 export const DSI_SESSION_RULE = "DSI_HEAVY_LIFT_EMPHASIS";
 export const DSI_MAX_TEST_AGE_DAYS = 365;
 export const DSI_MIN_SQUAD = 4;
-const BALLISTIC_SHIFT = -5;
-const MAX_STRENGTH_SHIFT = 3;
-const MAX_STRENGTH_TOP = 90;
+export const BALLISTIC_SHIFT = -5;
+export const MAX_STRENGTH_SHIFT = 3;
+export const MAX_STRENGTH_TOP = 90;
 const MAX_STRENGTH_MAX_REPS = 4;
 const HEAVY_TOP_MIN = 80;
 const BALLISTIC_FLOOR = 65;
@@ -48,28 +48,43 @@ export const DSI_SESSION_EVIDENCE =
 const daysBetween = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
 const fresh = (d: string | null | undefined, today: string) => !!d && daysBetween(d, today) <= DSI_MAX_TEST_AGE_DAYS;
 
-/** One player's DSI third within the team, from fresh tests only (both tests ≤ 12 months, ≥ 4 such team-mates). */
-export function dsiSessionReadFor(playerId: string, team: Map<string, DsiCoverageInput>, todayIso: string): DsiSessionRead | null {
-  const ratios: number[] = [];
-  let mine: { ratio: number; date: string | null } | null = null;
+/** Every team-mate with both tests fresh (≤ 12 months): his DSI ratio and the older of the two test dates. */
+export function dsiFreshRatios(team: Map<string, DsiCoverageInput>, todayIso: string): Map<string, { ratio: number; date: string | null }> {
+  const out = new Map<string, { ratio: number; date: string | null }>();
   for (const [id, v] of team) {
     if (!(typeof v.cmjPeakForceN === "number" && typeof v.imtpPeakForceN === "number" && v.imtpPeakForceN > 0)) continue;
     if (!fresh(v.cmjTestDate, todayIso) || !fresh(v.imtpTestDate, todayIso)) continue;
     const r = v.cmjPeakForceN / v.imtpPeakForceN;
     if (!Number.isFinite(r)) continue;
-    ratios.push(r);
-    if (id === playerId) mine = { ratio: r, date: [v.cmjTestDate, v.imtpTestDate].sort()[0] ?? null };
+    out.set(id, { ratio: r, date: [v.cmjTestDate, v.imtpTestDate].sort()[0] ?? null });
   }
-  if (!mine || ratios.length < DSI_MIN_SQUAD) return null;
+  return out;
+}
+
+/** The team's third cut-offs (linear-interpolated 1/3 and 2/3 quantiles), or null under DSI_MIN_SQUAD players. */
+export function dsiThirdCutoffs(ratios: number[]): { lower: number; upper: number } | null {
+  if (ratios.length < DSI_MIN_SQUAD) return null;
   const s = [...ratios].sort((a, b) => a - b);
   const q = (p: number) => {
     const idx = (s.length - 1) * p;
     const lo = Math.floor(idx), hi = Math.ceil(idx);
     return s[lo] + (s[hi] - s[lo]) * (idx - lo);
   };
-  const lower = q(1 / 3), upper = q(2 / 3);
-  const tier: DsiSessionTier = mine.ratio < lower ? "ballistic" : mine.ratio > upper ? "max_strength" : "concurrent";
-  return { tier, ratio: Math.round(mine.ratio * 100) / 100, squadN: ratios.length, testDate: mine.date };
+  return { lower: q(1 / 3), upper: q(2 / 3) };
+}
+
+/** Which third a ratio falls in, given the cut-offs (strictly below / above; the cut-offs themselves are middle). */
+export function dsiTierFor(ratio: number, cut: { lower: number; upper: number }): DsiSessionTier {
+  return ratio < cut.lower ? "ballistic" : ratio > cut.upper ? "max_strength" : "concurrent";
+}
+
+/** One player's DSI third within the team, from fresh tests only (both tests ≤ 12 months, ≥ 4 such team-mates). */
+export function dsiSessionReadFor(playerId: string, team: Map<string, DsiCoverageInput>, todayIso: string): DsiSessionRead | null {
+  const all = dsiFreshRatios(team, todayIso);
+  const mine = all.get(playerId);
+  const cut = dsiThirdCutoffs([...all.values()].map((x) => x.ratio));
+  if (!mine || !cut) return null;
+  return { tier: dsiTierFor(mine.ratio, cut), ratio: Math.round(mine.ratio * 100) / 100, squadN: all.size, testDate: mine.date };
 }
 
 const PCT_RANGE = /(\d{2,3})\s*[–-]\s*(\d{2,3})\s*%/;

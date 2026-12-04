@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { buildDsiOverview } from "../dsiOverview";
+import { dsiSessionReadFor } from "../dsiRule";
+import type { DsiCoverageInput } from "../deriveDsi";
+
+const TODAY = "2026-12-04";
+const t = (cmj: number | null, imtp: number | null, date = "2026-12-04", cmjDate = "2026-11-20"): DsiCoverageInput => ({
+  cmjPeakForceN: cmj, imtpPeakForceN: imtp, cmjTestDate: cmj == null ? null : cmjDate, imtpTestDate: imtp == null ? null : date,
+});
+
+const team = new Map<string, DsiCoverageInput>([
+  ["a", t(1800, 3000)], // 0.60
+  ["b", t(1900, 2900)], // 0.66
+  ["c", t(2000, 2800)], // 0.71
+  ["d", t(2100, 2700)], // 0.78
+  ["e", t(2200, 2600)], // 0.85
+  ["f", t(2300, 2500)], // 0.92
+  ["g", t(2000, null)], // no IMTP
+  ["h", t(null, null)], // no tests
+  ["i", t(2000, 2500, "2025-10-01")], // IMTP older than 12 months
+]);
+const roster = [..."abcdefghi"].map((id) => ({ id, full_name: `Player ${id.toUpperCase()}` }));
+
+describe("buildDsiOverview", () => {
+  const o = buildDsiOverview(team, roster, TODAY);
+
+  it("gives every read player the same third as the daily session", () => {
+    for (const p of o.players.filter((x) => x.tier)) {
+      expect(p.tier).toBe(dsiSessionReadFor(p.playerId, team, TODAY)?.tier);
+    }
+    expect(o.squadN).toBe(6);
+    expect(o.active).toBe(true);
+    expect(o.counts).toEqual({ ballistic: 2, concurrent: 2, max_strength: 2, missing: 3 });
+  });
+
+  it("says why a player has no read", () => {
+    const by = Object.fromEntries(o.players.map((p) => [p.playerId, p.status]));
+    expect(by).toMatchObject({ g: "no_imtp", h: "no_tests", i: "old_test", a: "read" });
+  });
+
+  it("gives the counterfactual edge for the outer thirds only", () => {
+    const by = Object.fromEntries(o.players.map((p) => [p.playerId, p]));
+    expect(by.a.middleFrom).toBe(o.cutoffs!.lower);
+    expect(by.f.middleFrom).toBe(o.cutoffs!.upper);
+    expect(by.c.middleFrom).toBeNull();
+  });
+
+  it("is inactive under four fresh tests", () => {
+    const small = new Map([...team].slice(0, 3));
+    const s = buildDsiOverview(small, roster.slice(0, 3), TODAY);
+    expect(s.active).toBe(false);
+    expect(s.players.every((p) => p.tier == null)).toBe(true);
+  });
+});

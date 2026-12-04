@@ -253,6 +253,7 @@ const ptCommunicationLinks: SidebarLink[] = [
 // The old /coach/strength-hub?tab=library deep-link redirects to the library hub.
 export const strengthTrainingLinks: SidebarLink[] = [
   { href: "/coach/strength-hub?tab=send",     label: { EN: "Daily session",             IS: "Æfing dagsins" } },
+  { href: "/coach/dsi",                       label: { EN: "Jump vs strength (DSI)",    IS: "Stökk vs styrkur (DSI)" } },
   // The team's own live programme (Standard-mode delivers it) — authored/kept here, in the cockpit.
   { href: "/coach/strength-hub?tab=custom",   label: { EN: "Custom Training Programmes", IS: "Sérsniðin æfingakerfi" } },
   // The training principles the strength coach sets (per block × MD method day).
