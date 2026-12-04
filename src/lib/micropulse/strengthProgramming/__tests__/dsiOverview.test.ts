@@ -109,3 +109,27 @@ describe("imtpForceTimeFor (Total Player Analysis)", () => {
     expect(o.players.find((p) => p.playerId === "b")!.relLowThird).toBeNull();
   });
 });
+
+describe("buildDsiOverview — what the heavy lift really does", () => {
+  it("shows the session's own order: strength first, DSI third, fast-RFD exception", () => {
+    const rfd: Record<string, number> = { a: 12000, b: 3000, c: 4000, d: 5000, e: 6000, f: 7000 };
+    const nkg: Record<string, number> = { a: 36, b: 26, c: 35, d: 34, e: 33, f: 32 };
+    const m = new Map(team);
+    for (const id of Object.keys(rfd)) m.set(id, { ...team.get(id)!, imtpRfd100Ns: rfd[id], imtpRelNkg: nkg[id] });
+    const r = buildDsiOverview(m, roster, TODAY);
+    const by = (id: string) => r.players.find((p) => p.playerId === id)!;
+    expect(by("a").tier).toBe("ballistic");
+    expect(by("a").heavyLift).toBe("kept_fast_rfd"); // low DSI, early force in the upper third
+    expect(by("a").fastRfd?.rfd100).toBe(12000);
+    expect(by("b").tier).toBe("ballistic");
+    expect(by("b").heavyLift).toBe("heavier_strength_first"); // weakest pull per kg → read first
+    expect(by("c").heavyLift).toBe("unchanged");
+    expect(by("f").heavyLift).toBe("heavier");
+    expect(r.effects).toEqual({ lighter: 0, heavier: 3, unchanged: 6 });
+  });
+  it("without RFD or per-kg values: the DSI third alone", () => {
+    const r = buildDsiOverview(team, roster, TODAY);
+    expect(r.players.find((p) => p.playerId === "a")!.heavyLift).toBe("lighter");
+    expect(r.effects).toEqual({ lighter: 2, heavier: 2, unchanged: 5 });
+  });
+});

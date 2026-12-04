@@ -11,8 +11,13 @@ import { classifyValdMetric } from "@/lib/micropulse/vald/benchmarks";
 import { RFD_RULE_MAX_TEST_AGE_DAYS, relForceLowThirdFor, relForceTeamCutoff, rfdLowThirdFor, rfdTeamCutoff } from "./imtpTeamThirds";
 import {
   DSI_MAX_TEST_AGE_DAYS, DSI_MIN_SQUAD, DSI_SESSION_EVIDENCE, BALLISTIC_SHIFT, MAX_STRENGTH_SHIFT, MAX_STRENGTH_TOP,
-  dsiFreshRatios, dsiThirdCutoffs, dsiTierFor, type DsiSessionTier,
+  dsiFreshRatios, dsiSessionReadFor, dsiThirdCutoffs, dsiTierFor, type DsiSessionTier,
 } from "./dsiRule";
+import { strengthFirstPlan } from "./strengthFirstRule";
+
+/** What the daily session does to the heavy lift, in the session's own order (strengthFirstRule → dsiRule):
+ *  pull per kg first, then the DSI third, then the fast-RFD exception. */
+export type DsiHeavyLiftEffect = "lighter" | "heavier" | "unchanged" | "kept_fast_rfd" | "heavier_strength_first";
 
 export type DsiPlayerStatus = "read" | "no_tests" | "no_imtp" | "no_cmj" | "old_test";
 
@@ -48,6 +53,10 @@ export type DsiOverviewPlayer = {
   relLowThird: { inSession: boolean } | null;
   /** Counterfactual: the ratio at which this player's heavy lift would be left unchanged (the middle third's edge). */
   middleFrom: number | null;
+  /** Early RFD in the team's upper third (dsiRule): a low DSI then keeps the heavy lift unchanged. */
+  fastRfd: { rfd100: number; upperCut: number; n: number } | null;
+  /** What today's session really does to the heavy lift (same functions as the session). */
+  heavyLift: DsiHeavyLiftEffect;
 };
 
 export type DsiOverview = {
@@ -59,6 +68,8 @@ export type DsiOverview = {
   maxTestAgeDays: number;
   cutoffs: { lower: number; upper: number } | null;
   counts: Record<DsiSessionTier, number> & { missing: number };
+  /** Players by what the session does to the heavy lift (exceptions included). */
+  effects: { lighter: number; heavier: number; unchanged: number };
   latestImtpDate: string | null;
   shifts: { ballistic: number; maxStrength: number; maxStrengthTop: number };
   evidence: string;
@@ -86,6 +97,7 @@ export function buildDsiOverview(
   const fresh = dsiFreshRatios(team, todayIso);
   const cut = dsiThirdCutoffs([...fresh.values()].map((x) => x.ratio));
   const counts = { ballistic: 0, concurrent: 0, max_strength: 0, missing: 0 };
+  const effects = { lighter: 0, heavier: 0, unchanged: 0 };
   let latestImtpDate: string | null = null;
 
   const players: DsiOverviewPlayer[] = roster.map((p) => {
@@ -104,6 +116,14 @@ export function buildDsiOverview(
     const tier = f && cut ? dsiTierFor(f.ratio, cut) : null;
     if (tier) counts[tier] += 1; else counts.missing += 1;
     const middleFrom = tier === "ballistic" && cut ? r2(cut.lower) : tier === "max_strength" && cut ? r2(cut.upper) : null;
+    const rel = relForceLowThirdFor(p.id, team, todayIso);
+    const sRead = dsiSessionReadFor(p.id, team, todayIso);
+    const plan = strengthFirstPlan(sRead, rel?.inSession ? { nkg: rel.value, lower: rel.lower, n: rel.n, testDate: rel.testDate } : null);
+    const heavyLift: DsiHeavyLiftEffect = plan === "strength_first" ? "heavier_strength_first"
+      : sRead?.tier === "max_strength" ? "heavier"
+      : sRead?.tier === "ballistic" ? (sRead.fastRfd ? "kept_fast_rfd" : "lighter")
+      : "unchanged";
+    effects[heavyLift === "lighter" ? "lighter" : heavyLift === "heavier" || heavyLift === "heavier_strength_first" ? "heavier" : "unchanged"] += 1;
     return {
       playerId: p.id,
       name: (p.full_name ?? "").trim() || "—",
@@ -126,8 +146,10 @@ export function buildDsiOverview(
       imtpForce200N: v.imtpForce200N ?? null,
       rfdLowThird: (() => { const r = rfdLowThirdFor(p.id, team, todayIso); return r ? { inSession: r.inSession } : null; })(),
       imtpRelNkg: v.imtpRelNkg ?? null,
-      relLowThird: (() => { const r = relForceLowThirdFor(p.id, team, todayIso); return r ? { inSession: r.inSession } : null; })(),
+      relLowThird: rel ? { inSession: rel.inSession } : null,
       middleFrom,
+      fastRfd: sRead?.fastRfd ?? null,
+      heavyLift,
     };
   });
 
@@ -147,6 +169,7 @@ export function buildDsiOverview(
     maxTestAgeDays: DSI_MAX_TEST_AGE_DAYS,
     cutoffs: cut ? { lower: r2(cut.lower), upper: r2(cut.upper) } : null,
     counts,
+    effects,
     latestImtpDate,
     shifts: { ballistic: BALLISTIC_SHIFT, maxStrength: MAX_STRENGTH_SHIFT, maxStrengthTop: MAX_STRENGTH_TOP },
     evidence: DSI_SESSION_EVIDENCE,

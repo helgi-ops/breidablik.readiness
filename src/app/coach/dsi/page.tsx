@@ -87,8 +87,8 @@ export default function DsiPage() {
 
   const verdict = o.active
     ? T(
-        `${o.squadN} of ${total} players have a read: ${o.counts.ballistic} move the heavy lift faster, ${o.counts.max_strength} lift heavier, ${o.counts.concurrent} unchanged.`,
-        `${o.squadN} af ${total} leikmönnum eru með mælingu: ${o.counts.ballistic} hreyfa þungu lyftuna hraðar, ${o.counts.max_strength} lyfta þyngra, ${o.counts.concurrent} óbreyttir.`,
+        `${o.squadN} of ${total} players have a read. Heavy lift today: ${o.effects.lighter} lighter and fast, ${o.effects.heavier} heavier, the rest unchanged.`,
+        `${o.squadN} af ${total} leikmönnum eru með mælingu. Þunga lyftan í dag: ${o.effects.lighter} léttari og hröð, ${o.effects.heavier} þyngri, hinir óbreyttir.`,
       )
     : T(
         `Not enough tests yet: ${o.squadN} of the ${o.minSquad} players needed have both tests from the last 12 months, so every session is unchanged.`,
@@ -102,29 +102,41 @@ export default function DsiPage() {
   const hi = Math.max(...ratios, o.cutoffs?.upper ?? -Infinity) + 0.03;
   const pos = (x: number) => `${((x - lo) / Math.max(0.01, hi - lo)) * 100}%`;
 
+  // What the session really does (same order as the session: pull per kg first, then DSI, then the fast-RFD exception).
   const doesWhat = (p: DsiOverviewPlayer): string => {
-    if (p.tier === "ballistic") return T(`${Math.abs(o.shifts.ballistic)} points lighter, moved fast`, `${Math.abs(o.shifts.ballistic)} prósentustigum léttari, hreyfð hratt`);
-    if (p.tier === "max_strength") return T(`${o.shifts.maxStrength} points heavier (top ${o.shifts.maxStrengthTop}%)`, `${o.shifts.maxStrength} prósentustigum þyngri (mest ${o.shifts.maxStrengthTop}%)`);
+    if (p.heavyLift === "lighter") return T(`${Math.abs(o.shifts.ballistic)} points lighter, moved fast`, `${Math.abs(o.shifts.ballistic)} prósentustigum léttari, hreyfð hratt`);
+    if (p.heavyLift === "heavier") return T(`${o.shifts.maxStrength} points heavier (top ${o.shifts.maxStrengthTop}%)`, `${o.shifts.maxStrength} prósentustigum þyngri (mest ${o.shifts.maxStrengthTop}%)`);
+    if (p.heavyLift === "heavier_strength_first") return T(`${o.shifts.maxStrength} points heavier (top ${o.shifts.maxStrengthTop}%): pull per kg in the team's lowest third is read first`, `${o.shifts.maxStrength} prósentustigum þyngri (mest ${o.shifts.maxStrengthTop}%): tog á kg í neðsta þriðjungi liðsins er lesið fyrst`);
+    if (p.heavyLift === "kept_fast_rfd") return T(`Unchanged: early force (RFD 0–0.1 s) ${nN(p.fastRfd?.rfd100 ?? null)} N/s is in the team's upper third — a very strong pull, not a slow one`, `Óbreytt: snemmkraftur (RFD 0–0,1 s) ${nN(p.fastRfd?.rfd100 ?? null)} N/s er í efsta þriðjungi liðsins — mjög sterkt tog, ekki hægt`);
     return T("Unchanged", "Óbreytt");
   };
   const counterfactual = (p: DsiOverviewPlayer): string | null => {
-    if (p.middleFrom == null) return null;
+    if (p.middleFrom == null || p.heavyLift === "kept_fast_rfd" || p.heavyLift === "heavier_strength_first") return null;
     return p.tier === "ballistic"
       ? T(`At ${n2(p.middleFrom)} or above → unchanged`, `Við ${n2(p.middleFrom)} eða hærra → óbreytt`)
       : T(`At ${n2(p.middleFrom)} or below → unchanged`, `Við ${n2(p.middleFrom)} eða lægra → óbreytt`);
   };
 
+  // Players in this DSI third whose heavy lift does something else today (strength first / fast RFD).
+  const exceptions = (t: DsiSessionTier) => byTier(t).filter((p) =>
+    p.heavyLift === "kept_fast_rfd" || (p.heavyLift === "heavier_strength_first" && t !== "max_strength"));
+  const exceptionWord = (p: DsiOverviewPlayer) => p.heavyLift === "kept_fast_rfd"
+    ? T("unchanged — fast early force", "óbreytt — hraður snemmkraftur")
+    : T(`${o.shifts.maxStrength} points heavier — strength first`, `${o.shifts.maxStrength} prósentustigum þyngri — styrkur fyrst`);
   const factCard = (t: DsiSessionTier, title: string, body: string) => {
-    const ps = byTier(t);
+    const ex = exceptions(t);
+    const ps = byTier(t).filter((p) => !ex.includes(p));
     return (
       <div className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex items-center gap-2"><span aria-hidden="true" className={`h-3 w-3 rounded-full ${TIER[t].dot}`} /><span className="font-display text-[32px] font-extrabold leading-none text-slate-900">{ps.length}</span></div>
         <div className="font-semibold text-slate-900">{title}</div>
         <div className="text-[13px] text-slate-500">{body}</div>
         {ps.length > 0 && <div className="text-[13px] text-slate-700">{ps.map((p) => first(p.name)).join(" · ")}</div>}
+        {ex.length > 0 && <div className="text-[12px] text-slate-500">{T("In this third but today: ", "Í þessum þriðjungi en í dag: ")}{ex.map((p) => `${first(p.name)} (${exceptionWord(p)})`).join(" · ")}</div>}
       </div>
     );
   };
+  const missingHeavier = missing.filter((p) => p.heavyLift === "heavier_strength_first");
 
   const panels: { id: string; title: string; hint: string; body: React.ReactNode }[] = [
     {
@@ -179,8 +191,8 @@ export default function DsiPage() {
             `DSI = hámarkskraftur í stökki (CMJ) ÷ hámarkskraftur í togi á miðju læri (IMTP), hvort um sig meðaltal tilrauna í nýjasta prófi. Tog undir 70 % af besta togi sama prófs er misheppnuð tilraun (þjófstart, grip rann) og er sleppt úr öllum togtölum — regla MicroPulse; Comfort 2019 biður prófara að endurtaka tog þar til þau eru innan 250 N hvert frá öðru. Aðeins leikmenn með bæði próf frá síðustu ${o.maxTestAgeDays} dögum teljast með og liðið þarf a.m.k. ${o.minSquad}. Liðinu er skipt í þriðjunga við ${n2(o.cutoffs?.lower)} og ${n2(o.cutoffs?.upper)}.`,
           )}</p>
           <p>{T(
-            `On a heavy day only, and only the heavy two-leg lift: lower third ${Math.abs(o.shifts.ballistic)} points lighter with "move the bar fast"; upper third ${o.shifts.maxStrength} points heavier (top ${o.shifts.maxStrengthTop}%), only when a set is 4 reps or fewer. Never a goal-plan lift, never close to a match, never a light or technique day. Sets, reps, readiness and every safety rule stay as they were.`,
-            `Aðeins á þungum degi og aðeins þunga tveggja fóta lyftan: neðsti þriðjungur ${Math.abs(o.shifts.ballistic)} prósentustigum léttari með „hreyfðu stöngina hratt“; efsti þriðjungur ${o.shifts.maxStrength} prósentustigum þyngri (mest ${o.shifts.maxStrengthTop}%), aðeins þegar sett er 4 endurtekningar eða færri. Aldrei lyfta úr markmiðsplani, aldrei nálægt leik, aldrei léttur dagur eða tæknidagur. Sett, endurtekningar, dagsform og allar öryggisreglur haldast óbreytt.`,
+            `On a heavy day only, and only the heavy two-leg lift: lower third ${Math.abs(o.shifts.ballistic)} points lighter with "move the bar fast"; upper third ${o.shifts.maxStrength} points heavier (top ${o.shifts.maxStrengthTop}%), only when a set is 4 reps or fewer. Two exceptions, read before the third: pull per kg in the team's lowest third → ${o.shifts.maxStrength} points heavier whatever the DSI (strength first); lower third but early force (RFD 0–0.1 s) in the team's upper third → unchanged (the low ratio comes from a very strong pull). Never a goal-plan lift, never close to a match, never a light or technique day. Sets, reps, readiness and every safety rule stay as they were.`,
+            `Aðeins á þungum degi og aðeins þunga tveggja fóta lyftan: neðsti þriðjungur ${Math.abs(o.shifts.ballistic)} prósentustigum léttari með „hreyfðu stöngina hratt“; efsti þriðjungur ${o.shifts.maxStrength} prósentustigum þyngri (mest ${o.shifts.maxStrengthTop}%), aðeins þegar sett er 4 endurtekningar eða færri. Tvær undantekningar, lesnar á undan þriðjungnum: tog á kg í neðsta þriðjungi liðsins → ${o.shifts.maxStrength} prósentustigum þyngri óháð DSI (styrkur fyrst); neðsti þriðjungur en snemmkraftur (RFD 0–0,1 s) í efsta þriðjungi liðsins → óbreytt (lága hlutfallið kemur af mjög sterku togi). Aldrei lyfta úr markmiðsplani, aldrei nálægt leik, aldrei léttur dagur eða tæknidagur. Sett, endurtekningar, dagsform og allar öryggisreglur haldast óbreytt.`,
           )}</p>
           <p className="rounded-lg bg-slate-50 p-3 text-[13px] text-slate-600"><span className="font-semibold text-slate-800">{T("Evidence", "Heimildir")}: </span>{o.evidence}</p>
         </div>
@@ -216,8 +228,9 @@ export default function DsiPage() {
         <div className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white p-4">
           <div className="font-display text-[32px] font-extrabold leading-none text-slate-900">{missing.length}</div>
           <div className="font-semibold text-slate-900">{T("No read yet", "Engin mæling enn")}</div>
-          <div className="text-[13px] text-slate-500">{T("Session unchanged until both tests are in", "Æfing óbreytt þar til bæði prófin eru komin")}</div>
+          <div className="text-[13px] text-slate-500">{T("No DSI change until both tests are in", "Engin DSI-breyting þar til bæði prófin eru komin")}</div>
           {missing.length > 0 && <div className="text-[13px] text-slate-700">{missing.map((p) => first(p.name)).join(" · ")}</div>}
+          {missingHeavier.length > 0 && <div className="text-[12px] text-slate-500">{T("Heavier anyway (pull per kg in the lowest third): ", "Samt þyngri (tog á kg í neðsta þriðjungi): ")}{missingHeavier.map((p) => first(p.name)).join(" · ")}</div>}
         </div>
       </div>
 
