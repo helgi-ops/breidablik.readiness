@@ -13,7 +13,8 @@ import { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { BATTERY_CODES } from "@/lib/integrations/vald/battery";
 import { squadDsiThresholds, type DsiCoverageInput, type SquadDsiThresholds } from "./deriveDsi";
-import { squadImtpThreshold, suggestGoalFromDsi, type GoalSuggestion } from "./goalSuggestion";
+import { suggestGoalFromDsi, type GoalSuggestion } from "./goalSuggestion";
+import { relForceTeamCutoff } from "./imtpTeamThirds";
 
 type Sb = { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -64,6 +65,7 @@ export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string
         .select("microplayer_id, raw_test_id, test_timestamp, peak_force_n, is_valid, test_type")
         .in("microplayer_id", ids)
         .order("test_timestamp", { ascending: false })
+        .order("id", { ascending: true }) // a unique tie-break: every trial of a test shares one timestamp, so without it pages overlap and drop trials
         .range(from, to) as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>,
     ).catch(() => [] as Record<string, unknown>[]),
     fetchAllPages<Record<string, unknown>>((from, to) =>
@@ -73,6 +75,7 @@ export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string
         .eq("test_type", "IMTP")
         .in("metric_code", [...BATTERY_CODES.imtpPeakForce, IMTP_N_PER_KG, ...IMTP_RFD_50, ...BATTERY_CODES.imtpRfd100, ...BATTERY_CODES.imtpRfd200, ...IMTP_RFD_250, ...BATTERY_CODES.imtpForce100, ...BATTERY_CODES.imtpForce200])
         .order("test_timestamp", { ascending: false })
+        .order("id", { ascending: true }) // a unique tie-break: every trial of a test shares one timestamp, so without it pages overlap and drop trials
         .range(from, to) as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>,
     ).catch(() => [] as Record<string, unknown>[]),
   ]);
@@ -174,9 +177,9 @@ export async function loadDsiGoalSuggestions(sb: Sb, teamId: string, todayIso: s
   try {
     const map = await loadDsiForTeam(sb, teamId);
     const squad = squadThresholdsFromMap(map);
-    // The team's pull per kg (tests within 12 months), for the "strength test first" suggestion.
-    const freshRel = [...map.values()].filter((v) => v.imtpTestDate && Date.parse(`${todayIso}T00:00:00Z`) - Date.parse(`${v.imtpTestDate}T00:00:00Z`) <= 365 * 86_400_000).map((v) => v.imtpRelNkg);
-    const imtpSquad = squadImtpThreshold(freshRel);
+    // The team's pull per kg (tests within 12 months), for the "strength test first" suggestion — the same cut-off the
+    // session's max-strength emphasis uses (imtpTeamThirds), so the goal and the session agree.
+    const imtpSquad = relForceTeamCutoff(map, todayIso);
     if (!squad && !imtpSquad) return out;
     for (const [id, inp] of map) {
       const s = suggestGoalFromDsi(inp, squad, todayIso, imtpSquad);

@@ -7,14 +7,14 @@
  * where they conflict it surfaces both.
  *
  * Two reads:
- *   • Relative peak force (ISO_BM_REL_FORCE_PEAK, N/kg) low → force_deficit
- *     (max-strength emphasis). Rough default threshold — configurable + flagged.
+ *   • Relative peak force (ISO_BM_REL_FORCE_PEAK, N/kg) in the team's LOWEST third → force_deficit
+ *     (max-strength emphasis). 2026-12-04, was a fixed 28 N/kg; strengthProgramming/imtpTeamThirds.ts.
  *   • Dynamic Strength Index (DSI = CMJ concentric peak force ÷ IMTP peak force):
  *     low (<0.6) → velocity_deficit (ballistic / speed-strength); high (>0.8) →
  *     force_deficit (max-strength). Comfort & Sheppard interpretation; thresholds
  *     configurable + flagged (needs BOTH tests).
  *   • Early RFD (RFD_AT_100MS) in the team's LOWEST third → a reactive/explosive nudge (2026-12-04, was a fixed
- *     3,500 N/s; strengthProgramming/rfdRule.ts).
+ *     3,500 N/s; strengthProgramming/imtpTeamThirds.ts).
  *
  * source "vald", status confirmed (instrumented). Descriptive — never the
  * readiness colour. Pure classifier + a server loader.
@@ -23,27 +23,27 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { BATTERY_CODES, batteryMetricMean } from "@/lib/integrations/vald/battery";
 import type { DeficitRow } from "./reconcile";
 import { loadDsiForTeamCached } from "@/lib/micropulse/strengthProgramming/loadDsiForTeam";
-import { RFD_RULE_MAX_TEST_AGE_DAYS, rfdTeamCutoff } from "@/lib/micropulse/strengthProgramming/rfdRule";
+import { IMTP_RULE_MAX_TEST_AGE_DAYS, relForceTeamCutoff, rfdTeamCutoff, type TeamCut } from "@/lib/micropulse/strengthProgramming/imtpTeamThirds";
 
-const LOOKBACK_DAYS = RFD_RULE_MAX_TEST_AGE_DAYS; // 56 — every IMTP deficit reads the last 8 weeks
+const LOOKBACK_DAYS = IMTP_RULE_MAX_TEST_AGE_DAYS; // 56 — every IMTP deficit reads the last 8 weeks
 
-/** Interpretation thresholds — DSI bands are Comfort & Sheppard; the relative-force
- *  and RFD floors are rough defaults (population norms not club-calibrated), so they
- *  are flagged as such in the provenance. Exported so a club can tune them. */
+/** Interpretation thresholds — DSI bands are Comfort & Sheppard. Pull per kg and RFD are read against the team
+ *  (lowest third, imtpTeamThirds) since 2026-12-04, not fixed floors. Exported so a club can tune them. */
 export const IMTP_THRESHOLDS = {
   dsiLow: 0.6,          // < → velocity_deficit (ballistic / speed-strength)
   dsiHigh: 0.8,         // > → force_deficit (max-strength)
-  relForcePeakLow: 28,  // N/kg — below → force_deficit (rough default, configurable)
 };
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
 export type ImtpMetrics = {
-  relForcePeak: number | null; // ISO_BM_REL_FORCE_PEAK (N/kg)
+  relForcePeak: number | null; // ISO_BM_REL_FORCE_PEAK (N/kg) — the team read's value (same as the DSI page)
+  /** The team's lowest-third cut-off for pull per kg (imtpTeamThirds, unrounded), or null → no N/kg row. */
+  relTeam?: TeamCut | null;
   peakForce: number | null;    // PEAK_VERTICAL_FORCE (N) — DSI denominator
   rfd100: number | null;       // RFD_AT_100MS (N/s) — the team read's value (same as the DSI page)
-  /** The team's lowest-third cut-off for RFD 0–100 ms (rfdRule), or null when too few are tested → no RFD row. */
-  rfdTeam?: { lower: number; n: number } | null;
+  /** The team's lowest-third cut-off for RFD 0–100 ms (imtpTeamThirds), or null when too few are tested → no RFD row. */
+  rfdTeam?: TeamCut | null;
   cmjConcentricPeakForce: number | null; // CMJ concentric peak force (N) — DSI numerator
   date: string | null;
 };
@@ -71,10 +71,15 @@ export function imtpDeficitsFromMetrics(m: ImtpMetrics, thr = IMTP_THRESHOLDS): 
     }
   }
 
-  // Low relative peak force → max-strength (only if DSI didn't already fire force).
-  if (!forceFired && m.relForcePeak != null && m.relForcePeak < thr.relForcePeakLow) {
+  // Pull per kg in the team's lowest third → max-strength (only if DSI didn't already fire force). Team-relative
+  // since 2026-12-04 (was a fixed 28 N/kg).
+  if (!forceFired && m.relForcePeak != null && m.relTeam && m.relForcePeak < m.relTeam.lower) {
+    const v = m.relForcePeak.toFixed(1), c = m.relTeam.lower.toFixed(1), n = m.relTeam.n;
     rows.push({ quality: "force_deficit", source: "vald", status: "confirmed", confidence: 0.8, value: round(m.relForcePeak),
-      provenance: { en: `VALD IMTP relative peak force ${round(m.relForcePeak)} N/kg (< ${thr.relForcePeakLow}, rough threshold) → max-strength${prov}`, is: `VALD IMTP hlutfallslegt hámarks-kraftur ${round(m.relForcePeak)} N/kg (< ${thr.relForcePeakLow}, gróft viðmið) → hámarks-styrkur${prov}` },
+      provenance: {
+        en: `VALD IMTP peak force ${v} N/kg — lowest third of the team (under ${c} N/kg, ${n} tested; MicroPulse rule) → max-strength${prov}`,
+        is: `VALD IMTP hámarkskraftur ${v.replace(".", ",")} N/kg — neðsti þriðjungur liðsins (undir ${c.replace(".", ",")} N/kg, ${n} prófaðir; regla MicroPulse) → hámarksstyrkur${prov}`,
+      },
       evidenceGrade: "moderate" });
   }
 
@@ -116,22 +121,27 @@ export async function loadImtpDeficitRows(sb: SupabaseClient, playerId: string):
   const imtp = await latestTestMetrics(sb, playerId, "%imtp%", since);
   if (!imtp.rows.length) return []; // no IMTP — honest (VBT still covers force/velocity)
 
-  const relForcePeak = batteryMetricMean(imtp.rows, BATTERY_CODES.imtpRelForcePeak, "Trial");
   const peakForce = batteryMetricMean(imtp.rows, BATTERY_CODES.imtpPeakForce, "Trial");
-  // RFD 0–100 ms against the team (rfdRule): the team read (same numbers as the DSI page), the player's value from the
-  // same latest test. No team / too few tested → no RFD row. Any failure → no RFD row (the other reads still run).
+  // Pull per kg and RFD 0–100 ms against the team (imtpTeamThirds): the team read (same numbers as the DSI page), the
+  // player's values from the same latest test. No team / too few tested → no row. Any failure → no row (DSI still runs).
+  let relForcePeak: number | null = null;
+  let relTeam: TeamCut | null = null;
   let rfd100: number | null = null;
-  let rfdTeam: { lower: number; n: number } | null = null;
+  let rfdTeam: TeamCut | null = null;
   try {
     const { data: pl } = await sb.from("players").select("team_id").eq("id", playerId).maybeSingle();
     const teamId = (pl as { team_id?: string | null } | null)?.team_id ?? null;
     if (teamId) {
       const team = await loadDsiForTeamCached(sb, teamId);
       const me = team.get(playerId);
-      if (me?.imtpTestDate && me.imtpTestDate === imtp.date && typeof me.imtpRfd100Ns === "number") rfd100 = me.imtpRfd100Ns;
-      rfdTeam = rfdTeamCutoff(team, new Date().toISOString().slice(0, 10));
+      const sameTest = !!me?.imtpTestDate && me.imtpTestDate === imtp.date;
+      if (sameTest && typeof me?.imtpRfd100Ns === "number") rfd100 = me.imtpRfd100Ns;
+      if (sameTest && typeof me?.imtpRelNkg === "number") relForcePeak = me.imtpRelNkg;
+      const today = new Date().toISOString().slice(0, 10);
+      rfdTeam = rfdTeamCutoff(team, today);
+      relTeam = relForceTeamCutoff(team, today);
     }
-  } catch { /* no RFD row */ }
+  } catch { /* no team rows */ }
 
   // CMJ concentric peak force for DSI — best-effort (skips DSI if the code/test absent).
   const cmj = await latestTestMetrics(sb, playerId, "%cmj%", since);
@@ -139,5 +149,5 @@ export async function loadImtpDeficitRows(sb: SupabaseClient, playerId: string):
     ? batteryMetricMean(cmj.rows, ["CONCENTRIC_PEAK_FORCE", "PEAK_CONCENTRIC_FORCE", "TRIAL_CONCENTRIC_PEAK_FORCE"], "Trial")
     : null;
 
-  return imtpDeficitsFromMetrics({ relForcePeak, peakForce, rfd100, rfdTeam, cmjConcentricPeakForce, date: imtp.date });
+  return imtpDeficitsFromMetrics({ relForcePeak, relTeam, peakForce, rfd100, rfdTeam, cmjConcentricPeakForce, date: imtp.date });
 }

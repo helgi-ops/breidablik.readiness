@@ -45,6 +45,7 @@ export default function DsiPage() {
   const n2 = (x: number | null | undefined) => (x == null ? "—" : IS ? x.toFixed(2).replace(".", ",") : x.toFixed(2));
   const first = (name: string) => name.split(" ")[0];
   const nN = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString(IS ? "is-IS" : "en-GB"));
+  const n1 = (x: number | null | undefined) => (x == null ? "—" : IS ? x.toFixed(1).replace(".", ",") : x.toFixed(1));
   const rfdLine = (p: DsiOverviewPlayer) => p.imtpRfd100Ns == null ? null
     : T(`Force rise 0–0.1 s (RFD): ${nN(p.imtpRfd100Ns)} N/s`, `Kraftaukning 0–0,1 s (RFD): ${nN(p.imtpRfd100Ns)} N/s`);
 
@@ -133,12 +134,13 @@ export default function DsiPage() {
       id: "tests", title: T("The tests", "Prófin"), hint: T("Peak forces, RFD, test dates and trials per player", "Hámarkskraftur, RFD, prófdagar og tilraunir á leikmann"),
       body: (
         <div className="overflow-x-auto rounded-xl border border-slate-100">
-          <table className="w-full min-w-[1300px] text-[13px]">
+          <table className="w-full min-w-[1400px] text-[13px]">
             <thead className="bg-slate-50 text-slate-500"><tr className="text-right">
               <th scope="col" className="px-3 py-2.5 text-left font-semibold">{T("Player", "Leikmaður")}</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">{T("Jump peak force (CMJ)", "Hámarkskraftur í stökki (CMJ)")}</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">{T("Jump test", "Stökkpróf")}</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">{T("Pull peak force (IMTP)", "Hámarkskraftur í togi (IMTP)")}</th>
+              <th scope="col" className="px-3 py-2.5 font-semibold">{T("Pull per kg", "Tog á kg")}</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">{T("Strength test", "Styrkpróf")}</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">IMTP RFD 0–50 ms</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">IMTP RFD 0–100 ms</th>
@@ -155,6 +157,7 @@ export default function DsiPage() {
                   <td className="px-3 py-2">{p.cmjPeakForceN != null ? `${p.cmjPeakForceN} N` : "—"}</td>
                   <td className="px-3 py-2">{dm(p.cmjTestDate)}{p.cmjTrials ? <span className="text-slate-400"> · {p.cmjTrials} {T("trials", "tilr.")}</span> : null}</td>
                   <td className="px-3 py-2">{p.imtpPeakForceN != null ? `${p.imtpPeakForceN} N` : "—"}</td>
+                  <td className="px-3 py-2">{p.imtpRelNkg != null ? `${n1(p.imtpRelNkg)} N/kg` : "—"}</td>
                   <td className="px-3 py-2">{dm(p.imtpTestDate)}{p.imtpTrials ? <span className="text-slate-400"> · {p.imtpTrials} {T("trials", "tilr.")}</span> : null}</td>
                   <td className="px-3 py-2">{p.imtpRfd50Ns != null ? `${nN(p.imtpRfd50Ns)} N/s` : "—"}</td>
                   <td className="px-3 py-2">{p.imtpRfd100Ns != null ? `${nN(p.imtpRfd100Ns)} N/s` : "—"}</td>
@@ -250,7 +253,32 @@ export default function DsiPage() {
         </section>
       )}
 
-      {/* (1) How fast the force comes (RFD). RFD 0–100 ms in the team's lowest third → the reactive emphasis (rfdRule). */}
+      {/* (1) Strength per kg: the pull's lowest third → the max-strength emphasis (imtpTeamThirds). */}
+      {o.relCut && (
+        <section aria-labelledby="dsi-rel" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
+          <h3 id="dsi-rel" className="font-display text-xl font-bold text-slate-900">{T("Strength per kg of body weight", "Styrkur á hvert kg líkamsþyngdar")}</h3>
+          <p className="text-[13px] font-semibold text-slate-800">{T(
+            `What the session does: the lowest third of the team in pull peak force per kg (under ${n1(o.relCut.lower)} N/kg, ${o.relCut.n} tested) gets a max-strength emphasis — while their pull test is at most ${Math.round(o.rfdSessionMaxAgeDays / 7)} weeks old. The same cut-off decides the "More strength" goal suggestion.`,
+            `Það sem æfingin gerir: neðsti þriðjungur liðsins í hámarkskrafti í togi á kg (undir ${n1(o.relCut.lower)} N/kg, ${o.relCut.n} prófaðir) fær áherslu á hámarksstyrk — meðan togprófið er í mesta lagi ${Math.round(o.rfdSessionMaxAgeDays / 7)} vikna gamalt. Sömu mörk ráða markmiðstillögunni „Meiri styrkur“.`,
+          )}</p>
+          {(() => {
+            const low = o.players.filter((p) => p.relLowThird).sort((a, b) => (a.imtpRelNkg ?? 0) - (b.imtpRelNkg ?? 0));
+            return low.length === 0 ? <p className="text-[13px] text-slate-500">{T("Nobody is in the lowest third today.", "Enginn er í neðsta þriðjungi í dag.")}</p> : (
+              <ul className="flex flex-wrap gap-2 text-[13px]">
+                {low.map((p) => (
+                  <li key={p.playerId} className={`rounded-full border px-3 py-1 ${p.relLowThird!.inSession ? "border-[#de9328]/40 bg-[#de9328]/10 text-slate-900" : "border-slate-200 text-slate-500"}`}>
+                    <span className="font-semibold">{p.name}</span> · <span className="tabular-nums">{n1(p.imtpRelNkg)} N/kg</span>
+                    {!p.relLowThird!.inSession && <span> · {T("test too old for the session", "prófið of gamalt fyrir æfinguna")}</span>}
+                  </li>
+                ))}
+              </ul>
+            );
+          })()}
+          <p className="text-[12px] text-slate-500">{T("The thirds are MicroPulse's rule (no fixed number from a study); pull tests from the last 12 months, at least 4 players.", "Þriðjungarnir eru regla MicroPulse (engin föst tala úr rannsókn); togpróf frá síðustu 12 mánuðum, a.m.k. 4 leikmenn.")}</p>
+        </section>
+      )}
+
+      {/* (1) How fast the force comes (RFD). RFD 0–100 ms in the team's lowest third → the reactive emphasis (imtpTeamThirds). */}
       {rfdRows.length > 0 && (
         <section aria-labelledby="dsi-rfd" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
           <div className="space-y-1">

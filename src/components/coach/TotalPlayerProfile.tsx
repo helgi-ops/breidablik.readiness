@@ -534,6 +534,15 @@ function ForceTimeTable({ ft, is }: { ft: ImtpForceTime | null; is: boolean }) {
         <h4 className="text-[12px] font-semibold text-slate-700">{is ? "Hve hratt krafturinn kemur (IMTP)" : "How fast the force comes (IMTP)"}</h4>
         <span className="text-[10px] text-slate-400">{ft.testDate ?? "—"}{ft.old ? (is ? " · eldra en 12 mán." : " · older than 12 months") : ""}</span>
       </div>
+      {ft.relLowThird && (
+        <p className={`mt-1 text-[12px] font-semibold ${ft.relLowThird.inSession ? "text-[#de9328]" : "text-slate-500"}`}>
+          {ft.relLowThird.inSession
+            ? (is ? `Neðsti þriðjungur liðsins í togi á kg (${ft.relLowThird.value.toFixed(1).replace(".", ",")} N/kg, mörk ${ft.relLowThird.lower.toFixed(1).replace(".", ",")}, ${ft.relLowThird.n} prófaðir) → áhersla á hámarksstyrk.`
+                  : `Lowest third of the team in pull per kg (${ft.relLowThird.value.toFixed(1)} N/kg, edge ${ft.relLowThird.lower.toFixed(1)}, ${ft.relLowThird.n} tested) → max-strength emphasis.`)
+            : (is ? `Neðsti þriðjungur liðsins í togi á kg (${ft.relLowThird.value.toFixed(1).replace(".", ",")} N/kg), en togprófið er eldra en 8 vikna — æfingin breytist ekki fyrr en nýtt próf kemur.`
+                  : `Lowest third of the team in pull per kg (${ft.relLowThird.value.toFixed(1)} N/kg), but the pull test is older than 8 weeks — the session won't change until a new test.`)}
+        </p>
+      )}
       {ft.rfdLowThird && (
         <p className={`mt-1 text-[12px] font-semibold ${ft.rfdLowThird.inSession ? "text-[#de9328]" : "text-slate-500"}`}>
           {ft.rfdLowThird.inSession
@@ -555,7 +564,7 @@ function ForceTimeTable({ ft, is }: { ft: ImtpForceTime | null; is: boolean }) {
           ))}
         </tbody>
       </table>
-      <p className="mt-1 text-[10px] text-slate-400">{is ? "Aðeins RFD 0–0,1 s stýrir æfingu (neðsti þriðjungur liðsins, regla MicroPulse); hitt er til samhengis. Snemm-RFD fer mikið eftir því hvernig togið byrjar; lestu þróunina. Viðmið: " : "Only RFD 0–0.1 s steers a session (the team's lowest third, MicroPulse's rule); the rest is context. Early RFD depends a lot on how the pull starts; read the trend. Reference: "}{ft.evidence}</p>
+      <p className="mt-1 text-[10px] text-slate-400">{is ? "Aðeins RFD 0–0,1 s og tog á kg stýra æfingu (neðsti þriðjungur liðsins, regla MicroPulse); hitt er til samhengis. Snemm-RFD fer mikið eftir því hvernig togið byrjar; lestu þróunina. Viðmið: " : "Only RFD 0–0.1 s and pull per kg steer a session (the team's lowest third, MicroPulse's rule); the rest is context. Early RFD depends a lot on how the pull starts; read the trend. Reference: "}{ft.evidence}</p>
     </div>
   );
 }

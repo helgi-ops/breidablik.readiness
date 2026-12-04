@@ -94,4 +94,18 @@ describe("imtpForceTimeFor (Total Player Analysis)", () => {
     expect(o.players.find((p) => p.playerId === "a")!.rfdLowThird).toEqual({ inSession: true });
     expect(o.players.find((p) => p.playerId === "d")!.rfdLowThird).toBeNull();
   });
+
+  it("pull per kg: lowest third flagged on TPA and the page alike", () => {
+    const k = new Map<string, DsiCoverageInput>([
+      ["a", { cmjPeakForceN: null, imtpPeakForceN: 2500, imtpTestDate: "2026-12-04", imtpRelNkg: 24, imtpRfd100Ns: 5000 }],
+      ["b", { cmjPeakForceN: null, imtpPeakForceN: 2500, imtpTestDate: "2026-12-04", imtpRelNkg: 27, imtpRfd100Ns: 5000 }],
+      ["c", { cmjPeakForceN: null, imtpPeakForceN: 2500, imtpTestDate: "2026-12-04", imtpRelNkg: 30, imtpRfd100Ns: 5000 }],
+      ["d", { cmjPeakForceN: null, imtpPeakForceN: 2500, imtpTestDate: "2026-12-04", imtpRelNkg: 33, imtpRfd100Ns: 5000 }],
+    ]);
+    expect(imtpForceTimeFor("a", k, TODAY)!.relLowThird).toMatchObject({ value: 24, lower: 27, n: 4, inSession: true });
+    const o = buildDsiOverview(k, [...k.keys()].map((id) => ({ id, full_name: id })), TODAY);
+    expect(o.relCut).toEqual({ lower: 27, n: 4 });
+    expect(o.players.find((p) => p.playerId === "a")).toMatchObject({ imtpRelNkg: 24, relLowThird: { inSession: true } });
+    expect(o.players.find((p) => p.playerId === "b")!.relLowThird).toBeNull();
+  });
 });

@@ -23,20 +23,31 @@ describe("IMTP writer — VALD max-strength driver", () => {
     expect(rows.some((r) => r.quality === "force_deficit" || r.quality === "velocity_deficit")).toBe(false);
   });
 
-  it("low relative peak force → force_deficit when DSI is unavailable", () => {
-    const [d] = imtpDeficitsFromMetrics(base({ relForcePeak: 24 })); // < 28
+  it("pull per kg in the team's lowest third → force_deficit when DSI is unavailable", () => {
+    const [d] = imtpDeficitsFromMetrics(base({ relForcePeak: 24.5, relTeam: { lower: 26.04, n: 16 } }));
     expect(d.quality).toBe("force_deficit");
-    expect(d.provenance.en).toMatch(/rough threshold/);
+    expect(d.provenance.en).toContain("lowest third of the team (under 26.0 N/kg, 16 tested");
+  });
+
+  it("pull per kg at/above the team's cut-off, or no cut-off → no N/kg row (the old 28 N/kg floor is gone)", () => {
+    expect(imtpDeficitsFromMetrics(base({ relForcePeak: 26.1, relTeam: { lower: 26.04, n: 16 } }))).toEqual([]);
+    expect(imtpDeficitsFromMetrics(base({ relForcePeak: 20, relTeam: null }))).toEqual([]);
+    expect(imtpDeficitsFromMetrics(base({ relForcePeak: 20 }))).toEqual([]);
+  });
+
+  it("DSI already fired force → no second N/kg force row", () => {
+    const rows = imtpDeficitsFromMetrics(base({ peakForce: 3000, cmjConcentricPeakForce: 2600, relForcePeak: 20, relTeam: { lower: 26, n: 16 } }));
+    expect(rows.filter((r) => r.quality === "force_deficit")).toHaveLength(1);
   });
 
   it("no IMTP metrics → no rows (honest; VBT still covers force/velocity)", () => {
     expect(imtpDeficitsFromMetrics(base({}))).toEqual([]);
   });
 
-  it("thresholds are configurable", () => {
+  it("DSI thresholds are configurable", () => {
     expect(IMTP_THRESHOLDS.dsiHigh).toBe(0.8);
-    // A stricter relative-force floor fires where the default would not.
-    const [d] = imtpDeficitsFromMetrics(base({ relForcePeak: 30 }), { ...IMTP_THRESHOLDS, relForcePeakLow: 32 });
+    // A stricter DSI ceiling fires where the default would not (0.75).
+    const [d] = imtpDeficitsFromMetrics(base({ peakForce: 3000, cmjConcentricPeakForce: 2250 }), { ...IMTP_THRESHOLDS, dsiHigh: 0.7 });
     expect(d.quality).toBe("force_deficit");
   });
 
