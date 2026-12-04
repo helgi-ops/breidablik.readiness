@@ -91,7 +91,7 @@ export function useStrengthPicksEnabled(): Rows {
         setRows(v);
         try { window.localStorage.setItem(CACHE_KEY, JSON.stringify({ v, at: Date.now() })); } catch { /* ignore */ }
       } catch { /* stay hidden */ }
-    }, 6000);
+    }, 1500); // was 6 s: the rows showed up long after Today (2026-12-04); the read is one light request
     return () => { alive = false; window.clearTimeout(t); };
   }, [cached]);
   return rows;

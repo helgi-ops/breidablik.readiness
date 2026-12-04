@@ -9,6 +9,7 @@ import "server-only";
  * Descriptive — no readiness colour, no writes.
  */
 
+import { SupabaseClient } from "@supabase/supabase-js";
 import { buildMesoBlocks, BLOCK_GOAL_LABEL } from "@/lib/micropulse/periodization";
 import { loadPeriodization, type PeriodizationPlan } from "@/lib/micropulse/periodization/loader";
 import { classifyInSeasonSubPhase, type InSeasonSubPhaseKey } from "@/lib/micropulse/periodization/inSeasonSubPhase";
@@ -104,31 +105,65 @@ export function seasonPlanCandidates(
  *  ANY failure (no plan, transient DB error) resolves to null so the caller's delivery is unchanged.
  *  Tries this year's season plan, then next year's (a pre-season that starts in Nov/Dec — 2026-11-17). */
 export async function resolveCurrentBlock(sb: Sb, teamId: string, todayIso: string): Promise<CurrentBlock | null> {
-  try {
-    const y = Number(String(todayIso).slice(0, 4));
-    const [{ data: sp }, { data: brk }] = await Promise.all([
-      sb.from("season_plans").select("season_year, overrides").eq("team_id", teamId).in("season_year", [y, y + 1]),
-      // team_breaks feed the fixture-aware block boundaries + the in-season sub-phase (same source the hub uses).
-      sb.from("team_breaks").select("start_date, end_date").eq("team_id", teamId),
-    ]);
-    const breaks = ((brk ?? []) as BreakRange[]).map((b) => ({ start_date: b.start_date, end_date: b.end_date }));
-    // Each candidate plan is loaded once. First pass: a block that holds today before its end date. Second pass:
-    // a plan's last day (only when no plan starts a block that day) — so the off-season's end date, which is the
-    // next pre-season's first day, reads as pre-season (2026-11-18).
-    const loaded: Array<{ plan: Awaited<ReturnType<typeof loadPeriodization>>; cadence: 4 | 5 | 6; ov: SeasonOverrides }> = [];
-    for (const { seasonYear, ov } of seasonPlanCandidates(todayIso, (sp ?? []) as SeasonPlanRow[])) {
-      const cadence = ([4, 5, 6].includes(Number(ov.deloadCadence)) ? Number(ov.deloadCadence) : 4) as 4 | 5 | 6;
-      const plan = await loadPeriodization(sb, { teamId, seasonYear, preseasonStart: ov.preseasonStart ?? null, seasonEnd: ov.seasonEnd ?? null, nextPreseasonStart: ov.nextPreseasonStart ?? null, offseasonWeeks: ov.offseasonWeeks ?? null });
-      const block = blockFromPlan(plan, cadence, todayIso, breaks, ov.offseasonStart ?? null, true, ov);
-      if (block) return block;
-      loaded.push({ plan, cadence, ov });
-    }
-    for (const { plan, cadence, ov } of loaded) {
-      const block = blockFromPlan(plan, cadence, todayIso, breaks, ov.offseasonStart ?? null, false, ov);
-      if (block) return block;
-    }
-    return null;
-  } catch {
-    return null;
+  const key = `${teamId}|${todayIso}`;
+  const store = memoFor(sb);
+  const hit = store.get(key);
+  if (hit && Date.now() - hit.at < BLOCK_MEMO_TTL_MS) return hit.p.then(cloneBlock).catch(() => null);
+  const p = readCurrentBlock(sb, teamId, todayIso);
+  store.set(key, { at: Date.now(), p });
+  // A failed read is not kept: the next caller reads again.
+  p.catch(() => { if (store.get(key)?.p === p) store.delete(key); });
+  return p.then(cloneBlock).catch(() => null);
+}
+
+/**
+ * Memo (2026-12-04): finding today's block loads the team's whole season periodization — every GPS row of the
+ * season — about 6 s for Breiðablik, and the player's Today, goal sheet and the send routes each asked several
+ * times. The answer only changes with the day or the coach's season plan, so one read per team·day is shared for
+ * 5 minutes (same server instance; concurrent callers share the one read). A season-plan edit shows within
+ * 5 minutes. Real server clients share one memo; any other client (test mocks) gets its own.
+ */
+const BLOCK_MEMO_TTL_MS = 5 * 60 * 1000;
+type MemoEntry = { at: number; p: Promise<CurrentBlock | null> };
+const sharedMemo = new Map<string, MemoEntry>();
+const perClientMemo = new WeakMap<object, Map<string, MemoEntry>>();
+function memoFor(sb: Sb): Map<string, MemoEntry> {
+  if (sb instanceof SupabaseClient) {
+    if (sharedMemo.size > 200) sharedMemo.clear();
+    return sharedMemo;
   }
+  let m = perClientMemo.get(sb as object);
+  if (!m) { m = new Map(); perClientMemo.set(sb as object, m); }
+  return m;
+}
+/** Each caller gets its own copy, so no caller can change another's block. */
+const cloneBlock = (b: CurrentBlock | null): CurrentBlock | null => (b ? { ...b, label: { ...b.label } } : null);
+
+/** The read itself; throws on a DB failure (the memo above keeps only successful reads). */
+async function readCurrentBlock(sb: Sb, teamId: string, todayIso: string): Promise<CurrentBlock | null> {
+  const y = Number(String(todayIso).slice(0, 4));
+  const [{ data: sp, error: spErr }, { data: brk, error: brkErr }] = await Promise.all([
+    sb.from("season_plans").select("season_year, overrides").eq("team_id", teamId).in("season_year", [y, y + 1]),
+    // team_breaks feed the fixture-aware block boundaries + the in-season sub-phase (same source the hub uses).
+    sb.from("team_breaks").select("start_date, end_date").eq("team_id", teamId),
+  ]);
+  // A failed read must not be remembered as "no season plan" for 5 minutes.
+  if (spErr || brkErr) throw new Error((spErr ?? brkErr)!.message);
+  const breaks = ((brk ?? []) as BreakRange[]).map((b) => ({ start_date: b.start_date, end_date: b.end_date }));
+  // Each candidate plan is loaded once. First pass: a block that holds today before its end date. Second pass:
+  // a plan's last day (only when no plan starts a block that day) — so the off-season's end date, which is the
+  // next pre-season's first day, reads as pre-season (2026-11-18).
+  const loaded: Array<{ plan: Awaited<ReturnType<typeof loadPeriodization>>; cadence: 4 | 5 | 6; ov: SeasonOverrides }> = [];
+  for (const { seasonYear, ov } of seasonPlanCandidates(todayIso, (sp ?? []) as SeasonPlanRow[])) {
+    const cadence = ([4, 5, 6].includes(Number(ov.deloadCadence)) ? Number(ov.deloadCadence) : 4) as 4 | 5 | 6;
+    const plan = await loadPeriodization(sb, { teamId, seasonYear, preseasonStart: ov.preseasonStart ?? null, seasonEnd: ov.seasonEnd ?? null, nextPreseasonStart: ov.nextPreseasonStart ?? null, offseasonWeeks: ov.offseasonWeeks ?? null });
+    const block = blockFromPlan(plan, cadence, todayIso, breaks, ov.offseasonStart ?? null, true, ov);
+    if (block) return block;
+    loaded.push({ plan, cadence, ov });
+  }
+  for (const { plan, cadence, ov } of loaded) {
+    const block = blockFromPlan(plan, cadence, todayIso, breaks, ov.offseasonStart ?? null, false, ov);
+    if (block) return block;
+  }
+  return null;
 }
