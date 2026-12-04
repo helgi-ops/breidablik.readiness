@@ -18,6 +18,11 @@
  * day rule checks the result afterwards. Only applied when the range is a heavy one already (top ≥ 80%), so a technique
  * or light method is never made heavier.
  *
+ * RFD check (2026-12-04, coach's call): a low DSI is read WITH the early rate of force development (IMTP RFD at
+ * 100 ms). When that RFD is in the team's upper third the low ratio comes from a very strong pull, not a slow one
+ * (Suchomel 2020: read DSI with the strength test, a low ratio often means a strong pull) → no lighter heavy lift;
+ * the "why" line says so. No RFD on record → the DSI third alone, as before.
+ *
  * Not from a study: the size of the shift (±3–5 points) and the thirds are MicroPulse's rule. Suchomel 2020 gives the
  * direction (strength vs ballistic emphasis), not a dose, and its 0.6 / 0.8 cut-offs were never tested in training.
  * Tests older than 12 months are not used; fewer than 4 tested team-mates → no read.
@@ -28,7 +33,11 @@ import { isHeavyLift } from "./weekRule";
 import type { DsiCoverageInput } from "./deriveDsi";
 
 export type DsiSessionTier = "ballistic" | "concurrent" | "max_strength";
-export type DsiSessionRead = { tier: DsiSessionTier; ratio: number; squadN: number; testDate: string | null };
+export type DsiSessionRead = {
+  tier: DsiSessionTier; ratio: number; squadN: number; testDate: string | null;
+  /** Early RFD (IMTP, 100 ms) in the team's upper third: a low DSI is then a strong pull, not a slow one. */
+  fastRfd?: { rfd100: number; upperCut: number; n: number };
+};
 
 export const DSI_SESSION_RULE = "DSI_HEAVY_LIFT_EMPHASIS";
 export const DSI_MAX_TEST_AGE_DAYS = 365;
@@ -84,7 +93,13 @@ export function dsiSessionReadFor(playerId: string, team: Map<string, DsiCoverag
   const mine = all.get(playerId);
   const cut = dsiThirdCutoffs([...all.values()].map((x) => x.ratio));
   if (!mine || !cut) return null;
-  return { tier: dsiTierFor(mine.ratio, cut), ratio: Math.round(mine.ratio * 100) / 100, squadN: all.size, testDate: mine.date };
+  const read: DsiSessionRead = { tier: dsiTierFor(mine.ratio, cut), ratio: Math.round(mine.ratio * 100) / 100, squadN: all.size, testDate: mine.date };
+  // Early RFD, same fresh team-mates: upper third of the team?
+  const rfds = [...all.keys()].map((id) => team.get(id)?.imtpRfd100Ns).filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0);
+  const myRfd = team.get(playerId)?.imtpRfd100Ns;
+  const rfdCut = dsiThirdCutoffs(rfds);
+  if (typeof myRfd === "number" && rfdCut && myRfd > rfdCut.upper) read.fastRfd = { rfd100: Math.round(myRfd), upperCut: Math.round(rfdCut.upper), n: rfds.length };
+  return read;
 }
 
 const PCT_RANGE = /(\d{2,3})\s*[–-]\s*(\d{2,3})\s*%/;
@@ -102,6 +117,19 @@ function rangeOf(intensity: string): { lo: number; hi: number; match: string } |
 /** Applies the DSI emphasis to today's heavy lift(s). Mutates the blocks; returns the "why" line, or nothing. */
 export function applyDsiEmphasis(blocks: SessionBlock[], read: DsiSessionRead | null | undefined): AppliedAdaptation[] {
   if (!read || read.tier === "concurrent") return [];
+  // Low DSI but fast early RFD → strong pull, not slow: keep the heavy lift as it is, and say why.
+  if (read.tier === "ballistic" && read.fastRfd) {
+    const hasHeavy = blocks.some((b) => b.exercises.some((ex) => isHeavyLift(ex) && !ex.goalPlan && !ex.dose.nearMatch));
+    if (!hasHeavy) return [];
+    return [{
+      ruleId: DSI_SESSION_RULE,
+      triggerEN: `Jump ÷ strength test (DSI) ${read.ratio.toFixed(2)}: lower third, but early force (RFD 100 ms) ${read.fastRfd.rfd100} N/s is in the team's upper third`,
+      triggerIS: `Stökk ÷ styrkpróf (DSI) ${read.ratio.toFixed(2).replace(".", ",")}: neðsti þriðjungur, en snemmkraftur (RFD 100 ms) ${read.fastRfd.rfd100} N/s er í efsta þriðjungi liðsins`,
+      actionEN: "Heavy lift unchanged: the low ratio comes from a very strong pull, not from using strength slowly.",
+      actionIS: "Þunga lyftan óbreytt: lága hlutfallið kemur af mjög sterku togi, ekki af því að styrkurinn nýtist hægt.",
+      evidence: DSI_SESSION_EVIDENCE + " Suchomel 2020: read DSI with the strength test; a low ratio often means a strong pull. Reading it with early RFD (upper third of the team) is MicroPulse's rule.",
+    }];
+  }
   const changed: string[] = [];
   let shiftUsed = 0;
   blocks.forEach((blk) => {

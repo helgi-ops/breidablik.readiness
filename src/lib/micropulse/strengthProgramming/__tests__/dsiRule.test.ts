@@ -55,4 +55,22 @@ describe("applyDsiEmphasis", () => {
     (g[0].exercises[0] as unknown as { goalPlan: unknown }).goalPlan = { quality: "max_strength", week: 2 };
     expect(applyDsiEmphasis(g, { tier: "ballistic", ratio: 0.5, squadN: 5, testDate: null })).toEqual([]);
   });
+
+  it("low DSI with fast early RFD (upper third): heavy lift unchanged, the why says so", () => {
+    const b = heavy();
+    const said = applyDsiEmphasis(b, { tier: "ballistic", ratio: 0.72, squadN: 16, testDate: null, fastRfd: { rfd100: 11890, upperCut: 6500, n: 16 } });
+    expect(b[0].exercises[0].dose.intensity).toBe("80–85% 1RM");
+    expect(said[0].actionEN).toMatch(/unchanged/);
+  });
+});
+
+describe("dsiSessionReadFor with RFD", () => {
+  it("marks fast early RFD in the upper third", () => {
+    const t = new Map(team);
+    const rfd = [3000, 4000, 5000, 6000, 12000];
+    [...t.keys()].forEach((k, i) => t.set(k, { ...t.get(k)!, imtpRfd100Ns: rfd[i] }));
+    // "low" (first) has 3000, "high" (last) has 12000
+    expect(dsiSessionReadFor("low", t, TODAY)?.fastRfd).toBeUndefined();
+    expect(dsiSessionReadFor("high", t, TODAY)?.fastRfd?.rfd100).toBe(12000);
+  });
 });
