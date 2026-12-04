@@ -360,6 +360,8 @@ export type PlayerStrengthSnapshot = {
   screenFlags?: import("./screenRules").ScreenFlags;
   /** The player's DSI third within the team from fresh force-plate tests (dsiRule.ts, 2026-12-03). Absent = no read. */
   dsiRead?: import("./dsiRule").DsiSessionRead;
+  /** Pull per kg in the team's lowest third, pull test ≤ 8 weeks (strengthFirstRule.ts, 2026-12-04). Absent = not. */
+  strengthFirst?: import("./strengthFirstRule").StrengthFirstRead;
   /** This week's MD-4 session was sent and not done (missedDay.ts, brief §5). Set only by the coach's preview. It
    *  changes nothing in the session: MD-3 and later keep their own; the audit says so. */
   missedDay?: import("./missedDay").MissedDay;

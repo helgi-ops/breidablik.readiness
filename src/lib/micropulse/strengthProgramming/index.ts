@@ -67,7 +67,7 @@ import { applyCmjDose } from "./cmjDose";
 import { applyTestAddons } from "./testAddons";
 import { asymmetryReviewAudit, asymmetrySwapAllowed, confirmedNote } from "./asymmetryReview";
 import { applyScreenHeavySlot, screenWarmupBlock } from "./screenRules";
-import { applyDsiEmphasis } from "./dsiRule";
+import { applyStrengthEmphasis } from "./strengthFirstRule";
 import { missedDayAudit } from "./missedDay";
 import { buildStructuredBlocks } from "./structureBuilders";
 
@@ -964,8 +964,9 @@ function buildStrengthSessionCore(
     finishNear?.();
   }
   // DSI for every player (2026-12-03): the heavy two-leg lift a little lighter + fast (low DSI) or a little heavier
-  // (high DSI); goal-plan lifts and near-match days are left alone (dsiRule.ts).
-  if (individualised && !isBasketball) audit.push(...applyDsiEmphasis(tmpl.blocks, snap.dsiRead));
+  // (high DSI); goal-plan lifts and near-match days are left alone (dsiRule.ts). The pull per kg is read first
+  // (2026-12-04, strengthFirstRule.ts): a weak pull is never made lighter and gets the max-strength shift instead.
+  if (individualised && !isBasketball) audit.push(...applyStrengthEmphasis(tmpl.blocks, snap.dsiRead, snap.strengthFirst));
   if (individualised) {
     audit.push(...applyPlayerGoal(tmpl.blocks, snap, (id) => safetyRulesOut(id, trace), (id) => trace.pinned.has(id)));
   }

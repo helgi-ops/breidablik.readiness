@@ -537,8 +537,8 @@ function ForceTimeTable({ ft, is }: { ft: ImtpForceTime | null; is: boolean }) {
       {ft.relLowThird && (
         <p className={`mt-1 text-[12px] font-semibold ${ft.relLowThird.inSession ? "text-[#de9328]" : "text-slate-500"}`}>
           {ft.relLowThird.inSession
-            ? (is ? `Neðsti þriðjungur liðsins í togi á kg (${ft.relLowThird.value.toFixed(1).replace(".", ",")} N/kg, mörk ${ft.relLowThird.lower.toFixed(1).replace(".", ",")}, ${ft.relLowThird.n} prófaðir) → markmiðið „Meiri styrkur“ boðið; æfingin heldur þungu endurtekningum vikureglunnar.`
-                  : `Lowest third of the team in pull per kg (${ft.relLowThird.value.toFixed(1)} N/kg, edge ${ft.relLowThird.lower.toFixed(1)}, ${ft.relLowThird.n} tested) → "More strength" goal offered; the session keeps the week rule's heavy reps.`)
+            ? (is ? `Neðsti þriðjungur liðsins í togi á kg (${ft.relLowThird.value.toFixed(1).replace(".", ",")} N/kg, mörk ${ft.relLowThird.lower.toFixed(1).replace(".", ",")}, ${ft.relLowThird.n} prófaðir) → markmiðið „Meiri styrkur“ boðið; þunga lyftan aldrei léttari, 3 prósentustigum þyngri (sömu sett og endurtekningar).`
+                  : `Lowest third of the team in pull per kg (${ft.relLowThird.value.toFixed(1)} N/kg, edge ${ft.relLowThird.lower.toFixed(1)}, ${ft.relLowThird.n} tested) → "More strength" goal offered; the heavy lift is never made lighter — 3 points heavier (same sets and reps).`)
             : (is ? `Neðsti þriðjungur liðsins í togi á kg (${ft.relLowThird.value.toFixed(1).replace(".", ",")} N/kg), en togprófið er eldra en 8 vikna — æfingin breytist ekki fyrr en nýtt próf kemur.`
                   : `Lowest third of the team in pull per kg (${ft.relLowThird.value.toFixed(1)} N/kg), but the pull test is older than 8 weeks — the session won't change until a new test.`)}
         </p>

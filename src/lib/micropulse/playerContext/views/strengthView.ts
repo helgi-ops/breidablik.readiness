@@ -72,5 +72,6 @@ export function strengthView(ctx: PlayerContext): PlayerStrengthSnapshot {
     ...(ctx.screenFlags?.data.flags ? { screenFlags: ctx.screenFlags.data.flags } : {}),
     // The player's DSI third within the team (dsiRule.ts), only when there is one.
     ...(ctx.dsi?.data.read ? { dsiRead: ctx.dsi.data.read } : {}),
+    ...(ctx.dsi?.data.strengthFirst ? { strengthFirst: ctx.dsi.data.strengthFirst } : {}),
   };
 }

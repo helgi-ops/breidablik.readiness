@@ -57,6 +57,8 @@ import { fetchScreenFlags } from "../strengthProgramming/screenRulesLoader";
 import type { ScreenFlags } from "../strengthProgramming/screenRules";
 import { loadDsiForTeamCached } from "../strengthProgramming/loadDsiForTeam";
 import { dsiSessionReadFor, type DsiSessionRead } from "../strengthProgramming/dsiRule";
+import { relForceLowThirdFor } from "../strengthProgramming/imtpTeamThirds";
+import type { StrengthFirstRead } from "../strengthProgramming/strengthFirstRule";
 
 export { strengthView };
 export { assertNoMedicalLeak } from "./wall";
@@ -113,7 +115,7 @@ export type PlayerContext = {
   /** Overhead squat / single-leg balance findings that change the session (screenRules.ts, brief §4c). */
   screenFlags?: Domain<{ flags?: ScreenFlags }>;
   /** The player's DSI third within the team, fresh tests only (dsiRule.ts, 2026-12-03). Absent = no read. */
-  dsi?: Domain<{ read?: DsiSessionRead }>;
+  dsi?: Domain<{ read?: DsiSessionRead; strengthFirst?: StrengthFirstRead }>;
 };
 
 export type BuildPlayerContextArgs = {
@@ -183,7 +185,11 @@ export async function buildPlayerContext(
     fetchScreenFlags(sb, playerId, todayIso),
     // Best-effort: a failed read is no DSI read (the session is built as before).
     // The team read is shared for 2 minutes (a whole-team send builds every player from the same read).
-    teamId ? loadDsiForTeamCached(sb, teamId).then((m) => dsiSessionReadFor(playerId, m, todayIso)).catch(() => null) : Promise.resolve(null),
+    // The pull per kg is read from the same team read (strength test first, strengthFirstRule.ts).
+    teamId ? loadDsiForTeamCached(sb, teamId).then((m) => {
+      const r = relForceLowThirdFor(playerId, m, todayIso);
+      return { read: dsiSessionReadFor(playerId, m, todayIso), strengthFirst: r?.inSession ? { nkg: r.value, lower: r.lower, n: r.n, testDate: r.testDate } : null };
+    }).catch(() => null) : Promise.resolve(null),
   ]);
 
   const wellnessAvailable =
@@ -259,6 +265,9 @@ export async function buildPlayerContext(
     strengthTests: { data: strengthTests ? { tests: strengthTests } : {}, status: statusOf(strengthTests != null) },
     asymmetryReview: { data: asymmetryReview ? { review: asymmetryReview } : {}, status: statusOf(asymmetryReview != null) },
     screenFlags: { data: screenFlags ? { flags: screenFlags } : {}, status: statusOf(screenFlags != null) },
-    dsi: { data: dsiRead ? { read: dsiRead } : {}, status: statusOf(dsiRead != null) },
+    dsi: {
+      data: { ...(dsiRead?.read ? { read: dsiRead.read } : {}), ...(dsiRead?.strengthFirst ? { strengthFirst: dsiRead.strengthFirst } : {}) },
+      status: statusOf(dsiRead?.read != null || dsiRead?.strengthFirst != null),
+    },
   };
 }
