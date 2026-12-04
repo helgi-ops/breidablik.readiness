@@ -55,7 +55,7 @@ import { fetchAsymmetryReview } from "../strengthProgramming/asymmetryReviewStor
 import type { AsymmetryReview } from "../strengthProgramming/asymmetryReview";
 import { fetchScreenFlags } from "../strengthProgramming/screenRulesLoader";
 import type { ScreenFlags } from "../strengthProgramming/screenRules";
-import { loadDsiForTeam } from "../strengthProgramming/loadDsiForTeam";
+import { loadDsiForTeamCached } from "../strengthProgramming/loadDsiForTeam";
 import { dsiSessionReadFor, type DsiSessionRead } from "../strengthProgramming/dsiRule";
 
 export { strengthView };
@@ -182,7 +182,8 @@ export async function buildPlayerContext(
     fetchAsymmetryReview(sb, playerId),
     fetchScreenFlags(sb, playerId, todayIso),
     // Best-effort: a failed read is no DSI read (the session is built as before).
-    teamId ? loadDsiForTeam(sb, teamId).then((m) => dsiSessionReadFor(playerId, m, todayIso)).catch(() => null) : Promise.resolve(null),
+    // The team read is shared for 2 minutes (a whole-team send builds every player from the same read).
+    teamId ? loadDsiForTeamCached(sb, teamId).then((m) => dsiSessionReadFor(playerId, m, todayIso)).catch(() => null) : Promise.resolve(null),
   ]);
 
   const wellnessAvailable =

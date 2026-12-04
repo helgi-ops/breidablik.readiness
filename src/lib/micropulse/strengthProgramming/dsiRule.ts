@@ -48,7 +48,7 @@ export const DSI_SESSION_EVIDENCE =
 const daysBetween = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
 const fresh = (d: string | null | undefined, today: string) => !!d && daysBetween(d, today) <= DSI_MAX_TEST_AGE_DAYS;
 
-/** Every team-mate with both tests fresh (≤ 12 months): his DSI ratio and the older of the two test dates. */
+/** Every team-mate with both tests fresh (≤ 12 months): their DSI ratio and the older of the two test dates. */
 export function dsiFreshRatios(team: Map<string, DsiCoverageInput>, todayIso: string): Map<string, { ratio: number; date: string | null }> {
   const out = new Map<string, { ratio: number; date: string | null }>();
   for (const [id, v] of team) {
@@ -142,7 +142,7 @@ export function applyDsiEmphasis(blocks: SessionBlock[], read: DsiSessionRead | 
     : { en: "upper third of the team", is: "efsta þriðjungi liðsins" };
   const action = read.tier === "ballistic"
     ? { en: `Heavy lift ${Math.abs(shiftUsed)} points lighter and moved fast (same sets and reps): strong, so the next gain is using that strength faster.`, is: `Þunga lyftan ${Math.abs(shiftUsed)} prósentustigum léttari og hreyfð hratt (sömu sett og endurtekningar): sterkur, svo næsta bæting er að nýta styrkinn hraðar.` }
-    : { en: `Heavy lift ${shiftUsed} points heavier, top at ${MAX_STRENGTH_TOP}% (same sets and reps): already uses his strength fast, so more strength is the next gain.`, is: `Þunga lyftan ${shiftUsed} prósentustigum þyngri, mest ${MAX_STRENGTH_TOP}% (sömu sett og endurtekningar): nýtir styrkinn þegar hratt, svo meiri styrkur er næsta bæting.` };
+    : { en: `Heavy lift ${shiftUsed} points heavier, top at ${MAX_STRENGTH_TOP}% (same sets and reps): already uses the strength fast, so more strength is the next gain.`, is: `Þunga lyftan ${shiftUsed} prósentustigum þyngri, mest ${MAX_STRENGTH_TOP}% (sömu sett og endurtekningar): nýtir styrkinn þegar hratt, svo meiri styrkur er næsta bæting.` };
   return [{
     ruleId: DSI_SESSION_RULE,
     triggerEN: `Jump ÷ strength test (DSI) ${read.ratio.toFixed(2)}: ${third.en} (${read.squadN} tested)`,

@@ -537,8 +537,8 @@ function ForceTimeTable({ ft, is }: { ft: ImtpForceTime | null; is: boolean }) {
       {ft.relLowThird && (
         <p className={`mt-1 text-[12px] font-semibold ${ft.relLowThird.inSession ? "text-[#de9328]" : "text-slate-500"}`}>
           {ft.relLowThird.inSession
-            ? (is ? `Neðsti þriðjungur liðsins í togi á kg (${ft.relLowThird.value.toFixed(1).replace(".", ",")} N/kg, mörk ${ft.relLowThird.lower.toFixed(1).replace(".", ",")}, ${ft.relLowThird.n} prófaðir) → áhersla á hámarksstyrk.`
-                  : `Lowest third of the team in pull per kg (${ft.relLowThird.value.toFixed(1)} N/kg, edge ${ft.relLowThird.lower.toFixed(1)}, ${ft.relLowThird.n} tested) → max-strength emphasis.`)
+            ? (is ? `Neðsti þriðjungur liðsins í togi á kg (${ft.relLowThird.value.toFixed(1).replace(".", ",")} N/kg, mörk ${ft.relLowThird.lower.toFixed(1).replace(".", ",")}, ${ft.relLowThird.n} prófaðir) → markmiðið „Meiri styrkur“ boðið; æfingin heldur þungu endurtekningum vikureglunnar.`
+                  : `Lowest third of the team in pull per kg (${ft.relLowThird.value.toFixed(1)} N/kg, edge ${ft.relLowThird.lower.toFixed(1)}, ${ft.relLowThird.n} tested) → "More strength" goal offered; the session keeps the week rule's heavy reps.`)
             : (is ? `Neðsti þriðjungur liðsins í togi á kg (${ft.relLowThird.value.toFixed(1).replace(".", ",")} N/kg), en togprófið er eldra en 8 vikna — æfingin breytist ekki fyrr en nýtt próf kemur.`
                   : `Lowest third of the team in pull per kg (${ft.relLowThird.value.toFixed(1)} N/kg), but the pull test is older than 8 weeks — the session won't change until a new test.`)}
         </p>
@@ -546,8 +546,8 @@ function ForceTimeTable({ ft, is }: { ft: ImtpForceTime | null; is: boolean }) {
       {ft.rfdLowThird && (
         <p className={`mt-1 text-[12px] font-semibold ${ft.rfdLowThird.inSession ? "text-[#de9328]" : "text-slate-500"}`}>
           {ft.rfdLowThird.inSession
-            ? (is ? `Neðsti þriðjungur liðsins í RFD 0–0,1 s (undir ${n(ft.rfdLowThird.lower)} N/s, ${ft.rfdLowThird.n} prófaðir) → hliðarhopp á MD-4 og MD-3.`
-                  : `Lowest third of the team in RFD 0–0.1 s (under ${n(ft.rfdLowThird.lower)} N/s, ${ft.rfdLowThird.n} tested) → lateral bound on MD-4 and MD-3.`)
+            ? (is ? `Neðsti þriðjungur liðsins í RFD 0–0,1 s (undir ${n(ft.rfdLowThird.lower)} N/s, ${ft.rfdLowThird.n} prófaðir) → viðbragðsstökk á MD-4 og MD-3 (hliðarhopp ef æfingin hefur ekkert stökk).`
+                  : `Lowest third of the team in RFD 0–0.1 s (under ${n(ft.rfdLowThird.lower)} N/s, ${ft.rfdLowThird.n} tested) → reactive jump work on MD-4 and MD-3 (a lateral bound if the session has no jump).`)
             : (is ? `Neðsti þriðjungur liðsins í RFD 0–0,1 s (undir ${n(ft.rfdLowThird.lower)} N/s), en togprófið er eldra en 8 vikna — æfingin breytist ekki fyrr en nýtt próf kemur.`
                   : `Lowest third of the team in RFD 0–0.1 s (under ${n(ft.rfdLowThird.lower)} N/s), but the pull test is older than 8 weeks — the session won't change until a new test.`)}
         </p>

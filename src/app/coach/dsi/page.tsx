@@ -255,8 +255,8 @@ export default function DsiPage() {
         <section aria-labelledby="dsi-rel" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
           <h3 id="dsi-rel" className="font-display text-xl font-bold text-slate-900">{T("Strength per kg of body weight", "Styrkur á hvert kg líkamsþyngdar")}</h3>
           <p className="text-[13px] font-semibold text-slate-800">{T(
-            `What the session does: the lowest third of the team in pull peak force per kg (under ${n1(o.relCut.lower)} N/kg, ${o.relCut.n} tested) gets a max-strength emphasis — while their pull test is at most ${Math.round(o.rfdSessionMaxAgeDays / 7)} weeks old. The same cut-off decides the "More strength" goal suggestion.`,
-            `Það sem æfingin gerir: neðsti þriðjungur liðsins í hámarkskrafti í togi á kg (undir ${n1(o.relCut.lower)} N/kg, ${o.relCut.n} prófaðir) fær áherslu á hámarksstyrk — meðan togprófið er í mesta lagi ${Math.round(o.rfdSessionMaxAgeDays / 7)} vikna gamalt. Sömu mörk ráða markmiðstillögunni „Meiri styrkur“.`,
+            `What it does: the lowest third of the team in pull peak force per kg (under ${n1(o.relCut.lower)} N/kg, ${o.relCut.n} tested) is offered the "More strength" goal. On MD-4 the session logs the max-strength need but keeps the week rule's heavy reps — no extra heavy lift is added (the rule from 23 Nov); the heavier load comes from the DSI third above. Pull test at most ${Math.round(o.rfdSessionMaxAgeDays / 7)} weeks old for the session.`,
+            `Það sem þetta gerir: neðsta þriðjungi liðsins í hámarkskrafti í togi á kg (undir ${n1(o.relCut.lower)} N/kg, ${o.relCut.n} prófaðir) er boðið markmiðið „Meiri styrkur“. Á MD-4 skráir æfingin þörfina fyrir hámarksstyrk en heldur þungu endurtekningum vikureglunnar — engri aukaþungri lyftu er bætt við (reglan frá 23. nóv.); þyngri álag kemur frá DSI-þriðjungnum hér að ofan. Togpróf í mesta lagi ${Math.round(o.rfdSessionMaxAgeDays / 7)} vikna gamalt fyrir æfinguna.`,
           )}</p>
           {(() => {
             const low = o.players.filter((p) => p.relLowThird).sort((a, b) => (a.imtpRelNkg ?? 0) - (b.imtpRelNkg ?? 0));
@@ -285,8 +285,8 @@ export default function DsiPage() {
               "Kraftur sem bætist við á sekúndu fyrstu 0,1 s í toginu (súlan), hæsta fyrst; línan sýnir líka 0–0,05, 0–0,2 og 0–0,25 s og kraftinn við 0,1 og 0,2 s. Snemm-RFD fer mikið eftir því hvernig togið byrjar, svo lestu þróun leikmannsins frekar en röðina.",
             )}</p>
             <p className="text-[13px] font-semibold text-slate-800">{o.rfdCut
-              ? T(`What the session does: the lowest third of the team in RFD 0–0.1 s (under ${nN(o.rfdCut.lower)} N/s, ${o.rfdCut.n} tested) gets a lateral bound on MD-4 and MD-3 — while their pull test is at most ${Math.round(o.rfdSessionMaxAgeDays / 7)} weeks old.`,
-                  `Það sem æfingin gerir: neðsti þriðjungur liðsins í RFD 0–0,1 s (undir ${nN(o.rfdCut.lower)} N/s, ${o.rfdCut.n} prófaðir) fær hliðarhopp á MD-4 og MD-3 — meðan togprófið er í mesta lagi ${Math.round(o.rfdSessionMaxAgeDays / 7)} vikna gamalt.`)
+              ? T(`What the session does: the lowest third of the team in RFD 0–0.1 s (under ${nN(o.rfdCut.lower)} N/s, ${o.rfdCut.n} tested) gets reactive jump work on MD-4 and MD-3 — the session's own jump when it has one, else a lateral bound is added — while their pull test is at most ${Math.round(o.rfdSessionMaxAgeDays / 7)} weeks old.`,
+                  `Það sem æfingin gerir: neðsti þriðjungur liðsins í RFD 0–0,1 s (undir ${nN(o.rfdCut.lower)} N/s, ${o.rfdCut.n} prófaðir) fær viðbragðsstökk á MD-4 og MD-3 — stökk æfingarinnar ef hún hefur eitt, annars er hliðarhoppi bætt við — meðan togprófið er í mesta lagi ${Math.round(o.rfdSessionMaxAgeDays / 7)} vikna gamalt.`)
               : T(`Fewer than ${o.minSquad} players have a pull test from the last 12 months, so RFD changes no session yet.`, `Færri en ${o.minSquad} leikmenn eiga togpróf frá síðustu 12 mánuðum, svo RFD breytir engri æfingu enn.`)}</p>
           </div>
           <ul className="space-y-1.5">
