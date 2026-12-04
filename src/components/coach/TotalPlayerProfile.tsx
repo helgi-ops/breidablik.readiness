@@ -534,6 +534,15 @@ function ForceTimeTable({ ft, is }: { ft: ImtpForceTime | null; is: boolean }) {
         <h4 className="text-[12px] font-semibold text-slate-700">{is ? "Hve hratt krafturinn kemur (IMTP)" : "How fast the force comes (IMTP)"}</h4>
         <span className="text-[10px] text-slate-400">{ft.testDate ?? "—"}{ft.old ? (is ? " · eldra en 12 mán." : " · older than 12 months") : ""}</span>
       </div>
+      {ft.rfdLowThird && (
+        <p className={`mt-1 text-[12px] font-semibold ${ft.rfdLowThird.inSession ? "text-[#de9328]" : "text-slate-500"}`}>
+          {ft.rfdLowThird.inSession
+            ? (is ? `Neðsti þriðjungur liðsins í RFD 0–0,1 s (undir ${n(ft.rfdLowThird.lower)} N/s, ${ft.rfdLowThird.n} prófaðir) → hliðarhopp á MD-4 og MD-3.`
+                  : `Lowest third of the team in RFD 0–0.1 s (under ${n(ft.rfdLowThird.lower)} N/s, ${ft.rfdLowThird.n} tested) → lateral bound on MD-4 and MD-3.`)
+            : (is ? `Neðsti þriðjungur liðsins í RFD 0–0,1 s (undir ${n(ft.rfdLowThird.lower)} N/s), en togprófið er eldra en 8 vikna — æfingin breytist ekki fyrr en nýtt próf kemur.`
+                  : `Lowest third of the team in RFD 0–0.1 s (under ${n(ft.rfdLowThird.lower)} N/s), but the pull test is older than 8 weeks — the session won't change until a new test.`)}
+        </p>
+      )}
       <table className="mt-1 w-full text-[12px]">
         <thead><tr className="text-[10px] text-slate-400"><th className="py-0.5 text-left font-normal" scope="col">&nbsp;</th><th className="py-0.5 text-right font-normal" scope="col">{is ? "Leikmaður" : "Player"}</th><th className="py-0.5 text-right font-normal" scope="col">{is ? `Miðgildi liðs (${ft.teamN})` : `Team median (${ft.teamN})`}</th></tr></thead>
         <tbody>
@@ -546,7 +555,7 @@ function ForceTimeTable({ ft, is }: { ft: ImtpForceTime | null; is: boolean }) {
           ))}
         </tbody>
       </table>
-      <p className="mt-1 text-[10px] text-slate-400">{is ? "Til samhengis — snemm-RFD fer mikið eftir því hvernig togið byrjar; lestu þróunina. Viðmið: " : "Context — early RFD depends a lot on how the pull starts; read the trend. Reference: "}{ft.evidence}</p>
+      <p className="mt-1 text-[10px] text-slate-400">{is ? "Aðeins RFD 0–0,1 s stýrir æfingu (neðsti þriðjungur liðsins, regla MicroPulse); hitt er til samhengis. Snemm-RFD fer mikið eftir því hvernig togið byrjar; lestu þróunina. Viðmið: " : "Only RFD 0–0.1 s steers a session (the team's lowest third, MicroPulse's rule); the rest is context. Early RFD depends a lot on how the pull starts; read the trend. Reference: "}{ft.evidence}</p>
     </div>
   );
 }

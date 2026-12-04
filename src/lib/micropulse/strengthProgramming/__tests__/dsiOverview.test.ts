@@ -79,4 +79,19 @@ describe("imtpForceTimeFor (Total Player Analysis)", () => {
     expect(imtpForceTimeFor("old", m, TODAY)!.old).toBe(true);
     expect(imtpForceTimeFor("none", m, TODAY)).toBeNull();
   });
+
+  it("only 3 fresh pull tests → no RFD third, nobody flagged", () => {
+    expect(imtpForceTimeFor("a", m, TODAY)!.rfdLowThird).toBeNull();
+  });
+
+  it("4+ fresh pull tests → the lowest third is flagged on TPA and the DSI page alike", () => {
+    const m4 = new Map(m);
+    m4.set("d", { cmjPeakForceN: null, imtpPeakForceN: 2500, imtpTestDate: "2026-12-04", imtpRfd100Ns: 7000 });
+    expect(imtpForceTimeFor("a", m4, TODAY)!.rfdLowThird).toMatchObject({ n: 4, inSession: true });
+    expect(imtpForceTimeFor("c", m4, TODAY)!.rfdLowThird).toBeNull();
+    const o = buildDsiOverview(m4, [...m4.keys()].map((id) => ({ id, full_name: id })), TODAY);
+    expect(o.rfdCut?.n).toBe(4);
+    expect(o.players.find((p) => p.playerId === "a")!.rfdLowThird).toEqual({ inSession: true });
+    expect(o.players.find((p) => p.playerId === "d")!.rfdLowThird).toBeNull();
+  });
 });

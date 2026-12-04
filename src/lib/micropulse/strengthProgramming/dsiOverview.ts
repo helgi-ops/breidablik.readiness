@@ -8,6 +8,7 @@
 
 import type { DsiCoverageInput } from "./deriveDsi";
 import { classifyValdMetric } from "@/lib/micropulse/vald/benchmarks";
+import { RFD_RULE_MAX_TEST_AGE_DAYS, rfdLowThirdFor, rfdTeamCutoff } from "./rfdRule";
 import {
   DSI_MAX_TEST_AGE_DAYS, DSI_MIN_SQUAD, DSI_SESSION_EVIDENCE, BALLISTIC_SHIFT, MAX_STRENGTH_SHIFT, MAX_STRENGTH_TOP,
   dsiFreshRatios, dsiThirdCutoffs, dsiTierFor, type DsiSessionTier,
@@ -28,7 +29,8 @@ export type DsiOverviewPlayer = {
   imtpTestDate: string | null;
   cmjTrials: number | null;
   imtpTrials: number | null;
-  /** IMTP rate of force development 0–50 / 0–100 / 0–200 / 0–250 ms (N/s), same test as the peak force. Context only. */
+  /** IMTP rate of force development 0–50 / 0–100 / 0–200 / 0–250 ms (N/s), same test as the peak force. RFD 0–100 ms
+   *  feeds the team-thirds rule (rfdRule); the rest are context. */
   imtpRfd50Ns: number | null;
   imtpRfd100Ns: number | null;
   imtpRfd200Ns: number | null;
@@ -36,6 +38,8 @@ export type DsiOverviewPlayer = {
   /** IMTP force at 100 / 200 ms (N), same test. Context only. */
   imtpForce100N: number | null;
   imtpForce200N: number | null;
+  /** In the team's lowest RFD 0–100 ms third (rfdRule) → the reactive emphasis; inSession = pull test ≤ 8 weeks. */
+  rfdLowThird: { inSession: boolean } | null;
   /** Counterfactual: the ratio at which this player's heavy lift would be left unchanged (the middle third's edge). */
   middleFrom: number | null;
 };
@@ -54,6 +58,10 @@ export type DsiOverview = {
   evidence: string;
   /** Where the RFD reference comes from (the same source as the VALD benchmark table). */
   rfdEvidence: string;
+  /** The team's lowest-third cut-off for RFD 0–100 ms (pull tests ≤ 12 months, ≥ 4 players), or null. */
+  rfdCut: { lower: number; n: number } | null;
+  /** How old a pull test may be for the session to act on the RFD third (days). */
+  rfdSessionMaxAgeDays: number;
   players: DsiOverviewPlayer[];
 };
 
@@ -107,6 +115,7 @@ export function buildDsiOverview(
       imtpRfd250Ns: v.imtpRfd250Ns ?? null,
       imtpForce100N: v.imtpForce100N ?? null,
       imtpForce200N: v.imtpForce200N ?? null,
+      rfdLowThird: (() => { const r = rfdLowThirdFor(p.id, team, todayIso); return r ? { inSession: r.inSession } : null; })(),
       middleFrom,
     };
   });
@@ -131,6 +140,8 @@ export function buildDsiOverview(
     shifts: { ballistic: BALLISTIC_SHIFT, maxStrength: MAX_STRENGTH_SHIFT, maxStrengthTop: MAX_STRENGTH_TOP },
     evidence: DSI_SESSION_EVIDENCE,
     rfdEvidence: classifyValdMetric("imtpRfd0100Ns", 1)?.citation ?? "",
+    rfdCut: rfdTeamCutoff(team, todayIso),
+    rfdSessionMaxAgeDays: RFD_RULE_MAX_TEST_AGE_DAYS,
     players,
   };
 }
@@ -141,7 +152,8 @@ export function testAgeDays(d: string | null, today: string): number | null {
 }
 
 /** One player's IMTP force-time read for Total Player Analysis: the same numbers as the DSI page + the team median of
- *  each (players whose pull test is ≤ 12 months old). Context only — no rule reads it. Null without a pull test. */
+ *  each (players whose pull test is ≤ 12 months old), and whether RFD 0–100 ms is in the team's lowest third (rfdRule —
+ *  the one value a session rule reads). Null without a pull test. */
 export type ImtpForceTimeKey = "imtpRfd50Ns" | "imtpRfd100Ns" | "imtpRfd200Ns" | "imtpRfd250Ns" | "imtpForce100N" | "imtpForce200N";
 export const IMTP_FORCE_TIME_KEYS: ImtpForceTimeKey[] = ["imtpRfd50Ns", "imtpRfd100Ns", "imtpRfd200Ns", "imtpRfd250Ns", "imtpForce100N", "imtpForce200N"];
 export type ImtpForceTime = {
@@ -151,6 +163,8 @@ export type ImtpForceTime = {
   teamMedian: Record<ImtpForceTimeKey, number | null>;
   teamN: number;
   evidence: string;
+  /** In the team's lowest RFD 0–100 ms third → the reactive emphasis (lateral bound MD-4 / MD-3) while inSession. */
+  rfdLowThird: { lower: number; n: number; inSession: boolean } | null;
 };
 export function imtpForceTimeFor(playerId: string, team: Map<string, DsiCoverageInput>, todayIso: string): ImtpForceTime | null {
   const me = team.get(playerId);
@@ -169,5 +183,6 @@ export function imtpForceTimeFor(playerId: string, team: Map<string, DsiCoverage
     values, teamMedian,
     teamN: fresh.filter((v) => typeof v.imtpRfd100Ns === "number").length,
     evidence: classifyValdMetric("imtpRfd0100Ns", 1)?.citation ?? "",
+    rfdLowThird: (() => { const r = rfdLowThirdFor(playerId, team, todayIso); return r ? { lower: r.lower, n: r.n, inSession: r.inSession } : null; })(),
   };
 }

@@ -50,4 +50,22 @@ describe("IMTP writer — VALD max-strength driver", () => {
     expect(d.sources.map((s) => s.source).sort()).toEqual(["vald", "vbt"]);
     expect(d.confidence).toBeGreaterThan(0.85); // agreement bonus
   });
+
+  it("RFD 0–100 ms in the team's lowest third → reactive_strength (team-relative, not a fixed number)", () => {
+    const rows = imtpDeficitsFromMetrics(base({ rfd100: 3900, rfdTeam: { lower: 4200, n: 16 } }));
+    const r = rows.find((x) => x.quality === "reactive_strength")!;
+    expect(r.value).toBe(3900);
+    expect(r.provenance.en).toContain("lowest third of the team");
+    expect(r.provenance.en).toContain("under 4200 N/s, 16 tested");
+  });
+
+  it("RFD at or above the team's cut-off → no reactive row, however low the number", () => {
+    expect(imtpDeficitsFromMetrics(base({ rfd100: 4200, rfdTeam: { lower: 4200, n: 16 } })).some((x) => x.quality === "reactive_strength")).toBe(false);
+    expect(imtpDeficitsFromMetrics(base({ rfd100: 2000, rfdTeam: { lower: 1800, n: 6 } })).some((x) => x.quality === "reactive_strength")).toBe(false);
+  });
+
+  it("no team cut-off (too few tested) → no reactive row (the old 3,500 N/s rule is gone)", () => {
+    expect(imtpDeficitsFromMetrics(base({ rfd100: 1000, rfdTeam: null })).some((x) => x.quality === "reactive_strength")).toBe(false);
+    expect(imtpDeficitsFromMetrics(base({ rfd100: 1000 })).some((x) => x.quality === "reactive_strength")).toBe(false);
+  });
 });

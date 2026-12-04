@@ -13,7 +13,8 @@
  *     low (<0.6) → velocity_deficit (ballistic / speed-strength); high (>0.8) →
  *     force_deficit (max-strength). Comfort & Sheppard interpretation; thresholds
  *     configurable + flagged (needs BOTH tests).
- *   • Early RFD (RFD_AT_100MS) very low → a reactive/explosive nudge.
+ *   • Early RFD (RFD_AT_100MS) in the team's LOWEST third → a reactive/explosive nudge (2026-12-04, was a fixed
+ *     3,500 N/s; strengthProgramming/rfdRule.ts).
  *
  * source "vald", status confirmed (instrumented). Descriptive — never the
  * readiness colour. Pure classifier + a server loader.
@@ -21,8 +22,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { BATTERY_CODES, batteryMetricMean } from "@/lib/integrations/vald/battery";
 import type { DeficitRow } from "./reconcile";
+import { loadDsiForTeamCached } from "@/lib/micropulse/strengthProgramming/loadDsiForTeam";
+import { RFD_RULE_MAX_TEST_AGE_DAYS, rfdTeamCutoff } from "@/lib/micropulse/strengthProgramming/rfdRule";
 
-const LOOKBACK_DAYS = 56;
+const LOOKBACK_DAYS = RFD_RULE_MAX_TEST_AGE_DAYS; // 56 — every IMTP deficit reads the last 8 weeks
 
 /** Interpretation thresholds — DSI bands are Comfort & Sheppard; the relative-force
  *  and RFD floors are rough defaults (population norms not club-calibrated), so they
@@ -31,7 +34,6 @@ export const IMTP_THRESHOLDS = {
   dsiLow: 0.6,          // < → velocity_deficit (ballistic / speed-strength)
   dsiHigh: 0.8,         // > → force_deficit (max-strength)
   relForcePeakLow: 28,  // N/kg — below → force_deficit (rough default, configurable)
-  rfd100Low: 3500,      // N/s — below → explosive/reactive nudge (rough default)
 };
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -39,7 +41,9 @@ const round = (n: number) => Math.round(n * 100) / 100;
 export type ImtpMetrics = {
   relForcePeak: number | null; // ISO_BM_REL_FORCE_PEAK (N/kg)
   peakForce: number | null;    // PEAK_VERTICAL_FORCE (N) — DSI denominator
-  rfd100: number | null;       // RFD_AT_100MS (N/s)
+  rfd100: number | null;       // RFD_AT_100MS (N/s) — the team read's value (same as the DSI page)
+  /** The team's lowest-third cut-off for RFD 0–100 ms (rfdRule), or null when too few are tested → no RFD row. */
+  rfdTeam?: { lower: number; n: number } | null;
   cmjConcentricPeakForce: number | null; // CMJ concentric peak force (N) — DSI numerator
   date: string | null;
 };
@@ -74,10 +78,14 @@ export function imtpDeficitsFromMetrics(m: ImtpMetrics, thr = IMTP_THRESHOLDS): 
       evidenceGrade: "moderate" });
   }
 
-  // Very low early RFD → an explosive/reactive nudge (secondary; hint-ish).
-  if (!velocityFired && m.rfd100 != null && m.rfd100 < thr.rfd100Low) {
-    rows.push({ quality: "reactive_strength", source: "vald", status: "confirmed", confidence: 0.7, value: round(m.rfd100),
-      provenance: { en: `VALD IMTP early RFD ${round(m.rfd100)} N/s (< ${thr.rfd100Low}, rough threshold) → explosive / reactive nudge${prov}`, is: `VALD IMTP snemm-RFD ${round(m.rfd100)} N/s (< ${thr.rfd100Low}, gróft viðmið) → sprengi- / viðbragðs-ábending${prov}` },
+  // Early RFD in the team's lowest third → an explosive/reactive nudge (secondary). Team-relative since 2026-12-04.
+  if (!velocityFired && m.rfd100 != null && m.rfdTeam && m.rfd100 < m.rfdTeam.lower) {
+    const r = Math.round(m.rfd100), c = m.rfdTeam.lower, n = m.rfdTeam.n;
+    rows.push({ quality: "reactive_strength", source: "vald", status: "confirmed", confidence: 0.7, value: r,
+      provenance: {
+        en: `VALD IMTP RFD 0–100 ms ${r} N/s — lowest third of the team (under ${c} N/s, ${n} tested; MicroPulse rule) → explosive / reactive nudge${prov}`,
+        is: `VALD IMTP RFD 0–100 ms ${r} N/s — neðsti þriðjungur liðsins (undir ${c} N/s, ${n} prófaðir; regla MicroPulse) → sprengi- / viðbragðs-ábending${prov}`,
+      },
       evidenceGrade: "moderate" });
   }
 
@@ -110,7 +118,20 @@ export async function loadImtpDeficitRows(sb: SupabaseClient, playerId: string):
 
   const relForcePeak = batteryMetricMean(imtp.rows, BATTERY_CODES.imtpRelForcePeak, "Trial");
   const peakForce = batteryMetricMean(imtp.rows, BATTERY_CODES.imtpPeakForce, "Trial");
-  const rfd100 = batteryMetricMean(imtp.rows, BATTERY_CODES.imtpRfd100, "Trial");
+  // RFD 0–100 ms against the team (rfdRule): the team read (same numbers as the DSI page), the player's value from the
+  // same latest test. No team / too few tested → no RFD row. Any failure → no RFD row (the other reads still run).
+  let rfd100: number | null = null;
+  let rfdTeam: { lower: number; n: number } | null = null;
+  try {
+    const { data: pl } = await sb.from("players").select("team_id").eq("id", playerId).maybeSingle();
+    const teamId = (pl as { team_id?: string | null } | null)?.team_id ?? null;
+    if (teamId) {
+      const team = await loadDsiForTeamCached(sb, teamId);
+      const me = team.get(playerId);
+      if (me?.imtpTestDate && me.imtpTestDate === imtp.date && typeof me.imtpRfd100Ns === "number") rfd100 = me.imtpRfd100Ns;
+      rfdTeam = rfdTeamCutoff(team, new Date().toISOString().slice(0, 10));
+    }
+  } catch { /* no RFD row */ }
 
   // CMJ concentric peak force for DSI — best-effort (skips DSI if the code/test absent).
   const cmj = await latestTestMetrics(sb, playerId, "%cmj%", since);
@@ -118,5 +139,5 @@ export async function loadImtpDeficitRows(sb: SupabaseClient, playerId: string):
     ? batteryMetricMean(cmj.rows, ["CONCENTRIC_PEAK_FORCE", "PEAK_CONCENTRIC_FORCE", "TRIAL_CONCENTRIC_PEAK_FORCE"], "Trial")
     : null;
 
-  return imtpDeficitsFromMetrics({ relForcePeak, peakForce, rfd100, cmjConcentricPeakForce, date: imtp.date });
+  return imtpDeficitsFromMetrics({ relForcePeak, peakForce, rfd100, rfdTeam, cmjConcentricPeakForce, date: imtp.date });
 }

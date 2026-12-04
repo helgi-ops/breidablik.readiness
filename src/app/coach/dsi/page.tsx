@@ -250,24 +250,38 @@ export default function DsiPage() {
         </section>
       )}
 
-      {/* (1) How fast the force comes (RFD) — context beside DSI, never a rule input (2026-12-04). */}
+      {/* (1) How fast the force comes (RFD). RFD 0–100 ms in the team's lowest third → the reactive emphasis (rfdRule). */}
       {rfdRows.length > 0 && (
         <section aria-labelledby="dsi-rfd" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
           <div className="space-y-1">
             <h3 id="dsi-rfd" className="font-display text-xl font-bold text-slate-900">{T("How fast the force comes (RFD)", "Hve hratt krafturinn kemur (RFD)")}</h3>
             <p className="text-[13px] text-slate-500">{T(
-              "Force gained per second in the first 0.1 s of the mid-thigh pull (the bar), highest first; the line also gives 0–0.05, 0–0.2 and 0–0.25 s and the force reached at 0.1 and 0.2 s. Shown beside DSI for context: it does not change any session. Early RFD depends a lot on how the pull starts, so read a player's own trend more than the order.",
-              "Kraftur sem bætist við á sekúndu fyrstu 0,1 s í toginu (súlan), hæsta fyrst; línan sýnir líka 0–0,05, 0–0,2 og 0–0,25 s og kraftinn við 0,1 og 0,2 s. Sýnt við hlið DSI til samhengis: breytir engri æfingu. Snemm-RFD fer mikið eftir því hvernig togið byrjar, svo lestu þróun leikmannsins frekar en röðina.",
+              "Force gained per second in the first 0.1 s of the mid-thigh pull (the bar), highest first; the line also gives 0–0.05, 0–0.2 and 0–0.25 s and the force reached at 0.1 and 0.2 s. Early RFD depends a lot on how the pull starts, so read a player's own trend more than the order.",
+              "Kraftur sem bætist við á sekúndu fyrstu 0,1 s í toginu (súlan), hæsta fyrst; línan sýnir líka 0–0,05, 0–0,2 og 0–0,25 s og kraftinn við 0,1 og 0,2 s. Snemm-RFD fer mikið eftir því hvernig togið byrjar, svo lestu þróun leikmannsins frekar en röðina.",
             )}</p>
+            <p className="text-[13px] font-semibold text-slate-800">{o.rfdCut
+              ? T(`What the session does: the lowest third of the team in RFD 0–0.1 s (under ${nN(o.rfdCut.lower)} N/s, ${o.rfdCut.n} tested) gets a lateral bound on MD-4 and MD-3 — while their pull test is at most ${Math.round(o.rfdSessionMaxAgeDays / 7)} weeks old.`,
+                  `Það sem æfingin gerir: neðsti þriðjungur liðsins í RFD 0–0,1 s (undir ${nN(o.rfdCut.lower)} N/s, ${o.rfdCut.n} prófaðir) fær hliðarhopp á MD-4 og MD-3 — meðan togprófið er í mesta lagi ${Math.round(o.rfdSessionMaxAgeDays / 7)} vikna gamalt.`)
+              : T(`Fewer than ${o.minSquad} players have a pull test from the last 12 months, so RFD changes no session yet.`, `Færri en ${o.minSquad} leikmenn eiga togpróf frá síðustu 12 mánuðum, svo RFD breytir engri æfingu enn.`)}</p>
           </div>
           <ul className="space-y-1.5">
             {rfdRows.map((p) => {
               const old = (testAgeDays(p.imtpTestDate, o.today) ?? 0) > o.maxTestAgeDays;
               return (
                 <li key={p.playerId} className="grid grid-cols-[minmax(96px,150px)_minmax(0,1fr)_auto] items-center gap-3 text-[13px] sm:grid-cols-[minmax(120px,180px)_minmax(0,1fr)_110px_minmax(220px,320px)]">
-                  <span className="truncate font-semibold text-slate-900" title={p.name}>{p.name}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold text-slate-900" title={p.name}>{p.name}</span>
+                    {p.rfdLowThird && (
+                      <span className={`block text-[11px] font-semibold ${p.rfdLowThird.inSession ? "text-[#de9328]" : "text-slate-400"}`}>
+                        {p.rfdLowThird.inSession
+                          ? T("Lowest third → lateral bound", "Neðsti þriðjungur → hliðarhopp")
+                          : T("Lowest third · test too old for the session", "Neðsti þriðjungur · prófið of gamalt fyrir æfinguna")}
+                      </span>
+                    )}
+                  </span>
                   <span className="relative h-3 rounded bg-slate-50">
                     <span aria-hidden="true" className={`absolute inset-y-0 left-0 rounded ${p.tier ? TIER[p.tier].dot : "bg-slate-300"}`} style={{ width: `${Math.max(2, (p.imtpRfd100Ns! / rfdMax) * 100)}%` }} />
+                    {o.rfdCut && <span aria-hidden="true" title={T("Lowest-third edge", "Mörk neðsta þriðjungs")} className="absolute inset-y-[-3px] w-px bg-slate-900" style={{ left: `${Math.min(100, (o.rfdCut.lower / rfdMax) * 100)}%` }} />}
                   </span>
                   <span className="text-right font-display font-bold tabular-nums text-slate-900">{nN(p.imtpRfd100Ns)} N/s</span>
                   <span className="col-span-3 text-slate-500 sm:col-span-1">
@@ -279,7 +293,7 @@ export default function DsiPage() {
               );
             })}
           </ul>
-          <p className="text-[12px] text-slate-500">{T("Dot colour = the player's DSI third above (grey = no DSI read). Reference values: ", "Litur = DSI-þriðjungur leikmannsins hér að ofan (grátt = engin DSI-mæling). Viðmið: ")}{o.rfdEvidence}</p>
+          <p className="text-[12px] text-slate-500">{T("Bar colour = the player's DSI third above (grey = no DSI read); the black line = the lowest-third edge. The thirds are MicroPulse's rule; reference values: ", "Litur súlu = DSI-þriðjungur leikmannsins hér að ofan (grátt = engin DSI-mæling); svarta strikið = mörk neðsta þriðjungs. Þriðjungarnir eru regla MicroPulse; viðmið: ")}{o.rfdEvidence}</p>
         </section>
       )}
 

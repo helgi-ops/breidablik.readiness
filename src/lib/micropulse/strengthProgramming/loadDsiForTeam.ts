@@ -9,6 +9,7 @@ import "server-only";
  * Server-only (service-role queries). Pure extraction — no readiness colour, no decision, no writes.
  */
 
+import { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { BATTERY_CODES } from "@/lib/integrations/vald/battery";
 import { squadDsiThresholds, type DsiCoverageInput, type SquadDsiThresholds } from "./deriveDsi";
@@ -132,6 +133,27 @@ export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string
     });
   }
   return out;
+}
+
+/**
+ * The same team read shared for 2 minutes (2026-12-04): the deficit ledger now needs the team's RFD thirds for every
+ * player it reads, and a whole-team send reads the ledger once per player. Real server clients share one memo; any
+ * other client (test mocks) gets its own. A failed read is not kept.
+ */
+const TEAM_MEMO_TTL_MS = 2 * 60 * 1000;
+type TeamMemo = { at: number; p: Promise<Map<string, DsiCoverageInput>> };
+const sharedTeamMemo = new Map<string, TeamMemo>();
+const perClientTeamMemo = new WeakMap<object, Map<string, TeamMemo>>();
+export async function loadDsiForTeamCached(sb: Sb, teamId: string): Promise<Map<string, DsiCoverageInput>> {
+  let store: Map<string, TeamMemo>;
+  if (sb instanceof SupabaseClient) { if (sharedTeamMemo.size > 200) sharedTeamMemo.clear(); store = sharedTeamMemo; }
+  else { store = perClientTeamMemo.get(sb as object) ?? new Map(); perClientTeamMemo.set(sb as object, store); }
+  const hit = store.get(teamId);
+  if (hit && Date.now() - hit.at < TEAM_MEMO_TTL_MS) return hit.p;
+  const p = loadDsiForTeam(sb, teamId);
+  store.set(teamId, { at: Date.now(), p });
+  p.catch(() => { if (store.get(teamId)?.p === p) store.delete(teamId); });
+  return p;
 }
 
 /** The squad's valid DSI ratios (players with both terms) → tertile thresholds, or null if too few. */
