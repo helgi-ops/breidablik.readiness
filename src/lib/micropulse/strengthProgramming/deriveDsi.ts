@@ -37,6 +37,9 @@ export interface DsiCoverageInput {
   imtpRfd100Ns?: number | null;
   imtpRfd200Ns?: number | null;
   imtpRfd250Ns?: number | null;
+  /** IMTP force at 100 / 200 ms into the pull (N), same test, context only (2026-12-04). */
+  imtpForce100N?: number | null;
+  imtpForce200N?: number | null;
 }
 
 export type DsiCoverage = "full" | "cmj_only" | "imtp_only" | "none";

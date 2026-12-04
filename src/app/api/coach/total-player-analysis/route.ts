@@ -30,6 +30,7 @@ import { loadPeakDistanceWindows } from "@/lib/micropulse/load/loadPeakDistanceW
 import { buildRtpAssessment } from "@/lib/micropulse/rtp/buildRtpAssessment";
 import { loadDsiForTeam, squadThresholdsFromMap } from "@/lib/micropulse/strengthProgramming/loadDsiForTeam";
 import { deriveDsiForPlayer } from "@/lib/micropulse/strengthProgramming/deriveDsi";
+import { imtpForceTimeFor } from "@/lib/micropulse/strengthProgramming/dsiOverview";
 import { athleteQualitiesWithData } from "@/lib/micropulse/playerAnalysis/totalPlayerAnalysis";
 import { loadSquadMasMss } from "@/lib/micropulse/load/squadAsrData";
 import { buildSquadAsr } from "@/lib/micropulse/load/squadAsr";
@@ -202,6 +203,9 @@ export async function GET(req: NextRequest) {
     dsiMap.get(playerId) ?? { cmjPeakForceN: null, imtpPeakForceN: null },
     squadThresholdsFromMap(dsiMap),
   );
+  // How fast the force comes in the mid-thigh pull (RFD 0–50/100/200/250 ms, force at 100/200 ms) + the team median —
+  // the same numbers as the DSI page (2026-12-04). Context only.
+  const imtpForceTime = imtpForceTimeFor(playerId, dsiMap, new Date().toISOString().slice(0, 10));
   const vald = rtp && (rtp.cmj || rtp.imtp || rtp.limbStrength.length > 0 || rtp.battery.length > 0)
     ? {
         benchmarkPop: rtp.benchmarkPop,
@@ -261,6 +265,7 @@ export async function GET(req: NextRequest) {
     peakShape,
     vald,
     dsi: dsiRead,
+    imtpForceTime,
     runningProfile,
     fieldTests,
     narrative,

@@ -70,7 +70,7 @@ export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string
         .select("microplayer_id, raw_test_id, test_timestamp, metric_code, limb, value")
         .in("microplayer_id", ids)
         .eq("test_type", "IMTP")
-        .in("metric_code", [...BATTERY_CODES.imtpPeakForce, IMTP_N_PER_KG, ...IMTP_RFD_50, ...BATTERY_CODES.imtpRfd100, ...BATTERY_CODES.imtpRfd200, ...IMTP_RFD_250])
+        .in("metric_code", [...BATTERY_CODES.imtpPeakForce, IMTP_N_PER_KG, ...IMTP_RFD_50, ...BATTERY_CODES.imtpRfd100, ...BATTERY_CODES.imtpRfd200, ...IMTP_RFD_250, ...BATTERY_CODES.imtpForce100, ...BATTERY_CODES.imtpForce200])
         .order("test_timestamp", { ascending: false })
         .range(from, to) as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>,
     ).catch(() => [] as Record<string, unknown>[]),
@@ -101,6 +101,8 @@ export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string
   const rfd50 = trialMean(byCodes(IMTP_RFD_50));
   const rfd100 = trialMean(byCodes(BATTERY_CODES.imtpRfd100));
   const rfd250 = trialMean(byCodes(IMTP_RFD_250));
+  const f100 = trialMean(byCodes(BATTERY_CODES.imtpForce100));
+  const f200 = trialMean(byCodes(BATTERY_CODES.imtpForce200));
   const rfd200 = trialMean(byCodes(BATTERY_CODES.imtpRfd200));
   const sameTest = (m: Map<string, { value: number; date: string | null }>, id: string, date: string | null | undefined) => {
     const v = m.get(id);
@@ -125,6 +127,8 @@ export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string
       imtpRfd100Ns: sameTest(rfd100, id, i?.date),
       imtpRfd200Ns: sameTest(rfd200, id, i?.date),
       imtpRfd250Ns: sameTest(rfd250, id, i?.date),
+      imtpForce100N: sameTest(f100, id, i?.date),
+      imtpForce200N: sameTest(f200, id, i?.date),
     });
   }
   return out;

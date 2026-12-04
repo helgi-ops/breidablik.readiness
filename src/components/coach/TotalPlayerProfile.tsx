@@ -29,6 +29,7 @@ import type { TotalPlayerAnalysis, CrossLink } from "@/lib/micropulse/playerAnal
 import type { PeakShapeTrack } from "@/lib/micropulse/load/peakBenchmark";
 import type { SignatureRead } from "@/lib/micropulse/playerSignature";
 import { downloadPlayerProfilePdf, type PlayerProfilePdfPayload } from "@/components/coach/PlayerProfilePdf";
+import type { ImtpForceTime, ImtpForceTimeKey } from "@/lib/micropulse/strengthProgramming/dsiOverview";
 import ValdAssessmentBlock, { type ValdSlice } from "@/components/coach/ValdAssessmentBlock";
 import { buildValdGroups, buildValdCompare, buildValdTrainingPlan, valdHasData } from "@/lib/micropulse/vald/valdSummary";
 import { athleteQualitiesWithData } from "@/lib/micropulse/playerAnalysis/totalPlayerAnalysis";
@@ -515,8 +516,44 @@ const DSI_TIER: Record<string, { en: string; is: string; note_en: string; note_i
   concurrent:   { en: "Concurrent",            is: "Samhliða",             note_en: "Balanced — alternate max-strength + ballistic work.",                  note_is: "Jafnvægi — skiptast á max-styrk og ballistic vinnu.",                   tone: "#6f6d64" },
   max_strength: { en: "Max-strength headroom", is: "Max-styrks svigrúm",   note_en: "Already expresses force fast — raising the max-strength ceiling is the next gain.", note_is: "Tjáir kraft nú þegar hratt — að hækka max-styrks þakið er næsta framför.", tone: "#1c7a4a" },
 };
-function DsiBlock({ dsi, is }: { dsi: DsiReadUI | null; is: boolean }) {
-  if (!dsi) return null;
+// How fast the force comes in the mid-thigh pull (2026-12-04): the same numbers as the DSI page, beside the team median.
+const FT_ROWS: Array<{ key: ImtpForceTimeKey; unit: string; en: string; is: string }> = [
+  { key: "imtpRfd50Ns", unit: "N/s", en: "Force rise 0–0.05 s (RFD 0–50 ms)", is: "Kraftaukning 0–0,05 s (RFD 0–50 ms)" },
+  { key: "imtpRfd100Ns", unit: "N/s", en: "Force rise 0–0.1 s (RFD 0–100 ms)", is: "Kraftaukning 0–0,1 s (RFD 0–100 ms)" },
+  { key: "imtpRfd200Ns", unit: "N/s", en: "Force rise 0–0.2 s (RFD 0–200 ms)", is: "Kraftaukning 0–0,2 s (RFD 0–200 ms)" },
+  { key: "imtpRfd250Ns", unit: "N/s", en: "Force rise 0–0.25 s (RFD 0–250 ms)", is: "Kraftaukning 0–0,25 s (RFD 0–250 ms)" },
+  { key: "imtpForce100N", unit: "N", en: "Force at 0.1 s", is: "Kraftur við 0,1 s" },
+  { key: "imtpForce200N", unit: "N", en: "Force at 0.2 s", is: "Kraftur við 0,2 s" },
+];
+function ForceTimeTable({ ft, is }: { ft: ImtpForceTime | null; is: boolean }) {
+  if (!ft) return null;
+  const n = (x: number | null) => (x == null ? "—" : x.toLocaleString(is ? "is-IS" : "en-GB"));
+  return (
+    <div className="mt-3 border-t border-slate-100 pt-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h4 className="text-[12px] font-semibold text-slate-700">{is ? "Hve hratt krafturinn kemur (IMTP)" : "How fast the force comes (IMTP)"}</h4>
+        <span className="text-[10px] text-slate-400">{ft.testDate ?? "—"}{ft.old ? (is ? " · eldra en 12 mán." : " · older than 12 months") : ""}</span>
+      </div>
+      <table className="mt-1 w-full text-[12px]">
+        <thead><tr className="text-[10px] text-slate-400"><th className="py-0.5 text-left font-normal" scope="col">&nbsp;</th><th className="py-0.5 text-right font-normal" scope="col">{is ? "Leikmaður" : "Player"}</th><th className="py-0.5 text-right font-normal" scope="col">{is ? `Miðgildi liðs (${ft.teamN})` : `Team median (${ft.teamN})`}</th></tr></thead>
+        <tbody>
+          {FT_ROWS.map((r) => (
+            <tr key={r.key} className="border-t border-slate-50">
+              <th scope="row" className="py-0.5 text-left font-normal text-slate-600">{is ? r.is : r.en}</th>
+              <td className="py-0.5 text-right font-semibold tabular-nums text-slate-900">{ft.values[r.key] == null ? "—" : `${n(ft.values[r.key])} ${r.unit}`}</td>
+              <td className="py-0.5 text-right tabular-nums text-slate-500">{ft.teamMedian[r.key] == null ? "—" : `${n(ft.teamMedian[r.key])} ${r.unit}`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-1 text-[10px] text-slate-400">{is ? "Til samhengis — snemm-RFD fer mikið eftir því hvernig togið byrjar; lestu þróunina. Viðmið: " : "Context — early RFD depends a lot on how the pull starts; read the trend. Reference: "}{ft.evidence}</p>
+    </div>
+  );
+}
+
+function DsiBlock({ dsi, ft, is }: { dsi: DsiReadUI | null; ft: ImtpForceTime | null; is: boolean }) {
+  if (!dsi && !ft) return null;
+  if (!dsi) return <div className="mt-4 rounded-lg border border-slate-200 bg-white p-3"><ForceTimeTable ft={ft} is={is} /></div>;
   const r = dsi.dsi;
   const tier = r ? DSI_TIER[r.tier] : null;
   return (
@@ -541,6 +578,7 @@ function DsiBlock({ dsi, is }: { dsi: DsiReadUI | null; is: boolean }) {
           {" · "}{is ? "lýsandi — breytir aldrei readiness-dómnum" : "descriptive — never the readiness verdict"}
         </p>
       )}
+      <ForceTimeTable ft={ft} is={is} />
     </div>
   );
 }
@@ -611,6 +649,7 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
   const [peakShape, setPeakShape] = React.useState<PeakShapeTrack | null>(null);
   const [vald, setVald] = React.useState<ValdSlice | null>(null);
   const [dsi, setDsi] = React.useState<DsiReadUI | null>(null);
+  const [forceTime, setForceTime] = React.useState<ImtpForceTime | null>(null);
   const [runningProfile, setRunningProfile] = React.useState<RunningProfile>(null);
   const [fieldTests, setFieldTests] = React.useState<FieldTestLatest | null>(null);
   const [signature, setSignature] = React.useState<SignatureRead | null>(null);
@@ -632,12 +671,12 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
   React.useEffect(() => {
     if (!sel) return;
     (async () => {
-      setBusy(true); setDetails(false); setNarrative(null); setDevelopment([]); setPassingLinks(null); setPeakShape(null); setVald(null); setDsi(null); setRunningProfile(null); setFieldTests(null);
+      setBusy(true); setDetails(false); setNarrative(null); setDevelopment([]); setPassingLinks(null); setPeakShape(null); setVald(null); setDsi(null); setForceTime(null); setRunningProfile(null); setFieldTests(null);
       try {
         const tok = await token(); if (!tok) return;
         const res = await fetch(`/api/coach/total-player-analysis?playerId=${encodeURIComponent(sel)}&lang=${lang}&prose=1`, { cache: "no-store", headers: { Authorization: `Bearer ${tok}` } });
         const j = await res.json();
-        if (res.ok && j.ok) { setTotal(j.total); setNarrative(j.narrative ?? null); setDevelopment(j.development ?? []); setPassingLinks(j.passingLinks ?? null); setPeakShape(j.peakShape ?? null); setVald(j.vald ?? null); setDsi(j.dsi ?? null); setRunningProfile(j.runningProfile ?? null); setFieldTests(j.fieldTests ?? null); }
+        if (res.ok && j.ok) { setTotal(j.total); setNarrative(j.narrative ?? null); setDevelopment(j.development ?? []); setPassingLinks(j.passingLinks ?? null); setPeakShape(j.peakShape ?? null); setVald(j.vald ?? null); setDsi(j.dsi ?? null); setForceTime(j.imtpForceTime ?? null); setRunningProfile(j.runningProfile ?? null); setFieldTests(j.fieldTests ?? null); }
         else { setTotal(null); }
       } finally { setBusy(false); }
     })();
@@ -788,7 +827,7 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
           <ValdAssessmentBlock vald={vald} playerId={sel} is={lang === "IS"} />
 
           {/* Dynamic Strength Index — derived from the CMJ + IMTP peak forces above */}
-          <DsiBlock dsi={dsi} is={lang === "IS"} />
+          <DsiBlock dsi={dsi} ft={forceTime} is={lang === "IS"} />
 
           {/* Running profile + left–right balance — descriptive side blocks, shown not judged */}
           {(() => {

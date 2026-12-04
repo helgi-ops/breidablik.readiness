@@ -33,6 +33,9 @@ export type DsiOverviewPlayer = {
   imtpRfd100Ns: number | null;
   imtpRfd200Ns: number | null;
   imtpRfd250Ns: number | null;
+  /** IMTP force at 100 / 200 ms (N), same test. Context only. */
+  imtpForce100N: number | null;
+  imtpForce200N: number | null;
   /** Counterfactual: the ratio at which this player's heavy lift would be left unchanged (the middle third's edge). */
   middleFrom: number | null;
 };
@@ -102,6 +105,8 @@ export function buildDsiOverview(
       imtpRfd100Ns: v.imtpRfd100Ns ?? null,
       imtpRfd200Ns: v.imtpRfd200Ns ?? null,
       imtpRfd250Ns: v.imtpRfd250Ns ?? null,
+      imtpForce100N: v.imtpForce100N ?? null,
+      imtpForce200N: v.imtpForce200N ?? null,
       middleFrom,
     };
   });
@@ -133,4 +138,36 @@ export function buildDsiOverview(
 /** Days since a test, for the freshness line (null when there is no test). */
 export function testAgeDays(d: string | null, today: string): number | null {
   return d ? Math.max(0, Math.round(age(d, today))) : null;
+}
+
+/** One player's IMTP force-time read for Total Player Analysis: the same numbers as the DSI page + the team median of
+ *  each (players whose pull test is ≤ 12 months old). Context only — no rule reads it. Null without a pull test. */
+export type ImtpForceTimeKey = "imtpRfd50Ns" | "imtpRfd100Ns" | "imtpRfd200Ns" | "imtpRfd250Ns" | "imtpForce100N" | "imtpForce200N";
+export const IMTP_FORCE_TIME_KEYS: ImtpForceTimeKey[] = ["imtpRfd50Ns", "imtpRfd100Ns", "imtpRfd200Ns", "imtpRfd250Ns", "imtpForce100N", "imtpForce200N"];
+export type ImtpForceTime = {
+  testDate: string | null;
+  old: boolean;
+  values: Record<ImtpForceTimeKey, number | null>;
+  teamMedian: Record<ImtpForceTimeKey, number | null>;
+  teamN: number;
+  evidence: string;
+};
+export function imtpForceTimeFor(playerId: string, team: Map<string, DsiCoverageInput>, todayIso: string): ImtpForceTime | null {
+  const me = team.get(playerId);
+  if (!me || !IMTP_FORCE_TIME_KEYS.some((k) => typeof me[k] === "number")) return null;
+  const fresh = [...team.values()].filter((v) => v.imtpTestDate && age(v.imtpTestDate, todayIso) <= DSI_MAX_TEST_AGE_DAYS);
+  const median = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return Math.round(s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2); };
+  const values = {} as Record<ImtpForceTimeKey, number | null>;
+  const teamMedian = {} as Record<ImtpForceTimeKey, number | null>;
+  for (const k of IMTP_FORCE_TIME_KEYS) {
+    values[k] = typeof me[k] === "number" ? (me[k] as number) : null;
+    teamMedian[k] = median(fresh.map((v) => v[k]).filter((x): x is number => typeof x === "number"));
+  }
+  return {
+    testDate: me.imtpTestDate ?? null,
+    old: me.imtpTestDate ? age(me.imtpTestDate, todayIso) > DSI_MAX_TEST_AGE_DAYS : false,
+    values, teamMedian,
+    teamN: fresh.filter((v) => typeof v.imtpRfd100Ns === "number").length,
+    evidence: classifyValdMetric("imtpRfd0100Ns", 1)?.citation ?? "",
+  };
 }

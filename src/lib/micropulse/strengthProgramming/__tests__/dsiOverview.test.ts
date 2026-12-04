@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDsiOverview } from "../dsiOverview";
+import { buildDsiOverview, imtpForceTimeFor } from "../dsiOverview";
 import { dsiSessionReadFor } from "../dsiRule";
 import type { DsiCoverageInput } from "../deriveDsi";
 
@@ -59,5 +59,24 @@ describe("buildDsiOverview", () => {
     const s = buildDsiOverview(small, roster.slice(0, 3), TODAY);
     expect(s.active).toBe(false);
     expect(s.players.every((p) => p.tier == null)).toBe(true);
+  });
+});
+
+describe("imtpForceTimeFor (Total Player Analysis)", () => {
+  const m = new Map<string, DsiCoverageInput>([
+    ["a", { cmjPeakForceN: null, imtpPeakForceN: 2500, imtpTestDate: "2026-12-04", imtpRfd100Ns: 3000, imtpForce100N: 900 }],
+    ["b", { cmjPeakForceN: null, imtpPeakForceN: 2500, imtpTestDate: "2026-12-04", imtpRfd100Ns: 5000, imtpForce100N: 1100 }],
+    ["c", { cmjPeakForceN: null, imtpPeakForceN: 2500, imtpTestDate: "2026-12-04", imtpRfd100Ns: 6000, imtpForce100N: 1300 }],
+    ["old", { cmjPeakForceN: null, imtpPeakForceN: 2500, imtpTestDate: "2024-12-01", imtpRfd100Ns: 9000, imtpForce100N: 2000 }],
+    ["none", { cmjPeakForceN: 2000, imtpPeakForceN: null }],
+  ]);
+  it("the player's values beside the median of fresh tests only", () => {
+    const ft = imtpForceTimeFor("a", m, TODAY)!;
+    expect(ft.values.imtpRfd100Ns).toBe(3000);
+    expect(ft.teamMedian).toMatchObject({ imtpRfd100Ns: 5000, imtpForce100N: 1100, imtpRfd50Ns: null });
+    expect(ft.teamN).toBe(3);
+    expect(ft.old).toBe(false);
+    expect(imtpForceTimeFor("old", m, TODAY)!.old).toBe(true);
+    expect(imtpForceTimeFor("none", m, TODAY)).toBeNull();
   });
 });

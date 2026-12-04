@@ -46,11 +46,13 @@ describe("IMTP N/kg in the team read", () => {
       row("p1", "t2", "2026-11-01", "RFD_AT_200MS", 5000),
       row("p1", "t2", "2026-11-01", "RFD_AT_50MS", 8000),
       row("p1", "t2", "2026-11-01", "RFD_AT_250MS", 4400),
+      row("p1", "t2", "2026-11-01", "FORCE_AT_100MS", 1200),
+      row("p1", "t2", "2026-11-01", "FORCE_AT_200MS", 1700),
       row("p1", "t2", "2026-11-01", "RFD_AT_100MS", 900, "Left"),
       row("p2", "t4", "2026-11-02", "PEAK_VERTICAL_FORCE", 2200),
       row("p2", "t3", "2026-05-02", "RFD_AT_100MS", 7000),
     ]), "team");
-    expect(map.get("p1")).toMatchObject({ imtpPeakForceN: 2500, imtpRfd50Ns: 8000, imtpRfd100Ns: 6250, imtpRfd200Ns: 5000, imtpRfd250Ns: 4400 });
+    expect(map.get("p1")).toMatchObject({ imtpPeakForceN: 2500, imtpRfd50Ns: 8000, imtpRfd100Ns: 6250, imtpRfd200Ns: 5000, imtpRfd250Ns: 4400, imtpForce100N: 1200, imtpForce200N: 1700 });
     expect(map.get("p2")).toMatchObject({ imtpRfd50Ns: null, imtpRfd100Ns: null, imtpRfd200Ns: null, imtpRfd250Ns: null });
   });
 });
