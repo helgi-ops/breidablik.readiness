@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 // The season periodization itself is not under test: an empty plan (no phases → no block).
-vi.mock("@/lib/micropulse/periodization/loader", () => ({ loadPeriodization: vi.fn(async () => ({ phases: [], loadCurve: [], matchLoad: null, fixtures: [] })) }));
+vi.mock("@/lib/micropulse/periodization/loader", () => ({ loadSeasonBlockInputs: vi.fn(async () => ({ phases: [], loadCurve: [], matchLoad: null, matchLoadTeam: null, fixtures: [], fixturesEstimated: false })) }));
 
 import { resolveCurrentBlock } from "../resolveCurrentBlock";
 

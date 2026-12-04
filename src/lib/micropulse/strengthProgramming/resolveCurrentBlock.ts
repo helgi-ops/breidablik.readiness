@@ -11,12 +11,12 @@ import "server-only";
 
 import { SupabaseClient } from "@supabase/supabase-js";
 import { buildMesoBlocks, BLOCK_GOAL_LABEL } from "@/lib/micropulse/periodization";
-import { loadPeriodization, type PeriodizationPlan } from "@/lib/micropulse/periodization/loader";
+import { loadSeasonBlockInputs, type PeriodizationPlan, type SeasonBlockInputs } from "@/lib/micropulse/periodization/loader";
 import { classifyInSeasonSubPhase, type InSeasonSubPhaseKey } from "@/lib/micropulse/periodization/inSeasonSubPhase";
 import type { Bi } from "@/lib/micropulse/load/peakPeriod";
 import type { BlockGoalKey, SeasonPhaseKey } from "./seasonPhaseStrength";
 
-type Sb = Parameters<typeof loadPeriodization>[0];
+type Sb = Parameters<typeof loadSeasonBlockInputs>[0];
 type BreakRange = { start_date: string; end_date: string };
 
 export interface CurrentBlock {
@@ -117,8 +117,8 @@ export async function resolveCurrentBlock(sb: Sb, teamId: string, todayIso: stri
 }
 
 /**
- * Memo (2026-12-04): finding today's block loads the team's whole season periodization — every GPS row of the
- * season — about 6 s for Breiðablik, and the player's Today, goal sheet and the send routes each asked several
+ * Memo (2026-12-04): finding today's block reads the team's season load (the lean `loadSeasonBlockInputs`; before
+ * that the whole periodization, about 6 s for Breiðablik), and the player's Today, goal sheet and the send routes each asked several
  * times. The answer only changes with the day or the coach's season plan, so one read per team·day is shared for
  * 5 minutes (same server instance; concurrent callers share the one read). A season-plan edit shows within
  * 5 minutes. Real server clients share one memo; any other client (test mocks) gets its own.
@@ -153,10 +153,10 @@ async function readCurrentBlock(sb: Sb, teamId: string, todayIso: string): Promi
   // Each candidate plan is loaded once. First pass: a block that holds today before its end date. Second pass:
   // a plan's last day (only when no plan starts a block that day) — so the off-season's end date, which is the
   // next pre-season's first day, reads as pre-season (2026-11-18).
-  const loaded: Array<{ plan: Awaited<ReturnType<typeof loadPeriodization>>; cadence: 4 | 5 | 6; ov: SeasonOverrides }> = [];
+  const loaded: Array<{ plan: SeasonBlockInputs; cadence: 4 | 5 | 6; ov: SeasonOverrides }> = [];
   for (const { seasonYear, ov } of seasonPlanCandidates(todayIso, (sp ?? []) as SeasonPlanRow[])) {
     const cadence = ([4, 5, 6].includes(Number(ov.deloadCadence)) ? Number(ov.deloadCadence) : 4) as 4 | 5 | 6;
-    const plan = await loadPeriodization(sb, { teamId, seasonYear, preseasonStart: ov.preseasonStart ?? null, seasonEnd: ov.seasonEnd ?? null, nextPreseasonStart: ov.nextPreseasonStart ?? null, offseasonWeeks: ov.offseasonWeeks ?? null });
+    const plan = await loadSeasonBlockInputs(sb, { teamId, seasonYear, preseasonStart: ov.preseasonStart ?? null, seasonEnd: ov.seasonEnd ?? null, nextPreseasonStart: ov.nextPreseasonStart ?? null, offseasonWeeks: ov.offseasonWeeks ?? null });
     const block = blockFromPlan(plan, cadence, todayIso, breaks, ov.offseasonStart ?? null, true, ov);
     if (block) return block;
     loaded.push({ plan, cadence, ov });
