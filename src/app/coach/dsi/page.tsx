@@ -133,15 +133,17 @@ export default function DsiPage() {
       id: "tests", title: T("The tests", "Prófin"), hint: T("Peak forces, RFD, test dates and trials per player", "Hámarkskraftur, RFD, prófdagar og tilraunir á leikmann"),
       body: (
         <div className="overflow-x-auto rounded-xl border border-slate-100">
-          <table className="w-full min-w-[960px] text-[13px]">
+          <table className="w-full min-w-[1120px] text-[13px]">
             <thead className="bg-slate-50 text-slate-500"><tr className="text-right">
               <th scope="col" className="px-3 py-2.5 text-left font-semibold">{T("Player", "Leikmaður")}</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">{T("Jump peak force (CMJ)", "Hámarkskraftur í stökki (CMJ)")}</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">{T("Jump test", "Stökkpróf")}</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">{T("Pull peak force (IMTP)", "Hámarkskraftur í togi (IMTP)")}</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">{T("Strength test", "Styrkpróf")}</th>
+              <th scope="col" className="px-3 py-2.5 font-semibold">IMTP RFD 0–50 ms</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">IMTP RFD 0–100 ms</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">IMTP RFD 0–200 ms</th>
+              <th scope="col" className="px-3 py-2.5 font-semibold">IMTP RFD 0–250 ms</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">DSI</th>
             </tr></thead>
             <tbody>
@@ -152,8 +154,10 @@ export default function DsiPage() {
                   <td className="px-3 py-2">{dm(p.cmjTestDate)}{p.cmjTrials ? <span className="text-slate-400"> · {p.cmjTrials} {T("trials", "tilr.")}</span> : null}</td>
                   <td className="px-3 py-2">{p.imtpPeakForceN != null ? `${p.imtpPeakForceN} N` : "—"}</td>
                   <td className="px-3 py-2">{dm(p.imtpTestDate)}{p.imtpTrials ? <span className="text-slate-400"> · {p.imtpTrials} {T("trials", "tilr.")}</span> : null}</td>
+                  <td className="px-3 py-2">{p.imtpRfd50Ns != null ? `${nN(p.imtpRfd50Ns)} N/s` : "—"}</td>
                   <td className="px-3 py-2">{p.imtpRfd100Ns != null ? `${nN(p.imtpRfd100Ns)} N/s` : "—"}</td>
                   <td className="px-3 py-2">{p.imtpRfd200Ns != null ? `${nN(p.imtpRfd200Ns)} N/s` : "—"}</td>
+                  <td className="px-3 py-2">{p.imtpRfd250Ns != null ? `${nN(p.imtpRfd250Ns)} N/s` : "—"}</td>
                   <td className="px-3 py-2 font-semibold text-slate-900">{n2(p.ratio)}</td>
                 </tr>
               ))}
@@ -248,22 +252,22 @@ export default function DsiPage() {
           <div className="space-y-1">
             <h3 id="dsi-rfd" className="font-display text-xl font-bold text-slate-900">{T("How fast the force comes (RFD)", "Hve hratt krafturinn kemur (RFD)")}</h3>
             <p className="text-[13px] text-slate-500">{T(
-              "Force gained per second in the first 0.1 s of the mid-thigh pull, highest first. Shown beside DSI for context: it does not change any session. Early RFD depends a lot on how the pull starts, so read a player's own trend more than the order.",
-              "Kraftur sem bætist við á sekúndu fyrstu 0,1 s í toginu, hæsta fyrst. Sýnt við hlið DSI til samhengis: breytir engri æfingu. Snemm-RFD fer mikið eftir því hvernig togið byrjar, svo lestu þróun leikmannsins frekar en röðina.",
+              "Force gained per second in the first 0.1 s of the mid-thigh pull (the bar), highest first; the line also gives 0–0.05, 0–0.2 and 0–0.25 s. Shown beside DSI for context: it does not change any session. Early RFD depends a lot on how the pull starts, so read a player's own trend more than the order.",
+              "Kraftur sem bætist við á sekúndu fyrstu 0,1 s í toginu (súlan), hæsta fyrst; línan sýnir líka 0–0,05, 0–0,2 og 0–0,25 s. Sýnt við hlið DSI til samhengis: breytir engri æfingu. Snemm-RFD fer mikið eftir því hvernig togið byrjar, svo lestu þróun leikmannsins frekar en röðina.",
             )}</p>
           </div>
           <ul className="space-y-1.5">
             {rfdRows.map((p) => {
               const old = (testAgeDays(p.imtpTestDate, o.today) ?? 0) > o.maxTestAgeDays;
               return (
-                <li key={p.playerId} className="grid grid-cols-[minmax(96px,150px)_minmax(0,1fr)_auto] items-center gap-3 text-[13px] sm:grid-cols-[minmax(120px,180px)_minmax(0,1fr)_110px_minmax(150px,200px)]">
+                <li key={p.playerId} className="grid grid-cols-[minmax(96px,150px)_minmax(0,1fr)_auto] items-center gap-3 text-[13px] sm:grid-cols-[minmax(120px,180px)_minmax(0,1fr)_110px_minmax(220px,320px)]">
                   <span className="truncate font-semibold text-slate-900" title={p.name}>{p.name}</span>
                   <span className="relative h-3 rounded bg-slate-50">
                     <span aria-hidden="true" className={`absolute inset-y-0 left-0 rounded ${p.tier ? TIER[p.tier].dot : "bg-slate-300"}`} style={{ width: `${Math.max(2, (p.imtpRfd100Ns! / rfdMax) * 100)}%` }} />
                   </span>
                   <span className="text-right font-display font-bold tabular-nums text-slate-900">{nN(p.imtpRfd100Ns)} N/s</span>
                   <span className="col-span-3 text-slate-500 sm:col-span-1">
-                    {T(`0–0.2 s: ${nN(p.imtpRfd200Ns)} N/s`, `0–0,2 s: ${nN(p.imtpRfd200Ns)} N/s`)} · {dm(p.imtpTestDate)}
+                    {T(`0–0.05 s ${nN(p.imtpRfd50Ns)} · 0–0.2 s ${nN(p.imtpRfd200Ns)} · 0–0.25 s ${nN(p.imtpRfd250Ns)}`, `0–0,05 s ${nN(p.imtpRfd50Ns)} · 0–0,2 s ${nN(p.imtpRfd200Ns)} · 0–0,25 s ${nN(p.imtpRfd250Ns)}`)} · {dm(p.imtpTestDate)}
                     {old && <span className="text-[#a83e28]"> · {T("older than 12 months", "eldra en 12 mán.")}</span>}
                   </span>
                 </li>

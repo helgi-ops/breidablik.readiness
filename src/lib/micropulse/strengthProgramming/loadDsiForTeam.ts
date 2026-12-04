@@ -19,6 +19,9 @@ type Sb = { from: (t: string) => any }; // eslint-disable-line @typescript-eslin
 /** IMTP peak force per kg of body mass. Only this code: its sibling ISO_BW_REL_FORCE_PEAK is × body weight (about 2.6,
  *  not 26), so the two must never be averaged together. */
 const IMTP_N_PER_KG = BATTERY_CODES.imtpRelForcePeak[0];
+/** VALD's IMTP RFD at 50 and 250 ms (the 100 / 200 ms codes live in BATTERY_CODES). DSI page context only. */
+const IMTP_RFD_50 = ["RFD_AT_50MS"] as const;
+const IMTP_RFD_250 = ["RFD_AT_250MS"] as const;
 
 /** Latest-test trial-mean of one numeric field, grouped by player (rows pre-sorted newest-first). */
 function latestTrialMean<R extends { microplayer_id?: string | null; raw_test_id?: string | null; test_timestamp?: string | null }>(
@@ -67,7 +70,7 @@ export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string
         .select("microplayer_id, raw_test_id, test_timestamp, metric_code, limb, value")
         .in("microplayer_id", ids)
         .eq("test_type", "IMTP")
-        .in("metric_code", [...BATTERY_CODES.imtpPeakForce, IMTP_N_PER_KG, ...BATTERY_CODES.imtpRfd100, ...BATTERY_CODES.imtpRfd200])
+        .in("metric_code", [...BATTERY_CODES.imtpPeakForce, IMTP_N_PER_KG, ...IMTP_RFD_50, ...BATTERY_CODES.imtpRfd100, ...BATTERY_CODES.imtpRfd200, ...IMTP_RFD_250])
         .order("test_timestamp", { ascending: false })
         .range(from, to) as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>,
     ).catch(() => [] as Record<string, unknown>[]),
@@ -94,8 +97,10 @@ export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string
   };
   const imtp = trialMean(byCodes(BATTERY_CODES.imtpPeakForce));
   const imtpRel = trialMean(byCodes([IMTP_N_PER_KG]));
-  // RFD 0–100 / 0–200 ms (2026-12-04, the DSI page): context only, from the same test as the peak force.
+  // RFD 0–50 / 0–100 / 0–200 / 0–250 ms (2026-12-04, the DSI page): context only, from the same test as the peak force.
+  const rfd50 = trialMean(byCodes(IMTP_RFD_50));
   const rfd100 = trialMean(byCodes(BATTERY_CODES.imtpRfd100));
+  const rfd250 = trialMean(byCodes(IMTP_RFD_250));
   const rfd200 = trialMean(byCodes(BATTERY_CODES.imtpRfd200));
   const sameTest = (m: Map<string, { value: number; date: string | null }>, id: string, date: string | null | undefined) => {
     const v = m.get(id);
@@ -116,8 +121,10 @@ export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string
       imtpTestDate: i?.date ?? null,
       // Same test as the peak force only (a per-kg value from another day is not mixed in).
       imtpRelNkg: i && imtpRel.get(id) && imtpRel.get(id)!.date === i.date ? Number(imtpRel.get(id)!.value.toFixed(1)) : null,
+      imtpRfd50Ns: sameTest(rfd50, id, i?.date),
       imtpRfd100Ns: sameTest(rfd100, id, i?.date),
       imtpRfd200Ns: sameTest(rfd200, id, i?.date),
+      imtpRfd250Ns: sameTest(rfd250, id, i?.date),
     });
   }
   return out;

@@ -28,9 +28,11 @@ export type DsiOverviewPlayer = {
   imtpTestDate: string | null;
   cmjTrials: number | null;
   imtpTrials: number | null;
-  /** IMTP rate of force development 0–100 / 0–200 ms (N/s), same test as the peak force. Context only. */
+  /** IMTP rate of force development 0–50 / 0–100 / 0–200 / 0–250 ms (N/s), same test as the peak force. Context only. */
+  imtpRfd50Ns: number | null;
   imtpRfd100Ns: number | null;
   imtpRfd200Ns: number | null;
+  imtpRfd250Ns: number | null;
   /** Counterfactual: the ratio at which this player's heavy lift would be left unchanged (the middle third's edge). */
   middleFrom: number | null;
 };
@@ -96,8 +98,10 @@ export function buildDsiOverview(
       imtpTestDate: v.imtpTestDate ?? null,
       cmjTrials: v.cmjTrialCount ?? null,
       imtpTrials: v.imtpTrialCount ?? null,
+      imtpRfd50Ns: v.imtpRfd50Ns ?? null,
       imtpRfd100Ns: v.imtpRfd100Ns ?? null,
       imtpRfd200Ns: v.imtpRfd200Ns ?? null,
+      imtpRfd250Ns: v.imtpRfd250Ns ?? null,
       middleFrom,
     };
   });
