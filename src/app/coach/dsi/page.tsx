@@ -19,16 +19,13 @@ import { useLang } from "@/lib/lang";
 import PagePurpose from "@/components/coach/PagePurpose";
 import { testAgeDays, type DsiOverview, type DsiOverviewPlayer, type DsiPlayerStatus } from "@/lib/micropulse/strengthProgramming/dsiOverview";
 import type { DsiSessionTier } from "@/lib/micropulse/strengthProgramming/dsiRule";
+import { DSI_TIER_STYLE } from "@/components/coach/dsiTierStyle";
 
 type Bi = { en: string; is: string };
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // Not a readiness colour: the thirds are a training emphasis, so they use the cobalt family, never green/amber/red.
-const TIER: Record<DsiSessionTier, { word: Bi; dot: string; chip: string }> = {
-  ballistic: { word: { en: "Strong — use it faster", is: "Sterkur — nýta hraðar" }, dot: "bg-[#8c9bf3]", chip: "bg-[#eef0fd] text-[#3445c9]" },
-  concurrent: { word: { en: "Balanced", is: "Í jafnvægi" }, dot: "bg-slate-400", chip: "bg-slate-100 text-slate-700" },
-  max_strength: { word: { en: "Fast — build more strength", is: "Hraður — byggja meiri styrk" }, dot: "bg-[#2740e6]", chip: "bg-[#2740e6] text-white" },
-};
+const TIER = DSI_TIER_STYLE;
 const MISSING: Record<Exclude<DsiPlayerStatus, "read">, Bi> = {
   no_tests: { en: "No jump or strength test", is: "Ekkert stökk- eða styrkpróf" },
   no_imtp: { en: "No strength test (IMTP)", is: "Ekkert styrkpróf (IMTP)" },

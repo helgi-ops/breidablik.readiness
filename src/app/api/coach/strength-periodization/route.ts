@@ -91,13 +91,13 @@ export async function GET(req: NextRequest) {
     const input = athleteSquadInput(roster, signals);
     // Auto-DSI across the roster + the squad-relative thresholds it's classified against.
     const dsiMap = await loadDsiForTeam(sb, teamId).catch(() => new Map());
-    const squadThr = squadThresholdsFromMap(dsiMap);
+    const squadThr = squadThresholdsFromMap(dsiMap, todayIso);
     const players = roster.map((r) => {
       const athlete = buildAthleteProfile(input, r.id);
       const q = (id: string): number | null => athlete?.qualities.find((x) => x.id === id)?.positionPercentile ?? null;
       const powerPctl = [q("vbt_power"), q("reactive_power")].filter((x): x is number => x != null).reduce<number | null>((best, x) => (best == null ? x : Math.max(best, x)), null);
       const bc = bcByPlayer.get(r.id);
-      const dsiRead = deriveDsiForPlayer(dsiMap.get(r.id) ?? { cmjPeakForceN: null, imtpPeakForceN: null }, squadThr);
+      const dsiRead = deriveDsiForPlayer(dsiMap.get(r.id) ?? { cmjPeakForceN: null, imtpPeakForceN: null }, squadThr, todayIso);
       const rd = recommendPreseasonEmphasis({ maxStrengthPctl: q("max_strength"), powerPctl, bodyFatPct: bc?.body_fat_pct ?? null, leanMassKg: bc?.lean_mass_kg ?? null, massKg: bc?.mass_kg ?? null, deficitEmphases: [], position: r.position, dsi: dsiRead.dsi });
       return { playerId: r.id, name: r.full_name, emphasis: rd.emphasis, secondary: rd.secondary, confidence: rd.confidence, needsBodyComp: rd.needsBodyComp, driver: rd.driver, dsi: dsiRead.dsi, dsiCoverage: dsiRead.coverage };
     });
@@ -128,8 +128,8 @@ export async function GET(req: NextRequest) {
 
   // DSI is the PRIMARY force-vs-power driver when both VALD terms are on record; otherwise the
   // percentile/body-comp logic below drives it (unchanged). Classified against the squad distribution.
-  const squadThr = squadThresholdsFromMap(dsiMap);
-  const dsiRead = deriveDsiForPlayer(dsiMap.get(playerId) ?? { cmjPeakForceN: null, imtpPeakForceN: null }, squadThr);
+  const squadThr = squadThresholdsFromMap(dsiMap, todayIso);
+  const dsiRead = deriveDsiForPlayer(dsiMap.get(playerId) ?? { cmjPeakForceN: null, imtpPeakForceN: null }, squadThr, todayIso);
 
   const read = recommendPreseasonEmphasis({
     maxStrengthPctl: pctl("max_strength"),

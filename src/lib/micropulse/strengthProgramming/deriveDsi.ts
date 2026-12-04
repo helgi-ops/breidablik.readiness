@@ -18,6 +18,7 @@
 
 import { computeDsi, type DsiResult, type DsiTier } from "@/lib/lvProfile";
 import type { Bi } from "@/lib/micropulse/load/peakPeriod";
+import { DSI_MAX_TEST_AGE_DAYS } from "./dsiRule";
 
 export interface DsiCoverageInput {
   cmjPeakForceN: number | null; // ballistic term — CMJ trial-mean peak force
@@ -44,7 +45,8 @@ export interface DsiCoverageInput {
   imtpForce200N?: number | null;
 }
 
-export type DsiCoverage = "full" | "cmj_only" | "imtp_only" | "none";
+/** "stale" = both tests on record but one is older than 12 months: no read, the same as the daily session (dsiRule). */
+export type DsiCoverage = "full" | "cmj_only" | "imtp_only" | "none" | "stale";
 
 export interface DsiRead {
   dsi: DsiResult | null; // computeDsi output (tier re-based to the squad when thresholds are given)
@@ -83,12 +85,25 @@ export function classifyDsiTierVsSquad(ratio: number, thr: SquadDsiThresholds): 
 }
 
 const finite = (x: number | null | undefined): x is number => typeof x === "number" && Number.isFinite(x) && x > 0;
+const freshTest = (d: string | null | undefined, today: string) =>
+  !!d && Math.abs(Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d.slice(0, 10)}T00:00:00Z`)) / 86_400_000 <= DSI_MAX_TEST_AGE_DAYS;
 
 /** Derive the DSI read for one player. Pure + deterministic. `squadThr` re-bases the tier to the
  *  squad distribution (recommended); absent → the absolute textbook tiers from `computeDsi`. */
-export function deriveDsiForPlayer(inp: DsiCoverageInput, squadThr?: SquadDsiThresholds | null): DsiRead {
+export function deriveDsiForPlayer(inp: DsiCoverageInput, squadThr?: SquadDsiThresholds | null, todayIso?: string): DsiRead {
   const hasCmj = finite(inp.cmjPeakForceN);
   const hasImtp = finite(inp.imtpPeakForceN);
+
+  // With a date: the same 12-month freshness as the daily session (dsiRule) — an old test gives no tier (2026-12-04).
+  if (todayIso && hasCmj && hasImtp && (!freshTest(inp.cmjTestDate, todayIso) || !freshTest(inp.imtpTestDate, todayIso))) {
+    return {
+      dsi: null, coverage: "stale", confidence: "low", basis: "absolute",
+      reason: {
+        en: "Jump or strength test older than 12 months — no DSI read until a new test (the daily session ignores it too).",
+        is: "Stökk- eða styrkpróf eldra en 12 mánaða — ekkert DSI fyrr en nýtt próf kemur (dagleg æfing hunsar það líka).",
+      },
+    };
+  }
 
   if (hasCmj && hasImtp) {
     const abs = computeDsi(inp.cmjPeakForceN as number, inp.imtpPeakForceN as number);

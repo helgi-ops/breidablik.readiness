@@ -15,6 +15,7 @@ import { BATTERY_CODES, imtpAcceptedTrialRows, imtpRejectedTrials } from "@/lib/
 import { squadDsiThresholds, type DsiCoverageInput, type SquadDsiThresholds } from "./deriveDsi";
 import { suggestGoalFromDsi, type GoalSuggestion } from "./goalSuggestion";
 import { relForceTeamCutoff } from "./imtpTeamThirds";
+import { dsiFreshRatios } from "./dsiRule";
 
 type Sb = { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -164,8 +165,10 @@ export async function loadDsiForTeamCached(sb: Sb, teamId: string): Promise<Map<
   return p;
 }
 
-/** The squad's valid DSI ratios (players with both terms) → tertile thresholds, or null if too few. */
-export function squadThresholdsFromMap(map: Map<string, DsiCoverageInput>): SquadDsiThresholds | null {
+/** The squad's valid DSI ratios (players with both terms) → tertile thresholds, or null if too few. With a date, only
+ *  tests ≤ 12 months count — the daily session's own thirds (dsiRule), so every DSI badge matches the session. */
+export function squadThresholdsFromMap(map: Map<string, DsiCoverageInput>, todayIso?: string): SquadDsiThresholds | null {
+  if (todayIso) return squadDsiThresholds([...dsiFreshRatios(map, todayIso).values()].map((x) => x.ratio));
   const ratios: number[] = [];
   for (const v of map.values()) {
     if (typeof v.cmjPeakForceN === "number" && typeof v.imtpPeakForceN === "number" && v.imtpPeakForceN > 0) {
@@ -181,7 +184,7 @@ export async function loadDsiGoalSuggestions(sb: Sb, teamId: string, todayIso: s
   const out = new Map<string, GoalSuggestion>();
   try {
     const map = await loadDsiForTeam(sb, teamId);
-    const squad = squadThresholdsFromMap(map);
+    const squad = squadThresholdsFromMap(map, todayIso);
     // The team's pull per kg (tests within 12 months), for the "strength test first" suggestion — the same cut-off the
     // session's max-strength emphasis uses (imtpTeamThirds), so the goal and the session agree.
     const imtpSquad = relForceTeamCutoff(map, todayIso);

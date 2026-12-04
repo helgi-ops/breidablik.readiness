@@ -67,3 +67,34 @@ describe("squad-relative calibration (recalibrate thresholds to the team)", () =
     expect(deriveDsiForPlayer({ cmjPeakForceN: 850, imtpPeakForceN: 1000, cmjTrialCount: 3, imtpTrialCount: 3 }).dsi?.tier).toBe("max_strength");
   });
 });
+
+import { dsiFreshRatios, dsiThirdCutoffs, dsiTierFor } from "../dsiRule";
+import { squadThresholdsFromMap } from "../loadDsiForTeam";
+import type { DsiCoverageInput as In } from "../deriveDsi";
+describe("DSI badges match the daily session (2026-12-04)", () => {
+  const TODAY = "2026-12-04";
+  const p = (cmj: number, imtp: number, d = "2026-11-20"): In => ({ cmjPeakForceN: cmj, imtpPeakForceN: imtp, cmjTestDate: d, imtpTestDate: d });
+  const team = new Map<string, In>([
+    ["a", p(1800, 3000)], ["b", p(1900, 2900)], ["c", p(2000, 2800)], ["d", p(2100, 2700)], ["e", p(2200, 2600)], ["f", p(2300, 2500)],
+    ["old", p(1000, 3000, "2025-06-01")],
+  ]);
+  it("with a date, the squad thresholds are the session's thirds (old tests left out)", () => {
+    const thr = squadThresholdsFromMap(team, TODAY)!;
+    const cut = dsiThirdCutoffs([...dsiFreshRatios(team, TODAY).values()].map((x) => x.ratio))!;
+    expect(thr.n).toBe(6);
+    expect(thr.lower).toBeCloseTo(cut.lower, 12);
+    expect(thr.upper).toBeCloseTo(cut.upper, 12);
+    for (const id of ["a", "b", "c", "d", "e", "f"]) {
+      const v = team.get(id)!;
+      expect(deriveDsiForPlayer(v, thr, TODAY).dsi?.tier).toBe(dsiTierFor(v.cmjPeakForceN! / v.imtpPeakForceN!, cut));
+    }
+  });
+  it("a player whose test is older than 12 months gets no tier (stale), like the session", () => {
+    const r = deriveDsiForPlayer(team.get("old")!, squadThresholdsFromMap(team, TODAY), TODAY);
+    expect(r.coverage).toBe("stale");
+    expect(r.dsi).toBeNull();
+  });
+  it("without a date the old behaviour stays (every test counts)", () => {
+    expect(squadThresholdsFromMap(team)!.n).toBe(7);
+  });
+});

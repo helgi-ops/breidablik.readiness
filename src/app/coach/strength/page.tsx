@@ -31,6 +31,7 @@ import PlayerStrengthSessionCard from "@/components/coach/PlayerStrengthSessionC
 import StrengthSendModePicker from "@/components/coach/StrengthSendModePicker";
 import NoMatchWeekEditor from "@/components/coach/NoMatchWeekEditor";
 import AsymmetryReviewCard from "@/components/coach/AsymmetryReviewCard";
+import { DSI_TIER_STYLE } from "@/components/coach/dsiTierStyle";
 import { normalizeSendMode, type SendMode } from "@/lib/micropulse/strengthProgramming/sendMode";
 import StrengthSessionPdf, { type StrengthSessionPdfData } from "@/components/coach/StrengthSessionPdf";
 import { useLang } from "@/lib/lang";
@@ -108,7 +109,7 @@ export default function CoachStrengthPage() {
   type CurrentBlock = { goalKey: string; blockPhase: string; phaseLabel: Bi; quality: Bi; pct1rm: Bi; scheme: Bi; cite: string };
   const [strengthPhase, setStrengthPhase] = useState<{ phase: string; phaseGoal: Bi; phaseIntensity: Bi; inSeasonMode: "microdose" | "traditional"; currentBlock: CurrentBlock | null } | null>(null);
   // Per-player pre-season emphasis (batch), keyed by playerId — shown as a chip on each card in pre-season.
-  type PlayerEmphasis = { emphasis: string; secondary: string | null; confidence: "high" | "moderate" | "low"; needsBodyComp: boolean; driver?: "dsi" | "percentile"; dsi?: { ratio: number; tier: string; recommendation: string } | null; name?: string; dsiCoverage?: "full" | "cmj_only" | "imtp_only" | "none" };
+  type PlayerEmphasis = { emphasis: string; secondary: string | null; confidence: "high" | "moderate" | "low"; needsBodyComp: boolean; driver?: "dsi" | "percentile"; dsi?: { ratio: number; tier: string; recommendation: string } | null; name?: string; dsiCoverage?: "full" | "cmj_only" | "imtp_only" | "none" | "stale" };
   const [emphasisByPlayer, setEmphasisByPlayer] = useState<Record<string, PlayerEmphasis>>({});
   // Preview the per-player pre-season emphasis year-round (when the team is NOT currently in pre-season).
   // Labelled as a plan for the NEXT pre-season — lets the coach set starting emphasis ahead of time.
@@ -1338,15 +1339,22 @@ export default function CoachStrengthPage() {
                   <span className="truncate text-[13px] text-slate-700">{(() => { const d = daySum[p.id]; return d && d !== "loading" && d !== "error" ? (d.lift ?? "—") : ""; })()}</span>
                   <span className="flex flex-wrap items-center gap-1.5">
                     {emphasisByPlayer[p.id]?.dsi && (() => {
+                      // Same thirds, words and colours as the DSI page and the daily session (tests ≤ 12 months, 2026-12-04).
                       const d = emphasisByPlayer[p.id]!.dsi!;
-                      const TL: Record<string, string> = { ballistic: "ballistic", concurrent: "concurrent", max_strength: t("max-strength", "hámarksstyrkur") };
+                      const st = DSI_TIER_STYLE[d.tier as keyof typeof DSI_TIER_STYLE];
                       return (
-                        <span title={t("Dynamic Strength Index = CMJ ÷ IMTP peak force, classified vs the squad — drives the strength emphasis. Rules, not AI.", "Dynamic Strength Index = CMJ ÷ IMTP hámarkskraftur, flokkað m.v. liðið — drífur styrkáhersluna. Reglur, ekki gervigreind.")}
-                          className="inline-flex items-center gap-1 rounded-full bg-[#7a5cc4]/10 px-2 py-0.5 text-[10px] font-semibold text-[#7a5cc4]">
-                          DSI {d.ratio.toFixed(2)} · {TL[d.tier] ?? d.tier}
-                        </span>
+                        <Link href="/coach/dsi" title={t("Jump ÷ strength test (DSI), read against the team in thirds — the same third the daily session uses. Rules, not AI. Open the DSI page.", "Stökk ÷ styrkpróf (DSI), lesið í þriðjungum liðsins — sami þriðjungur og dagleg æfing notar. Reglur, ekki gervigreind. Opna DSI-síðuna.")}
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${st?.chip ?? "bg-slate-100 text-slate-700"}`}>
+                          DSI {lang === "IS" ? d.ratio.toFixed(2).replace(".", ",") : d.ratio.toFixed(2)} · {st ? t(st.word.en, st.word.is) : d.tier}
+                        </Link>
                       );
                     })()}
+                    {emphasisByPlayer[p.id]?.dsiCoverage === "stale" && (
+                      <Link href="/coach/dsi" title={t("Jump or strength test older than 12 months — no DSI until a new test (the daily session ignores it too).", "Stökk- eða styrkpróf eldra en 12 mánaða — ekkert DSI fyrr en nýtt próf kemur (dagleg æfing hunsar það líka).")}
+                        className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                        {t("DSI · test too old", "DSI · próf of gamalt")}
+                      </Link>
+                    )}
                     {(strengthPhase?.phase === "preseason" || previewPreseason) && emphasisByPlayer[p.id] && (() => {
                       const e = emphasisByPlayer[p.id];
                       const isPreview = strengthPhase?.phase !== "preseason";

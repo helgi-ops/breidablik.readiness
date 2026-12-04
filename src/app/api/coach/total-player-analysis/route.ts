@@ -199,13 +199,15 @@ export async function GET(req: NextRequest) {
   // Dynamic Strength Index (CMJ peak force ÷ IMTP peak force) — the athlete-side force-vs-power
   // read, team-relative when the squad has enough tested players. Same maths the strength engine
   // uses for block emphasis. Null (with a reason) when CMJ or IMTP isn't on record. Descriptive.
+  const dsiToday = new Date().toISOString().slice(0, 10);
   const dsiRead = deriveDsiForPlayer(
     dsiMap.get(playerId) ?? { cmjPeakForceN: null, imtpPeakForceN: null },
-    squadThresholdsFromMap(dsiMap),
+    squadThresholdsFromMap(dsiMap, dsiToday), // tests ≤ 12 months, the session's own thirds (2026-12-04)
+    dsiToday,
   );
   // How fast the force comes in the mid-thigh pull (RFD 0–50/100/200/250 ms, force at 100/200 ms) + the team median —
   // the same numbers as the DSI page (2026-12-04). Context only.
-  const imtpForceTime = imtpForceTimeFor(playerId, dsiMap, new Date().toISOString().slice(0, 10));
+  const imtpForceTime = imtpForceTimeFor(playerId, dsiMap, dsiToday);
   const vald = rtp && (rtp.cmj || rtp.imtp || rtp.limbStrength.length > 0 || rtp.battery.length > 0)
     ? {
         benchmarkPop: rtp.benchmarkPop,

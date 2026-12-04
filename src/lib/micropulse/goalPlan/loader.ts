@@ -166,7 +166,7 @@ export async function loadGoalPlanBase(sb: Sb, teamId: string, playerId: string,
   // ── Strength (VALD) ──
   const pop: PopKey = rtp?.benchmarkPop ?? "other";
   const imtpRel = freshTest(rtp?.imtp?.testDate, todayIso) ? rtp?.imtp?.relPeakForceNkg ?? null : null;
-  const dsiRead = dsiMap.has(playerId) ? deriveDsiForPlayer(dsiMap.get(playerId)!, squadThresholdsFromMap(dsiMap)) : null;
+  const dsiRead = dsiMap.has(playerId) ? deriveDsiForPlayer(dsiMap.get(playerId)!, squadThresholdsFromMap(dsiMap, todayIso), todayIso) : null;
   const rawTier = dsiRead?.basis === "squad" ? dsiRead.dsi?.tier ?? null : null;
   const dsiTier = rawTier === "ballistic" || rawTier === "concurrent" || rawTier === "max_strength" ? rawTier : null;
   const strength: GoalPlanInput["strength"] = imtpRel != null || dsiTier

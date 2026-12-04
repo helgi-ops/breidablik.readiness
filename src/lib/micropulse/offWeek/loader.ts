@@ -186,13 +186,14 @@ export async function loadOffWeekPlans(
       if (!bcByPlayer.has(r.player_id)) bcByPlayer.set(r.player_id, r); // first = latest (ordered desc)
     }
     const dsiMap = await loadDsiForTeam(sb, teamId).catch(() => new Map());
-    const squadThr = squadThresholdsFromMap(dsiMap);
+    const dsiToday = new Date().toISOString().slice(0, 10);
+    const squadThr = squadThresholdsFromMap(dsiMap, dsiToday);
     for (const r of roster) {
       const athlete = buildAthleteProfile(input, r.id);
       const q = (id: string): number | null => athlete?.qualities.find((x) => x.id === id)?.positionPercentile ?? null;
       const powerPctl = [q("vbt_power"), q("reactive_power")].filter((x): x is number => x != null).reduce<number | null>((best, x) => (best == null ? x : Math.max(best, x)), null);
       const bc = bcByPlayer.get(r.id);
-      const dsiRead = deriveDsiForPlayer(dsiMap.get(r.id) ?? { cmjPeakForceN: null, imtpPeakForceN: null }, squadThr);
+      const dsiRead = deriveDsiForPlayer(dsiMap.get(r.id) ?? { cmjPeakForceN: null, imtpPeakForceN: null }, squadThr, dsiToday);
       const rd = recommendPreseasonEmphasis({ maxStrengthPctl: q("max_strength"), powerPctl, bodyFatPct: bc?.body_fat_pct ?? null, leanMassKg: bc?.lean_mass_kg ?? null, massKg: bc?.mass_kg ?? null, deficitEmphases: [], position: r.position, dsi: dsiRead.dsi });
       const lean = rd.emphasis === "hypertrophy" ? "hypertrophy" : rd.emphasis === "max_strength" ? "max_strength" : rd.emphasis === "power" ? "power" : "balanced";
       leanByPlayer.set(r.id, lean);
