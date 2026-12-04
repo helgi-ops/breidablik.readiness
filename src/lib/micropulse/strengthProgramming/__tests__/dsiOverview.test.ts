@@ -33,6 +33,15 @@ describe("buildDsiOverview", () => {
     expect(o.counts).toEqual({ ballistic: 2, concurrent: 2, max_strength: 2, missing: 3 });
   });
 
+  it("carries IMTP RFD for context and the reference source", () => {
+    const withRfd = new Map(team);
+    withRfd.set("a", { ...team.get("a")!, imtpRfd100Ns: 6100, imtpRfd200Ns: 5200 });
+    const r = buildDsiOverview(withRfd, roster, TODAY);
+    expect(r.players.find((p) => p.playerId === "a")).toMatchObject({ imtpRfd100Ns: 6100, imtpRfd200Ns: 5200, tier: o.players.find((p) => p.playerId === "a")!.tier });
+    expect(r.players.find((p) => p.playerId === "b")).toMatchObject({ imtpRfd100Ns: null });
+    expect(r.rfdEvidence).toMatch(/Beckham 2013/);
+  });
+
   it("says why a player has no read", () => {
     const by = Object.fromEntries(o.players.map((p) => [p.playerId, p.status]));
     expect(by).toMatchObject({ g: "no_imtp", h: "no_tests", i: "old_test", a: "read" });

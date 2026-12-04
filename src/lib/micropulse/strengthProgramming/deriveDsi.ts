@@ -31,6 +31,10 @@ export interface DsiCoverageInput {
   /** IMTP peak force per kg of body weight (VALD's own relative metric), latest test — only the goal suggestion reads it
    *  (brief §4a, 2026-11-23). */
   imtpRelNkg?: number | null;
+  /** IMTP rate of force development 0–100 / 0–200 ms (N/s), trial mean of the SAME test as the peak force — shown on
+   *  the DSI page for context only (2026-12-04); no rule reads it. */
+  imtpRfd100Ns?: number | null;
+  imtpRfd200Ns?: number | null;
 }
 
 export type DsiCoverage = "full" | "cmj_only" | "imtp_only" | "none";

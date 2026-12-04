@@ -67,7 +67,7 @@ export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string
         .select("microplayer_id, raw_test_id, test_timestamp, metric_code, limb, value")
         .in("microplayer_id", ids)
         .eq("test_type", "IMTP")
-        .in("metric_code", [...BATTERY_CODES.imtpPeakForce, IMTP_N_PER_KG])
+        .in("metric_code", [...BATTERY_CODES.imtpPeakForce, IMTP_N_PER_KG, ...BATTERY_CODES.imtpRfd100, ...BATTERY_CODES.imtpRfd200])
         .order("test_timestamp", { ascending: false })
         .range(from, to) as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>,
     ).catch(() => [] as Record<string, unknown>[]),
@@ -94,6 +94,13 @@ export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string
   };
   const imtp = trialMean(byCodes(BATTERY_CODES.imtpPeakForce));
   const imtpRel = trialMean(byCodes([IMTP_N_PER_KG]));
+  // RFD 0–100 / 0–200 ms (2026-12-04, the DSI page): context only, from the same test as the peak force.
+  const rfd100 = trialMean(byCodes(BATTERY_CODES.imtpRfd100));
+  const rfd200 = trialMean(byCodes(BATTERY_CODES.imtpRfd200));
+  const sameTest = (m: Map<string, { value: number; date: string | null }>, id: string, date: string | null | undefined) => {
+    const v = m.get(id);
+    return v && date && v.date === date ? Math.round(v.value) : null;
+  };
 
   const out = new Map<string, DsiCoverageInput>();
   for (const id of ids) {
@@ -109,6 +116,8 @@ export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string
       imtpTestDate: i?.date ?? null,
       // Same test as the peak force only (a per-kg value from another day is not mixed in).
       imtpRelNkg: i && imtpRel.get(id) && imtpRel.get(id)!.date === i.date ? Number(imtpRel.get(id)!.value.toFixed(1)) : null,
+      imtpRfd100Ns: sameTest(rfd100, id, i?.date),
+      imtpRfd200Ns: sameTest(rfd200, id, i?.date),
     });
   }
   return out;

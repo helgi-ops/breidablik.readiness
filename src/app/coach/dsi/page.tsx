@@ -17,7 +17,7 @@ import { ChevronDown } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { useLang } from "@/lib/lang";
 import PagePurpose from "@/components/coach/PagePurpose";
-import type { DsiOverview, DsiOverviewPlayer, DsiPlayerStatus } from "@/lib/micropulse/strengthProgramming/dsiOverview";
+import { testAgeDays, type DsiOverview, type DsiOverviewPlayer, type DsiPlayerStatus } from "@/lib/micropulse/strengthProgramming/dsiOverview";
 import type { DsiSessionTier } from "@/lib/micropulse/strengthProgramming/dsiRule";
 
 type Bi = { en: string; is: string };
@@ -44,6 +44,9 @@ export default function DsiPage() {
   const dm = (iso: string | null) => { if (!iso) return "—"; const [, m, d] = iso.split("-").map(Number); return IS ? `${d}.${m}.` : `${d} ${MON[m - 1]}`; };
   const n2 = (x: number | null | undefined) => (x == null ? "—" : IS ? x.toFixed(2).replace(".", ",") : x.toFixed(2));
   const first = (name: string) => name.split(" ")[0];
+  const nN = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString(IS ? "is-IS" : "en-GB"));
+  const rfdLine = (p: DsiOverviewPlayer) => p.imtpRfd100Ns == null ? null
+    : T(`Force rise 0–0.1 s (RFD): ${nN(p.imtpRfd100Ns)} N/s`, `Kraftaukning 0–0,1 s (RFD): ${nN(p.imtpRfd100Ns)} N/s`);
 
   const [state, setState] = React.useState<{ o: DsiOverview | null; err: string | null } | null>(null);
   const [open, setOpen] = React.useState<string | null>(null);
@@ -81,6 +84,8 @@ export default function DsiPage() {
   const missing = o.players.filter((p) => !p.tier);
   const byTier = (t: DsiSessionTier) => read.filter((p) => p.tier === t);
   const total = o.players.length;
+  const rfdRows = o.players.filter((p) => p.imtpRfd100Ns != null && p.imtpRfd100Ns > 0).sort((a, b) => b.imtpRfd100Ns! - a.imtpRfd100Ns!);
+  const rfdMax = Math.max(1, ...rfdRows.map((p) => p.imtpRfd100Ns!));
 
   const verdict = o.active
     ? T(
@@ -125,16 +130,18 @@ export default function DsiPage() {
 
   const panels: { id: string; title: string; hint: string; body: React.ReactNode }[] = [
     {
-      id: "tests", title: T("The tests", "Prófin"), hint: T("Peak forces, test dates and trials per player", "Hámarkskraftur, prófdagar og tilraunir á leikmann"),
+      id: "tests", title: T("The tests", "Prófin"), hint: T("Peak forces, RFD, test dates and trials per player", "Hámarkskraftur, RFD, prófdagar og tilraunir á leikmann"),
       body: (
         <div className="overflow-x-auto rounded-xl border border-slate-100">
-          <table className="w-full min-w-[760px] text-[13px]">
+          <table className="w-full min-w-[960px] text-[13px]">
             <thead className="bg-slate-50 text-slate-500"><tr className="text-right">
               <th scope="col" className="px-3 py-2.5 text-left font-semibold">{T("Player", "Leikmaður")}</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">{T("Jump peak force (CMJ)", "Hámarkskraftur í stökki (CMJ)")}</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">{T("Jump test", "Stökkpróf")}</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">{T("Pull peak force (IMTP)", "Hámarkskraftur í togi (IMTP)")}</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">{T("Strength test", "Styrkpróf")}</th>
+              <th scope="col" className="px-3 py-2.5 font-semibold">IMTP RFD 0–100 ms</th>
+              <th scope="col" className="px-3 py-2.5 font-semibold">IMTP RFD 0–200 ms</th>
               <th scope="col" className="px-3 py-2.5 font-semibold">DSI</th>
             </tr></thead>
             <tbody>
@@ -145,6 +152,8 @@ export default function DsiPage() {
                   <td className="px-3 py-2">{dm(p.cmjTestDate)}{p.cmjTrials ? <span className="text-slate-400"> · {p.cmjTrials} {T("trials", "tilr.")}</span> : null}</td>
                   <td className="px-3 py-2">{p.imtpPeakForceN != null ? `${p.imtpPeakForceN} N` : "—"}</td>
                   <td className="px-3 py-2">{dm(p.imtpTestDate)}{p.imtpTrials ? <span className="text-slate-400"> · {p.imtpTrials} {T("trials", "tilr.")}</span> : null}</td>
+                  <td className="px-3 py-2">{p.imtpRfd100Ns != null ? `${nN(p.imtpRfd100Ns)} N/s` : "—"}</td>
+                  <td className="px-3 py-2">{p.imtpRfd200Ns != null ? `${nN(p.imtpRfd200Ns)} N/s` : "—"}</td>
                   <td className="px-3 py-2 font-semibold text-slate-900">{n2(p.ratio)}</td>
                 </tr>
               ))}
@@ -225,10 +234,43 @@ export default function DsiPage() {
                   <span className={`inline-flex w-fit rounded-full px-2 py-0.5 text-[11px] font-bold ${TIER[p.tier!].chip}`}>{L(TIER[p.tier!].word)}</span>
                   <span className="text-slate-600">{doesWhat(p)}</span>
                   {counterfactual(p) && <span className="text-[12px] text-slate-400">{counterfactual(p)}</span>}
+                  {rfdLine(p) && <span className="text-[12px] text-slate-500">{rfdLine(p)}</span>}
                 </span>
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {/* (1) How fast the force comes (RFD) — context beside DSI, never a rule input (2026-12-04). */}
+      {rfdRows.length > 0 && (
+        <section aria-labelledby="dsi-rfd" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+          <div className="space-y-1">
+            <h3 id="dsi-rfd" className="font-display text-xl font-bold text-slate-900">{T("How fast the force comes (RFD)", "Hve hratt krafturinn kemur (RFD)")}</h3>
+            <p className="text-[13px] text-slate-500">{T(
+              "Force gained per second in the first 0.1 s of the mid-thigh pull, highest first. Shown beside DSI for context: it does not change any session. Early RFD depends a lot on how the pull starts, so read a player's own trend more than the order.",
+              "Kraftur sem bætist við á sekúndu fyrstu 0,1 s í toginu, hæsta fyrst. Sýnt við hlið DSI til samhengis: breytir engri æfingu. Snemm-RFD fer mikið eftir því hvernig togið byrjar, svo lestu þróun leikmannsins frekar en röðina.",
+            )}</p>
+          </div>
+          <ul className="space-y-1.5">
+            {rfdRows.map((p) => {
+              const old = (testAgeDays(p.imtpTestDate, o.today) ?? 0) > o.maxTestAgeDays;
+              return (
+                <li key={p.playerId} className="grid grid-cols-[minmax(96px,150px)_minmax(0,1fr)_auto] items-center gap-3 text-[13px] sm:grid-cols-[minmax(120px,180px)_minmax(0,1fr)_110px_minmax(150px,200px)]">
+                  <span className="truncate font-semibold text-slate-900" title={p.name}>{p.name}</span>
+                  <span className="relative h-3 rounded bg-slate-50">
+                    <span aria-hidden="true" className={`absolute inset-y-0 left-0 rounded ${p.tier ? TIER[p.tier].dot : "bg-slate-300"}`} style={{ width: `${Math.max(2, (p.imtpRfd100Ns! / rfdMax) * 100)}%` }} />
+                  </span>
+                  <span className="text-right font-display font-bold tabular-nums text-slate-900">{nN(p.imtpRfd100Ns)} N/s</span>
+                  <span className="col-span-3 text-slate-500 sm:col-span-1">
+                    {T(`0–0.2 s: ${nN(p.imtpRfd200Ns)} N/s`, `0–0,2 s: ${nN(p.imtpRfd200Ns)} N/s`)} · {dm(p.imtpTestDate)}
+                    {old && <span className="text-[#a83e28]"> · {T("older than 12 months", "eldra en 12 mán.")}</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-[12px] text-slate-500">{T("Dot colour = the player's DSI third above (grey = no DSI read). Reference values: ", "Litur = DSI-þriðjungur leikmannsins hér að ofan (grátt = engin DSI-mæling). Viðmið: ")}{o.rfdEvidence}</p>
         </section>
       )}
 

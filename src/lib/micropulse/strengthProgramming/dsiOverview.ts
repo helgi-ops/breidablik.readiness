@@ -7,6 +7,7 @@
  */
 
 import type { DsiCoverageInput } from "./deriveDsi";
+import { classifyValdMetric } from "@/lib/micropulse/vald/benchmarks";
 import {
   DSI_MAX_TEST_AGE_DAYS, DSI_MIN_SQUAD, DSI_SESSION_EVIDENCE, BALLISTIC_SHIFT, MAX_STRENGTH_SHIFT, MAX_STRENGTH_TOP,
   dsiFreshRatios, dsiThirdCutoffs, dsiTierFor, type DsiSessionTier,
@@ -27,6 +28,9 @@ export type DsiOverviewPlayer = {
   imtpTestDate: string | null;
   cmjTrials: number | null;
   imtpTrials: number | null;
+  /** IMTP rate of force development 0–100 / 0–200 ms (N/s), same test as the peak force. Context only. */
+  imtpRfd100Ns: number | null;
+  imtpRfd200Ns: number | null;
   /** Counterfactual: the ratio at which this player's heavy lift would be left unchanged (the middle third's edge). */
   middleFrom: number | null;
 };
@@ -43,6 +47,8 @@ export type DsiOverview = {
   latestImtpDate: string | null;
   shifts: { ballistic: number; maxStrength: number; maxStrengthTop: number };
   evidence: string;
+  /** Where the RFD reference comes from (the same source as the VALD benchmark table). */
+  rfdEvidence: string;
   players: DsiOverviewPlayer[];
 };
 
@@ -90,6 +96,8 @@ export function buildDsiOverview(
       imtpTestDate: v.imtpTestDate ?? null,
       cmjTrials: v.cmjTrialCount ?? null,
       imtpTrials: v.imtpTrialCount ?? null,
+      imtpRfd100Ns: v.imtpRfd100Ns ?? null,
+      imtpRfd200Ns: v.imtpRfd200Ns ?? null,
       middleFrom,
     };
   });
@@ -113,6 +121,7 @@ export function buildDsiOverview(
     latestImtpDate,
     shifts: { ballistic: BALLISTIC_SHIFT, maxStrength: MAX_STRENGTH_SHIFT, maxStrengthTop: MAX_STRENGTH_TOP },
     evidence: DSI_SESSION_EVIDENCE,
+    rfdEvidence: classifyValdMetric("imtpRfd0100Ns", 1)?.citation ?? "",
     players,
   };
 }

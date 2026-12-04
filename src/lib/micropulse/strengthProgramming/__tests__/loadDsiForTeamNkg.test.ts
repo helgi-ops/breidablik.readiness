@@ -37,4 +37,18 @@ describe("IMTP N/kg in the team read", () => {
     expect(map.get("p1")).toMatchObject({ imtpPeakForceN: 2500, imtpRelNkg: 31, imtpTestDate: "2026-11-01" });
     expect(map.get("p2")).toMatchObject({ imtpPeakForceN: 2200, imtpRelNkg: null });
   });
+
+  it("RFD 0–100 / 0–200 ms: trial mean of the same test as the peak force, else null (2026-12-04)", async () => {
+    const map = await loadDsiForTeam(sbWith([
+      row("p1", "t2", "2026-11-01", "PEAK_VERTICAL_FORCE", 2500),
+      row("p1", "t2", "2026-11-01", "RFD_AT_100MS", 6000),
+      row("p1", "t2", "2026-11-01", "RFD_AT_100MS", 6500),
+      row("p1", "t2", "2026-11-01", "RFD_AT_200MS", 5000),
+      row("p1", "t2", "2026-11-01", "RFD_AT_100MS", 900, "Left"),
+      row("p2", "t4", "2026-11-02", "PEAK_VERTICAL_FORCE", 2200),
+      row("p2", "t3", "2026-05-02", "RFD_AT_100MS", 7000),
+    ]), "team");
+    expect(map.get("p1")).toMatchObject({ imtpPeakForceN: 2500, imtpRfd100Ns: 6250, imtpRfd200Ns: 5000 });
+    expect(map.get("p2")).toMatchObject({ imtpRfd100Ns: null, imtpRfd200Ns: null });
+  });
 });
