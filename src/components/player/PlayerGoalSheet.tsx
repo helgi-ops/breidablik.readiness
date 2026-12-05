@@ -18,6 +18,11 @@
  * Goals step 3 (2026-11-18): when the player's force-plate tests point to a gym goal (DSI against the team: lower
  * third → Explosive power, upper third → Maximal strength), the list opens with that suggestion and marks the button
  * "Suggested". Rules, not AI; the player chooses. It replaces the suggestion the retired "+1 set" goal had.
+ *
+ * Date of birth (2026-12-05): a plan is frozen when it starts and built from the player's age, and with no date of birth
+ * the rules build the under-18 version (common.ts `isYouth`). So before the start button, a player with no date on file
+ * is asked for it (saved through /api/player/date-of-birth: set once, a change goes through the coach). They may skip it
+ * and get the under-18 version; the sheet says so. The date never goes in a URL and the sheet never shows it back.
  */
 
 import * as React from "react";
@@ -201,6 +206,10 @@ export function GoalSheetBody({ lang, onStarted, inFlow = false }: { lang?: "IS"
   /** The quality the player had picked when they pressed "Switch" (sent so the coach sees it). */
   const [switchedFrom, setSwitchedFrom] = React.useState<GoalQuality | null>(null);
   const [kept, setKept] = React.useState(false);
+  /** Is a date of birth on file? null = not read (or the read failed: then nothing is asked). */
+  const [dobKnown, setDobKnown] = React.useState<boolean | null>(null);
+  const [dobInput, setDobInput] = React.useState("");
+  const [dobSkipped, setDobSkipped] = React.useState(false);
 
   /** The suggestion read runs once, on the first pick. A failed read just shows nothing. */
   const choose = async (q: GoalQuality) => {
@@ -246,6 +255,11 @@ export function GoalSheetBody({ lang, onStarted, inFlow = false }: { lang?: "IS"
         setAutoStart({ on: j.autoStart === true, date: typeof j.autoStartDate === "string" ? j.autoStartDate : null, gate: typeof j.startGate === "string" ? j.startGate : null });
         setDsi((j.dsiSuggestion ?? null) as DsiSuggestion | null);
         setState("ready");
+        // Only a player who can start a goal is asked; a failed read asks nothing (the plan then uses what is on file).
+        if (j.autoStart === true) {
+          const d = await call("GET", undefined, "/api/player/date-of-birth").catch(() => null);
+          if (alive && d?.res.ok) setDobKnown(d.j.known === true);
+        }
       } catch {
         if (alive) setState("error");
       }
@@ -257,9 +271,25 @@ export function GoalSheetBody({ lang, onStarted, inFlow = false }: { lang?: "IS"
   const errText = (j: Record<string, unknown>, fallback: string) =>
     String((is && typeof j.error_is === "string" && j.error_is) || (typeof j.error === "string" && j.error) || fallback);
 
+  /** The date of birth is asked for before the start: the plan is built (and frozen) from the age. */
+  const askDob = dobKnown === false && !dobSkipped;
+
   const send = async () => {
     if (!pick) return;
     setBusy(true); setMsg(null);
+    if (askDob) {
+      if (!dobInput) { setBusy(false); return; }
+      const d = await call("POST", { dateOfBirth: dobInput }, "/api/player/date-of-birth").catch(() => null);
+      // "already_set": a date is on file after all (a coach added it), so go on.
+      if (!d || (!d.res.ok && d.j.error !== "already_set")) {
+        setBusy(false);
+        setMsg(d?.j.error === "invalid_date_of_birth"
+          ? T("That date doesn't look right. Please check it.", "Þessi dagsetning gengur ekki upp. Athugaðu hana.")
+          : T("Could not save your date of birth. Try again.", "Tókst ekki að vista fæðingardaginn. Reyndu aftur."));
+        return;
+      }
+      setDobKnown(true);
+    }
     const { res, j } = await call("POST", { quality: pick, note: note.trim() || undefined, switchedFrom: switchedFrom ?? undefined });
     setBusy(false);
     if (!res.ok) { setMsg(errText(j, T("Could not send. Try again.", "Tókst ekki að senda. Reyndu aftur."))); return; }
@@ -383,7 +413,26 @@ export function GoalSheetBody({ lang, onStarted, inFlow = false }: { lang?: "IS"
                 ) : (
                   <p className="text-xs text-slate-500">{T(`What happens next: MicroPulse builds an 8-week plan from your own data (${weekShape(pick).en}), and your coach says yes or no.`, `Hvað gerist næst: MicroPulse býr til 8 vikna áætlun út frá þínum gögnum (${weekShape(pick).is}) og þjálfarinn segir já eða nei.`)}</p>
                 )}
-                <button type="button" disabled={busy} onClick={send} className="w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+                {askDob ? (
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3" data-testid="goal-dob">
+                    <label className="block text-sm font-semibold text-slate-900" htmlFor="goal-dob-input">
+                      {T("Your date of birth", "Fæðingardagurinn þinn")}
+                    </label>
+                    <p className="text-xs text-slate-700">
+                      {T("Your plan is built from your age: under 18 you get a lighter version (never above 75% of max). We don't have your date of birth, so you would get that version.",
+                        "Áætlunin er byggð á aldri þínum: undir 18 ára færðu léttari útgáfu (aldrei yfir 75% af hámarki). Við erum ekki með fæðingardaginn þinn, svo þú fengir þá útgáfu.")}
+                    </p>
+                    <input id="goal-dob-input" type="date" value={dobInput} max={new Date().toISOString().slice(0, 10)}
+                      onChange={(e) => setDobInput(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+                    <p className="text-[11px] text-slate-500">
+                      {T("Used only to work out your age. Saved once; to change it later, ask your coach.", "Notað eingöngu til að reikna aldur. Vistað einu sinni; til að breyta því síðar, talaðu við þjálfarann.")}
+                    </p>
+                    <button type="button" onClick={() => setDobSkipped(true)} className="text-xs font-medium text-slate-500 underline">
+                      {T("Skip: use the under-18 version", "Sleppa: nota útgáfuna fyrir undir 18 ára")}
+                    </button>
+                  </div>
+                ) : null}
+                <button type="button" disabled={busy || (askDob && !dobInput)} onClick={send} className="w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
                   {/* In the guided flow two steps still follow, so the button says so (the coach, 2026-12-05). */}
                   {busy ? T("Sending…", "Sendi…") : inFlow ? T("Choose and continue", "Velja og halda áfram") : autoStart.on ? T("Start my plan", "Byrja áætlunina") : T("Ask my coach", "Biðja þjálfarann")}
                 </button>
