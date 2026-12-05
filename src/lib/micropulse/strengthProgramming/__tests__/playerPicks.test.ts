@@ -13,7 +13,8 @@ import {
   validatePlayerPick,
   type PlayerExercisePicks,
 } from "../playerPicks";
-import type { PaletteSlots } from "../palette";
+import { sanitizePaletteSlots, type PaletteSlots } from "../palette";
+import { pickPool } from "../playerPicks";
 import type { PlayerStrengthSnapshot, MdContext } from "../types";
 
 // Breiðablik's list (2026-11-17), the shape the engine reads.
@@ -51,7 +52,8 @@ const rule = (s: ReturnType<typeof buildStrengthSession>, id: string) => (s?.app
 
 describe("limits", () => {
   it("only groups with a real choice (≥ 2 on the list); never isometrics", () => {
-    expect(pickableSlots(PALETTE)).toEqual(["power_explosive", "bilateral_strength", "unilateral_strength", "upper_body"]);
+    // The upper list splits in pull and press (2026-12-05): one pull on this list → only the press group has a choice.
+    expect(pickableSlots(PALETTE)).toEqual(["power_explosive", "bilateral_strength", "unilateral_strength", "upper_press"]);
     expect(pickableSlots({ ...PALETTE, unilateral_strength: ["ex_bulgarian_ss"] })).not.toContain("unilateral_strength");
     expect(pickableSlots({ isometric: ["ex_imtp_iso", "ex_iso_ham_bridge_long"] })).toEqual([]);
   });
@@ -59,7 +61,8 @@ describe("limits", () => {
   it("rejects an exercise off the list, too many, a locked group, an unknown group", () => {
     expect(validatePlayerPick("bilateral_strength", ["ex_front_squat"], PALETTE, []).ok).toBe(false);
     expect(validatePlayerPick("power_explosive", ["ex_box_jump", "ex_db_snatch", "ex_jump_shrug"], PALETTE, []).ok).toBe(false);
-    expect(validatePlayerPick("upper_body", ["ex_db_bench_press", "ex_bb_bent_row"], PALETTE, []).ok).toBe(false);
+    expect(validatePlayerPick("upper_press", ["ex_db_bench_press", "ex_bb_bent_row"], PALETTE, []).ok).toBe(false);
+    expect(validatePlayerPick("upper_body", ["ex_db_bench_press"], PALETTE, []).ok).toBe(false);
     expect(validatePlayerPick("bilateral_strength", ["ex_back_squat"], PALETTE, ["bilateral_strength"]).ok).toBe(false);
     expect(validatePlayerPick("isometric", ["ex_imtp_iso"], PALETTE, []).ok).toBe(false);
     expect(validatePlayerPick("nope", [], PALETTE, []).ok).toBe(false);
@@ -124,15 +127,15 @@ describe("engine", () => {
     expect(ids(s)).not.toContain("ex_back_squat");
   });
 
-  it("the upper-body pick is used for the pre-season upper block", () => {
-    const s = buildStrengthSession(snap({ playerExercisePicks: { upper_body: ["ex_bb_bent_row"] } }));
+  it("the upper-body press pick is used for the pre-season upper block", () => {
+    const s = buildStrengthSession(snap({ playerExercisePicks: { upper_press: ["ex_db_shoulder_press"] } }));
     const upper = s!.blocks.find((b) => b.id === "upper-body");
     // MD-4's 25-min budget (brief §6) takes the upper-body filler out first; the pick was still the one chosen.
     if (!upper) {
-      expect(s!.timeTrimmed?.filter((t) => t.role === "upper").map((t) => t.exerciseId)).toContain("ex_bb_bent_row");
+      expect(s!.timeTrimmed?.filter((t) => t.role === "upper").map((t) => t.exerciseId)).toContain("ex_db_shoulder_press");
       return;
     }
-    expect(upper.exercises[0].exerciseId).toBe("ex_bb_bent_row");
+    expect(upper.exercises[0].exerciseId).toBe("ex_db_shoulder_press");
     expect(upper.exercises[0].playerPick).toBe(true);
   });
 
@@ -215,5 +218,55 @@ describe("write boundary", () => {
     ]) {
       expect(await codeOf(resolve(process.cwd(), r))).not.toMatch(/player_today_strength_override|readiness_entries|\.insert\(|\.upsert\(|\.update\(|\.delete\(/);
     }
+  });
+});
+
+describe("upper body: pull and press (2026-12-05)", () => {
+  const UPPER: PaletteSlots = {
+    ...PALETTE,
+    upper_body: ["ex_db_bench_press", "ex_db_shoulder_press", "ex_bb_push_press", "ex_pull_up", "ex_chin_up", "ex_bb_bent_row", "ex_chest_supported_row"],
+  };
+
+  it("splits the coach's upper list into two groups of up to 2", () => {
+    expect(pickPool("upper_pull", UPPER)).toEqual(["ex_pull_up", "ex_chin_up", "ex_bb_bent_row", "ex_chest_supported_row"]);
+    expect(pickPool("upper_press", UPPER)).toEqual(["ex_db_bench_press", "ex_db_shoulder_press", "ex_bb_push_press"]);
+    expect(pickableSlots(UPPER)).toEqual(expect.arrayContaining(["upper_pull", "upper_press"]));
+    expect(validatePlayerPick("upper_pull", ["ex_pull_up", "ex_chest_supported_row"], UPPER, []).ok).toBe(true);
+    expect(validatePlayerPick("upper_pull", ["ex_pull_up", "ex_chin_up", "ex_bb_bent_row"], UPPER, []).ok).toBe(false);
+  });
+
+  it("a pick saved before the split counts in its own group; an old upper lock locks both", () => {
+    expect(sanitizePicks({ upper_body: ["ex_chin_up"] }, UPPER)).toEqual({ upper_pull: ["ex_chin_up"] });
+    expect(sanitizePicks({ upper_body: ["ex_db_shoulder_press"] }, UPPER)).toEqual({ upper_press: ["ex_db_shoulder_press"] });
+  });
+
+  it("two upper lifts = the first press + the first pull, the player's picks first", () => {
+    const s = buildStrengthSession(snap({
+      teamPalette: UPPER,
+      playerExercisePicks: { upper_pull: ["ex_chest_supported_row"], upper_press: ["ex_bb_push_press"] },
+      mdContext: "MD+1" as MdContext, lastMatchMinutes: 80,
+    }));
+    const upper = s!.blocks.find((b) => b.id === "mdplus1-upper");
+    expect(upper?.exercises.map((e) => e.exerciseId)).toEqual(["ex_bb_push_press", "ex_chest_supported_row"]);
+    expect(upper?.exercises.every((e) => e.playerPick)).toBe(true);
+  });
+
+  it("the IMTP may be on the power list and is a power choice", () => {
+    const pal = sanitizePaletteSlots({ power_explosive: ["ex_jump_shrug", "ex_imtp_iso"] });
+    expect(pal.power_explosive).toEqual(["ex_jump_shrug", "ex_imtp_iso"]);
+    expect(validatePlayerPick("power_explosive", ["ex_imtp_iso"], pal, []).ok).toBe(true);
+  });
+
+  it("a picked IMTP takes the loaded-pull spot (power contrast), never a loaded jump or a throw", () => {
+    const power: PaletteSlots = { ...PALETTE, power_explosive: ["ex_jump_shrug", "ex_box_jump", "ex_mb_chest_pass", "ex_imtp_iso"] };
+    const at = (structure: string) => buildStrengthSession(snap({
+      mdContext: "MD-3" as MdContext, seasonPhase: "inseason", teamPalette: power,
+      playerExercisePicks: { power_explosive: ["ex_imtp_iso"] },
+      mdStructures: { "MD-3": structure } as PlayerStrengthSnapshot["mdStructures"],
+    }));
+    const pc = at("power_contrast");
+    expect(ids(pc)).toContain("ex_imtp_iso");
+    expect(ids(pc)).not.toContain("ex_jump_shrug");
+    expect(ids(at("french_contrast"))).not.toContain("ex_imtp_iso");
   });
 });

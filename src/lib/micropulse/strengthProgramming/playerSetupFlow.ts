@@ -10,7 +10,7 @@
  */
 
 export const LEG_SLOTS = ["bilateral_strength", "unilateral_strength"] as const;
-export const EXTRA_SLOTS = ["power_explosive", "upper_body"] as const;
+export const EXTRA_SLOTS = ["power_explosive", "upper_pull", "upper_press"] as const;
 
 export type SetupStepKey = "goal" | "legs" | "extra" | "done";
 

@@ -32,10 +32,10 @@ function toMessage(e: unknown) {
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
-/** Localize an exercise name EN/IS with EN fallback. */
-function exName(id: string, isIS: boolean): string {
+/** The exercise name: English in both languages (the coach's call, 2026-12-05), Icelandic only as a fallback. */
+function exName(id: string): string {
   const ex = EXERCISES_BY_ID.get(id);
-  return ex ? (isIS ? ex.nameIS : ex.nameEN) || ex.nameEN : id;
+  return ex ? ex.nameEN || ex.nameIS : id;
 }
 
 export async function POST(req: Request) {
@@ -90,8 +90,8 @@ export async function POST(req: Request) {
         position,
         from_exercise_id: originId,
         to_exercise_id: toExerciseId,
-        from_name: exName(originId, isIS),
-        to_name: exName(toExerciseId, isIS),
+        from_name: exName(originId),
+        to_name: exName(toExerciseId),
         updated_at: new Date().toISOString(),
       },
       { onConflict: "player_id,entry_date,block,position" },
@@ -104,14 +104,14 @@ export async function POST(req: Request) {
     const applied = await rewriteStructure(sb, playerId, date, block, position, {
       toId: toExerciseId,
       fromId: fromExerciseId,
-      newName: exName(toExerciseId, isIS),
+      newName: exName(toExerciseId),
       alternatives: [
-        { id: fromExerciseId, name: stored.item.name || exName(fromExerciseId, isIS) },
+        { id: fromExerciseId, name: stored.item.name || exName(fromExerciseId) },
         ...offered.filter((a) => a.id !== toExerciseId && a.id !== fromExerciseId),
       ],
       note: isIS
-        ? `Þú skiptir úr ${exName(fromExerciseId, true)} (öruggur valkostur)`
-        : `You swapped from ${exName(fromExerciseId, false)} (safe alternative)`,
+        ? `Þú skiptir úr ${exName(fromExerciseId)} (öruggur valkostur)`
+        : `You swapped from ${exName(fromExerciseId)} (safe alternative)`,
     });
 
     return NextResponse.json({ ok: true, structureUpdated: applied });
@@ -131,7 +131,6 @@ export async function DELETE(req: Request) {
       | null;
     const block = body?.block;
     const position = body?.position;
-    const isIS = String(body?.lang ?? "").toUpperCase() === "IS";
     const date = body?.date && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : todayIso();
     if (!block || typeof position !== "number") {
       return NextResponse.json({ ok: false, error: "Missing block/position" }, { status: 400 });
@@ -158,14 +157,14 @@ export async function DELETE(req: Request) {
       const cur = stored?.item;
       const alternatives = cur
         ? [
-            ...(cur.exerciseId && cur.exerciseId !== fromId ? [{ id: cur.exerciseId, name: cur.name || exName(cur.exerciseId, isIS) }] : []),
+            ...(cur.exerciseId && cur.exerciseId !== fromId ? [{ id: cur.exerciseId, name: cur.name || exName(cur.exerciseId) }] : []),
             ...(cur.alternatives ?? []).filter((a) => a && a.id !== fromId && a.id !== cur.exerciseId),
           ]
         : [];
       applied = await rewriteStructure(sb, playerId, date, block, position, {
         toId: fromId,
         fromId,
-        newName: exName(fromId, isIS),
+        newName: exName(fromId),
         alternatives,
         note: undefined, // clears the player-swap note
       });

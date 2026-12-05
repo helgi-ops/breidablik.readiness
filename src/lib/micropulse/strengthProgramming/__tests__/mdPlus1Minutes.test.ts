@@ -74,7 +74,8 @@ describe("MD+1 minutes-aware session (individualised)", () => {
       teamPalette: { upper_body: ["ex_chin_up", "ex_landmine_press"] },
     }));
     const upperIds = allExercises(s).filter((e) => e.category === "UPPER_BODY").map((e) => e.exerciseId);
-    expect(upperIds).toEqual(["ex_chin_up", "ex_landmine_press"]);
+    // Two lifts = one press + one pull (2026-12-05), press first.
+    expect(upperIds).toEqual(["ex_landmine_press", "ex_chin_up"]);
   });
 
   it("HIGH tier but HOLD → still stripped to recovery (no upper block)", () => {

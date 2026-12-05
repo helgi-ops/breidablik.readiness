@@ -108,11 +108,11 @@ describe("the day's bar-speed zone", () => {
     // A heavy day's block still takes the coach's card.
     const heavy = { ...on("MD-4", "contrast")!, blockEmphasis: withVbt.blockEmphasis } as StrengthSession;
     expect(strengthSessionToTodayStructure(heavy, "EN").some((b) => b.vbt)).toBe(true);
-    const rx = rxForPrescribed(fast(s)!, null, "EN")!;
+    const rx = rxForPrescribed(fast(s)!, null)!;
     const target = rx.barSpeed.find((x) => x.key === "target")!;
     expect(target.line.text.en).toMatch(/1\.0–1\.3 m\/s on each rep\. Faster: add weight\. Slower: take weight off\./);
     expect(rx.barSpeed.some((x) => /No target speed/.test(x.line.text.en))).toBe(false);
-    const rxIS = rxForPrescribed(fast(on("MD-1", "potentiation_cluster"))!, null, "IS")!;
+    const rxIS = rxForPrescribed(fast(on("MD-1", "potentiation_cluster"))!, null)!;
     expect(rxIS.barSpeed.find((x) => x.key === "target")!.line.text.is).toMatch(/1,3 m\/s eða hraðar/);
   });
 

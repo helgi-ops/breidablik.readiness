@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { canGoNext, firstOpenStep, setupComplete, setupStatus, setupSteps, stepDone } from "../playerSetupFlow";
 
 const g = (...slots: string[]) => slots.map((slot) => ({ slot, max: 3, options: [] }));
-const ALL = g("bilateral_strength", "unilateral_strength", "power_explosive", "upper_body");
+const ALL = g("bilateral_strength", "unilateral_strength", "power_explosive", "upper_pull", "upper_press");
 const picksRes = (picks: Record<string, string[]>, groups = ALL, locked: string[] = []) => ({ enabled: true, groups, picks, locked });
 const goalRes = (status: string | null, autoStart = true) => ({ autoStart, current: status ? { status } : null });
 
@@ -28,13 +28,13 @@ describe("player setup flow (goal → legs → upper body / power → summary)",
   });
 
   it("all done: Start opens the summary", () => {
-    const s = setupStatus(picksRes({ bilateral_strength: ["a"], unilateral_strength: ["b"], upper_body: ["c"] }), goalRes("paused"));
+    const s = setupStatus(picksRes({ bilateral_strength: ["a"], unilateral_strength: ["b"], upper_press: ["c"] }), goalRes("paused"));
     expect(firstOpenStep(s)).toBe("done");
     expect(setupComplete(s)).toBe(true);
   });
 
   it("a leg group the team's list does not offer, or the coach locked, counts as done", () => {
-    const missing = setupStatus(picksRes({ bilateral_strength: ["a"] }, g("bilateral_strength", "upper_body")), goalRes("approved"));
+    const missing = setupStatus(picksRes({ bilateral_strength: ["a"] }, g("bilateral_strength", "upper_press")), goalRes("approved"));
     expect(missing.legSlots).toEqual(["bilateral_strength"]);
     expect(missing.legsDone).toBe(true);
     const locked = setupStatus(picksRes({ unilateral_strength: ["b"] }, ALL, ["bilateral_strength"]), goalRes("approved"));

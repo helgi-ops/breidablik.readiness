@@ -83,10 +83,10 @@ describe("strengthSessionToTodayStructure", () => {
     expect(primer.note).toBe("Swapped from depth jump — sore quads");
   });
 
-  it("uses IS names when lang is IS", () => {
+  it("IS: block titles in Icelandic, exercise names stay English (the coach's call, 2026-12-05)", () => {
     const out = strengthSessionToTodayStructure(makeSession(), "IS");
     expect(out[0].block).toBe("Upphitun");
-    expect(out[1].items[0].name).toBe("Trap-bar stökk");
+    expect(out[1].items[0].name).toBe("Trap-Bar Jump");
   });
 
   it("drops blocks with no exercises", () => {

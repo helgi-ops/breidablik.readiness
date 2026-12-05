@@ -7,26 +7,31 @@
  * L/R → one leg at a time), the injury-prevention block (Nordic, Copenhagen), readiness easing — and the
  * safety rules always win (a pick a safety rule rules out today is passed over for that day).
  *
- * Limits we set: only exercises on the team's list; at most 3 per leg group, 2 for power, 1 for upper body; only groups where
+ * Limits we set: only exercises on the team's list; at most 3 per leg group, 2 for power, 2 for upper-body pulls and 2 for
+ * upper-body presses (2026-12-05: the upper list splits in two, `pickPool`); only groups where
  * the list offers a real choice (≥ 2 exercises). Isometrics are not a player choice. The coach can change a
  * player's picks or lock a group (`locked`), and the switch for the team is off until the coach turns it on.
  * The coach can also turn it on for ONE player to test (`test_enabled` on the player's row, lota 2).
  */
-import type { PaletteSlots } from "./palette";
+import { isUpperPull, type PaletteSlots } from "./palette";
 
-export const PICK_SLOTS = ["power_explosive", "bilateral_strength", "unilateral_strength", "upper_body"] as const;
+// The upper body is ONE list for the coach (palette slot `upper_body`) and TWO groups for the player (2026-12-05, the
+// coach's call): pulls and presses, up to 2 in each. `pickPool` splits the list; the engine takes one of each when the
+// session has two upper lifts (index.ts `upperPicks`).
+export const PICK_SLOTS = ["power_explosive", "bilateral_strength", "unilateral_strength", "upper_pull", "upper_press"] as const;
 export type PickSlot = (typeof PICK_SLOTS)[number];
 export const isPickSlot = (s: string): s is PickSlot => (PICK_SLOTS as readonly string[]).includes(s);
 
 /** Most picks per group: a session uses 1–3 power lifts, 1 main lower lift (+ an added one), and 1 upper lift
- *  in season (2 in pre-season). */
+ *  in season (2 in pre-season: a pull and a press). The second pick in a group is the player's swap on Today. */
 export const PICK_MAX: Record<PickSlot, number> = {
   power_explosive: 2,
   // 3 in each leg group (coach's call, 2026-12-03): the first pick goes in the session, the other two are the
   // player's own swaps on Today (`strengthSessionToTodayStructure` offers them first).
   bilateral_strength: 3,
   unilateral_strength: 3,
-  upper_body: 1,
+  upper_pull: 2,
+  upper_press: 2,
 };
 
 /** A coach change or lock needs a short reason (kept in the history). */
@@ -40,12 +45,32 @@ export const PICK_SLOT_LABEL: Record<PickSlot, { en: string; is: string }> = {
   power_explosive: { en: "Power (jumps, throws, fast lifts)", is: "Sprengikraftur (hopp, köst, hraðar lyftur)" },
   bilateral_strength: { en: "Legs, both together", is: "Fætur, báðir saman" },
   unilateral_strength: { en: "Legs, one at a time", is: "Fætur, einn í einu" },
-  upper_body: { en: "Upper body", is: "Efri hluti" },
+  upper_pull: { en: "Upper body: pull", is: "Efri hluti: tog" },
+  upper_press: { en: "Upper body: press", is: "Efri hluti: pressa" },
 };
+
+/** The team's exercises a pick group offers (coach's order). The two upper groups split the coach's upper list. */
+export function pickPool(slot: string, palette: PaletteSlots | null | undefined): string[] {
+  if (slot === "upper_pull") return (palette?.upper_body ?? []).filter(isUpperPull);
+  if (slot === "upper_press") return (palette?.upper_body ?? []).filter((id) => !isUpperPull(id));
+  return (palette as Record<string, string[] | undefined> | null | undefined)?.[slot] ?? [];
+}
 
 /** Groups a player can choose in: on the team's list with at least 2 exercises (otherwise there is no choice). */
 export function pickableSlots(palette: PaletteSlots | null | undefined): PickSlot[] {
-  return PICK_SLOTS.filter((s) => (palette?.[s]?.length ?? 0) >= 2);
+  return PICK_SLOTS.filter((s) => pickPool(s, palette).length >= 2);
+}
+
+/** Picks saved before the upper split (one `upper_body` pick) count in the group they belong to. */
+function withLegacyUpper(raw: Record<string, unknown>): Record<string, unknown> {
+  const old = raw.upper_body;
+  if (!Array.isArray(old)) return raw;
+  const out = { ...raw };
+  for (const id of old.map(String)) {
+    const slot = isUpperPull(id) ? "upper_pull" : "upper_press";
+    if (!Array.isArray(out[slot])) out[slot] = [id];
+  }
+  return out;
 }
 
 /** Keep only picks that are on the team's list for that group, de-duplicated, capped. Used on read (the list
@@ -53,10 +78,11 @@ export function pickableSlots(palette: PaletteSlots | null | undefined): PickSlo
 export function sanitizePicks(raw: unknown, palette: PaletteSlots | null | undefined): PlayerExercisePicks {
   const out: PlayerExercisePicks = {};
   if (!raw || typeof raw !== "object" || !palette) return out;
+  const src = withLegacyUpper(raw as Record<string, unknown>);
   for (const slot of pickableSlots(palette)) {
-    const ids = (raw as Record<string, unknown>)[slot];
+    const ids = src[slot];
     if (!Array.isArray(ids)) continue;
-    const onList = new Set(palette[slot] ?? []);
+    const onList = new Set(pickPool(slot, palette));
     const kept = [...new Set(ids.map(String).filter((id) => onList.has(id)))].slice(0, PICK_MAX[slot]);
     if (kept.length) out[slot] = kept;
   }
@@ -65,7 +91,9 @@ export function sanitizePicks(raw: unknown, palette: PaletteSlots | null | undef
 
 export function sanitizeLockedSlots(raw: unknown): PickSlot[] {
   if (!Array.isArray(raw)) return [];
-  return [...new Set(raw.map(String).filter(isPickSlot))];
+  // A lock saved before the upper split locks both upper groups.
+  const ids = raw.map(String).flatMap((s) => (s === "upper_body" ? ["upper_pull", "upper_press"] : [s]));
+  return [...new Set(ids.filter(isPickSlot))];
 }
 
 export type PickError = { code: "unknown_group" | "not_on_list" | "too_many" | "locked" | "no_choice"; en: string; is: string };
@@ -93,7 +121,7 @@ export function validatePlayerPick(
   if (uniq.length > PICK_MAX[slot]) {
     return { ok: false, error: { code: "too_many", en: `At most ${PICK_MAX[slot]} in this group.`, is: `Mest ${PICK_MAX[slot]} í þessum flokki.` } };
   }
-  const onList = new Set(palette?.[slot] ?? []);
+  const onList = new Set(pickPool(slot, palette));
   if (uniq.some((id) => !onList.has(id))) {
     return { ok: false, error: { code: "not_on_list", en: "That exercise is not on your team's list.", is: "Þessi æfing er ekki á lista liðsins." } };
   }
@@ -103,7 +131,7 @@ export function validatePlayerPick(
 /** The order the engine draws a slot from: the player's picks (that are on the list) first, then the rest of the
  *  coach's list in the coach's order. No picks → the coach's list unchanged. */
 export function effectivePool(slot: PickSlot | string, palette: PaletteSlots, picks: PlayerExercisePicks | null | undefined): string[] {
-  const list = (palette as Record<string, string[] | undefined>)[slot] ?? [];
+  const list = pickPool(slot, palette);
   const mine = isPickSlot(slot) ? (picks?.[slot] ?? []).filter((id) => list.includes(id)) : [];
   if (mine.length === 0) return list;
   return [...mine, ...list.filter((id) => !mine.includes(id))];
@@ -111,6 +139,8 @@ export function effectivePool(slot: PickSlot | string, palette: PaletteSlots, pi
 
 /** True when the id is one of the player's picks for the slot. */
 export function isPlayerPick(slot: string, id: string, picks: PlayerExercisePicks | null | undefined): boolean {
+  // The engine's upper slot is one list: a pick in either upper group counts.
+  if (slot === "upper_body") return isPlayerPick("upper_pull", id, picks) || isPlayerPick("upper_press", id, picks);
   return isPickSlot(slot) && (picks?.[slot] ?? []).includes(id);
 }
 

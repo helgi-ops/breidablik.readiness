@@ -19,6 +19,7 @@
 
 import type { StrengthSession, SessionBlock, ExerciseCategory } from "./types";
 import { EXERCISES_BY_ID } from "./exerciseLibrary";
+import { pickPool } from "./playerPicks";
 import { formatVbtForPlayer, type VbtPlayerCard } from "@/lib/micropulse/vbtMethods";
 
 /** Blocks that get the coach's bar-speed method: the main barbell / loaded-jump lifts. Accessory,
@@ -99,7 +100,7 @@ export function strengthSessionToTodayStructure(
     const picks = session.playerPicks;
     if (!picks) return [];
     for (const [slot, ids] of Object.entries(picks) as [string, string[] | undefined][]) {
-      const inSlot = (session.teamPalette as Record<string, string[] | undefined> | undefined)?.[slot] ?? [];
+      const inSlot = pickPool(slot, session.teamPalette);
       const isHere = inSlot.includes(exerciseId) || (ids ?? []).includes(exerciseId);
       if (!isHere) continue;
       return (ids ?? []).filter((id) => id !== exerciseId && !blocked.has(id) && (!palettePool.size || palettePool.has(id)) && EXERCISES_BY_ID.has(id));
@@ -151,7 +152,8 @@ export function strengthSessionToTodayStructure(
         ].filter(Boolean);
         const note = tags.length > 0 ? tags.join(" · ") : ex.modificationReason?.trim() || undefined;
         const item: TodayStructureItem = {
-          name: (isIS ? ex.nameIS : ex.nameEN) || ex.nameEN || ex.nameIS,
+          // Exercise names stay in English in both languages (the coach's call, 2026-12-05): the names the coach uses.
+          name: ex.nameEN || ex.nameIS,
           sets: ex.dose.sets,
           reps: ex.dose.reps,
           rest: ex.dose.rest,
@@ -186,7 +188,7 @@ export function strengthSessionToTodayStructure(
           const mine = pickSwapsFor(lib.id).map((id) => EXERCISES_BY_ID.get(id)!);
           const mineIds = new Set(mine.map((a) => a.id));
           const alts = [...mine, ...chosen.filter((a) => !mineIds.has(a.id))]
-            .map((a) => ({ id: a.id, name: (isIS ? a.nameIS : a.nameEN) || a.nameEN, ...(mineIds.has(a.id) ? { mine: true as const } : {}) }));
+            .map((a) => ({ id: a.id, name: a.nameEN || a.nameIS, ...(mineIds.has(a.id) ? { mine: true as const } : {}) }));
           if (alts.length > 0) item.alternatives = alts;
         }
         return item;

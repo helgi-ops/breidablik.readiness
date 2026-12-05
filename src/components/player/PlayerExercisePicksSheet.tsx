@@ -44,7 +44,7 @@ type State =
 
 const API = "/api/player/strength-picks";
 /** Legs first (the coach's brief, 2026-12-03), then power, then upper body. */
-const GROUP_ORDER = ["bilateral_strength", "unilateral_strength", "power_explosive", "upper_body"];
+const GROUP_ORDER = ["bilateral_strength", "unilateral_strength", "power_explosive", "upper_pull", "upper_press"];
 
 async function call(method: "GET" | "PUT", body?: unknown) {
   const tok = (await getSupabaseClient().auth.getSession()).data.session?.access_token ?? "";

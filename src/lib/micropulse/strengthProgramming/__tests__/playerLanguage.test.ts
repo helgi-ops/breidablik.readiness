@@ -29,7 +29,7 @@ describe("player language", () => {
     const bad = { from: () => ({ select: () => ({ in: () => Promise.resolve({ data: null, error: { message: "no column" } }) }) }) } as unknown as SupabaseClient;
     expect((await loadPlayerLanguages(bad, ["a"])).size).toBe(0);
   });
-  it("the same session stored in IS has Icelandic exercise names", () => {
+  it("the same session stored in IS has Icelandic block titles; exercise names stay English (2026-12-05)", () => {
     const snap = {
       playerId: "p1", todayIso: "2026-11-16", mdContext: "MD-4", verdict: null,
       sprintSpeedDropPct: null, sprintExposureBand: null, codAsymmetryPct: null, decelBurdenBand: null, decelBurdenHighStreakDays: 0,
@@ -39,10 +39,10 @@ describe("player language", () => {
       seasonPhase: null,
     } as unknown as PlayerStrengthSnapshot;
     const s = buildStrengthSession(snap, [], { mode: "individualised" })!;
-    const en = strengthSessionToTodayStructure(s, "EN").flatMap((b) => b.items.map((i) => i.name));
-    const is = strengthSessionToTodayStructure(s, "IS").flatMap((b) => b.items.map((i) => i.name));
-    expect(en.length).toBe(is.length);
-    expect(is).not.toEqual(en);
+    const en = strengthSessionToTodayStructure(s, "EN");
+    const is = strengthSessionToTodayStructure(s, "IS");
+    expect(is.flatMap((b) => b.items.map((i) => i.name))).toEqual(en.flatMap((b) => b.items.map((i) => i.name)));
+    expect(is.map((b) => b.block)).not.toEqual(en.map((b) => b.block));
   });
 });
 

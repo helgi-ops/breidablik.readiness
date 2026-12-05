@@ -56,6 +56,8 @@ import { applyPreventionRule, matchWeekPrevention, noMatchWeekPrevention, preven
 import { takesPart, type SendMode } from "./sendMode";
 import {
   slotForCategory,
+  powerKindOf,
+  POWER_SAME_KIND_ONLY,
   PALETTE_UNILATERAL_ASYMMETRY_PCT,
   type PaletteSlot,
   type PaletteSlots,
@@ -294,13 +296,20 @@ function applyTeamPalette(
   const poolOf = (slot: PaletteSlot) => (pools[slot] ??= effectivePool(slot, palette, picks));
   const usedPicks: string[] = [];
 
-  const pickFrom = (slot: PaletteSlot, preferCategory?: ExerciseCategory): string | null => {
+  // An exercise already in the session is never placed a second time (the IMTP can be on both the power and the
+  // isometric list since 2026-12-05).
+  const inSession = new Set(blocks.flatMap((b) => b.exercises.map((e) => e.exerciseId)));
+  const pickFrom = (slot: PaletteSlot, preferCategory?: ExerciseCategory, current?: string): string | null => {
     const taken = (used[slot] ??= new Set<string>());
-    const open = poolOf(slot).filter((id) => !taken.has(id) && !safetyRulesOut(id, trace));
+    const open = poolOf(slot).filter((id) => !taken.has(id) && !safetyRulesOut(id, trace) && (id === current || !inSession.has(id)));
     if (!open.length) return null;
-    const sameKind = preferCategory ? open.find((id) => EXERCISES_BY_ID.get(id)?.category === preferCategory) : undefined;
-    const id = sameKind ?? open[0];
+    const kindOf = (id: string) => { const e = EXERCISES_BY_ID.get(id); return e ? powerKindOf(e) : undefined; };
+    const sameKind = preferCategory ? open.find((id) => kindOf(id) === preferCategory) : undefined;
+    const id = sameKind ?? (preferCategory ? open.find((x) => !POWER_SAME_KIND_ONLY.has(x)) : open[0]);
+    if (!id) return null;
     taken.add(id);
+    if (current) inSession.delete(current);
+    inSession.add(id);
     filled++;
     return id;
   };
@@ -329,16 +338,16 @@ function applyTeamPalette(
       let usedSlot: PaletteSlot;
       if (nativeSlot === "bilateral_strength" || nativeSlot === "unilateral_strength") {
         usedSlot = preferUnilateral ? "unilateral_strength" : "bilateral_strength";
-        chosenId = pickFrom(usedSlot);
+        chosenId = pickFrom(usedSlot, undefined, ex.exerciseId);
         if (chosenId && preferUnilateral && usedSlot === "unilateral_strength") symmetryDrove = true;
         if (!chosenId && !preferUnilateral) {
           // Symmetric / no data + no bilateral pick → use a unilateral-only palette.
-          const alt = pickFrom("unilateral_strength");
+          const alt = pickFrom("unilateral_strength", undefined, ex.exerciseId);
           if (alt) { chosenId = alt; usedSlot = "unilateral_strength"; }
         }
       } else {
         usedSlot = nativeSlot;
-        chosenId = pickFrom(nativeSlot, nativeSlot === "power_explosive" ? ex.category : undefined);
+        chosenId = pickFrom(nativeSlot, nativeSlot === "power_explosive" ? powerKindOf({ id: ex.exerciseId, category: ex.category }) : undefined, ex.exerciseId);
       }
       if (!chosenId) continue;
       const mine = isPlayerPick(usedSlot, chosenId, picks);
@@ -421,11 +430,21 @@ function playerPickAudit(ids: string[]): AppliedAdaptation {
   };
 }
 
-/** The upper-body pool for this player: their pick first (if any), then the team list; minus anything today's
- *  safety rules rule out. */
-function upperPool(snap: PlayerStrengthSnapshot, trace?: AdaptationTrace): string[] {
+/** The upper-body lifts for this player, best first, minus anything today's safety rules rule out. Pulls and presses
+ *  are two lists (2026-12-05), each with the player's picks first, then the rest of the team list in the coach's order.
+ *  Two lifts → the first press + the first pull (push/pull balance), from one list only when the other is empty.
+ *  One lift (in-season maintenance) → a press on MD-4 and a pull on the other days, so the week has both. MicroPulse's
+ *  rule, not from a study. */
+function upperPicks(snap: PlayerStrengthSnapshot, count: number, trace?: AdaptationTrace): string[] {
   const palette = snap.teamPalette ?? {};
-  return effectivePool("upper_body", palette, snap.playerExercisePicks).filter((id) => !safetyRulesOut(id, trace));
+  const ok = (id: string) => !safetyRulesOut(id, trace);
+  const press = effectivePool("upper_press", palette, snap.playerExercisePicks).filter(ok);
+  const pull = effectivePool("upper_pull", palette, snap.playerExercisePicks).filter(ok);
+  const first = count === 1 && snap.mdContext !== "MD-4" ? [pull, press] : [press, pull];
+  const out: string[] = [];
+  for (const list of first) if (list[0] && out.length < count) out.push(list[0]);
+  for (const id of [...first[0], ...first[1]]) if (out.length < count && !out.includes(id)) out.push(id);
+  return out;
 }
 
 /** Append an upper-body block from the team palette, gated by sport + season phase
@@ -452,20 +471,21 @@ function appendUpperBody(blocks: SessionBlock[], upper: UpperPlan | null): Appli
 /** The upper-body block, built before the goal-plan merge (2026-11-18) so a lower-body goal lift can take one of its
  *  spots; put in the session later by `appendUpperBody`, after the coach's swaps, as before. */
 function buildUpperBody(snap: PlayerStrengthSnapshot, md1Tier: Md1Tier | null = null, trace?: AdaptationTrace): UpperPlan | null {
-  const upperPicks = upperPool(snap, trace);
   // MD-4 / MD-3 are strength days; on MD+1 the LOW tier (DNP / < 30 min) is a
   // rebuild day, so it takes the same season-gated upper add.
   const strengthDay = snap.mdContext === "MD-4" || snap.mdContext === "MD-3"
     || (snap.mdContext === "MD+1" && md1Tier === "low");
-  if (upperPicks.length === 0 || !strengthDay) return null;
+  if (!strengthDay) return null;
 
   const isBasketball = String(snap.sport ?? "").toLowerCase() === "basketball";
   const isPreseason = String(snap.seasonPhase ?? "").toLowerCase() === "preseason";
   const tier: "primary" | "accessory" | "maintenance" = isBasketball ? "primary" : isPreseason ? "accessory" : "maintenance";
   const maxEx = tier === "maintenance" ? 1 : 2;
+  const chosen = upperPicks(snap, maxEx, trace);
+  if (chosen.length === 0) return null;
 
   const exercises: PrescribedExercise[] = [];
-  for (const id of upperPicks.slice(0, maxEx)) {
+  for (const id of chosen) {
     let lib;
     try { lib = lookupExercise(id); } catch { continue; }
     const base = lib.defaultDosing[snap.mdContext] ?? lib.defaultDosing["MD-4"] ?? lib.defaultDosing["MD-3"];
@@ -516,7 +536,7 @@ function buildUpperBody(snap: PlayerStrengthSnapshot, md1Tier: Md1Tier | null = 
  *  block (2 lifts, MD-4 dose). Palette-first; falls back to a canonical push/pull
  *  when the coach hasn't curated an upper pool (clearly noted). Mutates `blocks`. */
 function appendMdPlus1UpperStrength(blocks: SessionBlock[], snap: PlayerStrengthSnapshot, trace?: AdaptationTrace): AppliedAdaptation[] {
-  const picks = upperPool(snap, trace);
+  const picks = upperPicks(snap, 2, trace);
   const usedDefault = picks.length === 0;
   const ids = (usedDefault ? ["ex_db_bench_press", "ex_db_row"] : picks).slice(0, 2);
 

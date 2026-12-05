@@ -395,7 +395,7 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                         // The same "All the details" table the player sees on Today, with where each line comes from.
                         const L = lang === "IS" ? "IS" : "EN";
                         const vbt = session.blockEmphasis?.vbt && blockTakesVbt(block) ? formatVbtForPlayer(session.blockEmphasis.vbt, L) : null;
-                        const rx = rxForPrescribed(ex, vbt, L);
+                        const rx = rxForPrescribed(ex, vbt);
                         return rx ? <LiftRxDetails rx={[rx]} lang={L} bare /> : null;
                       })()}
                     </li>

@@ -335,8 +335,9 @@ export function rxForTodayItem(raw: unknown, parsed: ParsedTodayLine, block: unk
  * exactly as `strengthSessionToTodayStructure` sends it, so the coach sees what the player will see. `vbt` = the
  * block's bar-speed card when the block takes it (`blockTakesVbt`), else null.
  */
-export function rxForPrescribed(ex: PrescribedExercise, vbt: VbtPlayerCard | null, lang: "EN" | "IS"): LiftRx | null {
-  const name = (lang === "IS" ? ex.nameIS : ex.nameEN) || ex.nameEN || ex.nameIS;
+export function rxForPrescribed(ex: PrescribedExercise, vbt: VbtPlayerCard | null): LiftRx | null {
+  // English in both languages, as on the player's card (2026-12-05).
+  const name = ex.nameEN || ex.nameIS;
   const item = {
     name,
     sets: ex.dose.sets,

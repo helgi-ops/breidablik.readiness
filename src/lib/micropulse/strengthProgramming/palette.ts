@@ -45,11 +45,36 @@ export type PaletteSlots = Partial<Record<PaletteSlot, string[]>>;
 
 export const isPaletteSlot = (s: string): s is PaletteSlot => (PALETTE_SLOTS as string[]).includes(s);
 
+/** Single exercises a slot also takes outside its categories (2026-12-05, the coach's call): the IMTP may sit in the
+ *  power list, so a player can choose it there. It stays an isometric (its own dose); in a power position it takes the
+ *  loaded-pull spot (`powerKindOf`). */
+export const SLOT_EXTRA_IDS: Partial<Record<PaletteSlot, string[]>> = {
+  power_explosive: ["ex_imtp_iso"],
+};
+
 /** Library exercises eligible for a slot (for the coach's picker). */
 export function exercisesForSlot(slot: PaletteSlot): Exercise[] {
   const cats = new Set<ExerciseCategory>(SLOT_CATEGORIES[slot]);
-  return EXERCISE_LIBRARY.filter((e) => cats.has(e.category));
+  const extra = new Set(SLOT_EXTRA_IDS[slot] ?? []);
+  return EXERCISE_LIBRARY.filter((e) => cats.has(e.category) || extra.has(e.id));
 }
+
+/** The kind of power position an exercise fills. The IMTP is the held version of the mid-thigh pull, so it takes the
+ *  loaded-pull (Olympic) spot; every other exercise its own category. */
+export function powerKindOf(ex: Pick<Exercise, "id" | "category">): ExerciseCategory {
+  return ex.id === "ex_imtp_iso" ? "EXPLOSIVE_OLYMPIC" : ex.category;
+}
+
+/** Power exercises that only ever fill a position of their own kind, never another kind's spot when the list has
+ *  none of that kind: a held pull is not a loaded jump or a throw. */
+export const POWER_SAME_KIND_ONLY: ReadonlySet<string> = new Set(["ex_imtp_iso"]);
+
+/** Upper-body pulls (2026-12-05): the upper list splits into pull and press for the player's choice, and a session
+ *  with two upper lifts takes one of each. Every other upper-body exercise is a press (push). */
+export const UPPER_PULL_IDS: ReadonlySet<string> = new Set([
+  "ex_pull_up", "ex_chin_up", "ex_bb_bent_row", "ex_db_row", "ex_chest_supported_row",
+]);
+export const isUpperPull = (id: string) => UPPER_PULL_IDS.has(id);
 
 /** Reverse of SLOT_CATEGORIES — which palette slot a library category feeds
  *  (used by the engine to substitute a template exercise from the coach's pool).

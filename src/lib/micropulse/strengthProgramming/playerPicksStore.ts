@@ -22,6 +22,7 @@ import { normalizeSendMode, takesPart, type SendMode } from "./sendMode";
 import {
   PICK_MAX,
   PICK_SLOT_LABEL,
+  pickPool,
   pickableSlots,
   sanitizeGoal,
   sanitizeLockedSlots,
@@ -136,7 +137,7 @@ export function pickGroups(slots: PaletteSlots): PickGroup[] {
     slot,
     label: PICK_SLOT_LABEL[slot],
     max: PICK_MAX[slot],
-    options: (slots[slot] ?? []).map((id) => {
+    options: pickPool(slot, slots).map((id) => {
       const ex = EXERCISES_BY_ID.get(id);
       return { id, nameEN: ex?.nameEN ?? id, nameIS: ex?.nameIS || ex?.nameEN || id };
     }),

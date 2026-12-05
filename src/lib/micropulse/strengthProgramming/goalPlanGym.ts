@@ -104,8 +104,8 @@ export const GOAL_PLAN_GYM_EVIDENCE =
   "The player's 8-week goal plan, session B (gym), placed in the team strength session in pre-season / off-season. Taking the place of the team's matching exercise (not added on top) and power before strength are the coach's rules, not from a study; each lift's numbers and sources are on the goal plan.";
 
 const POWER_CATS: ExerciseCategory[] = ["EXPLOSIVE_OLYMPIC", "PLYOMETRIC", "BALLISTIC", "MED_BALL"];
-const SQUAT_FAMILY = new Set(["ex_back_squat", "ex_front_squat", "ex_trap_bar_dl", "ex_ssb_squat", "ex_belt_squat"]);
-const SPLIT_FAMILY = new Set(["ex_bulgarian_ss", "ex_ffe_split_squat"]);
+const SQUAT_FAMILY = new Set(["ex_back_squat", "ex_front_squat", "ex_trap_bar_dl", "ex_ssb_squat", "ex_belt_squat", "ex_goblet_squat"]);
+const SPLIT_FAMILY = new Set(["ex_bulgarian_ss", "ex_ffe_split_squat", "ex_split_squat"]);
 const HINGE_FAMILY = new Set(["ex_rdl", "ex_b_stance_rdl", "ex_single_leg_rdl"]);
 
 type Match = (ex: PrescribedExercise) => boolean;

@@ -245,7 +245,7 @@ describe("the coach's /coach/strength card shows the player's table", () => {
         const session = { blocks: [block], ...(withVbt ? { blockEmphasis: { quality: { en: "Q", is: "Q" }, intent: { en: "I", is: "I" }, vbt: { method: "fixed_set_vl", velocityLossPct: 20 } } } : {}) };
         const sent = strengthSessionToTodayStructure(session as never, "EN")[0];
         const player = rxForTodayItem(sent.items[0], line(sent.items[0].name, `${dose.sets}×${dose.reps}`), sent);
-        const coach = rxForPrescribed(ex as never, sent.vbt ? vbt : null, "EN");
+        const coach = rxForPrescribed(ex as never, sent.vbt ? vbt : null);
         expect(coach, `${e.id} ${md} vbt=${withVbt}`).toEqual(player);
       }
     }
