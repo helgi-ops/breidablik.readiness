@@ -41,7 +41,7 @@ describe("the reads", () => {
     expect(legDrops(nb(340, 400, null))).toBeNull();
   });
 
-  it("NordBord fires on a leg 10% or more below his previous test; 337 N is only a reference", () => {
+  it("NordBord fires on a leg 10% or more below the previous test; 337 N is only a reference", () => {
     const r = readNordbord(nb(355, 400), TODAY)!; // left 11.3% down
     expect(r.fires).toBe(true);
     expect(r.trigger.en).toContain("left 11.3% below");
@@ -62,6 +62,16 @@ describe("the reads", () => {
     expect(readAdduction(nb(300, 400, null, "2026-11-02"), TODAY)).not.toBeNull(); // 21 d
     expect(readAdduction(nb(300, 400, null, "2026-11-01"), TODAY)).toBeNull();
     expect(readNordbord(nb(300, 400, [400, 400], "2026-11-25"), TODAY)).toBeNull();
+  });
+
+  it("NordBord compares only with a previous test at most 6 months (183 days) older", () => {
+    const at = (prevDate: string): BilateralTest => ({ date: "2026-11-20", leftN: 300, rightN: 400, prev: { date: prevDate, leftN: 400, rightN: 400 } });
+    expect(readNordbord(at("2026-05-21"), TODAY)!.fires).toBe(true); // 183 d
+    const old = readNordbord(at("2026-05-20"), TODAY)!; // 184 d
+    expect(old.fires).toBe(false);
+    expect(old.trigger.en).toContain("the earlier test (2026-05-20) is more than 6 months older, so it is not compared");
+    expect(old.trigger.is).toContain("fyrra prófið (2026-05-20) er meira en 6 mánuðum eldra");
+    expect(readNordbord(at("2025-05-16"), TODAY)!.fires).toBe(false); // Breiðablik's last test, 18 months back
   });
 
   it("adduction fires on a 10% left/right gap (no previous test needed) or a 10% drop", () => {

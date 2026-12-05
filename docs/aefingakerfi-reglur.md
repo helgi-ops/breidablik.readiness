@@ -228,7 +228,7 @@ leikmaðurinn fær sent. Undantekning eru vallaræfingar markmiðsplana (kafli 7
 
 | Regla | Kveikja | Áhrif | Heimild |
 |---|---|---|---|
-| **`NORDBORD_ADDON`** | NordBord ≤14 daga gamalt, fótur ≥10% undir síðasta prófi | **+1 Nordic sett** (337 N sýnt sem viðmið) | Regla þjálfarans 23. nóv. |
+| **`NORDBORD_ADDON`** | NordBord ≤14 daga gamalt, fótur ≥10% undir síðasta prófi (fyrra prófið mest 6 mánuðum eldra) | **+1 Nordic sett** (337 N sýnt sem viðmið) | Regla þjálfarans 23. nóv.; 6 mánuðir 5. des. |
 | **`FORCEFRAME_ADDON`** | ForceFrame ≤21 dags, munur ≥10% milli hliða eða fall ≥10% | **+1 Copenhagen sett** | Schaber 2021 |
 | **`ADDON_CAP`** | Æfingin hefur þegar fengið +1, eða dagurinn er ekki forvarnardagur vikunnar | Ekkert aukasett. Aukasettið fer aðeins á skammt vikureglunnar (einn dagur í viku), svo hámarkið gildir fyrir vikuna | — |
 | **`ASYMMETRY_REVIEW`** / **`ASYMMETRY_KEPT`** | Ósamhverfa ≥10% | Tvífóta lyftan helst, flaggað fyrir þjálfara/sjúkraþjálfara. Ákvörðun **heldur í 28 daga** | 10% línan og 28 dagar eru MicroPulse-regla; skýr tengsl ósamhverfu við getu eða meiðsli vantar (Bishop 2023) |
