@@ -286,6 +286,9 @@ Eftirtöldum ákvörðunum má breyta:
 - **`GOAL_PLAN_GYM_MERGED`:** markmiðslyfta **kemur í stað** samsvarandi lyftu liðsins; henni er ekki bætt ofan á.
   - Aldrei á rauðum degi. Gulur dagur: −1 sett (sama regla og aðrar lyftur).
   - Þungu endurtekningarnar eru lagaðar að vikureglunni.
+  - Frá 5. des. 2026: ef endurtekningar áætlunarinnar í setti færu yfir þak dagsreglunnar (MD-3: 9 hlaðnar
+    endurtekningar), tekur lyftan sett dagsins (t.d. 3 × 3 = 9 í stað 1 × 6). Það sem vantar upp á áætlunina er
+    gert á hinum þunga degi vikunnar eins og áður.
 - **`GOAL_PLAN_SPEED_ZONE`:** svæðin eru í m/s og fara eftir markmiði og degi.
   - Hámarksstyrkur: MD-4 0,55–0,65; MD-3 0,8–0,9.
   - Sprengikraftur: MD-4 0,8–0,9 og 1,1–1,3; MD-3 0,8–0,9 og 1,2–1,4.

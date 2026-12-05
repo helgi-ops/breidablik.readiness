@@ -29,7 +29,8 @@
  * Runs after the team list and before the player's strength goal and the coach's manual swaps (coach's last word).
  */
 
-import type { AppliedAdaptation, ExerciseCategory, PlayerStrengthSnapshot, PrescribedExercise, SessionBlock } from "./types";
+import type { AppliedAdaptation, ExerciseCategory, MdContext, PlayerStrengthSnapshot, PrescribedExercise, SessionBlock } from "./types";
+import { DAY_RULES } from "./dayRules";
 import { isGymQuality, type GoalQuality, type GoalSessionSlot } from "@/lib/micropulse/goalPlan/types";
 import { EXERCISES_BY_ID } from "./exerciseLibrary";
 import { goalSeasonOf } from "./playerGoal";
@@ -195,15 +196,24 @@ function repsRange(reps: string): { low: number; mid: number; high: number } | n
 /**
  * A heavy goal lift in the place of the day's heavy lift (its sets were set by the week rule): the day's heavy reps, and
  * the sets that hold them at the plan's reps a set (to the nearest set). Null when either is not a heavy lift.
+ *
+ * `reps` (2026-12-05): when the plan's reps a set would go over the day rule's cap (MD-3: 9 loaded reps; 2 × 6 = 12, and
+ * the day rule then cut it to 1 × 6, so the goal got 6 of the day's 9), the lift takes the day's own reps a set and the
+ * day's reps (3 × 3 = 9). The day's structure is the frame; the goal keeps its load and bar speed. Days without such a
+ * cut keep the plan's reps a set, as before.
  */
-function heavyFit(base: PrescribedExercise | null, category: ExerciseCategory, planReps: string, ruleReps: number | null): { dayReps: number; sets: number } | null {
+function heavyFit(base: PrescribedExercise | null, category: ExerciseCategory, planReps: string, ruleReps: number | null, dayCap: number | null = null): { dayReps: number; sets: number; reps?: string } | null {
   if (!base || !base.dose.weekRule || base.category !== "COMPOUND_STRENGTH" || category !== "COMPOUND_STRENGTH") return null;
   const plan = repsRange(planReps);
   const own = repsRange(base.dose.reps);
   if (!plan || !own || plan.low > HEAVY_REPS_MAX) return null;
   // The day's reps by the rule when known (a round cap may have left the team's lift under them), else what the spot holds.
   const dayReps = ruleReps ?? Math.round(base.dose.sets) * own.low;
-  return { dayReps, sets: Math.max(1, Math.round(dayReps / plan.mid)) };
+  const sets = Math.max(1, Math.round(dayReps / plan.mid));
+  if (dayCap != null && sets * plan.low > dayCap && own.low >= 1 && own.low < plan.low) {
+    return { dayReps, sets: Math.max(1, Math.floor(dayReps / own.low)), reps: String(own.low) };
+  }
+  return { dayReps, sets };
 }
 
 type MergeArgs = {
@@ -329,6 +339,9 @@ function mergeLifts(a: MergeArgs): Merged {
   const heavySpots = pool.flatMap((b) => b.exercises).filter((e) => e.dose.weekRule && e.category === "COMPOUND_STRENGTH").length;
   const ruleReps = a.dayHeavyReps != null && heavySpots === 1 ? a.dayHeavyReps : null;
 
+  // The day rule's cap on loaded / heavy reps for one lift today (dayRules.ts): MD-3 9, MD-4 12.
+  const dayRule = a.md ? DAY_RULES[a.md as MdContext] : undefined;
+  const dayCap = dayRule ? dayRule.caps.loadedReps ?? dayRule.caps.heavyRepsPerLift ?? null : null;
   const tag = { en: `8-week goal (${q.en}), week ${a.week}`, is: `8 vikna markmið (${q.is}), vika ${a.week}` };
   const said = new Map<Step, { en: string; is: string; result: GoalLiftResult }>();
   const added: { step: Step; ex: PrescribedExercise }[] = [];
@@ -344,7 +357,7 @@ function mergeLifts(a: MergeArgs): Merged {
     const target = yellow ? Math.max(1, planSets - 1) : planSets;
     // Inside the week rule (2026-11-19): a heavy lift in the day's heavy spot gets the sets the day's heavy reps hold
     // at the plan's reps a set, never more (the old cap counted sets only, so 3 × 6 went into a 3 × 3 spot as 18 reps).
-    const heavy = heavyFit(base, lib.category, step.lift.reps, ruleReps);
+    const heavy = heavyFit(base, lib.category, step.lift.reps, ruleReps, dayCap);
     // Never more sets than the team exercise it takes the place of (2026-11-18): the day's structure sets the volume,
     // so the session never grows (a 4-set jump squat in a 2-set contrast spot gets 2). Reps, load and rest stay the plan's.
     const slotSets = base && Number.isFinite(base.dose.sets) && base.dose.sets >= 1 ? Math.round(base.dose.sets) : null;
@@ -373,7 +386,7 @@ function mergeLifts(a: MergeArgs): Merged {
       // two prescriptions on one lift).
       dose: {
         sets,
-        reps: step.lift.reps.replace(/–/g, "-"),
+        reps: (heavy?.reps ?? step.lift.reps).replace(/–/g, "-"),
         intensity: [step.lift.intensity, zText].filter(Boolean).join(" · "),
         // A plan line with no time (the Nordic: the partner's set is the rest) keeps the slot's rest. In a complex the
         // lift takes the slot's rest (30 s to the next exercise, or the rest between rounds), so the round still runs
@@ -413,12 +426,17 @@ function mergeLifts(a: MergeArgs): Merged {
     const under = !capped && heavy && goalReps && sets * goalReps.high < heavy.dayReps
       ? { en: ` (${sets * goalReps.low === sets * goalReps.high ? sets * goalReps.low : `${sets * goalReps.low}–${sets * goalReps.high}`} heavy reps, under the day's ${heavy.dayReps} by the week rule: the goal's dose stands)`, is: ` (${sets * goalReps.low === sets * goalReps.high ? sets * goalReps.low : `${sets * goalReps.low}–${sets * goalReps.high}`} þungar endurtekningar, undir ${heavy.dayReps} dagsins eftir vikureglunni: skammtur markmiðsins gildir)` }
       : null;
-    const capEN = !capped ? under?.en ?? "" : heavy ? ` (${sets} sets: today holds ${heavy.dayReps} heavy reps by the week rule; the plan says ${step.lift.sets})` : ` (${sets} sets as the team's exercise; the plan says ${step.lift.sets})`;
-    const capIS = !capped ? under?.is ?? "" : heavy ? ` (${sets} sett: dagurinn hefur ${heavy.dayReps} þungar endurtekningar eftir vikureglunni; áætlunin segir ${step.lift.sets})` : ` (${sets} sett eins og æfing liðsins; áætlunin segir ${step.lift.sets})`;
+    const dayShape = heavy?.reps
+      ? { en: ` (the day's ${heavy.dayReps} heavy reps in the day's sets of ${heavy.reps}: the plan's ${step.lift.reps} a set would go over them)`, is: ` (${heavy.dayReps} þungar endurtekningar dagsins í settum dagsins, ${heavy.reps} í setti: ${step.lift.reps} í setti eins og áætlunin segir færi yfir þær)` }
+      : null;
+    const capEN = dayShape ? dayShape.en : !capped ? under?.en ?? "" : heavy ? ` (${sets} sets: today holds ${heavy.dayReps} heavy reps by the week rule; the plan says ${step.lift.sets})` : ` (${sets} sets as the team's exercise; the plan says ${step.lift.sets})`;
+    const capIS = dayShape ? dayShape.is : !capped ? under?.is ?? "" : heavy ? ` (${sets} sett: dagurinn hefur ${heavy.dayReps} þungar endurtekningar eftir vikureglunni; áætlunin segir ${step.lift.sets})` : ` (${sets} sett eins og æfing liðsins; áætlunin segir ${step.lift.sets})`;
     said.set(step, {
       en: base && base.exerciseId !== lib.id ? `${what} in place of ${base.nameEN}${capEN}` : base ? `${what}${capEN || (giveBack ? "" : " (the plan's dose)")}` : `${what} (added: nothing in that slot)`,
       is: base && base.exerciseId !== lib.id ? `${whatIS} í stað ${base.nameIS || base.nameEN}${capIS}` : base ? `${whatIS}${capIS || (giveBack ? "" : " (skammtur áætlunarinnar)")}` : `${whatIS} (bætt við: ekkert í því sæti)`,
-      result: { lift: step.lift, planSets: target, sets },
+      // In the day's reps a set (heavy.reps), what was done counts in the plan's sets (9 reps of a plan of 6 a set = 1),
+      // so the week's give-back still owes the rest and the goal's weekly work is kept.
+      result: { lift: step.lift, planSets: target, sets: heavy?.reps ? Math.floor((sets * Number(heavy.reps)) / (repsRange(step.lift.reps)?.low ?? 1)) : sets },
     });
   }
   const told = steps.map((st) => said.get(st)!);

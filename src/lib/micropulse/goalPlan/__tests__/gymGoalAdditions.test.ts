@@ -129,6 +129,18 @@ describe("in the strength session", () => {
     expect(heavy.dose.speedZone).toEqual({ min: 0.8, max: 0.9 });
   });
 
+  // 2026-12-05: the plan's 6 a set made 2 × 6 = 12 against the day's 9, and the day rule then cut it to 1 × 6 (6 of 9).
+  it("Maximal strength on MD-3 gets all the day's heavy reps: the day's sets of 3, not a cut-down 1 × 6", () => {
+    const s = buildStrengthSession(withGoalPlanGym(snap("MD-3", { mdStructures: { "MD-3": "french_contrast" } }), gymOf("max_strength", "B")), [], { mode: "individualised" });
+    const heavy = goalEx(s).find((e) => e.category === "COMPOUND_STRENGTH")!;
+    const reps = Number(heavy.dose.reps);
+    expect(heavy.dose.sets * reps).toBe(9);
+    expect(reps).toBeLessThan(6);
+    expect(heavy.dose.speedZone).toEqual({ min: 0.8, max: 0.9 });
+    expect(s?.appliedAdaptations.some((a) => a.ruleId === "DAY_RULE_TRIM" && /Trap-bar|squat/i.test(a.actionEN))).toBe(false);
+    expect(rule(s, "GOAL_PLAN_GYM_MERGED")?.actionIS).toMatch(/settum dagsins/);
+  });
+
   it("Explosive power on MD-4: the loaded jump squat 1.1–1.3 m/s, the heavy lift 0.80–0.90; the isometric pull no zone", () => {
     const s = buildStrengthSession(withGoalPlanGym(snap("MD-4"), gymOf("explosive", "A")), [], { mode: "individualised" });
     expect(byId(s, "ex_trap_bar_jump_squat")?.dose.speedZone).toEqual({ min: 1.1, max: 1.3 });
