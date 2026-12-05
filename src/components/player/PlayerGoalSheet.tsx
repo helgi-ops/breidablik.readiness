@@ -62,6 +62,8 @@ const QUALITY: Record<GoalQuality, { label: Bi; sub: Bi }> = {
   explosive: { label: { en: "Explosive power", is: "Sprengikraftur" }, sub: { en: "Use your strength faster · in the team gym session", is: "Nýta styrkinn hraðar · í styrktaræfingu liðsins" } },
   strength_power: { label: { en: "Strength + power", is: "Styrkur + sprengikraftur" }, sub: { en: "Both · in the team gym session", is: "Hvort tveggja · í styrktaræfingu liðsins" } },
 };
+/** The goal's plain name, for the guided setup flow's summary (PlayerSetupFlow). */
+export const goalLabel = (q: GoalQuality): Bi => QUALITY[q]?.label ?? { en: "Your goal", is: "Markmiðið þitt" };
 const GYM_ONLY = new Set<GoalQuality>(["max_strength", "explosive", "strength_power"]);
 /** What the plan adds to the week, for the "What happens next" line. */
 const weekShape = (q: GoalQuality): Bi => GYM_ONLY.has(q)
@@ -170,7 +172,12 @@ function HistoryItem({ item, is }: { item: GoalHistoryItem; is: boolean }) {
   );
 }
 
-export default function PlayerGoalSheet({ lang, onClose }: { lang?: "IS" | "EN"; onClose: () => void }) {
+/**
+ * The goal sheet's content, without the modal shell (2026-12-05): used by the "My goal" sheet below and as step 1 of the
+ * guided "Set up your training" flow (PlayerSetupFlow). `onStarted` runs after a goal was started or asked for, so the
+ * flow can move on to the exercises.
+ */
+export function GoalSheetBody({ lang, onStarted }: { lang?: "IS" | "EN"; onStarted?: () => void }) {
   const is = lang === "IS";
   const L = (b: Bi) => (is ? b.is : b.en);
   const T = (en: string, isText: string) => (is ? isText : en);
@@ -257,6 +264,7 @@ export default function PlayerGoalSheet({ lang, onClose }: { lang?: "IS" | "EN";
     setBusy(false);
     if (!res.ok) { setMsg(errText(j, T("Could not send. Try again.", "Tókst ekki að senda. Reyndu aftur."))); return; }
     setPick(null); setNote(""); setSwitchedFrom(null); setKept(false); setReload((n) => n + 1);
+    onStarted?.();
   };
 
   const withdraw = async () => {
@@ -270,16 +278,7 @@ export default function PlayerGoalSheet({ lang, onClose }: { lang?: "IS" | "EN";
   const open = current && (current.status === "requested" || current.status === "approved" || current.status === "paused");
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{T("My goal", "Markmiðið mitt")}</div>
-            <h2 className="mt-0.5 text-lg font-semibold text-slate-900">{T("What do you want to improve?", "Hvað viltu bæta?")}</h2>
-          </div>
-          <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100" aria-label={T("Close", "Loka")}>✕</button>
-        </div>
-
+      <div data-testid="goal-sheet-body">
         {state === "loading" ? <p className="text-sm text-slate-400">{T("Loading…", "Sæki…")}</p> : null}
         {state === "locked" ? <p className="text-sm text-slate-600">{T("Goal plans are not on your team's plan.", "Markmiðsáætlanir eru ekki í áskrift liðsins.")}</p> : null}
         {state === "error" ? <p className="text-sm text-[#a83e28]">{T("Couldn't load. Close and try again.", "Tókst ekki að sækja. Lokaðu og reyndu aftur.")}</p> : null}
@@ -409,6 +408,25 @@ export default function PlayerGoalSheet({ lang, onClose }: { lang?: "IS" | "EN";
             ) : null}
           </div>
         ) : null}
+      </div>
+  );
+}
+
+/** "My goal" (Today → See more): the goal sheet in its modal. `onStarted`: a goal was just started or asked for. */
+export default function PlayerGoalSheet({ lang, onClose, onStarted }: { lang?: "IS" | "EN"; onClose: () => void; onStarted?: () => void }) {
+  const is = lang === "IS";
+  const T = (en: string, isText: string) => (is ? isText : en);
+  return (
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4" onClick={onClose} role="dialog" aria-modal="true">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{T("My goal", "Markmiðið mitt")}</div>
+            <h2 className="mt-0.5 text-lg font-semibold text-slate-900">{T("What do you want to improve?", "Hvað viltu bæta?")}</h2>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100" aria-label={T("Close", "Loka")}>✕</button>
+        </div>
+        <GoalSheetBody lang={lang} onStarted={onStarted} />
       </div>
     </div>
   );

@@ -97,7 +97,13 @@ export function useStrengthPicksEnabled(): Rows {
   return rows;
 }
 
-export default function PlayerExercisePicksSheet({ lang, onClose }: { lang?: "IS" | "EN"; onClose: () => void }) {
+/**
+ * The exercise picks without the modal shell (2026-12-05): the "My exercises" sheet below shows every group; the guided
+ * "Set up your training" flow (PlayerSetupFlow) shows the leg groups in step 2 and upper body / power in step 3
+ * (`slots`), with a short intro (`compact`). `onChange` gets each server reply (load and save) so the flow can tell
+ * when "Next" may go on.
+ */
+export function ExercisePicksBody({ lang, slots, compact = false, onChange }: { lang?: "IS" | "EN"; slots?: readonly string[]; compact?: boolean; onChange?: (reply: Record<string, unknown>) => void }) {
   const is = lang === "IS";
   const T = (en: string, isText: string) => (is ? isText : en);
   const [state, setState] = React.useState<State | "loading" | "error" | "locked">("loading");
@@ -113,8 +119,11 @@ export default function PlayerExercisePicksSheet({ lang, onClose }: { lang?: "IS
       if (res.status === 402) { setState("locked"); return; }
       if (!res.ok) { setState("error"); return; }
       setState(j as unknown as State);
+      onChange?.(j);
     })();
     return () => { alive = false; };
+    // Read once when shown; `onChange` is a callback from the parent, not a reason to read again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const save = async (slot: string, ids: string[]) => put(slot, { slot, ids });
@@ -124,6 +133,7 @@ export default function PlayerExercisePicksSheet({ lang, onClose }: { lang?: "IS
       const { res, j } = await call("PUT", body);
       if (!res.ok) { setMsg(String((is ? j.error_is : null) ?? j.error ?? T("Could not save.", "Tókst ekki að vista."))); return; }
       setState(j as unknown as State);
+      onChange?.(j);
       setSaved(true);
     } finally {
       setBusy(null);
@@ -138,16 +148,7 @@ export default function PlayerExercisePicksSheet({ lang, onClose }: { lang?: "IS
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{T("My exercises", "Mínar æfingar")}</div>
-            <h2 className="mt-0.5 text-lg font-semibold text-slate-900">{T("Choose the exercises you want in your strength session", "Veldu æfingarnar sem þú vilt í styrktaræfingunni þinni")}</h2>
-          </div>
-          <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100" aria-label={T("Close", "Loka")}>✕</button>
-        </div>
-
+      <div data-testid="exercise-picks-body">
         {state === "loading" ? <p className="text-sm text-slate-400">{T("Loading…", "Sæki…")}</p> : null}
         {state === "locked" ? <p className="text-sm text-slate-600">{T("This is not on your team's plan.", "Þetta er ekki í áskrift liðsins.")}</p> : null}
         {state === "error" ? <p className="text-sm text-[#a83e28]">{T("Couldn't load. Close and try again.", "Tókst ekki að sækja. Lokaðu og reyndu aftur.")}</p> : null}
@@ -160,14 +161,14 @@ export default function PlayerExercisePicksSheet({ lang, onClose }: { lang?: "IS
             <p className="text-sm font-medium text-slate-800">
               {T("Pick the exercises you like. Your 1st choice goes in your session; your 2nd and 3rd are your swaps on Today.", "Veldu æfingarnar sem þér líkar. Fyrsta val fer í æfinguna þína; annað og þriðja eru þín skipti á Í dag.")}
             </p>
-            <ul className="list-disc space-y-0.5 pl-4 text-xs text-slate-600">
+            {compact ? null : <ul className="list-disc space-y-0.5 pl-4 text-xs text-slate-600">
               <li>{T("Your coach and the app still set the sets, reps, load and rest, and keep you safe first: an exercise that isn't safe today is skipped.", "Þjálfarinn og appið ákveða áfram sett, endurtekningar, þyngd og hvíld og gæta öryggis fyrst: æfing sem er ekki örugg í dag er sleppt.")}</li>
               <li>{T("If your legs are uneven (10% or more), you get your one-leg pick instead of a two-leg lift.", "Ef munur er á fótunum (10% eða meira) færðu einfótar-valið þitt í stað tvífótar lyftu.")}</li>
               <li>{T("It counts from the next session you get (not one already sent today).", "Það gildir frá næstu æfingu sem þú færð (ekki þeirri sem er þegar komin í dag).")}</li>
               <li>{T("Your 8-week goal (speed, jump, strength …) is chosen in My goal.", "8 vikna markmiðið þitt (hraði, stökk, styrkur …) velur þú í Markmiðið mitt.")}</li>
-            </ul>
+            </ul>}
 
-            {[...state.groups].sort((a, b) => GROUP_ORDER.indexOf(a.slot) - GROUP_ORDER.indexOf(b.slot)).map((g) => {
+            {[...state.groups].filter((g) => !slots || slots.includes(g.slot)).sort((a, b) => GROUP_ORDER.indexOf(a.slot) - GROUP_ORDER.indexOf(b.slot)).map((g) => {
               const current = state.picks[g.slot] ?? [];
               const locked = state.locked.includes(g.slot);
               return (
@@ -211,6 +212,25 @@ export default function PlayerExercisePicksSheet({ lang, onClose }: { lang?: "IS
             ) : null}
           </div>
         ) : null}
+      </div>
+  );
+}
+
+/** "My exercises" (Today → See more): every group in one sheet, to change the picks any time. */
+export default function PlayerExercisePicksSheet({ lang, onClose }: { lang?: "IS" | "EN"; onClose: () => void }) {
+  const is = lang === "IS";
+  const T = (en: string, isText: string) => (is ? isText : en);
+  return (
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4" onClick={onClose} role="dialog" aria-modal="true">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{T("My exercises", "Mínar æfingar")}</div>
+            <h2 className="mt-0.5 text-lg font-semibold text-slate-900">{T("Choose the exercises you want in your strength session", "Veldu æfingarnar sem þú vilt í styrktaræfingunni þinni")}</h2>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100" aria-label={T("Close", "Loka")}>✕</button>
+        </div>
+        <ExercisePicksBody lang={lang} />
       </div>
     </div>
   );
