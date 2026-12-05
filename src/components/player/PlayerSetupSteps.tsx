@@ -6,19 +6,25 @@
  *   1. Choose your 8-week goal (My goal).
  *   2. Choose your leg exercises — up to 3 two-leg and 3 one-leg; the 1st goes in the session, the others are swaps.
  *   3. Upper body and power (optional).
- * Everything else (sets, reps, load, readiness, screen, safety) is the coach's / the app's. Shown on Today until steps
- * 1 and 2 are done, then never again (remembered on the device). "Later" hides it for 3 days. Reads two existing player
- * endpoints, only when shown; nothing is written here — the sheets do the saving.
+ * Everything else (sets, reps, load, readiness, screen, safety) is the coach's / the app's. Shown on Today until the
+ * required steps are done, then never again (remembered on the device). "Later" hides it for 3 days. Reads two
+ * existing player endpoints, only when shown; nothing is written here.
+ *
+ * One guided flow (2026-12-05): "Start" / "Continue" opens PlayerSetupFlow at the first open step and leads the player
+ * through goal → legs → upper body / power → summary; a row opens the flow at its own step. Which steps apply and when
+ * one is done comes from `playerSetupFlow.ts` (a group the team's list doesn't offer or the coach locked counts as
+ * done, so the card can always finish; a player with goal choice but no exercise list still gets the goal step).
  */
 
 import * as React from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
+import {
+  firstOpenStep, setupComplete, setupStatus, setupSteps, stepDone, type SetupStatus, type SetupStepKey,
+} from "@/lib/micropulse/strengthProgramming/playerSetupFlow";
 
 const DONE_KEY = "mp_setup_steps_done_v1";
 const SNOOZE_KEY = "mp_setup_steps_snooze_v1";
 const SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
-
-type Status = { goalOn: boolean; goalDone: boolean; legsDone: boolean; extraDone: boolean };
 
 function storageGet(key: string): string | null {
   try { return window.localStorage.getItem(key); } catch { return null; }
@@ -35,8 +41,8 @@ async function getJson(url: string): Promise<Record<string, unknown> | null> {
 }
 
 export default function PlayerSetupSteps({
-  lang, enabled, refreshKey, onOpenGoal, onOpenPicks,
-}: { lang?: "IS" | "EN"; enabled: boolean; refreshKey: number; onOpenGoal: () => void; onOpenPicks: () => void }) {
+  lang, enabled, refreshKey, onOpenFlow,
+}: { lang?: "IS" | "EN"; enabled: boolean; refreshKey: number; onOpenFlow: (step: SetupStepKey) => void }) {
   const is = lang === "IS";
   const T = (en: string, isText: string) => (is ? isText : en);
   const [hidden] = React.useState(() => {
@@ -46,7 +52,7 @@ export default function PlayerSetupSteps({
     return Number.isFinite(snooze) && Date.now() < snooze;
   });
   const [snoozed, setSnoozed] = React.useState(false);
-  const [status, setStatus] = React.useState<Status | null>(null);
+  const [status, setStatus] = React.useState<SetupStatus | null>(null);
 
   React.useEffect(() => {
     if (!enabled || hidden) return;
@@ -56,46 +62,37 @@ export default function PlayerSetupSteps({
         getJson("/api/player/strength-picks").catch(() => null),
         getJson("/api/player/goal-plan").catch(() => null),
       ]);
-      if (!alive || !picks || picks.enabled !== true) return;
-      const p = (picks.picks ?? {}) as Record<string, string[] | undefined>;
-      const has = (slot: string) => (p[slot]?.length ?? 0) > 0;
-      const current = (goal?.current ?? null) as { status?: string } | null;
-      const goalOn = goal?.autoStart === true || !!current;
-      const goalDone = !!current && ["requested", "approved", "paused"].includes(String(current.status));
-      const next: Status = {
-        goalOn,
-        goalDone,
-        legsDone: has("bilateral_strength") && has("unilateral_strength"),
-        extraDone: has("upper_body") || has("power_explosive"),
-      };
+      if (!alive || (!picks && !goal)) return;
+      const next = setupStatus(picks, goal);
       setStatus(next);
-      if ((next.goalDone || !next.goalOn) && next.legsDone) storageSet(DONE_KEY, "1");
+      if (setupSteps(next).length && setupComplete(next)) storageSet(DONE_KEY, "1");
     })();
     return () => { alive = false; };
   }, [enabled, hidden, refreshKey]);
 
   if (!enabled || hidden || snoozed || !status) return null;
-  if ((status.goalDone || !status.goalOn) && status.legsDone) return null;
+  const keys = setupSteps(status).filter((k) => k !== "done");
+  if (!keys.length || setupComplete(status)) return null;
 
-  const steps: { key: string; done: boolean; title: string; sub: string; onClick: () => void; optional?: boolean }[] = [
-    ...(status.goalOn ? [{
-      key: "goal", done: status.goalDone, onClick: onOpenGoal,
+  const ROW: Record<Exclude<SetupStepKey, "done">, { title: string; sub: string; optional?: boolean }> = {
+    goal: {
       title: T("Choose your 8-week goal", "Veldu 8 vikna markmiðið þitt"),
       sub: T("Speed, acceleration, braking, jump or strength. Your test results suggest one; you decide.", "Hraði, hröðun, bremsun, stökk eða styrkur. Prófin þín stinga upp á einu; þú ræður."),
-    }] : []),
-    {
-      key: "legs", done: status.legsDone, onClick: onOpenPicks,
+    },
+    legs: {
       title: T("Choose your leg exercises", "Veldu fótaæfingarnar þínar"),
       sub: T("Up to 3 two-leg and 3 one-leg. The 1st goes in your session, the others are your swaps.", "Allt að 3 tvífótar og 3 einfótar. Það fyrsta fer í æfinguna, hin eru þín skipti."),
     },
-    {
-      key: "extra", done: status.extraDone, onClick: onOpenPicks, optional: true,
+    extra: {
       title: T("Upper body and power (optional)", "Efri hluti og sprengikraftur (valfrjálst)"),
       sub: T("No pick: your coach's order is used.", "Ekkert val: röð þjálfarans er notuð."),
+      optional: true,
     },
-  ];
+  };
+  const steps = keys.map((k) => ({ key: k, done: stepDone(k, status), ...ROW[k as Exclude<SetupStepKey, "done">] }));
   const doneCount = steps.filter((s) => s.done && !s.optional).length;
   const needed = steps.filter((s) => !s.optional).length;
+  const start = firstOpenStep(status) ?? keys[0];
 
   return (
     <section className="mb-3 rounded-2xl border border-[#2740e6]/30 bg-white p-4 shadow-sm" aria-labelledby="setup-steps-title" data-testid="player-setup-steps">
@@ -111,7 +108,7 @@ export default function PlayerSetupSteps({
           <li key={s.key}>
             <button
               type="button"
-              onClick={s.onClick}
+              onClick={() => onOpenFlow(s.key)}
               className={`flex w-full items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition ${s.done ? "border-zinc-200 bg-zinc-50" : "border-zinc-300 bg-white hover:bg-zinc-50"}`}
             >
               <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${s.done ? "bg-[#1c7a4a] text-white" : "bg-[#2740e6] text-white"}`} aria-hidden="true">{s.done ? "✓" : i + 1}</span>
@@ -124,13 +121,23 @@ export default function PlayerSetupSteps({
           </li>
         ))}
       </ol>
-      <button
-        type="button"
-        onClick={() => { storageSet(SNOOZE_KEY, String(Date.now() + SNOOZE_MS)); setSnoozed(true); }}
-        className="mt-2 text-[11px] font-medium text-zinc-400 hover:text-zinc-600"
-      >
-        {T("Later", "Seinna")}
-      </button>
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => { storageSet(SNOOZE_KEY, String(Date.now() + SNOOZE_MS)); setSnoozed(true); }}
+          className="text-[11px] font-medium text-zinc-400 hover:text-zinc-600"
+        >
+          {T("Later", "Seinna")}
+        </button>
+        <button
+          type="button"
+          onClick={() => onOpenFlow(start)}
+          className="rounded-xl bg-[#2740e6] px-4 py-2 text-sm font-semibold text-white"
+          data-testid="setup-steps-start"
+        >
+          {doneCount === 0 ? T("Start", "Byrja") : T("Continue", "Halda áfram")}
+        </button>
+      </div>
     </section>
   );
 }

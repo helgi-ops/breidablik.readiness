@@ -8,6 +8,8 @@ import { createPortal } from "react-dom";
 import PlayerGoalSheet from "@/components/player/PlayerGoalSheet";
 import PlayerExercisePicksSheet, { useStrengthPicksEnabled } from "@/components/player/PlayerExercisePicksSheet";
 import PlayerSetupSteps from "@/components/player/PlayerSetupSteps";
+import PlayerSetupFlow from "@/components/player/PlayerSetupFlow";
+import type { SetupStepKey } from "@/lib/micropulse/strengthProgramming/playerSetupFlow";
 import Link from "next/link";
 import PlayerClient from "./PlayerClient";
 import { TodayOutlookTeaser, type TodayLoad } from "./TodayOutlook";
@@ -675,6 +677,8 @@ function TodayMorePortal({ activeTab, lang, onOpen, isBasketball }: { activeTab:
   const { picks: picksOn, goal: goalOn } = useStrengthPicksEnabled();
   // Bumped when a sheet closes, so "Set up your training" re-reads what the player chose.
   const [setupKey, setSetupKey] = useState(0);
+  // The guided "Set up your training" flow (2026-12-05): open at this step, or closed (null).
+  const [flowStep, setFlowStep] = useState<SetupStepKey | null>(null);
   const is = lang === "IS";
 
   useEffect(() => {
@@ -729,7 +733,7 @@ function TodayMorePortal({ activeTab, lang, onOpen, isBasketball }: { activeTab:
   return createPortal(
     <div className="mt-3">
       <ClientErrorBoundary>
-        <PlayerSetupSteps lang={lang} enabled={picksOn} refreshKey={setupKey} onOpenGoal={() => setGoalOpen(true)} onOpenPicks={() => setPicksOpen(true)} />
+        <PlayerSetupSteps lang={lang} enabled={picksOn || goalOn} refreshKey={setupKey} onOpenFlow={(step) => setFlowStep(step)} />
       </ClientErrorBoundary>
       <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">{is ? "Skoða meira" : "See more"}</div>
       <div className="space-y-2">
@@ -778,8 +782,14 @@ function TodayMorePortal({ activeTab, lang, onOpen, isBasketball }: { activeTab:
           </button>
         ) : null}
       </div>
-      {goalOpen ? <PlayerGoalSheet lang={lang} onClose={() => { setGoalOpen(false); setSetupKey((k) => k + 1); }} /> : null}
+      {goalOpen ? <PlayerGoalSheet
+        lang={lang}
+        onClose={() => { setGoalOpen(false); setSetupKey((k) => k + 1); }}
+        // A goal just started from "My goal": lead straight on to the exercises when the team has a list.
+        onStarted={picksOn ? () => { setGoalOpen(false); setFlowStep("legs"); } : undefined}
+      /> : null}
       {picksOpen ? <PlayerExercisePicksSheet lang={lang} onClose={() => { setPicksOpen(false); setSetupKey((k) => k + 1); }} /> : null}
+      {flowStep ? <PlayerSetupFlow lang={lang} startAt={flowStep} onClose={() => { setFlowStep(null); setSetupKey((k) => k + 1); }} /> : null}
     </div>,
     mountNode,
   );
