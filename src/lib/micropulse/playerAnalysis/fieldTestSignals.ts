@@ -42,6 +42,9 @@ export type FieldTestLatest = {
   sprint10: { value: number; date: string; source: string } | null;
   sprint30: { value: number; date: string; source: string } | null;
   cod505: { left: number; right: number; mean: number; date: string } | null;
+  /** 30 m time − 10 m time on the newest day with both: the 10 → 30 m stretch (no extra gate needed),
+   *  with its average speed. The speed part of the sprint, NOT max speed (GPS keeps that). */
+  split10to30: { value: number; kmh: number; sprint10: number; sprint30: number; date: string } | null;
   /** 505 mean − 10 m time on the newest day with both (Nimphius 2016). */
   codDeficit: { value: number; cod505: number; sprint10: number; date: string } | null;
 };
@@ -84,8 +87,27 @@ export function latestFieldTests(rows: FieldTestRow[]): FieldTestLatest {
     sprint10: newest("sprint_10m"),
     sprint30: newest("sprint_30m"),
     cod505: cod ? { left: r2(cod[1].left!), right: r2(cod[1].right!), mean: r2((cod[1].left! + cod[1].right!) / 2), date: cod[0] } : null,
+    split10to30: splitDays(rs).at(-1) ?? null,
     codDeficit: def,
   };
+}
+
+/** Per day with both a 10 m and a 30 m time (30 m slower): the 10 → 30 m split and its average speed. */
+function splitDays(rs: FieldTestRow[]): Array<{ date: string; value: number; kmh: number; sprint10: number; sprint30: number }> {
+  const days = new Map<string, { s10?: number; s30?: number }>();
+  for (const r of rs) {
+    if (r.type !== "sprint_10m" && r.type !== "sprint_30m") continue;
+    const d = days.get(r.date) ?? {};
+    if (r.type === "sprint_10m") d.s10 = r.value; else d.s30 = r.value;
+    days.set(r.date, d);
+  }
+  return [...days.entries()]
+    .filter(([, d]) => d.s10 != null && d.s30 != null && d.s30 > d.s10)
+    .map(([date, d]) => {
+      const split = d.s30! - d.s10!;
+      return { date, value: r2(split), kmh: Math.round((20 / split) * 3.6 * 10) / 10, sprint10: r2(d.s10!), sprint30: r2(d.s30!) };
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** Team rows → sprint_10m and cod_505 signals (with a dated series for the trend). */

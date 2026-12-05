@@ -32,6 +32,10 @@ function sprintRows(field: FieldTestLatest | null | undefined, is: boolean): Arr
   const out: Array<[string, string]> = [];
   if (field?.sprint10) out.push([is ? "10 m sprettur" : "10 m sprint", `${sec2(field.sprint10.value, is)} s · ${field.sprint10.date}`]);
   if (field?.sprint30) out.push([is ? "30 m sprettur" : "30 m sprint", `${sec2(field.sprint30.value, is)} s · ${field.sprint30.date}`]);
+  if (field?.split10to30) {
+    const t = field.split10to30;
+    out.push([is ? "Frá 10 að 30 m (hraðakaflinn)" : "10 → 30 m (the speed stretch)", `${sec2(t.value, is)} s (${sec2(t.sprint30, is)} − ${sec2(t.sprint10, is)}) · ${is ? "meðalhraði" : "average"} ${kmh1(t.kmh, is)} km/h · ${t.date}`]);
+  }
   if (field?.codDeficit) {
     const d = field.codDeficit;
     out.push([is ? "Tími sem tapast í snúningi (505 − 10 m)" : "Time lost turning (505 − 10 m)", `${sec2(d.value, is)} s (${sec2(d.cod505, is)} − ${sec2(d.sprint10, is)}) · ${d.date}`]);

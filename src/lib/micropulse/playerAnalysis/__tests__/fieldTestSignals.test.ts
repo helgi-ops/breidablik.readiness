@@ -25,7 +25,21 @@ describe("latestFieldTests", () => {
     expect(r.cod505).toEqual({ left: 2.3, right: 2.4, mean: 2.35, date: "2026-10-01" });
   });
   it("no data → nulls, never an estimate; zero/negative times are ignored", () => {
-    expect(latestFieldTests([row({ value: 0 })])).toEqual({ sprint10: null, sprint30: null, cod505: null, codDeficit: null });
+    expect(latestFieldTests([row({ value: 0 })])).toEqual({ sprint10: null, sprint30: null, cod505: null, split10to30: null, codDeficit: null });
+  });
+});
+
+describe("10 → 30 m split (30 m − 10 m, no 20 m gate needed)", () => {
+  it("= 30 m time − 10 m time from the same day, with the average speed over those 20 m; newest day wins", () => {
+    const r = latestFieldTests([
+      row({ value: 1.85, date: "2026-10-01" }), row({ type: "sprint_30m", value: 4.3, date: "2026-10-01" }),
+      row({ value: 1.8, date: "2026-12-10" }), row({ type: "sprint_30m", value: 4.2, date: "2026-12-10" }),
+    ]);
+    expect(r.split10to30).toEqual({ value: 2.4, kmh: 30, sprint10: 1.8, sprint30: 4.2, date: "2026-12-10" });
+  });
+  it("never mixes days, and a 30 m not slower than the 10 m (a typo) gives no split", () => {
+    expect(latestFieldTests([row({ date: "2026-10-01" }), row({ type: "sprint_30m", value: 4.2, date: "2026-10-08" })]).split10to30).toBeNull();
+    expect(latestFieldTests([row({ value: 1.8 }), row({ type: "sprint_30m", value: 1.7 })]).split10to30).toBeNull();
   });
 });
 

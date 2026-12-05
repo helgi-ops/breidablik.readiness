@@ -51,6 +51,7 @@ describe("field tests in the side blocks", () => {
     sprint10: { value: 1.74, date: "2026-11-20", source: "Test day" },
     sprint30: { value: 4.12, date: "2026-11-20", source: "Test day" },
     cod505: { left: 2.3, right: 2.42, mean: 2.36, date: "2026-11-20" },
+    split10to30: null,
     codDeficit: null,
   };
   it("adds the sprint rows under the speed reserve", () => {
@@ -67,6 +68,13 @@ describe("field tests in the side blocks", () => {
     // |2.30 − 2.42| / 2.42 = 4.96 %
     expect(r.rows[0]).toEqual(["505", "L 2.30 · R 2.42 s · 5.0 % · quicker off the left · 2026-11-20"]);
     expect(r.verdict).toBe("Left–right gap on the 505: 5.0 %.");
+  });
+  it("10 → 30 m: a row with the split, the two times it came from and the average speed", () => {
+    const split = { value: 2.38, kmh: 30.3, sprint10: 1.74, sprint30: 4.12, date: "2026-11-20" };
+    expect(runningProfileRead(null, false, { ...field, split10to30: split })!.rows[2])
+      .toEqual(["10 → 30 m (the speed stretch)", "2.38 s (4.12 − 1.74) · average 30.3 km/h · 2026-11-20"]);
+    expect(runningProfileRead(null, true, { ...field, split10to30: split })!.rows[2])
+      .toEqual(["Frá 10 að 30 m (hraðakaflinn)", "2,38 s (4,12 − 1,74) · meðalhraði 30,3 km/h · 2026-11-20"]);
   });
   it("COD deficit: a row with both numbers it came from, cited", () => {
     const r = runningProfileRead(null, false, { ...field, codDeficit: { value: 0.62, cod505: 2.36, sprint10: 1.74, date: "2026-11-20" } })!;
