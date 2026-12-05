@@ -13,12 +13,12 @@
  */
 
 import type { DsiCoverageInput } from "./deriveDsi";
-import { DSI_MAX_TEST_AGE_DAYS, DSI_MIN_SQUAD, dsiThirdCutoffs } from "./dsiRule";
+import { DSI_MAX_TEST_AGE_DAYS, IMTP_SESSION_MAX_TEST_AGE_DAYS, imtpValueThirds } from "./dsiRule";
 
 export const RFD_TEAM_RULE = "IMTP_RFD_LOWEST_THIRD";
 export const REL_FORCE_TEAM_RULE = "IMTP_NKG_LOWEST_THIRD";
 /** The deficit ledger reads IMTP tests from the last 8 weeks (imtpSignals LOOKBACK). */
-export const RFD_RULE_MAX_TEST_AGE_DAYS = 56;
+export const RFD_RULE_MAX_TEST_AGE_DAYS = IMTP_SESSION_MAX_TEST_AGE_DAYS;
 export const IMTP_RULE_MAX_TEST_AGE_DAYS = RFD_RULE_MAX_TEST_AGE_DAYS;
 
 const ageDays = (d: string, today: string) => (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`)) / 86_400_000;
@@ -36,16 +36,9 @@ export type LowThirdRead = {
 
 /** Raw (unrounded) lowest-third cut-off of one IMTP value across the team's pull tests ≤ 12 months, or null under 4. */
 function rawCut(team: Map<string, DsiCoverageInput>, key: Key, todayIso: string): TeamCut | null {
-  const vals: number[] = [];
-  for (const v of team.values()) {
-    const x = v[key];
-    if (typeof x !== "number" || !Number.isFinite(x) || !(x > 0) || !v.imtpTestDate) continue;
-    if (ageDays(v.imtpTestDate, todayIso) > DSI_MAX_TEST_AGE_DAYS) continue;
-    vals.push(x);
-  }
-  if (vals.length < DSI_MIN_SQUAD) return null;
-  const cut = dsiThirdCutoffs(vals);
-  return cut ? { lower: cut.lower, n: vals.length } : null;
+  // The same pool as the fast-RFD exception's upper third (dsiRule.imtpValueThirds).
+  const cut = imtpValueThirds(team, key, todayIso);
+  return cut ? { lower: cut.lower, n: cut.n } : null;
 }
 
 function lowThird(playerId: string, team: Map<string, DsiCoverageInput>, key: Key, todayIso: string, digits: number): LowThirdRead | null {

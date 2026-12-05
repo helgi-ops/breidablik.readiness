@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { applyDsiEmphasis, dsiSessionReadFor, DSI_SESSION_RULE } from "../dsiRule";
+import { applyDsiEmphasis, dsiSessionReadFor, imtpValueThirds, DSI_SESSION_RULE } from "../dsiRule";
 import type { DsiCoverageInput } from "../deriveDsi";
 import type { SessionBlock } from "../types";
 
@@ -72,5 +72,25 @@ describe("dsiSessionReadFor with RFD", () => {
     // "low" (first) has 3000, "high" (last) has 12000
     expect(dsiSessionReadFor("low", t, TODAY)?.fastRfd).toBeUndefined();
     expect(dsiSessionReadFor("high", t, TODAY)?.fastRfd?.rfd100).toBe(12000);
+  });
+});
+
+describe("fast RFD uses the same team pool and the 8-week rule (2026-12-05)", () => {
+  const rfd = [3000, 4000, 5000, 6000, 12000];
+  const withRfd = () => { const t = new Map(team); [...t.keys()].forEach((k, i) => t.set(k, { ...t.get(k)!, imtpRfd100Ns: rfd[i] })); return t; };
+  it("a pull test older than 8 weeks gives no fast-RFD exception", () => {
+    const t = withRfd();
+    t.set("high", { ...t.get("high")!, imtpTestDate: "2026-09-01" }); // 98 days, still a fresh DSI read
+    expect(dsiSessionReadFor("high", t, TODAY)?.tier).toBeDefined();
+    expect(dsiSessionReadFor("high", t, TODAY)?.fastRfd).toBeUndefined();
+  });
+  it("the upper third counts every pull test, also players with no jump test", () => {
+    const t = withRfd();
+    // Two pull-only players with fast RFD move the upper edge above 12,000 → no exception for "high".
+    t.set("p1", { cmjPeakForceN: null, imtpPeakForceN: 4000, imtpTestDate: "2026-12-04", imtpRfd100Ns: 15000 });
+    t.set("p2", { cmjPeakForceN: null, imtpPeakForceN: 4000, imtpTestDate: "2026-12-04", imtpRfd100Ns: 16000 });
+    t.set("p3", { cmjPeakForceN: null, imtpPeakForceN: 4000, imtpTestDate: "2026-12-04", imtpRfd100Ns: 17000 });
+    expect(dsiSessionReadFor("high", t, TODAY)?.fastRfd).toBeUndefined();
+    expect(imtpValueThirds(t, "imtpRfd100Ns", TODAY)?.n).toBe(8);
   });
 });

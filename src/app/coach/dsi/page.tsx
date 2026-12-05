@@ -298,8 +298,8 @@ export default function DsiPage() {
               "Kraftur sem bætist við á sekúndu fyrstu 0,1 s í toginu (súlan), hæsta fyrst; línan sýnir líka 0–0,05, 0–0,2 og 0–0,25 s og kraftinn við 0,1 og 0,2 s. Snemm-RFD fer mikið eftir því hvernig togið byrjar, svo lestu þróun leikmannsins frekar en röðina.",
             )}</p>
             <p className="text-[13px] font-semibold text-slate-800">{o.rfdCut
-              ? T(`What the session does: the lowest third of the team in RFD 0–0.1 s (under ${nN(o.rfdCut.lower)} N/s, ${o.rfdCut.n} tested) gets reactive jump work on MD-4 and MD-3 — the session's own jump when it has one, else a lateral bound is added — while their pull test is at most ${Math.round(o.rfdSessionMaxAgeDays / 7)} weeks old.`,
-                  `Það sem æfingin gerir: neðsti þriðjungur liðsins í RFD 0–0,1 s (undir ${nN(o.rfdCut.lower)} N/s, ${o.rfdCut.n} prófaðir) fær viðbragðsstökk á MD-4 og MD-3 — stökk æfingarinnar ef hún hefur eitt, annars er hliðarhoppi bætt við — meðan togprófið er í mesta lagi ${Math.round(o.rfdSessionMaxAgeDays / 7)} vikna gamalt.`)
+              ? T(`What the session does: the lowest third of the team in RFD 0–0.1 s (under ${nN(o.rfdCut.lower)} N/s, ${o.rfdCut.n} tested) gets reactive jump work on MD-4 and MD-3 — the session's own jump when it has one, else a lateral bound is added — while their pull test is at most ${Math.round(o.rfdSessionMaxAgeDays / 7)} weeks old.${o.rfdUpper != null ? ` The upper third (above ${nN(o.rfdUpper)} N/s, same pool and same ${Math.round(o.rfdSessionMaxAgeDays / 7)}-week rule) keeps the heavy lift unchanged when DSI is in the lower third — the low ratio then comes from a very strong pull.` : ""}`,
+                  `Það sem æfingin gerir: neðsti þriðjungur liðsins í RFD 0–0,1 s (undir ${nN(o.rfdCut.lower)} N/s, ${o.rfdCut.n} prófaðir) fær viðbragðsstökk á MD-4 og MD-3 — stökk æfingarinnar ef hún hefur eitt, annars er hliðarhoppi bætt við — meðan togprófið er í mesta lagi ${Math.round(o.rfdSessionMaxAgeDays / 7)} vikna gamalt.${o.rfdUpper != null ? ` Efsti þriðjungurinn (yfir ${nN(o.rfdUpper)} N/s, sami hópur og sama ${Math.round(o.rfdSessionMaxAgeDays / 7)} vikna regla) heldur þungu lyftunni óbreyttri þegar DSI er í neðsta þriðjungi — lága hlutfallið kemur þá af mjög sterku togi.` : ""}`)
               : T(`Fewer than ${o.minSquad} players have a pull test from the last 12 months, so RFD changes no session yet.`, `Færri en ${o.minSquad} leikmenn eiga togpróf frá síðustu 12 mánuðum, svo RFD breytir engri æfingu enn.`)}</p>
           </div>
           <ul className="space-y-1.5">
@@ -316,9 +316,13 @@ export default function DsiPage() {
                           : T("Lowest third · test too old for the session", "Neðsti þriðjungur · prófið of gamalt fyrir æfinguna")}
                       </span>
                     )}
+                    {p.heavyLift === "kept_fast_rfd" && (
+                      <span className="block text-[11px] font-semibold text-[#1c7a4a]">{T("Upper third → low DSI keeps the heavy lift", "Efsti þriðjungur → lágt DSI heldur þungu lyftunni")}</span>
+                    )}
                   </span>
                   <span className="relative h-3 rounded bg-slate-50">
                     <span aria-hidden="true" className={`absolute inset-y-0 left-0 rounded ${p.tier ? TIER[p.tier].dot : "bg-slate-300"}`} style={{ width: `${Math.max(2, (p.imtpRfd100Ns! / rfdMax) * 100)}%` }} />
+                    {o.rfdUpper != null && <span aria-hidden="true" title={T("Upper-third edge", "Mörk efsta þriðjungs")} className="absolute inset-y-[-3px] border-l border-dashed border-slate-900" style={{ left: `${Math.min(100, (o.rfdUpper / rfdMax) * 100)}%` }} />}
                     {o.rfdCut && <span aria-hidden="true" title={T("Lowest-third edge", "Mörk neðsta þriðjungs")} className="absolute inset-y-[-3px] w-px bg-slate-900" style={{ left: `${Math.min(100, (o.rfdCut.lower / rfdMax) * 100)}%` }} />}
                   </span>
                   <span className="text-right font-display font-bold tabular-nums text-slate-900">{nN(p.imtpRfd100Ns)} N/s</span>
@@ -331,7 +335,7 @@ export default function DsiPage() {
               );
             })}
           </ul>
-          <p className="text-[12px] text-slate-500">{T("Bar colour = the player's DSI third above (grey = no DSI read); the black line = the lowest-third edge. The thirds are MicroPulse's rule; reference values: ", "Litur súlu = DSI-þriðjungur leikmannsins hér að ofan (grátt = engin DSI-mæling); svarta strikið = mörk neðsta þriðjungs. Þriðjungarnir eru regla MicroPulse; viðmið: ")}{o.rfdEvidence}</p>
+          <p className="text-[12px] text-slate-500">{T("Bar colour = the player's DSI third above (grey = no DSI read); the black line = the lowest-third edge, the dashed line = the upper-third edge. The thirds are MicroPulse's rule; reference values: ", "Litur súlu = DSI-þriðjungur leikmannsins hér að ofan (grátt = engin DSI-mæling); svarta strikið = mörk neðsta þriðjungs, brotna strikið = mörk efsta þriðjungs. Þriðjungarnir eru regla MicroPulse; viðmið: ")}{o.rfdEvidence}</p>
         </section>
       )}
 

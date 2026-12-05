@@ -42,6 +42,9 @@ export type DsiSessionRead = {
 export const DSI_SESSION_RULE = "DSI_HEAVY_LIFT_EMPHASIS";
 export const DSI_MAX_TEST_AGE_DAYS = 365;
 export const DSI_MIN_SQUAD = 4;
+/** The session acts on an IMTP value (RFD, pull per kg) only while the pull test is ≤ 8 weeks old (the deficit
+ *  ledger's IMTP window; imtpTeamThirds re-exports it). */
+export const IMTP_SESSION_MAX_TEST_AGE_DAYS = 56;
 export const BALLISTIC_SHIFT = -5;
 export const MAX_STRENGTH_SHIFT = 3;
 export const MAX_STRENGTH_TOP = 90;
@@ -87,6 +90,19 @@ export function dsiTierFor(ratio: number, cut: { lower: number; upper: number })
   return ratio < cut.lower ? "ballistic" : ratio > cut.upper ? "max_strength" : "concurrent";
 }
 
+/** The team's thirds of one IMTP value (RFD 0–100 ms, pull per kg): every pull test ≤ 12 months, ≥ 4 players, unrounded.
+ *  One pool for the lowest third (imtpTeamThirds) and the upper third (fast-RFD exception below), 2026-12-05. */
+export function imtpValueThirds(team: Map<string, DsiCoverageInput>, key: "imtpRfd100Ns" | "imtpRelNkg", todayIso: string): { lower: number; upper: number; n: number } | null {
+  const vals: number[] = [];
+  for (const v of team.values()) {
+    const x = v[key];
+    if (typeof x !== "number" || !Number.isFinite(x) || !(x > 0) || !fresh(v.imtpTestDate, todayIso)) continue;
+    vals.push(x);
+  }
+  const cut = dsiThirdCutoffs(vals);
+  return cut ? { ...cut, n: vals.length } : null;
+}
+
 /** One player's DSI third within the team, from fresh tests only (both tests ≤ 12 months, ≥ 4 such team-mates). */
 export function dsiSessionReadFor(playerId: string, team: Map<string, DsiCoverageInput>, todayIso: string): DsiSessionRead | null {
   const all = dsiFreshRatios(team, todayIso);
@@ -94,11 +110,13 @@ export function dsiSessionReadFor(playerId: string, team: Map<string, DsiCoverag
   const cut = dsiThirdCutoffs([...all.values()].map((x) => x.ratio));
   if (!mine || !cut) return null;
   const read: DsiSessionRead = { tier: dsiTierFor(mine.ratio, cut), ratio: Math.round(mine.ratio * 100) / 100, squadN: all.size, testDate: mine.date };
-  // Early RFD, same fresh team-mates: upper third of the team?
-  const rfds = [...all.keys()].map((id) => team.get(id)?.imtpRfd100Ns).filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0);
-  const myRfd = team.get(playerId)?.imtpRfd100Ns;
-  const rfdCut = dsiThirdCutoffs(rfds);
-  if (typeof myRfd === "number" && rfdCut && myRfd > rfdCut.upper) read.fastRfd = { rfd100: Math.round(myRfd), upperCut: Math.round(rfdCut.upper), n: rfds.length };
+  // Early RFD in the team's upper third — the same team thirds as the low-RFD rule (every pull test ≤ 12 months), and only
+  // from a pull test ≤ 8 weeks old, like every IMTP rule the session acts on (2026-12-05).
+  const me = team.get(playerId);
+  const myRfd = me?.imtpRfd100Ns;
+  const rfdCut = imtpValueThirds(team, "imtpRfd100Ns", todayIso);
+  const recent = !!me?.imtpTestDate && daysBetween(me.imtpTestDate.slice(0, 10), todayIso) <= IMTP_SESSION_MAX_TEST_AGE_DAYS;
+  if (typeof myRfd === "number" && rfdCut && recent && myRfd > rfdCut.upper) read.fastRfd = { rfd100: Math.round(myRfd), upperCut: Math.round(rfdCut.upper), n: rfdCut.n };
   return read;
 }
 

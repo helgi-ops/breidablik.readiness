@@ -11,7 +11,7 @@ import { classifyValdMetric } from "@/lib/micropulse/vald/benchmarks";
 import { RFD_RULE_MAX_TEST_AGE_DAYS, relForceLowThirdFor, relForceTeamCutoff, rfdLowThirdFor, rfdTeamCutoff } from "./imtpTeamThirds";
 import {
   DSI_MAX_TEST_AGE_DAYS, DSI_MIN_SQUAD, DSI_SESSION_EVIDENCE, BALLISTIC_SHIFT, MAX_STRENGTH_SHIFT, MAX_STRENGTH_TOP,
-  dsiFreshRatios, dsiSessionReadFor, dsiThirdCutoffs, dsiTierFor, type DsiSessionTier,
+  dsiFreshRatios, dsiSessionReadFor, dsiThirdCutoffs, dsiTierFor, imtpValueThirds, type DsiSessionTier,
 } from "./dsiRule";
 import { strengthFirstPlan } from "./strengthFirstRule";
 
@@ -77,6 +77,8 @@ export type DsiOverview = {
   rfdEvidence: string;
   /** The team's lowest-third cut-off for RFD 0–100 ms (pull tests ≤ 12 months, ≥ 4 players), or null. */
   rfdCut: { lower: number; n: number } | null;
+  /** The upper-third edge of the same RFD 0–100 ms pool (N/s, rounded): above it a low DSI keeps the heavy lift. */
+  rfdUpper: number | null;
   /** The team's lowest-third cut-off for pull per kg (N/kg, 1 decimal), or null. */
   relCut: { lower: number; n: number } | null;
   /** How old a pull test may be for the session to act on the RFD / per-kg third (days). */
@@ -175,6 +177,7 @@ export function buildDsiOverview(
     evidence: DSI_SESSION_EVIDENCE,
     rfdEvidence: classifyValdMetric("imtpRfd0100Ns", 1)?.citation ?? "",
     rfdCut: rfdTeamCutoff(team, todayIso),
+    rfdUpper: (() => { const c = imtpValueThirds(team, "imtpRfd100Ns", todayIso); return c ? Math.round(c.upper) : null; })(),
     relCut: (() => { const c = relForceTeamCutoff(team, todayIso); return c ? { lower: Math.round(c.lower * 10) / 10, n: c.n } : null; })(),
     rfdSessionMaxAgeDays: RFD_RULE_MAX_TEST_AGE_DAYS,
     players,
