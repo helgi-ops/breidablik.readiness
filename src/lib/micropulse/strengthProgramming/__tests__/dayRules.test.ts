@@ -147,6 +147,13 @@ describe("MD-4 — max strength + power", () => {
     expect(out.appliedAdaptations.some((a) => a.ruleId === DAY_RULE_TIME_NOTE)).toBe(false);
   });
 
+  it("no day-number time note once the session fits the microdose (MD-1: warm-up + 4 × cluster ≈ 20 min)", () => {
+    const blocks = [blk("PREP", [ex("mp_pogo_warmup", { sets: 2, reps: "5", rest: "30s" })]), blk("POWER_PRIMER", [ex("ex_trap_bar_jump_squat", { sets: 4, reps: "4", intensity: "explosive", rest: "2-3 min" })]), blk("MOBILITY", [ex("ex_mobility_close", { sets: 1, reps: "5 min", rest: "—" })])];
+    const out = enforceDayRules(session("MD-1", blocks)) ?? session("MD-1", blocks);
+    expect(estimateSessionMinutes(out.blocks)).toBeGreaterThan(10);
+    expect(out.appliedAdaptations.some((a) => a.ruleId === DAY_RULE_TIME_NOTE)).toBe(false);
+  });
+
   it("the order: upper-body filler → C exercise → one set of B2; B1 untouched", () => {
     const blocks = [
       blk("COMPOUND", [ex("ex_trap_bar_dl", { sets: 4, reps: "3", intensity: "85% 1RM", rest: "4 min" })]),

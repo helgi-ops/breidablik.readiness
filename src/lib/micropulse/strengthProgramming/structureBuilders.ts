@@ -147,8 +147,8 @@ export function buildStructuredBlocks(key: StructureKey, md: MdContext): Session
       type: "POWER_PRIMER",
       exercises: [main],
       structureId: sid,
-      noteEN: "Cluster: 3 fast reps → 20s intra-set rest → repeat, 3 sets. Velocity-based (stop at 10% drop). Post-activation potentiation, no fatigue (Tufano 2017).",
-      noteIS: "Cluster: 3 hraðar endur → 20s innan-setts hvíld → endurtaka, 3 sett. Velocity-based (stopp við 10% drop). PAP án þreytu (Tufano 2017).",
+      noteEN: "Cluster: a few fast reps → 20s rest inside the set → repeat (sets and reps as prescribed). Velocity-based (stop at 10% drop). Post-activation potentiation, no fatigue (Tufano 2017).",
+      noteIS: "Cluster: nokkrar hraðar endurt. → 20s hvíld innan settsins → endurtaka (sett og endurt. eins og skráð er). Velocity-based (stopp við 10% drop). PAP án þreytu (Tufano 2017).",
     };
     return compact([prep, block, ...prevention]);
   }

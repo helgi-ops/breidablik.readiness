@@ -537,11 +537,14 @@ export function enforceDayRules(session: StrengthSession | null): StrengthSessio
   out.push(...trimForTime(kept, md, session.appliedAdaptations, timeTrimmed));
   const minutes = estimateSessionMinutes(kept);
 
-  // 9. Time: shown, not trimmed (the estimate is rough), past the before + after budget. On MD-4 the time trim above
-  //    already said what it cut and what it kept, so this note is left out there once the trim has spoken.
+  // 9. Time: shown, not trimmed (the estimate is rough), past the before + after budget. Since 2026-12-05 the
+  //    microdose trim above governs time on every day (the coach's 20–25 min rule), so this note is left out when
+  //    the trim has spoken or the session already fits the microdose budget: the estimate counts a 6 min warm-up,
+  //    so a 10 min day number (MD-1) could never be met and the note fired on every player.
   const budget = (rule.caps.minutes ?? Infinity) + (rule.caps.minutesAfter ?? 0);
   const timeSpoken = [...session.appliedAdaptations, ...out].some((a) => a.ruleId === TIME_BUDGET_TRIM);
-  const timeNoted = timeSpoken || session.appliedAdaptations.some((a) => a.ruleId === DAY_RULE_TIME_NOTE);
+  const fitsMicrodose = microdoseMinutes(kept) <= MICRODOSE_MAX_MIN;
+  const timeNoted = timeSpoken || fitsMicrodose || session.appliedAdaptations.some((a) => a.ruleId === DAY_RULE_TIME_NOTE);
   if (minutes > budget && !timeNoted) {
     const split = rule.caps.minutesAfter ? { en: ` (${rule.caps.minutes} before training + ${rule.caps.minutesAfter} after)`, is: ` (${rule.caps.minutes} fyrir æfingu + ${rule.caps.minutesAfter} eftir)` } : { en: "", is: "" };
     out.push({

@@ -132,7 +132,7 @@ Dagsreglurnar eru athugaðar síðast og skera aðeins niður.
 6. Fallhopp, snertingar og fallhæð.
 7. Ballískt svæði.
 8. Tímarammi (microdose, alla daga).
-9. Tímalína: sýnir tíma, sker ekkert.
+9. Tímalína: sýnir tíma, sker ekkert. Síðan 5. des. 2026 aðeins ef æfingin fer yfir 25 mín. microdose-rammann (mínútur dagsins í töflunni eru viðmið: matið telur 6 mín. upphitun, svo 10 mín. á MD-1 næst aldrei).
 
 Hvernig skorið er: eitt sett í einu, síðasta æfing fyrst, markmiðsvinna síðast. Hver æfing heldur a.m.k. einu setti
 áður en æfing er tekin út. Skipting þjálfarans er aldrei tekin út vegna banns og heldur alltaf a.m.k. einu setti, en
