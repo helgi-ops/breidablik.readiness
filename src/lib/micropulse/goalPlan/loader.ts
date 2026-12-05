@@ -33,6 +33,7 @@ import { loadDsiForTeam, squadThresholdsFromMap } from "@/lib/micropulse/strengt
 import { deriveDsiForPlayer } from "@/lib/micropulse/strengthProgramming/deriveDsi";
 import { asymPct, favoredSide } from "@/lib/micropulse/codAsymmetry";
 import { buildGoalPlan } from "./index";
+import { pickSprintTimes, type AssessmentSprintDay } from "./sprintTimes";
 import { blockReason, inSeasonFor } from "./common";
 import { goalSeasonForTeam } from "./season";
 import { loadTeamQualityPrefs } from "./teamPrefs";
@@ -144,7 +145,7 @@ export async function loadGoalPlanBase(sb: Sb, teamId: string, playerId: string,
 
   const codFrom = daysAgoIso(todayIso, COD_WINDOW_DAYS);
   const gpsFrom = daysAgoIso(todayIso, LOOKBACK_DAYS);
-  const [gpsRows, sprintTest, rtp, dsiMap, injuries, decel, codRows, assessments] = await Promise.all([
+  const [gpsRows, sprintTest, rtp, dsiMap, injuries, decel, codRows, assessments, testDay10] = await Promise.all([
     safe(fetchAllPages<Record<string, unknown>>((a, b) =>
       sb.from("player_external_load_daily")
         .select("date, max_velocity, max_vel, player_load, total_distance")
@@ -161,6 +162,9 @@ export async function loadGoalPlanBase(sb: Sb, teamId: string, playerId: string,
       .eq("player_id", playerId).gte("date", codFrom).lte("date", todayIso).limit(200), { data: null, error: null } as never),
     safe(sb.from("physical_assessments").select("id, assessment_date").eq("player_id", playerId)
       .order("assessment_date", { ascending: false }).limit(10), { data: null, error: null } as never),
+    // 10 m typed on the team test day (the hub's test card), 2026-12-05.
+    safe(sb.from("player_fitness_test").select("test_date, result_value").eq("player_id", playerId).eq("test_type", "sprint_10m")
+      .order("test_date", { ascending: false }).limit(10), { data: null, error: null } as never),
   ]);
 
   // ── Strength (VALD) ──
@@ -183,8 +187,8 @@ export async function loadGoalPlanBase(sb: Sb, teamId: string, playerId: string,
       }
     : null;
 
-  // ── Sprint times: the latest assessment that has any of 5 / 10 / 20 m ──
-  let sprintTimes: GoalPlanInput["sprintTimes"] = null;
+  // ── Sprint times: the newest test day from an assessment (5 / 10 / 20 m) or the team test day (10 m), sprintTimes.ts ──
+  const aDays: AssessmentSprintDay[] = [];
   const aRows = ((assessments as { data: Array<{ id: string; assessment_date: string }> | null }).data ?? []);
   if (aRows.length) {
     const { data: mRows } = await safe(
@@ -195,11 +199,13 @@ export async function loadGoalPlanBase(sb: Sb, teamId: string, playerId: string,
     for (const a of aRows) {
       const m = (mRows ?? []).filter((r) => r.assessment_id === a.id);
       const get = (c: string) => { const v = num(m.find((r) => r.metric_code === c)?.value); return v != null && v > 0 ? v : null; };
-      const s5 = get("sprint_5m_s"), s10 = get("sprint_10m_s"), s20 = get("sprint_20m_s");
       if (!freshTest(a.assessment_date, todayIso)) break; // newest first: the rest are older still
-      if (s5 != null || s10 != null || s20 != null) { sprintTimes = { s5, s10, s20, date: String(a.assessment_date).slice(0, 10) }; break; }
+      aDays.push({ date: String(a.assessment_date).slice(0, 10), s5: get("sprint_5m_s"), s10: get("sprint_10m_s"), s20: get("sprint_20m_s") });
     }
   }
+  const tDays = ((testDay10 as { data: Array<{ test_date: string; result_value: number | string | null }> | null }).data ?? [])
+    .map((r) => ({ date: String(r.test_date).slice(0, 10), s10: num(r.result_value) ?? 0 }));
+  const sprintTimes: GoalPlanInput["sprintTimes"] = pickSprintTimes(aDays, tDays, (d) => freshTest(d, todayIso));
 
   // ── Braking ──
   const overload = ((decel as { data: { overload?: { flag?: string } } | null }).data?.overload?.flag ?? null) as string | null;
