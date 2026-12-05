@@ -101,6 +101,15 @@ function preventionBlocks(md: MdContext): SessionBlock[] {
 }
 
 /** Default main compound for a strength/power day (palette replaces it later). */
+/**
+ * A complex runs as one round (2026-12-05): 30 s from one exercise to the next, then the rest between rounds after the
+ * last one, as the block's note says. The rests used to be each exercise's own (3 min after the heavy lift), so the
+ * lines said one thing and the note another, and the session ran far past its 20–25 min.
+ */
+export function asComplex(exercises: PrescribedExercise[], betweenRounds: string): PrescribedExercise[] {
+  return exercises.map((ex, i) => ({ ...ex, dose: { ...ex.dose, rest: i === exercises.length - 1 ? betweenRounds : "30s" } }));
+}
+
 const DEFAULT_COMPOUND = "ex_trap_bar_dl";
 const DEFAULT_PLYO = "ex_box_jump";
 const DEFAULT_BALLISTIC = "ex_trap_bar_jump_squat";
@@ -313,7 +322,7 @@ export function buildStructuredBlocks(key: StructureKey, md: MdContext): Session
       titleEN: "Contrast (strength + plyo)",
       titleIS: "Contrast (styrkur + plyo)",
       type: "FRENCH_CONTRAST",
-      exercises: [heavy, plyo],
+      exercises: asComplex([heavy, plyo], "2-3 min"),
       structureId: sid,
       noteEN: "Pair each round: heavy lift 3 reps → 30s rest → matched plyo 3-5 → 2-3 min. 3 rounds. Strength and speed in one pair (Cormie 2011; Cormier 2020).",
       noteIS: "Paraðu hvern hring: þung lyfta 3 endur → 30s → plyo 3-5 → 2-3 mín. 3 hringir. Styrkur og hraði í einu pari (Cormie 2011; Cormier 2020).",
@@ -366,10 +375,10 @@ export function buildStructuredBlocks(key: StructureKey, md: MdContext): Session
     titleEN: "French Contrast complex",
     titleIS: "French Contrast komplex",
     type: "FRENCH_CONTRAST",
-    exercises: quad,
+    exercises: asComplex(quad, "3 min"),
     structureId: sid,
-    noteEN: "One complex per round: heavy 3 → 30s → plyo 3 → 30s → loaded jump 3 → 30s → med-ball 4/side. 2-3 rounds. Classic French contrast ends with a fast (often assisted) jump; the med-ball finish is a MicroPulse variation (Cormier 2022).",
-    noteIS: "Eitt komplex per hring: þung 3 → 30s → plyo 3 → 30s → hlaðið stökk 3 → 30s → med-ball 4/hlið. 2-3 hringir. Klassískt French contrast endar á hröðu (oft studdu) hoppi; med-ball í lokin er útfærsla MicroPulse (Cormier 2022).",
+    noteEN: "One complex per round: heavy 3 → 30s → plyo 3 → 30s → loaded jump 3 → 30s → med-ball 4/side, then 3 min between rounds. 2-3 rounds. Classic French contrast ends with a fast (often assisted) jump; the med-ball finish is a MicroPulse variation (Cormier 2022).",
+    noteIS: "Eitt komplex per hring: þung 3 → 30s → plyo 3 → 30s → hlaðið stökk 3 → 30s → med-ball 4/hlið, svo 3 mín. milli hringja. 2-3 hringir. Klassískt French contrast endar á hröðu (oft studdu) hoppi; med-ball í lokin er útfærsla MicroPulse (Cormier 2022).",
   };
   return compact([prep, block, ...prevention]) as SessionBlock[];
 }

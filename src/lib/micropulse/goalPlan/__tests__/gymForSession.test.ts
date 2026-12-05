@@ -233,7 +233,10 @@ describe("into the strength session", () => {
         const split = all(s).find((e) => e.goalPlan)!;
         expect(split.exerciseId).toMatch(/split_squat|_ss$/);
         expect(split.dose.intensity).toBe("Bodyweight or light DBs");
-        expect(split.dose.rest).toBe("90s");
+        // The plan's 90 s, except inside a complex, where the lift takes the slot's rest so the round runs as one.
+        const inComplex = s!.blocks.some((b) => b.type === "FRENCH_CONTRAST" && b.exercises.includes(split));
+        if (inComplex) expect(split.dose.rest).toMatch(/^(30s|2-3 min|3 min)$/);
+        else expect(split.dose.rest).toBe("90s");
         const upperBase = pre(base).filter((e) => e.category === "UPPER_BODY");
         const upperNow = pre(s).filter((e) => e.category === "UPPER_BODY");
         if (upperBase.length >= 2) {

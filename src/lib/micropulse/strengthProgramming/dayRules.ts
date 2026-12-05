@@ -41,14 +41,18 @@ export const DAY_RULE_TIME_NOTE = "DAY_RULE_TIME_NOTE";
 export const DAY_RULE_ZONE = "DAY_RULE_ZONE";
 export const DAY_RULE_COACH_DAY_OFF = "DAY_RULE_COACH_DAY_OFF";
 export const TIME_BUDGET_TRIM = "TIME_BUDGET_TRIM";
-/** MD-4's time budget (brief §6): warm-up and rests included, from `estimateSessionMinutes`. */
-export const MD4_TIME_BUDGET_MIN = 25;
+/** Every gym session is a microdose (the coach's call, 2026-12-05): 20–25 min before training with the warm-up and
+ *  rests, from `estimateSessionMinutes`. Was MD-4 (and the days built like it) only. */
+export const MICRODOSE_MAX_MIN = 25;
+/** @deprecated the same 25 min now holds on every day: use MICRODOSE_MAX_MIN. */
+export const MD4_TIME_BUDGET_MIN = MICRODOSE_MAX_MIN;
 export const TIME_BUDGET_EVIDENCE =
-  "The coach's MD-4 time budget (UEFA Fitness B weekly plans, 2026-11-22): 25 min before training with the warm-up and " +
-  "rests, + 8 min after. Drop the upper-body filler, then the C exercise, then one set of B2; B1 (the heavy lift) is " +
-  "never cut. The injury-prevention work (Nordic, Copenhagen and the test add-ons) always stays and is counted in the " +
-  "8 min after, not the 25 (MicroPulse's reading of the table). MicroPulse's estimate: sets × (30 s of work + the " +
-  "rest), 6 min warm-up.";
+  "The coach's microdose rule (2026-12-05; MD-4 table from the UEFA Fitness B weekly plans, 2026-11-22): every gym " +
+  "session 20–25 min before training with the warm-up and rests. Drop the upper-body filler, then the C exercise, then " +
+  "one set of B2; B1 (the heavy lift) is never cut. The injury-prevention work (Nordic, Copenhagen and the test " +
+  "add-ons) always stays and is done after field training, so it is not counted in the 25 (MicroPulse's reading of the " +
+  "table). MicroPulse's estimate: sets × (30 s of work + the rest), a complex round by round (30 s between its " +
+  "exercises, its longest rest between rounds), 6 min warm-up.";
 
 export const DAY_RULES_SOURCE =
   "Day rules from the coach's weekly plans (UEFA Fitness B, Breiðablik, 2026-11-22): the coach's rules, not from a study.";
@@ -302,18 +306,31 @@ const mdPlus1TopUp = (s: StrengthSession) => s.templateId === "mdplus1-strength-
 
 // ─── The time estimate (one implementation; index.ts uses it) ──────────────
 
-/** Minutes from the blocks: 6 for a warm-up block, 5 for mobility, else sets × (30 s of work + the rest). Rough. */
+const restMinOf = (ex: PrescribedExercise): number => {
+  const m = ex.dose.rest.match(/(\d+)\s*(min|s)/i);
+  return m ? (m[2].toLowerCase().startsWith("m") ? Number(m[1]) : Number(m[1]) / 60) : 1;
+};
+
+/**
+ * Minutes from the blocks: 6 for a warm-up block, 5 for mobility, else sets × (30 s of work + the rest). A complex
+ * (contrast, French contrast, power contrast) goes round by round, as it is done: 30 s of work per exercise, 30 s from
+ * one exercise to the next, and the block's longest rest between rounds (2026-12-05; it used to add each exercise's
+ * rest as if done one after another, which read a 3-round French contrast as about 25 min instead of about 17). Rough.
+ */
 export function estimateSessionMinutes(blocks: SessionBlock[]): number {
   let total = 0;
   for (const block of blocks) {
     if (block.type === "PREP") total += 6;
     else if (block.type === "MOBILITY") total += 5;
-    else {
-      for (const ex of block.exercises) {
-        const restMatch = ex.dose.rest.match(/(\d+)\s*(min|s)/i);
-        const restMin = restMatch ? (restMatch[2].toLowerCase().startsWith("m") ? Number(restMatch[1]) : Number(restMatch[1]) / 60) : 1;
-        total += ex.dose.sets * (0.5 + restMin);
+    else if (block.type === "FRENCH_CONTRAST" && block.exercises.length > 1) {
+      const rounds = Math.max(...block.exercises.map((ex) => Math.max(0, Math.round(ex.dose.sets))));
+      const between = Math.max(...block.exercises.map(restMinOf));
+      for (let r = 1; r <= rounds; r++) {
+        const n = block.exercises.filter((ex) => ex.dose.sets >= r).length;
+        total += n * 0.5 + Math.max(0, n - 1) * 0.5 + (r < rounds ? between : 0);
       }
+    } else {
+      for (const ex of block.exercises) total += ex.dose.sets * (0.5 + restMinOf(ex));
     }
   }
   return Math.round(total);
@@ -514,9 +531,10 @@ export function enforceDayRules(session: StrengthSession | null): StrengthSessio
 
   let kept = blocks.map((b) => ({ ...b, exercises: b.exercises.filter((e) => e.dose.sets > 0) })).filter((b) => b.exercises.length > 0);
 
-  // 8. MD-4's time budget (brief §6): over 25 min → upper-body filler out, then the C exercise, then one set of B2.
+  // 8. The microdose time budget (brief §6, every day since 2026-12-05): over 25 min → upper-body filler out, then the
+  //    C exercise, then one set of B2.
   const timeTrimmed: NonNullable<StrengthSession["timeTrimmed"]> = [];
-  if (md === "MD-4" || rule.sameAs === "MD-4") out.push(...trimForTime(kept, md, session.appliedAdaptations, timeTrimmed));
+  out.push(...trimForTime(kept, md, session.appliedAdaptations, timeTrimmed));
   const minutes = estimateSessionMinutes(kept);
 
   // 9. Time: shown, not trimmed (the estimate is rough), past the before + after budget. On MD-4 the time trim above
@@ -536,13 +554,17 @@ export function enforceDayRules(session: StrengthSession | null): StrengthSessio
     });
   }
 
-  if (!out.length) return session;
+  // An earlier pass may have said "Kept … still over" before a later cut (e.g. the jump-test dose) brought the session
+  // under the budget: that line is no longer true, so it goes.
+  const staleKept = (a: AppliedAdaptation) => a.ruleId === TIME_BUDGET_TRIM && /^Kept/.test(a.actionEN);
+  const priorLines = microdoseMinutes(kept) <= MICRODOSE_MAX_MIN ? session.appliedAdaptations.filter((a) => !staleKept(a)) : session.appliedAdaptations;
+  if (!out.length && priorLines.length === session.appliedAdaptations.length) return session;
   kept = kept.filter((b) => b.exercises.length > 0);
   const trimmedAll = [...(session.timeTrimmed ?? []), ...timeTrimmed];
-  return { ...session, blocks: kept, durationMin: minutes, appliedAdaptations: [...session.appliedAdaptations, ...out], ...(trimmedAll.length ? { timeTrimmed: trimmedAll } : {}) };
+  return { ...session, blocks: kept, durationMin: minutes, appliedAdaptations: [...priorLines, ...out], ...(trimmedAll.length ? { timeTrimmed: trimmedAll } : {}) };
 }
 
-// ─── MD-4 time budget (brief §6) ───────────────────────────────────────────
+// ─── The microdose time budget (brief §6; every day since 2026-12-05) ──────
 
 /** The place of an exercise in the coach's A / B1 / B2 / C layout, for the time trim. */
 export type TimeRole = "warmup" | "coach" | "prevention" | "A" | "B1" | "B2" | "C" | "upper";
@@ -608,21 +630,26 @@ export function alignTimeTrimToGreen(session: StrengthSession, green: StrengthSe
   return { ...session, blocks, durationMin: estimateSessionMinutes(blocks), appliedAdaptations: [...session.appliedAdaptations, ...out], timeTrimmed: [...(session.timeTrimmed ?? []), ...removed] };
 }
 
-/** Trims `blocks` in place to the MD-4 budget, in the coach's order. Logs one line per change. Runs once per session:
+/** The minutes that count against the microdose budget: everything but the injury-prevention work (done after training). */
+function microdoseMinutes(blocks: SessionBlock[]): number {
+  return estimateSessionMinutes(blocks
+    .map((b) => ({ ...b, exercises: b.exercises.filter((ex) => !PREVENTION_IDS.has(ex.exerciseId)) }))
+    .filter((b) => b.exercises.length > 0));
+}
+
+/** Trims `blocks` in place to the microdose budget (every day), in the coach's order. Logs one line per change. Runs once per session:
  *  the upper-body and C cuts are naturally done after one pass, and B2 loses one set at most (`prior` remembers it). */
 function trimForTime(blocks: SessionBlock[], md: string, prior: AppliedAdaptation[], removed: NonNullable<StrengthSession["timeTrimmed"]>): AppliedAdaptation[] {
   const out: AppliedAdaptation[] = [];
-  const budget = MD4_TIME_BUDGET_MIN;
+  const budget = MICRODOSE_MAX_MIN;
   // The 25 min before training: everything but the injury-prevention work, which has the 8 min after.
-  const est = () => estimateSessionMinutes(blocks
-    .map((b) => ({ ...b, exercises: b.exercises.filter((ex) => !PREVENTION_IDS.has(ex.exerciseId)) }))
-    .filter((b) => b.exercises.length > 0));
+  const est = () => microdoseMinutes(blocks);
   const start = est();
   if (start <= budget) return out;
   const line = (why: Bi, action: Bi): AppliedAdaptation => ({
     ruleId: TIME_BUDGET_TRIM,
-    triggerEN: `${md} time budget: about ${budget} min before training with the warm-up and rests (injury prevention not counted); ${why.en}`,
-    triggerIS: `Tímarammi ${md}: um ${budget} mín. fyrir æfingu með upphitun og hvíldum (forvörn ekki talin með); ${why.is}`,
+    triggerEN: `${md} time budget (microdose): at most ${budget} min before training with the warm-up and rests (injury prevention after training, not counted); ${why.en}`,
+    triggerIS: `Tímarammi ${md} (microdose): mest ${budget} mín. fyrir æfingu með upphitun og hvíldum (forvörn eftir æfingu, ekki talin með); ${why.is}`,
     actionEN: action.en, actionIS: action.is, evidence: TIME_BUDGET_EVIDENCE,
   });
   const take = (role: "upper" | "C", label: Bi) => {
@@ -642,7 +669,9 @@ function trimForTime(blocks: SessionBlock[], md: string, prior: AppliedAdaptatio
         { en: `${ex.nameEN} (${label.en}) taken out.`, is: `${ex.nameIS || ex.nameEN} (${label.is}) tekin út.` }));
     }
   };
-  take("upper", { en: "upper-body filler", is: "efri hluta fylling" });
+  // On MD+1 for a player who played, the upper body IS the day's strength work (MDPLUS1_UPPER_STRENGTH), not a filler.
+  const upperIsTheWork = prior.some((a) => a.ruleId === "MDPLUS1_UPPER_STRENGTH");
+  if (!upperIsTheWork) take("upper", { en: "upper-body filler", is: "efri hluta fylling" });
   take("C", { en: "C exercise", is: "C æfing" });
   const b2Done = prior.some((a) => a.ruleId === TIME_BUDGET_TRIM && a.actionEN.includes(B2_SET_MARK));
   if (est() > budget && !b2Done) {

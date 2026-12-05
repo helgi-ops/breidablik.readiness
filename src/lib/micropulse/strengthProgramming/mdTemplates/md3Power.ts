@@ -28,6 +28,7 @@
 
 import type { SessionBlock, PrescribedExercise, MdContext } from "../types";
 import { getExercise } from "../exerciseLibrary";
+import { asComplex } from "../structureBuilders";
 
 function prescribe(exerciseId: string, mdContext: MdContext): PrescribedExercise {
   const ex = getExercise(exerciseId);
@@ -73,12 +74,12 @@ export function buildMd3Power(): SessionBlock[] {
       titleEN: "French Contrast complex (2 rounds)",
       titleIS: "French Contrast komplex (2 hringir)",
       type: "FRENCH_CONTRAST",
-      exercises: [
+      exercises: asComplex([
         reduceForMicrodose(prescribe("ex_back_squat", "MD-3")),
         reduceForMicrodose(prescribe("ex_box_jump", "MD-3")),
         reduceForMicrodose(prescribe("ex_trap_bar_jump_squat", "MD-3")),
         reduceForMicrodose(prescribe("ex_mb_rotational_throw", "MD-3")),
-      ],
+      ], "3 min"),
       noteEN:
         "Run as ONE complex per round: heavy squat 3 reps → 30s rest → box jump 3 → " +
         "30s → jump squat 3 → 30s → MB rotational 4/side. Then 3 min between rounds. " +

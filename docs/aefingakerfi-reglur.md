@@ -131,24 +131,26 @@ Dagsreglurnar eru athugaðar síðast og skera aðeins niður.
 5. Hlaðnar endurtekningar.
 6. Fallhopp, snertingar og fallhæð.
 7. Ballískt svæði.
-8. Tímarammi MD-4.
+8. Tímarammi (microdose, alla daga).
 9. Tímalína: sýnir tíma, sker ekkert.
 
 Hvernig skorið er: eitt sett í einu, síðasta æfing fyrst, markmiðsvinna síðast. Hver æfing heldur a.m.k. einu setti
 áður en æfing er tekin út. Skipting þjálfarans er aldrei tekin út vegna banns og heldur alltaf a.m.k. einu setti, en
 hámörkin (sett, endurtekningar, stökk, hraðatap) gilda um hana. Línan segir „skipting þjálfara, heldur sér“.
 
-**`TIME_BUDGET_TRIM`** (MD-4, MD-5, MD+3 og MD+4):
+**`TIME_BUDGET_TRIM`** (alla daga, microdose, regla þjálfarans 5. des. 2026):
 
-- **Rammi:** 25 mínútur, með upphitun og hvíldum.
+- **Rammi:** mest 25 mínútur fyrir æfingu, með upphitun og hvíldum (markmið 20–25).
   - Mat: sett × (30 s + hvíld), 6 mín upphitun og 5 mín liðleiki.
-  - Nordic og Copenhagen teljast ekki með; þær eru í „+8 eftir“.
+  - Kombó (contrast / French contrast) er metið hring fyrir hring: 30 s á milli æfinga í hringnum, svo hvíldin
+    milli hringja (2–3 mín í contrast, 3 mín í French contrast).
+  - Nordic og Copenhagen teljast ekki með; þær eru gerðar eftir æfingu.
 - **Ef æfingin fer yfir** er skorið í þessari röð:
-  1. fylling í efri hluta;
+  1. fylling í efri hluta (ekki á MD+1 hjá þeim sem spiluðu: þá er efri hlutinn styrkvinna dagsins);
   2. C-æfing;
   3. eitt sett af B2.
 - **Aldrei skorið:** B1 (þunga lyftan), upphitun, skipting þjálfarans og forvörn.
-- Ef æfingin er enn of löng kemur línan „Kept: …“.
+- Ef æfingin er enn of löng kemur línan „Kept: …“. Hún hverfur ef seinni skerðing (t.d. hoppprófið) kemur æfingunni undir 25 mín.
 - Gulur dagur heldur aldrei því sem græni dagurinn missti.
 
 ---

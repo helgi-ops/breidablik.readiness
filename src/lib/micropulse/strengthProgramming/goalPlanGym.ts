@@ -183,12 +183,13 @@ function setsOf(s: string): number {
 }
 
 /** The reps a set holds: [lower end, middle] of "3-5" → [3, 4]; null for a hold or a line with no number first. */
-function repsRange(reps: string): { low: number; mid: number } | null {
+function repsRange(reps: string): { low: number; mid: number; high: number } | null {
   if (/\d\s*s\b|sec|hold/i.test(reps)) return null;
   const m = /^\s*(\d+)(?:\s*[-–]\s*(\d+))?/.exec(reps);
   if (!m) return null;
   const low = Number(m[1]);
-  return { low, mid: m[2] ? (low + Number(m[2])) / 2 : low };
+  const high = m[2] ? Number(m[2]) : low;
+  return { low, mid: (low + high) / 2, high };
 }
 
 /**
@@ -364,8 +365,10 @@ function mergeLifts(a: MergeArgs): Merged {
         sets,
         reps: step.lift.reps.replace(/–/g, "-"),
         intensity: [step.lift.intensity, zText].filter(Boolean).join(" · "),
-        // A plan line with no time (the Nordic: the partner's set is the rest) keeps the slot's rest.
-        rest: step.lift.rest ?? base?.dose.rest ?? "2 min",
+        // A plan line with no time (the Nordic: the partner's set is the rest) keeps the slot's rest. In a complex the
+        // lift takes the slot's rest (30 s to the next exercise, or the rest between rounds), so the round still runs
+        // as one and the session keeps its 20–25 min (2026-12-05).
+        rest: (inContrast && base ? base.dose.rest : null) ?? step.lift.rest ?? base?.dose.rest ?? "2 min",
         intraRepRestSec: null,
         cue: (zone
           ? [step.lift.cue, zone.max == null ? `Bar speed ${zText}: take weight off if it is slower` : `Bar speed ${zText}: add weight if it is faster, take weight off if slower`].filter(Boolean).join(" · ")
@@ -394,8 +397,14 @@ function mergeLifts(a: MergeArgs): Merged {
         is: `${lib.nameIS || lib.nameEN} ${floor ? `minnst ${zIS.replace("≥ ", "")}` : zIS}${step.lift.intensity ? ` (${step.lift.intensity.replace("1RM", "af hámarki")} áætlunarinnar er byrjunarþyngdin)` : ""}`,
       });
     }
-    const capEN = !capped ? "" : heavy ? ` (${sets} sets: today holds ${heavy.dayReps} heavy reps by the week rule; the plan says ${step.lift.sets})` : ` (${sets} sets as the team's exercise; the plan says ${step.lift.sets})`;
-    const capIS = !capped ? "" : heavy ? ` (${sets} sett: dagurinn hefur ${heavy.dayReps} þungar endurtekningar eftir vikureglunni; áætlunin segir ${step.lift.sets})` : ` (${sets} sett eins og æfing liðsins; áætlunin segir ${step.lift.sets})`;
+    // Under the day's heavy reps (2026-12-05): the week rule's line says the day's count, so say that the goal's smaller
+    // dose stands (the rule is a ceiling for a goal lift, never a reason to add sets to the plan).
+    const goalReps = repsRange(ex.dose.reps);
+    const under = !capped && heavy && goalReps && sets * goalReps.high < heavy.dayReps
+      ? { en: ` (${sets * goalReps.low === sets * goalReps.high ? sets * goalReps.low : `${sets * goalReps.low}–${sets * goalReps.high}`} heavy reps, under the day's ${heavy.dayReps} by the week rule: the goal's dose stands)`, is: ` (${sets * goalReps.low === sets * goalReps.high ? sets * goalReps.low : `${sets * goalReps.low}–${sets * goalReps.high}`} þungar endurtekningar, undir ${heavy.dayReps} dagsins eftir vikureglunni: skammtur markmiðsins gildir)` }
+      : null;
+    const capEN = !capped ? under?.en ?? "" : heavy ? ` (${sets} sets: today holds ${heavy.dayReps} heavy reps by the week rule; the plan says ${step.lift.sets})` : ` (${sets} sets as the team's exercise; the plan says ${step.lift.sets})`;
+    const capIS = !capped ? under?.is ?? "" : heavy ? ` (${sets} sett: dagurinn hefur ${heavy.dayReps} þungar endurtekningar eftir vikureglunni; áætlunin segir ${step.lift.sets})` : ` (${sets} sett eins og æfing liðsins; áætlunin segir ${step.lift.sets})`;
     said.set(step, {
       en: base && base.exerciseId !== lib.id ? `${what} in place of ${base.nameEN}${capEN}` : base ? `${what}${capEN || (giveBack ? "" : " (the plan's dose)")}` : `${what} (added: nothing in that slot)`,
       is: base && base.exerciseId !== lib.id ? `${whatIS} í stað ${base.nameIS || base.nameEN}${capIS}` : base ? `${whatIS}${capIS || (giveBack ? "" : " (skammtur áætlunarinnar)")}` : `${whatIS} (bætt við: ekkert í því sæti)`,

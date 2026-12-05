@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  estimateSessionMinutes,
   DAY_RULES, DAY_RULE_TABLE, DAY_RULE_TIME_NOTE, DAY_RULE_TRIM, DAY_RULE_ZONE, DAY_RULE_COACH_DAY_OFF, MATCH_DAY_RULE,
   TIME_BUDGET_EVIDENCE, TIME_BUDGET_TRIM, timeRoles, dayCategoryOf, enforceDayRules, everyExerciseHasDayCategory, heavyVelocityLossCapFor, repsOfLine,
   zoneNum,
@@ -138,7 +139,7 @@ describe("MD-4 — max strength + power", () => {
     expect(out.timeTrimmed).toEqual([{ exerciseId: "ex_db_row", sets: 3, role: "upper" }, { exerciseId: "ex_db_bench_press", sets: 3, role: "upper" }]);
     const lines = timeLines(out);
     expect(lines).toHaveLength(2);
-    expect(lines[0].triggerEN).toMatch(/^MD-4 time budget: about 25 min before training with the warm-up and rests \(injury prevention not counted\); estimated at \d+/);
+    expect(lines[0].triggerEN).toMatch(/^MD-4 time budget \(microdose\): at most 25 min before training with the warm-up and rests \(injury prevention after training, not counted\); estimated at \d+/);
     expect(lines[0].actionEN).toMatch(/\(upper-body filler\) taken out\.$/);
     for (const l of lines) { expect(l.triggerIS).toMatch(/Tímarammi MD-4/); expect(l.actionIS).toMatch(/tekin út/); expect(l.evidence).toBe(TIME_BUDGET_EVIDENCE); }
     expect(TIME_BUDGET_EVIDENCE).toMatch(/MicroPulse/);
@@ -188,10 +189,29 @@ describe("MD-4 — max strength + power", () => {
     expect(find(twice, "ex_bulgarian_ss")!.dose.sets).toBe(2);
   });
 
-  it("only MD-4 and the days that build like it; MD-3 keeps its own minutes note", () => {
+  it("every day is a microdose (2026-12-05): MD-3 and MD+3 are trimmed to 25 min as well", () => {
     const blocks = () => [blk("COMPOUND", [ex("ex_trap_bar_dl", { sets: 3, reps: "3", intensity: "80% 1RM", rest: "4 min" })]), blk("ACCESSORY", [ex("ex_db_bench_press", { sets: 3, reps: "8", rest: "3 min" }), ex("ex_db_row", { sets: 3, reps: "8", rest: "3 min" })])];
-    expect(timeLines(enforceDayRules(session("MD-3", blocks())))).toEqual([]);
-    expect(timeLines(enforceDayRules(session("MD+3", blocks()))).length).toBeGreaterThan(0);
+    for (const md of ["MD-3", "MD+3"] as const) {
+      const out = enforceDayRules(session(md, blocks()))!;
+      expect(timeLines(out).length).toBeGreaterThan(0);
+      expect(estimateSessionMinutes(out.blocks)).toBeLessThanOrEqual(25);
+    }
+  });
+
+  it("an earlier 'Kept … still over' line goes once a later cut brings the session under 25 min", () => {
+    const s = session("MD-4", [blk("COMPOUND", [ex("ex_trap_bar_dl", { sets: 2, reps: "3", rest: "2 min" })])]);
+    const stale = { ruleId: "TIME_BUDGET_TRIM", triggerEN: "MD-4 time budget (microdose): still estimated at 27 min", triggerIS: "x", actionEN: "Kept: B1 (the heavy lift) is never cut and the injury-prevention work always stays.", actionIS: "x", evidence: "x" };
+    const out = enforceDayRules({ ...s, appliedAdaptations: [stale] })!;
+    expect(out.appliedAdaptations.some((a) => /^Kept/.test(a.actionEN))).toBe(false);
+  });
+
+  it("a complex is timed round by round: 30 s between its exercises, its longest rest between rounds", () => {
+    const fc = blk("FRENCH_CONTRAST", [
+      ex("ex_trap_bar_dl", { sets: 3, reps: "3", rest: "30s" }), ex("ex_box_jump", { sets: 3, reps: "3", rest: "30s" }),
+      ex("ex_trap_bar_jump_squat", { sets: 3, reps: "3", rest: "30s" }), ex("ex_mb_rotational_throw", { sets: 3, reps: "4 each side", rest: "3 min" }),
+    ]);
+    // 3 rounds × (4 × 30 s work + 3 × 30 s between) + 2 × 3 min between rounds = 10.5 + 6.
+    expect(estimateSessionMinutes([fc])).toBe(17);
   });
 });
 
@@ -242,11 +262,12 @@ describe("MD-3 — speed + power", () => {
 
 describe("MD-2 — maintenance", () => {
   it("allowed: the week rule's 4 × 4 fast dose, a goal lift at that dose, ISO, upper body, a small jump dose", () => {
+    // Rests short enough to fit the 25 min microdose, so only the day's categories are tested here.
     const s = session("MD-2", [
-      blk("POWER_PRIMER", [ex("ex_trap_bar_dl", { sets: 4, reps: "4", intensity: "30–40% 1RM", nearMatch: true, speedZone: { min: 1.0, max: 1.3 }, velocityLossCap: 10 })]),
-      blk("ISO_FINISH", [ex("ex_imtp_iso", { sets: 3, reps: "5s × 1" })]),
-      blk("POWER_PRIMER", [ex("ex_box_jump", { sets: 2, reps: "3" })]),
-      blk("ACCESSORY", [ex("ex_db_bench_press", { sets: 2, reps: "6" })]),
+      blk("POWER_PRIMER", [ex("ex_trap_bar_dl", { sets: 4, reps: "4", intensity: "30–40% 1RM", nearMatch: true, speedZone: { min: 1.0, max: 1.3 }, velocityLossCap: 10, rest: "90s" })]),
+      blk("ISO_FINISH", [ex("ex_imtp_iso", { sets: 3, reps: "5s × 1", rest: "1 min" })]),
+      blk("POWER_PRIMER", [ex("ex_box_jump", { sets: 2, reps: "3", rest: "60s" })]),
+      blk("ACCESSORY", [ex("ex_db_bench_press", { sets: 2, reps: "6", rest: "60s" })]),
     ]);
     const out = enforceDayRules(s);
     expect(trims(out)).toEqual([]);
