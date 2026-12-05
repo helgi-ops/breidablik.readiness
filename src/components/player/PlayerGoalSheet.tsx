@@ -177,7 +177,7 @@ function HistoryItem({ item, is }: { item: GoalHistoryItem; is: boolean }) {
  * guided "Set up your training" flow (PlayerSetupFlow). `onStarted` runs after a goal was started or asked for, so the
  * flow can move on to the exercises.
  */
-export function GoalSheetBody({ lang, onStarted }: { lang?: "IS" | "EN"; onStarted?: () => void }) {
+export function GoalSheetBody({ lang, onStarted, inFlow = false }: { lang?: "IS" | "EN"; onStarted?: () => void; inFlow?: boolean }) {
   const is = lang === "IS";
   const L = (b: Bi) => (is ? b.is : b.en);
   const T = (en: string, isText: string) => (is ? isText : en);
@@ -384,7 +384,8 @@ export function GoalSheetBody({ lang, onStarted }: { lang?: "IS" | "EN"; onStart
                   <p className="text-xs text-slate-500">{T(`What happens next: MicroPulse builds an 8-week plan from your own data (${weekShape(pick).en}), and your coach says yes or no.`, `Hvað gerist næst: MicroPulse býr til 8 vikna áætlun út frá þínum gögnum (${weekShape(pick).is}) og þjálfarinn segir já eða nei.`)}</p>
                 )}
                 <button type="button" disabled={busy} onClick={send} className="w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
-                  {busy ? T("Sending…", "Sendi…") : autoStart.on ? T("Start my plan", "Byrja áætlunina") : T("Ask my coach", "Biðja þjálfarann")}
+                  {/* In the guided flow two steps still follow, so the button says so (the coach, 2026-12-05). */}
+                  {busy ? T("Sending…", "Sendi…") : inFlow ? T("Choose and continue", "Velja og halda áfram") : autoStart.on ? T("Start my plan", "Byrja áætlunina") : T("Ask my coach", "Biðja þjálfarann")}
                 </button>
               </>
             ) : null}

@@ -115,7 +115,7 @@ export default function PlayerSetupFlow({ lang, startAt, onClose }: { lang?: "IS
             <p className="text-sm text-slate-600">{T("Nothing to set up right now. Your coach turns these choices on.", "Ekkert að setja upp núna. Þjálfarinn opnar þessa valkosti.")}</p>
           ) : null}
 
-          {loaded === "ready" && step === "goal" ? <GoalSheetBody lang={lang} onStarted={() => void onStarted()} /> : null}
+          {loaded === "ready" && step === "goal" ? <GoalSheetBody lang={lang} inFlow onStarted={() => void onStarted()} /> : null}
           {loaded === "ready" && step === "legs" ? (
             <ExercisePicksBody key="legs" lang={lang} slots={LEG_SLOTS} compact onChange={setPicks} />
           ) : null}
@@ -136,7 +136,7 @@ export default function PlayerSetupFlow({ lang, startAt, onClose }: { lang?: "IS
             {step === "done" ? (
               <button type="button" onClick={onClose} className="rounded-xl bg-[#2740e6] px-5 py-2.5 text-sm font-semibold text-white">{T("Close", "Loka")}</button>
             ) : step === "goal" && !canGoNext("goal", status) ? (
-              <span className="text-right text-xs text-slate-500">{T("Start a plan above to go on.", "Byrjaðu áætlun hér fyrir ofan til að halda áfram.")}</span>
+              <span className="text-right text-xs text-slate-500">{T("Pick a goal above to go on.", "Veldu markmið hér fyrir ofan til að halda áfram.")}</span>
             ) : step === "legs" && !canGoNext("legs", status) ? (
               <span className="text-right text-xs text-slate-500">{status.legSlots.length > 1 ? T("Pick one in each group to go on.", "Veldu eina í hvorum flokki til að halda áfram.") : T("Pick one to go on.", "Veldu eina til að halda áfram.")}</span>
             ) : (
