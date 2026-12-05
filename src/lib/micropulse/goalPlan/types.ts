@@ -156,6 +156,9 @@ export type GoalPlanInput = {
     codAsymHighPct: number | null;
     codLean: "left" | "right" | "balanced" | null;
   } | null;
+  /** The newest 505 from the team test day (≤12 months), both sides on one day, plus the time lost turning
+   *  (505 − 10 m, same day) when there is one. Listed only: never picks the braking start or the extra set. */
+  cod505?: { left: number; right: number; mean: number; deficit: number | null; date: string } | null;
   /** Weaker leg from a VALD single-leg test (≥10% asymmetry), when one exists. */
   weakerLeg: { side: "left" | "right"; asymPct: number; test: string; date: string | null } | null;
   /**

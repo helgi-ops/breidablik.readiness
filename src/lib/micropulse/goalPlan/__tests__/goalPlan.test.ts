@@ -136,6 +136,17 @@ describe("branches", () => {
     expect(Math.max(...stops)).toBe(0);
     expect(brakingStart(base({ quality: "braking" }))).toBe("standard");
   });
+  it("braking: a 505 from the test day is listed, but never picks the start, the extra set or the confidence", () => {
+    const green = { overloadFlag: "green" as const, codAsymHighPct: null, codLean: null };
+    const without = buildGoalPlan(base({ quality: "braking", braking: green }));
+    const withCod = buildGoalPlan(base({ quality: "braking", braking: green, cod505: { left: 2.3, right: 2.42, mean: 2.36, deficit: 0.62, date: "2026-12-10" } }));
+    expect(withCod.confidence.used.at(-1)?.en).toBe("505 on the test day: L 2.30 · R 2.42 s, quicker off the left; 0.62 s lost turning (505 − 10 m) (2026-12-10). Shown, does not pick the start");
+    expect(withCod.confidence.used.at(-1)?.is).toBe("505 á prófadegi: V 2,30 · H 2,42 s, snarari til vinstri; 0,62 s tapast í snúningi (505 − 10 m) (2026-12-10). Sýnt, velur ekki upphafið");
+    expect(withCod.confidence.level).toBe(without.confidence.level);
+    expect(withCod.start).toBe(without.start);
+    expect(JSON.stringify(withCod.weeks)).toBe(JSON.stringify(without.weeks));
+    expect(withCod.confidence.missing).toEqual(without.confidence.missing);
+  });
   it("braking: a weaker leg from a single-leg test gets an extra set; a cutting lean alone does not", () => {
     const withLeg = buildGoalPlan(base({ quality: "braking", weakerLeg: { side: "left", asymPct: 15, test: "Single-Leg Jump", date: null } }));
     expect(allText(withLeg).some((b) => /extra set on the left leg/.test(b.en))).toBe(true);

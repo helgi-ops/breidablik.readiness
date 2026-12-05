@@ -34,6 +34,7 @@ import { deriveDsiForPlayer } from "@/lib/micropulse/strengthProgramming/deriveD
 import { asymPct, favoredSide } from "@/lib/micropulse/codAsymmetry";
 import { buildGoalPlan } from "./index";
 import { pickSprintTimes, type AssessmentSprintDay } from "./sprintTimes";
+import { latestFieldTests, loadFieldTestRows, type FieldTestRow } from "@/lib/micropulse/playerAnalysis/fieldTestSignals";
 import { blockReason, inSeasonFor } from "./common";
 import { goalSeasonForTeam } from "./season";
 import { loadTeamQualityPrefs } from "./teamPrefs";
@@ -145,7 +146,7 @@ export async function loadGoalPlanBase(sb: Sb, teamId: string, playerId: string,
 
   const codFrom = daysAgoIso(todayIso, COD_WINDOW_DAYS);
   const gpsFrom = daysAgoIso(todayIso, LOOKBACK_DAYS);
-  const [gpsRows, sprintTest, rtp, dsiMap, injuries, decel, codRows, assessments, testDay10] = await Promise.all([
+  const [gpsRows, sprintTest, rtp, dsiMap, injuries, decel, codRows, assessments, testDay10, fieldRows] = await Promise.all([
     safe(fetchAllPages<Record<string, unknown>>((a, b) =>
       sb.from("player_external_load_daily")
         .select("date, max_velocity, max_vel, player_load, total_distance")
@@ -165,6 +166,8 @@ export async function loadGoalPlanBase(sb: Sb, teamId: string, playerId: string,
     // 10 m typed on the team test day (the hub's test card), 2026-12-05.
     safe(sb.from("player_fitness_test").select("test_date, result_value").eq("player_id", playerId).eq("test_type", "sprint_10m")
       .order("test_date", { ascending: false }).limit(10), { data: null, error: null } as never),
+    // 505 (and the same-day 10 m for the time lost turning) from the team test day, 2026-12-05.
+    safe(loadFieldTestRows(sb, teamId, playerId), [] as FieldTestRow[]),
   ]);
 
   // ── Strength (VALD) ──
@@ -220,6 +223,12 @@ export async function loadGoalPlanBase(sb: Sb, teamId: string, playerId: string,
     ? { overloadFlag, codAsymHighPct: codPct, codLean: codL + codR > 0 ? favoredSide(codL, codR) : null }
     : null;
 
+  // 505: the same read as Total Player Analysis (fieldTestSignals.ts), listed in the braking plan only.
+  const field = latestFieldTests(fieldRows);
+  const cod505: GoalPlanInput["cod505"] = field.cod505 && freshTest(field.cod505.date, todayIso)
+    ? { ...field.cod505, deficit: field.codDeficit?.date === field.cod505.date ? field.codDeficit.value : null }
+    : null;
+
   // ── Availability ──
   const injured = (((injuries as { data: unknown[] | null }).data ?? []).length > 0) || rtp?.rtt?.currentlyInjured === true;
 
@@ -244,6 +253,7 @@ export async function loadGoalPlanBase(sb: Sb, teamId: string, playerId: string,
     cmj,
     strength,
     braking,
+    cod505,
     weakerLeg: weakerLegFromBattery(rtp),
   };
 

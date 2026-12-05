@@ -310,6 +310,18 @@ export function buildBrakingParts(input: GoalPlanInput): GoalParts {
   if (input.weakerLeg) used.push({ en: `Single-leg test: ${input.weakerLeg.side} leg ${input.weakerLeg.asymPct.toFixed(0)}% lower (${input.weakerLeg.test})`, is: `Einfótapróf: ${input.weakerLeg.side === "left" ? "vinstri" : "hægri"} fótur ${input.weakerLeg.asymPct.toFixed(0)}% lægri (${input.weakerLeg.test})` });
   else missing.push({ en: "Single-leg force-plate test (to see if one leg is weaker)", is: "Einfótapróf á kraftplötu (til að sjá hvort annar fóturinn sé veikari)" });
 
+  // The confidence level counts only the two reads that steer the plan; the 505 below is listed, not counted.
+  const level = used.length === 2 ? "high" : used.length === 1 ? "moderate" : "low";
+  const c5 = input.cod505;
+  if (c5) {
+    const f = (v: number, is: boolean) => (is ? v.toFixed(2).replace(".", ",") : v.toFixed(2));
+    const side = c5.left === c5.right ? null : c5.left < c5.right ? "left" : "right";
+    used.push({
+      en: `505 on the test day: L ${f(c5.left, false)} · R ${f(c5.right, false)} s${side ? `, quicker off the ${side}` : ""}${c5.deficit != null ? `; ${f(c5.deficit, false)} s lost turning (505 − 10 m)` : ""} (${c5.date}). Shown, does not pick the start`,
+      is: `505 á prófadegi: V ${f(c5.left, true)} · H ${f(c5.right, true)} s${side ? `, snarari til ${side === "left" ? "vinstri" : "hægri"}` : ""}${c5.deficit != null ? `; ${f(c5.deficit, true)} s tapast í snúningi (505 − 10 m)` : ""} (${c5.date}). Sýnt, velur ekki upphafið`,
+    });
+  }
+
   const leanPct = b?.codAsymHighPct ?? null;
   const lean = leanPct != null && leanPct >= COD_CONCERN_PCT && b?.codLean && b.codLean !== "balanced" ? b.codLean : null;
 
@@ -342,7 +354,7 @@ export function buildBrakingParts(input: GoalPlanInput): GoalParts {
       ? { en: "If hard braking over the last 4 weeks had been at the usual level, the plan would build up to full-effort stops from week 3.", is: "Ef harðar bremsur síðustu 4 vikur hefðu verið á venjulegu stigi byggðist áætlunin upp í stopp á fullu frá viku 3." }
       : { en: "If the player had been braking hard much more than usual, the plan would stay at 50–75% technique with no extra hard stops.", is: "Ef leikmaðurinn hefði bremsað hart mun meira en venjulega héldist áætlunin á 50–75% tækni án auka harðra stoppa." },
     evidence: "partly",
-    confidence: { level: used.length === 2 ? "high" : used.length === 1 ? "moderate" : "low", used, missing },
+    confidence: { level, used, missing },
     weeks: brakingWeeks(start, input.weakerLeg, input.level ?? "intermediate"),
     tests: {
       weeks: start === "technique_only" ? [] : [1, 8],
