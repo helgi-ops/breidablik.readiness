@@ -1,7 +1,8 @@
 /**
  * Brief §4a (2026-11-23): the gym-only goals keep their research doses and get the coach's additions — Maximal
  * strength's heavy day an isometric mid-thigh pull and a one-leg lift, Explosive power a fast isometric pull and low
- * drop jumps (20–30 cm) — and the coach's bar-speed zones per day (MD-4 / MD-3). Strength + power has no zones.
+ * drop jumps (20–30 cm) — and the coach's bar-speed zones per day (MD-4 / MD-3). Since 2026-12-05 every goal with a
+ * bar lift has zones (braking none).
  */
 import { describe, expect, it } from "vitest";
 import { buildGoalPlan } from "../index";
@@ -13,6 +14,7 @@ import type { GoalPlanInput, GoalQuality, GoalSessionSlot } from "../types";
 import { buildStrengthSession } from "@/lib/micropulse/strengthProgramming";
 import { GOAL_SPEED_ZONE_EVIDENCE, goalZoneDay, withGoalPlanGym, type GoalPlanGym } from "@/lib/micropulse/strengthProgramming/goalPlanGym";
 import type { PaletteSlots } from "@/lib/micropulse/strengthProgramming/palette";
+import type { SpeedZone as SpeedZoneT } from "@/lib/micropulse/strengthProgramming/weekRule";
 import type { MdContext, PlayerStrengthSnapshot, PrescribedExercise, StrengthSession } from "@/lib/micropulse/strengthProgramming/types";
 
 const input = (q: GoalQuality, over: Partial<GoalPlanInput> = {}): GoalPlanInput => ({
@@ -21,9 +23,9 @@ const input = (q: GoalQuality, over: Partial<GoalPlanInput> = {}): GoalPlanInput
 });
 
 /** Week 2 (no test blocks): the plan session's gym lifts as the engine gets them. */
-const gymOf = (q: GoalQuality, slot: GoalSessionSlot, over: Partial<GoalPlanInput> = {}): GoalPlanGym => {
-  const r = gymLiftsOf(buildGoalPlan(input(q, over)), 2, slot)!;
-  return { planId: "x", quality: q, slot, week: 2, weeksTotal: 8, labelEN: r.session.focus.en, labelIS: r.session.focus.is, lifts: r.lifts };
+const gymOf = (q: GoalQuality, slot: GoalSessionSlot, over: Partial<GoalPlanInput> = {}, week = 2): GoalPlanGym => {
+  const r = gymLiftsOf(buildGoalPlan(input(q, over)), week, slot)!;
+  return { planId: "x", quality: q, slot, week, weeksTotal: 8, labelEN: r.session.focus.en, labelIS: r.session.focus.is, lifts: r.lifts };
 };
 
 const PALETTE: PaletteSlots = {
@@ -150,16 +152,46 @@ describe("in the strength session", () => {
     expect(rule(s, "GOAL_PLAN_GYM_KEPT_APART")).toBeUndefined();
   });
 
-  it("Strength + power: no zone (the brief gives none)", () => {
+  it("Strength + power on MD-4: the heavy lift 0.65–0.75 m/s (2026-12-05)", () => {
     const s = buildStrengthSession(withGoalPlanGym(snap("MD-4"), gymOf("strength_power", "A")), [], { mode: "individualised" });
+    const heavy = goalEx(s).find((e) => e.category === "COMPOUND_STRENGTH");
+    expect(heavy?.dose.speedZone).toEqual({ min: 0.65, max: 0.75 });
+    expect(goalEx(s).some((e) => e.dose.speedZone)).toBe(true);
+    expect(rule(s, "GOAL_PLAN_SPEED_ZONE")?.evidence).toContain("Mann 2015");
+  });
+
+  it("the pitch goals' bar lifts on MD-4 (2026-12-05): acceleration slowest, top speed fastest; MD-3 the coach's fast day", () => {
+    const want: Record<string, SpeedZoneT> = { acceleration: { min: 0.65, max: 0.75 }, jump: { min: 0.7, max: 0.8 }, top_speed: { min: 0.75, max: 0.85 } };
+    for (const q of ["acceleration", "jump", "top_speed"] as const) {
+      // The jump plan's heavy lift is in week 8 (weeks 1–7: a fast squat with its own tested target speed).
+      const s4 = buildStrengthSession(withGoalPlanGym(snap("MD-4"), gymOf(q, "B", {}, q === "jump" ? 8 : 2)), [], { mode: "individualised" });
+      const heavy4 = goalEx(s4).find((e) => e.category === "COMPOUND_STRENGTH" && e.dose.speedZone);
+      expect(heavy4?.dose.speedZone, q).toEqual(want[q]);
+      const s3 = buildStrengthSession(withGoalPlanGym(snap("MD-3"), gymOf(q, "B")), [], { mode: "individualised" });
+      for (const e of goalEx(s3)) if (e.category === "COMPOUND_STRENGTH" && e.dose.speedZone) expect(e.dose.speedZone).toEqual({ min: 0.8, max: 0.9 });
+    }
+    const top = buildStrengthSession(withGoalPlanGym(snap("MD-4"), gymOf("top_speed", "B")), [], { mode: "individualised" });
+    const jsq = byId(top, "ex_trap_bar_jump_squat");
+    expect(jsq?.dose.speedZone).toEqual({ min: 1.2, max: 1.4 });
+    expect(goalEx(top).some((e) => e.dose.speedZone)).toBe(true);
+  });
+
+  it("the jump plan's fast squat keeps its own tested target, no goal zone on top", () => {
+    const s = buildStrengthSession(withGoalPlanGym(snap("MD-4"), gymOf("jump", "B")), [], { mode: "individualised" });
     expect(goalEx(s).some((e) => e.dose.speedZone)).toBe(false);
-    expect(rule(s, "GOAL_PLAN_SPEED_ZONE")).toBeUndefined();
+  });
+
+  it("braking: no zone (a slow one-leg lift, no bar to read)", () => {
+    const s = buildStrengthSession(withGoalPlanGym(snap("MD-4"), gymOf("braking", "B")), [], { mode: "individualised" });
+    expect(goalEx(s).some((e) => e.dose.speedZone)).toBe(false);
   });
 
   it("no match near: the zone follows the goal day (day 1 = MD-4's, day 2 = MD-3's)", () => {
     expect(goalZoneDay(null, "A")).toBe("MD-4");
     expect(goalZoneDay(null, "B")).toBe("MD-3");
     expect(goalZoneDay("MD-3", "A")).toBe("MD-3");
+    // A pitch goal has one gym session: its own MD-4 zone when no match is near.
+    expect(goalZoneDay(null, "B", true)).toBe("MD-4");
     const s = buildStrengthSession(withGoalPlanGym(snap(null as unknown as MdContext), gymOf("max_strength", "A")), [], { mode: "individualised" });
     const z = rule(s, "GOAL_PLAN_SPEED_ZONE");
     if (z) expect(z.triggerEN).toContain("no match near");

@@ -228,25 +228,34 @@ type MergeArgs = {
 type ZoneLine = { day: GoalZoneDay; en: string; is: string };
 type Merged = { kept: [string, string] } | { lines: string[]; linesIS: string[]; results: GoalLiftResult[]; zones: ZoneLine[]; leftOut: { en: string; is: string }[] };
 
-// ─── Bar-speed zones on the gym-only goals' lifts (brief §4a, 2026-11-23) ─────────────────────────────────────
+// ─── Bar-speed zones on the goals' bar lifts (brief §4a, 2026-11-23; every goal with a bar lift since 2026-12-05) ───
 
 /** The day a goal lift's zone is read for: MD-4 is the heavy day, MD-3 the fast day. */
 export type GoalZoneDay = "MD-4" | "MD-3";
+/** The fast day (MD-3) is the same for every goal: the coach's MD-3 zones (2026-12-05). */
+const FAST_DAY: { heavy: SpeedZone; ballistic: SpeedZone } = { heavy: { min: 0.8, max: 0.9 }, ballistic: { min: 1.2, max: 1.4 } };
 /** The coach's zones, kept as written (UEFA B weekly plan, brief §4a). `heavy` = the bar lift (squat / trap bar),
- *  `ballistic` = the loaded jump squat (a bar pull takes its lower end as a floor). Strength + power has none in the
- *  brief, so none here. */
+ *  `ballistic` = the loaded jump squat (a bar pull takes its lower end as a floor).
+ *  2026-12-05, the coach's OK: the other goals' MD-4 zones sit between the coach's two, ordered by Mann 2015's speed
+ *  zones — acceleration the most force (heavier, slower), top speed the most speed (lighter, faster); their MD-3 is the
+ *  coach's fast day. Braking has none: its gym lift is a slow one-leg squat, no bar to read. */
 export const GOAL_SPEED_ZONES: Partial<Record<GoalQuality, Record<GoalZoneDay, { heavy?: SpeedZone; ballistic?: SpeedZone }>>> = {
-  max_strength: { "MD-4": { heavy: { min: 0.55, max: 0.65 } }, "MD-3": { heavy: { min: 0.8, max: 0.9 } } },
-  explosive: { "MD-4": { heavy: { min: 0.8, max: 0.9 }, ballistic: { min: 1.1, max: 1.3 } }, "MD-3": { heavy: { min: 0.8, max: 0.9 }, ballistic: { min: 1.2, max: 1.4 } } },
+  max_strength: { "MD-4": { heavy: { min: 0.55, max: 0.65 } }, "MD-3": { heavy: FAST_DAY.heavy } },
+  explosive: { "MD-4": { heavy: { min: 0.8, max: 0.9 }, ballistic: { min: 1.1, max: 1.3 } }, "MD-3": FAST_DAY },
+  acceleration: { "MD-4": { heavy: { min: 0.65, max: 0.75 }, ballistic: { min: 1.0, max: 1.2 } }, "MD-3": FAST_DAY },
+  strength_power: { "MD-4": { heavy: { min: 0.65, max: 0.75 }, ballistic: { min: 1.1, max: 1.3 } }, "MD-3": FAST_DAY },
+  jump: { "MD-4": { heavy: { min: 0.7, max: 0.8 }, ballistic: { min: 1.1, max: 1.3 } }, "MD-3": FAST_DAY },
+  top_speed: { "MD-4": { heavy: { min: 0.75, max: 0.85 }, ballistic: { min: 1.2, max: 1.4 } }, "MD-3": FAST_DAY },
 };
 
 export const GOAL_SPEED_ZONE_EVIDENCE =
-  "The bar-speed zones are the coach's (UEFA B weekly plan, 2026-11-22), kept as written: Maximal strength 0.55–0.65 m/s on MD-4 and 0.80–0.90 on MD-3; Explosive power 0.80–0.90 m/s and loaded jumps 1.1–1.3 on MD-4, loaded jumps 1.2–1.4 on MD-3. Which zone goes on which day is MicroPulse's rule, not from a study. The plan's % of max stays as the starting weight; with a device the speed decides the weight (Weakley 2021), and players differ by more than 10% at heavy weights (Thompson 2021). In professional footballers' squats 0.80 m/s was about 70% of max and 0.90 about 65% (Pareja-Blanco 2017, Smith machine), so a zone faster than the plan's % takes weight off. No study tested a target speed for loaded jumps or pulls; a pull takes the zone's lower end as a floor only.";
+  "The bar-speed zones are the coach's (UEFA B weekly plan, 2026-11-22), kept as written: Maximal strength 0.55–0.65 m/s on MD-4 and 0.80–0.90 on MD-3; Explosive power 0.80–0.90 m/s and loaded jumps 1.1–1.3 on MD-4, loaded jumps 1.2–1.4 on MD-3. The other goals' MD-4 zones were set with the coach on 2026-12-05, between those two and ordered by the speed zones of Mann 2015 (heavier and slower for force, lighter and faster for speed): Acceleration 0.65–0.75 m/s and loaded jumps 1.0–1.2; Strength + power 0.65–0.75 and 1.1–1.3; Jump 0.70–0.80 and 1.1–1.3; Top speed 0.75–0.85 and 1.2–1.4. On MD-3 every goal takes the coach's fast-day zones (0.80–0.90; loaded jumps 1.2–1.4). Braking has none (a slow one-leg lift, no bar to read). Which zone goes on which day is MicroPulse's rule, not from a study. The plan's % of max stays as the starting weight; with a device the speed decides the weight (Weakley 2021), and players differ by more than 10% at heavy weights (Thompson 2021). In professional footballers' squats 0.80 m/s was about 70% of max and 0.90 about 65% (Pareja-Blanco 2017, Smith machine), so a zone faster than the plan's % takes weight off. No study tested a target speed for loaded jumps or pulls; a pull takes the zone's lower end as a floor only.";
 
 /** The zone day: today's match day when it is MD-4 or MD-3; otherwise (no match near, or another day) the plan
- *  session's own day — goal day 1 is the heavy day, goal day 2 the fast day. */
-export function goalZoneDay(md: string | null | undefined, slot: GoalSessionSlot): GoalZoneDay {
-  return md === "MD-4" || md === "MD-3" ? md : slot === "A" ? "MD-4" : "MD-3";
+ *  session's own day — goal day 1 is the heavy day, goal day 2 the fast day. A pitch goal (one gym session) takes
+ *  its own MD-4 zone then. */
+export function goalZoneDay(md: string | null | undefined, slot: GoalSessionSlot, pitchGoal = false): GoalZoneDay {
+  return md === "MD-4" || md === "MD-3" ? md : pitchGoal || slot === "A" ? "MD-4" : "MD-3";
 }
 
 /** The zone one written goal lift takes, or null (no bar measured: body weight, one leg, an isometric, a technique
@@ -347,8 +356,9 @@ function mergeLifts(a: MergeArgs): Merged {
     const sets = room != null ? Math.min(target, room) : target;
     const capped = sets < target && !giveBack;
     const slot = a.slotOf(step.lift);
-    // The gym-only goals' bar-speed zone for the day (brief §4a): shown with the plan's %, which stays the starting weight.
-    const zDay = isGymQuality(a.quality) ? goalZoneDay(a.md, slot) : null;
+    // The goal's bar-speed zone for the day (brief §4a; every goal with a bar lift since 2026-12-05): shown with the
+    // plan's %, which stays the starting weight.
+    const zDay = GOAL_SPEED_ZONES[a.quality] ? goalZoneDay(a.md, slot, !isGymQuality(a.quality)) : null;
     const zone = zDay ? goalLiftZone(a.quality, zDay, step.lift, lib.id) : null;
     const zText = zone ? speedZoneText(zone) : null;
     const why = giveBack
@@ -502,8 +512,8 @@ function zoneAudit(g: GoalPlanGym, zones: ZoneLine[], md: string | null | undefi
   const byDay = md === "MD-4" || md === "MD-3"
     ? { en: day, is: day }
     : {
-        en: `${day === "MD-4" ? "goal day 1, the heavy day" : "goal day 2, the fast day"} (${day}'s zone; ${md ? `today is ${md}` : "no match near"})`,
-        is: `${day === "MD-4" ? "markmiðsdagur 1, þungi dagurinn" : "markmiðsdagur 2, hraði dagurinn"} (svæði ${day}; ${md ? `í dag er ${md}` : "enginn leikur nálægt"})`,
+        en: `${!isGymQuality(g.quality) ? "the goal's gym session" : day === "MD-4" ? "goal day 1, the heavy day" : "goal day 2, the fast day"} (${day}'s zone; ${md ? `today is ${md}` : "no match near"})`,
+        is: `${!isGymQuality(g.quality) ? "salur-æfing markmiðsins" : day === "MD-4" ? "markmiðsdagur 1, þungi dagurinn" : "markmiðsdagur 2, hraði dagurinn"} (svæði ${day}; ${md ? `í dag er ${md}` : "enginn leikur nálægt"})`,
       };
   return [{
     ruleId: "GOAL_PLAN_SPEED_ZONE",

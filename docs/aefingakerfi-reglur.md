@@ -289,6 +289,14 @@ Eftirtöldum ákvörðunum má breyta:
 - **`GOAL_PLAN_SPEED_ZONE`:** svæðin eru í m/s og fara eftir markmiði og degi.
   - Hámarksstyrkur: MD-4 0,55–0,65; MD-3 0,8–0,9.
   - Sprengikraftur: MD-4 0,8–0,9 og 1,1–1,3; MD-3 0,8–0,9 og 1,2–1,4.
+  - Frá 5. des. 2026 (samþykkt af þjálfara) hafa hin markmiðin líka svæði á MD-4 (þung lyfta / hnébeygjuhopp):
+    Hröðun 0,65–0,75 og 1,0–1,2; Styrkur + sprengikraftur 0,65–0,75 og 1,1–1,3; Stökk 0,70–0,80 og 1,1–1,3;
+    Hámarkshraði 0,75–0,85 og 1,2–1,4. Raðað eftir hraðasvæðum Mann 2015: hröðun þyngst og hægust, hámarkshraði
+    léttast og hröðust.
+  - MD-3 er hraði dagurinn hjá öllum: 0,8–0,9 og 1,2–1,4.
+  - Bremsun hefur ekkert svæði (hæg einfótarlyfta, engin stöng). Hröð hnébeygja stökkplansins (vikur 1–7) heldur eigin
+    prófaða markhraða (Pareja-Blanco 2017).
+  - Markmið með einni salur-æfingu (hröðun, stökk, hámarkshraði) fær MD-4 svæðið sitt þegar enginn leikur er nálægt.
 - **`GOAL_PLAN_GYM_GIVE_BACK`:** sett sem markmiðsdagurinn gat ekki haldið eru gerð á þyngsta degi vikunnar. Aðeins á
   grænum dögum (Cuthbert 2021).
 - **`GOAL_PLAN_NEAR_MATCH`:** á MD-2 og MD-1 tekur markmiðslyftan hraðaplássið sem trap-bar hopp, 4×4.

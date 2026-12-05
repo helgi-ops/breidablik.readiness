@@ -169,7 +169,8 @@ describe("into the strength session", () => {
         expect(e.modificationReason).toMatch(/the goal's own dose/);
       }
       const heavy = goal.find((e) => e.category === "COMPOUND_STRENGTH")!;
-      expect(heavy.dose.intensity).toBe(gym!.lifts[1].intensity);
+      // The plan's % stays the start; the goal's MD-4 bar-speed zone follows it (2026-12-05).
+      expect(heavy.dose.intensity).toBe(`${gym!.lifts[1].intensity} · 0.65–0.75 m/s`);
     }
   });
 
