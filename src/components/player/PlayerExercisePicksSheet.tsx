@@ -193,7 +193,8 @@ export function ExercisePicksBody({ lang, slots, compact = false, onChange }: { 
                           className={`rounded-full border px-3 py-1.5 text-xs font-medium transition disabled:opacity-60 ${on ? "border-[#2740e6] bg-[#2740e6] text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}
                         >
                           {on && g.max > 1 ? <span className="mr-1 font-semibold">{rank + 1}.</span> : null}
-                          {is ? o.nameIS : o.nameEN}
+                          {/* Exercise names stay in English in both languages (the coach's call, 2026-12-05). */}
+                          {o.nameEN}
                         </button>
                       );
                     })}

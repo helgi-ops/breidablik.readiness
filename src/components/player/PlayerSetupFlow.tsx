@@ -174,7 +174,7 @@ function Summary({ lang, picks, goal }: { lang?: "IS" | "EN"; picks: Reply; goal
   const groups = (Array.isArray(picks?.groups) ? picks!.groups : []) as { slot: string; options: { id: string; nameEN: string; nameIS: string }[] }[];
   const chosen = ((picks?.picks ?? {}) as Record<string, string[] | undefined>);
   const firsts = picks?.enabled === true
-    ? groups.map((g) => g.options.find((o) => o.id === chosen[g.slot]?.[0])).filter((o): o is { id: string; nameEN: string; nameIS: string } => !!o).map((o) => (is ? o.nameIS : o.nameEN))
+    ? groups.map((g) => g.options.find((o) => o.id === chosen[g.slot]?.[0])).filter((o): o is { id: string; nameEN: string; nameIS: string } => !!o).map((o) => o.nameEN) // exercise names stay in English (the coach's call, 2026-12-05)
     : [];
 
   return (
