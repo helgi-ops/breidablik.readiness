@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { asymPct, codFlag, favoredSide, codFootednessNote } from "../codAsymmetry";
+import { asymPct, codFlag, favoredSide, codFootednessNote, codTotals } from "../codAsymmetry";
 
 describe("codAsymmetry helpers (MicroPulse CoD lines · Havanecz 2026)", () => {
   it("asymPct is the gap as a % of the larger side; null with no volume", () => {
@@ -32,5 +32,16 @@ describe("codAsymmetry helpers (MicroPulse CoD lines · Havanecz 2026)", () => {
     expect(balanced.en).toMatch(/balanced/i);
     const noFoot = codFootednessNote(null, 200, 100);
     expect(noFoot.en).toMatch(/not set/i);
+  });
+});
+
+describe("codTotals (enough cuts, missing side ≠ 0)", () => {
+  it("Ívar's four days: a missing right side is skipped, and 10 / 4 cuts are too few to read a gap", () => {
+    const t = codTotals([{ left: 7, right: null }, { left: 1, right: 1 }, { left: 2, right: 2 }, { left: 7, right: 1 }]);
+    expect(t).toEqual({ left: 10, right: 4, enough: false, pct: null });
+  });
+  it("reads the % from 20 cuts on the busier side", () => {
+    expect(codTotals([{ left: 20, right: 16 }]).pct).toBe(20);
+    expect(codTotals([{ left: 19, right: 10 }]).pct).toBeNull();
   });
 });

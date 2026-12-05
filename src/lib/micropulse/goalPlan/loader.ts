@@ -31,7 +31,7 @@ import type { RtpAssessment } from "@/lib/micropulse/rtp/types";
 import { classifyValdMetric, type PopKey } from "@/lib/micropulse/vald/benchmarks";
 import { loadDsiForTeam, squadThresholdsFromMap } from "@/lib/micropulse/strengthProgramming/loadDsiForTeam";
 import { deriveDsiForPlayer } from "@/lib/micropulse/strengthProgramming/deriveDsi";
-import { asymPct, favoredSide } from "@/lib/micropulse/codAsymmetry";
+import { asymPct, codTotals, favoredSide } from "@/lib/micropulse/codAsymmetry";
 import { buildGoalPlan } from "./index";
 import { pickSprintTimes, type AssessmentSprintDay } from "./sprintTimes";
 import { latestFieldTests, loadFieldTestRows, type FieldTestRow } from "@/lib/micropulse/playerAnalysis/fieldTestSignals";
@@ -213,14 +213,12 @@ export async function loadGoalPlanBase(sb: Sb, teamId: string, playerId: string,
   // ── Braking ──
   const overload = ((decel as { data: { overload?: { flag?: string } } | null }).data?.overload?.flag ?? null) as string | null;
   const overloadFlag = overload === "green" || overload === "yellow" || overload === "red" || overload === "unknown" ? overload : null;
-  let codL = 0, codR = 0;
-  for (const r of ((codRows as { data: Array<Record<string, unknown>> | null }).data ?? [])) {
-    codL += num(r.ima_cod_left_high) ?? 0;
-    codR += num(r.ima_cod_right_high) ?? 0;
-  }
-  const codPct = codL + codR > 0 ? asymPct(codL, codR) : null;
+  // A day with one side missing is skipped and the % needs enough cuts (codTotals, codAsymmetry.ts).
+  const cod = codTotals(((codRows as { data: Array<Record<string, unknown>> | null }).data ?? [])
+    .map((r) => ({ left: num(r.ima_cod_left_high), right: num(r.ima_cod_right_high) })));
+  const codPct = cod.pct;
   const braking: GoalPlanInput["braking"] = overloadFlag || codPct != null
-    ? { overloadFlag, codAsymHighPct: codPct, codLean: codL + codR > 0 ? favoredSide(codL, codR) : null }
+    ? { overloadFlag, codAsymHighPct: codPct, codLean: codPct != null ? favoredSide(cod.left, cod.right) : null }
     : null;
 
   // 505: the same read as Total Player Analysis (fieldTestSignals.ts), listed in the braking plan only.

@@ -27,6 +27,29 @@ export function asymPct(left: number, right: number): number | null {
   return (Math.abs(left - right) / max) * 100;
 }
 
+/** Fewest high-intensity cuts on the busier side before a left/right % is read (MicroPulse's rule, 2026-12-05): at 20,
+ *  one cut moves the gap by 5 points at most. Under it a handful of cuts reads as a huge gap (17 left / 4 right over
+ *  four days read as 77%). */
+export const COD_MIN_CUTS = 20;
+
+export type CodDay = { left: number | null | undefined; right: number | null | undefined };
+const cutNum = (v: number | null | undefined): number | null => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+
+/**
+ * Sums the days' high-intensity cuts and reads the left/right %. A day with one side missing is skipped (a missing
+ * side is not 0 cuts), and the % is read only from COD_MIN_CUTS on the busier side; `enough: false` → pct null.
+ */
+export function codTotals(days: CodDay[]): { left: number; right: number; pct: number | null; enough: boolean } {
+  let left = 0, right = 0;
+  for (const d of days) {
+    const l = cutNum(d.left), r = cutNum(d.right);
+    if (l == null || r == null) continue;
+    left += l; right += r;
+  }
+  const enough = Math.max(left, right) >= COD_MIN_CUTS;
+  return { left, right, enough, pct: enough ? asymPct(left, right) : null };
+}
+
 export function codFlag(pct: number | null): CodFlag {
   if (pct == null) return "no_data";
   if (pct >= COD_HIGH_PCT) return "high";

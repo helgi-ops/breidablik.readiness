@@ -20,7 +20,7 @@ import { loadCmjFatigue } from "@/lib/micropulse/cmjFatigue/loader";
 import { computePlayerTrend, type DailyZ } from "@/lib/micropulse/playerTrendForecast";
 import { buildInjuryRiskDecision, type InjuryRiskInput } from "@/lib/micropulse/injuryRisk";
 import type { Voice } from "@/lib/micropulse/signalPack";
-import { asymPct, type DominantFoot } from "@/lib/micropulse/codAsymmetry";
+import { codTotals, type DominantFoot } from "@/lib/micropulse/codAsymmetry";
 
 const LOAD_DAYS = 35;      // EWMA runway for the internal-load ACWR
 const NORM_DAYS = 28;      // personal-norm window for the mechanical signals
@@ -165,11 +165,9 @@ export async function loadRobustnessWatch(
   // High-intensity CoD L/R asymmetry over the last 14 days (MicroPulse's flag) — an absolute %, not a
   // personal-z. Plus the player's dominant foot for the footedness-aware contributor note (Havanecz 2026).
   const codSince = addISO(asOf, -13);
-  const codHigh = loadRows.filter((r) => r.date >= codSince).reduce(
-    (a, r) => { a.l += r.ima_cod_left_high ?? 0; a.r += r.ima_cod_right_high ?? 0; return a; },
-    { l: 0, r: 0 },
-  );
-  const codAsymmetryHighPct = asymPct(codHigh.l, codHigh.r);
+  // A day with one side missing is skipped and the % needs enough cuts (codTotals, codAsymmetry.ts).
+  const codAsymmetryHighPct = codTotals(loadRows.filter((r) => r.date >= codSince)
+    .map((r) => ({ left: r.ima_cod_left_high, right: r.ima_cod_right_high }))).pct;
   const { data: footRow } = await sb.from("players").select("dominant_foot").eq("id", playerId).maybeSingle();
   const dominantFoot = (["left", "right", "both"].includes(String(footRow?.dominant_foot))
     ? (footRow!.dominant_foot as DominantFoot)

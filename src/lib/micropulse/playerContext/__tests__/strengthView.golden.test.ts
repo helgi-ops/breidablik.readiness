@@ -150,7 +150,7 @@ describe("buildPlayerContext → strengthView (wiring)", () => {
       // A saved phase (the stored values are preseason / inseason / playoffs / offseason).
       coach_week_setup: [{ season_phase: "inseason" }],
       // one Catapult row carries CoD + decel-band columns (sprint stays null — no valid mv/hsr).
-      player_external_load_daily: [{ date: "2026-09-11", source: "catapult", ima_cod_left_high: 10, ima_cod_right_high: 6, decel_burden_band: "high", max_velocity: null, max_vel: null, high_speed_distance: null }],
+      player_external_load_daily: [{ date: "2026-09-11", source: "catapult", ima_cod_left_high: 20, ima_cod_right_high: 12, decel_burden_band: "high", max_velocity: null, max_vel: null, high_speed_distance: null }],
       readiness_entries: [{ entry_date: "2026-09-11", sleep_quality: 4, muscle_soreness: 2, fatigue_energy: 3, stress_mood: 4, sore_areas: ["hamstring"], notes: null }],
       v_coach_readiness_today_v8: [{ final_color: "green", is_imputed: false }],
       player_injuries: [{ status: "injured" }],
@@ -168,7 +168,7 @@ describe("buildPlayerContext → strengthView (wiring)", () => {
     expect(snap.isCongestedWeek).toBe(true);       // played ≥60 min on 09-08, team plays 09-12
     expect(snap.sport).toBe("football");
     expect(snap.seasonPhase).toBe("inseason");
-    expect(snap.codAsymmetryPct).toBe(40);         // |10-6|/10*100
+    expect(snap.codAsymmetryPct).toBe(40);         // |20-12|/20*100 (at least 20 cuts on one side)
     expect(snap.codWeakerSide).toBe("R");          // right side has fewer CoD
     expect(snap.decelBurdenBand).toBe("high");
     expect(snap.decelBurdenHighStreakDays).toBe(1);

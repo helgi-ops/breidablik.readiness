@@ -27,7 +27,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
-import { asymPct, codFlag, codFootednessNote, favoredSide, COD_WATCH_PCT as WATCH_PCT, COD_CONCERN_PCT as CONCERN_PCT, COD_HIGH_PCT as HIGH_PCT, type DominantFoot } from "@/lib/micropulse/codAsymmetry";
+import { asymPct, codFlag, codFootednessNote, codTotals, favoredSide, COD_MIN_CUTS, COD_WATCH_PCT as WATCH_PCT, COD_CONCERN_PCT as CONCERN_PCT, COD_HIGH_PCT as HIGH_PCT, type DominantFoot } from "@/lib/micropulse/codAsymmetry";
 
 export const runtime = "nodejs";
 
@@ -146,6 +146,12 @@ export async function GET(
     { lLow: 0, lMed: 0, lHigh: 0, rLow: 0, rMed: 0, rHigh: 0, sessions: 0 },
   );
 
+  // High intensity is the flagged tier: a day with one side missing is skipped and the % needs COD_MIN_CUTS on the
+  // busier side (codTotals, the same read as the strength session and the goal plans).
+  const high = codTotals(((rows ?? []) as Row[]).map((r) => ({ left: r.ima_cod_left_high, right: r.ima_cod_right_high })));
+  const highTier = high.enough
+    ? tierStats(high.left, high.right)
+    : { left: Math.round(high.left), right: Math.round(high.right), asymPct: null, flag: codFlag(null) };
   const lTotal = totals.lLow + totals.lMed + totals.lHigh;
   const rTotal = totals.rLow + totals.rMed + totals.rHigh;
 
@@ -159,14 +165,16 @@ export async function GET(
     tiers: {
       low: tierStats(totals.lLow, totals.rLow),
       medium: tierStats(totals.lMed, totals.rMed),
-      high: tierStats(totals.lHigh, totals.rHigh),
+      high: highTier,
     },
     // Footedness context (Havanecz 2026) — dominant foot + favoured HIGH-intensity side + an interpretive
     // note. Interpretation only; the magnitude stays the flag.
     dominantFoot,
     context: {
-      favoredSideHigh: favoredSide(totals.lHigh, totals.rHigh),
-      note: codFootednessNote(dominantFoot, totals.lHigh, totals.rHigh),
+      favoredSideHigh: high.enough ? favoredSide(high.left, high.right) : "balanced",
+      note: high.enough
+        ? codFootednessNote(dominantFoot, high.left, high.right)
+        : { en: `Too few high-intensity cuts to read a left/right gap (${Math.round(high.left)} left / ${Math.round(high.right)} right; ${COD_MIN_CUTS} on one side needed).`, is: `Of fáir snúningar á mikilli ákefð til að lesa mun á vinstri og hægri (${Math.round(high.left)} vinstri / ${Math.round(high.right)} hægri; ${COD_MIN_CUTS} á annarri hliðinni þarf).` },
     },
     /** MicroPulse's CoD lines (not from a study) — exposed so the UI can label its scale. */
     thresholds: { watchPct: WATCH_PCT, concernPct: CONCERN_PCT, highPct: HIGH_PCT },

@@ -28,6 +28,7 @@ import { sanitizeMdStructures, sanitizeNoMatchWeek, type MdStructures, type NoMa
 import { sanitizeMdRepsPerSet, type MdRepsPerSet } from "../strengthProgramming/weekRule";
 import { activeGoal, sanitizePicks, type PlayerExercisePicks, type StrengthGoal } from "../strengthProgramming/playerPicks";
 import { normalizeSendMode, type SendMode } from "../strengthProgramming/sendMode";
+import { codTotals } from "@/lib/micropulse/codAsymmetry";
 import { resolveWeekPhase } from "@/lib/micropulse/weekSetup/weekPhaseServer";
 import { CONGESTION_PAST_MIN_MINUTES, CONGESTION_SPAN_DAYS, isCongestedWeek } from "../strengthProgramming/congestion";
 
@@ -236,16 +237,12 @@ export async function fetchCodAsymmetry(
       .gte("date", startIso)
       .lte("date", todayIso);
     if (!data || data.length === 0) return { pct: null, weakerSide: null };
-    let left = 0;
-    let right = 0;
-    for (const r of data as Array<{ ima_cod_left_high: number | null; ima_cod_right_high: number | null }>) {
-      left += Number(r.ima_cod_left_high ?? 0) || 0;
-      right += Number(r.ima_cod_right_high ?? 0) || 0;
-    }
-    const max = Math.max(left, right);
-    if (max <= 0) return { pct: null, weakerSide: null };
-    const pct = Number(((Math.abs(left - right) / max) * 100).toFixed(1));
-    const weakerSide = left < right ? "L" : (right < left ? "R" : null);
+    // A day with one side missing is skipped and the % needs COD_MIN_CUTS on the busier side (codAsymmetry.ts).
+    const t = codTotals((data as Array<{ ima_cod_left_high: number | null; ima_cod_right_high: number | null }>)
+      .map((r) => ({ left: r.ima_cod_left_high, right: r.ima_cod_right_high })));
+    if (t.pct == null) return { pct: null, weakerSide: null };
+    const pct = Number(t.pct.toFixed(1));
+    const weakerSide = t.left < t.right ? "L" : (t.right < t.left ? "R" : null);
     return { pct, weakerSide };
   } catch {
     return { pct: null, weakerSide: null };
