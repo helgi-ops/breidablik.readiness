@@ -85,6 +85,22 @@ export const AUTO_STARTED_EVENT_LABEL: Bi = { en: "Started right away (player's 
 /** Short tag for the coach's list. */
 export const AUTO_STARTED_TAG: Bi = { en: "Player's choice", is: "Val leikmanns" };
 
+/** The coach's list on /coach/goal-requests, grouped by status (2026-12-06, the coach's call): waiting for an answer,
+ *  running, on hold, closed (the last 30 days, which the list endpoint already limits to). In this order. */
+export type GoalListGroup = "waiting" | "running" | "on_hold" | "closed";
+export const GOAL_LIST_GROUPS: { key: GoalListGroup; label: Bi }[] = [
+  { key: "waiting", label: { en: "Waiting for your answer", is: "Bíða svars" } },
+  { key: "running", label: { en: "Running", is: "Í gangi" } },
+  { key: "on_hold", label: { en: "On hold", is: "Í bið" } },
+  { key: "closed", label: { en: "Closed (last 30 days)", is: "Lokið (síðustu 30 dagar)" } },
+];
+export function goalListGroup(status: GoalPlanStatus): GoalListGroup {
+  if (status === "requested") return "waiting";
+  if (status === "approved") return "running";
+  if (status === "paused") return "on_hold";
+  return "closed";
+}
+
 export function eventLabel(e: Pick<GoalPlanEventRow, "kind" | "actor_role">): Bi {
   if (e.kind === "requested" && e.actor_role === "coach") return COACH_STARTED_LABEL;
   if (e.kind === "approved" && e.actor_role === "system") return AUTO_STARTED_EVENT_LABEL;

@@ -92,6 +92,8 @@ export default function PlayerExercisePicksPanel({ isEN }: { isEN: boolean }) {
   const [testPick, setTestPick] = React.useState("");
   const [outPick, setOutPick] = React.useState("");
   const [outReason, setOutReason] = React.useState("");
+  // Less on screen (2026-12-06): the "take out" / "let in" box opens on a click.
+  const [manageOpen, setManageOpen] = React.useState(false);
 
   React.useEffect(() => {
     let alive = true;
@@ -168,6 +170,9 @@ export default function PlayerExercisePicksPanel({ isEN }: { isEN: boolean }) {
               {T(". The player can start one any time from My goal.", ". Leikmaður getur byrjað hvenær sem er undir Markmiðið mitt.")}
             </p>
           ) : null}
+          {/* The rules, unchanged, behind "How this works" (2026-12-06: less text on the page). */}
+          <details className="mt-1.5">
+            <summary className="cursor-pointer text-[12px] font-medium text-[#2740e6]">{T("How this works", "Hvernig þetta virkar")}</summary>
           {!s.hasList ? (
             <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[12px] text-slate-600">
               <li>{T("A player who takes part starts an 8-week goal (top speed, acceleration, braking, jump, maximal strength, explosive power, strength + power) themselves; it starts the next Monday without your approval. You see it in the list above and can stop it with a reason. Players who don't take part can't start one.", "Leikmaður sem tekur þátt byrjar sjálfur 8 vikna markmið (hámarkshraði, hröðun, bremsun, stökk, hámarksstyrkur, sprengikraftur, styrkur + sprengikraftur) næsta mánudag án samþykkis þíns. Þú sérð það í listanum hér fyrir ofan og getur stöðvað með ástæðu. Leikmenn sem taka ekki þátt geta ekki byrjað.")}</li>
@@ -186,6 +191,7 @@ export default function PlayerExercisePicksPanel({ isEN }: { isEN: boolean }) {
             <li>{T("8-week goals (top speed, acceleration, braking, jump, maximal strength, explosive power, strength + power) start the next Monday without your approval, and their gym lifts go into the day's strength session in pre- and off-season. You see them in the list above and can stop one with a reason. Injured or returning players still can't start one; under-18s get the youth plan.", "8 vikna markmið (hámarkshraði, hröðun, bremsun, stökk, hámarksstyrkur, sprengikraftur, styrkur + sprengikraftur) byrja næsta mánudag án samþykkis þíns, og lyftur þeirra fara inn í styrktaræfingu dagsins á undirbúnings- og hvíldartímabili. Þú sérð þau í listanum hér fyrir ofan og getur stöðvað með ástæðu. Meiddir eða leikmenn í endurkomu geta ekki byrjað; undir 18 ára fá unglingaáætlun.")}</li>
           </ul>
           )}
+          </details>
 
           {/* The switch is the team's send mode (strength send page). */}
           <p className="mt-3 text-[13px] text-slate-800" data-testid="picks-mode">
@@ -197,7 +203,10 @@ export default function PlayerExercisePicksPanel({ isEN }: { isEN: boolean }) {
 
           {s.mode === "individualised_goals" ? (
             <div className="mt-3 rounded-lg border border-dashed border-slate-300 p-3" data-testid="picks-out">
-              <p className="text-[12px] font-semibold text-slate-800">{T("Take a player out", "Taka leikmann út")}</p>
+              <button type="button" onClick={() => setManageOpen((o) => !o)} aria-expanded={manageOpen} className="text-[12px] font-semibold text-slate-800">
+                {T("Take a player out", "Taka leikmann út")}{outs.length ? T(` (${outs.length} out)`, ` (${outs.length} úti)`) : ""} <span className="text-slate-400">{manageOpen ? "▴" : "▾"}</span>
+              </button>
+              {manageOpen ? (<>
               <p className="mt-0.5 text-[12px] text-slate-600">
                 {T("That player gets the data + screen session without their own goal or picks, and can't start a new 8-week goal. A goal already running finishes as its own card. The reason is kept in the history.",
                   "Sá leikmaður fær æfingu út frá gögnum og skimun án eigin markmiðs og vals og getur ekki byrjað nýtt 8 vikna markmið. Markmið sem er í gangi klárast sem sér spjald. Ástæðan er vistuð í sögunni.")}
@@ -233,10 +242,14 @@ export default function PlayerExercisePicksPanel({ isEN }: { isEN: boolean }) {
                   ))}
                 </ul>
               ) : null}
+              </>) : null}
             </div>
           ) : s.mode === "individualised" ? (
             <div className="mt-3 rounded-lg border border-dashed border-slate-300 p-3" data-testid="picks-test">
-              <p className="text-[12px] font-semibold text-slate-800">{T("Let one player take part", "Hleypa einum leikmanni inn")}</p>
+              <button type="button" onClick={() => setManageOpen((o) => !o)} aria-expanded={manageOpen} className="text-[12px] font-semibold text-slate-800">
+                {T("Let one player take part", "Hleypa einum leikmanni inn")}{testers.length ? T(` (${testers.length} in)`, ` (${testers.length} inni)`) : ""} <span className="text-slate-400">{manageOpen ? "▴" : "▾"}</span>
+              </button>
+              {manageOpen ? (<>
               <p className="mt-0.5 text-[12px] text-slate-600">
                 {s.hasList
                   ? T("Only this player sees “My goal” and “My exercises & goal”, and their goal goes into their strength session; the rest of the team sees nothing new. Good for a test.", "Aðeins þessi leikmaður sér „Markmiðið mitt“ og „Mínar æfingar og markmið“, og markmiðið fer inn í styrktaræfinguna; restin af liðinu sér ekkert nýtt. Hentar sem prufa.")
@@ -268,6 +281,7 @@ export default function PlayerExercisePicksPanel({ isEN }: { isEN: boolean }) {
                   ))}
                 </ul>
               ) : null}
+              </>) : null}
             </div>
           ) : null}
 
