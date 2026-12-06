@@ -755,52 +755,37 @@ function TodayMorePortal({ activeTab, lang, onOpen, isBasketball }: { activeTab:
     {createPortal(
     <div className="mt-3">
       {setupNode ? null : setupCard}
-      <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">{is ? "Skoða meira" : "See more"}</div>
-      <div className="space-y-2">
-        {items.map((it) => {
-          const Icon = it.Icon;
+      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">{is ? "Skoða meira" : "See more"}</div>
+      {/* Compact two-column links (the coach's call, 2026-12-06): the full cards took too much of Today. The one-line
+          description stays as the tooltip / screen-reader label. */}
+      <div className="grid grid-cols-2 gap-1.5">
+        {[
+          ...items.map((it) => ({ key: it.key as string, title: it.title, sub: it.sub, Icon: it.Icon, open: () => onOpen(it.key) })),
+          ...(goalOn ? [{
+            key: "goal", title: is ? "Markmiðið mitt" : "My goal", Icon: IconActivity, open: () => setGoalOpen(true),
+            sub: is ? "Veldu 8 vikna áætlun: hraði, hröðun, bremsun, stökk eða styrkur" : "Choose an 8-week plan: speed, acceleration, braking, jump or strength",
+          }] : []),
+          ...(picksOn ? [{
+            key: "picks", title: is ? "Mínar æfingar" : "My exercises", Icon: IconActivity, open: () => setPicksOpen(true),
+            sub: is ? "Veldu fótaæfingar og efri hluta í styrktaræfinguna" : "Choose your leg and upper-body exercises",
+          }] : []),
+        ].map((row) => {
+          const Icon = row.Icon;
           return (
             <button
-              key={it.key}
+              key={row.key}
               type="button"
-              onClick={() => onOpen(it.key)}
-              className="flex w-full items-center gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-left shadow-sm transition hover:bg-zinc-50"
+              onClick={row.open}
+              title={row.sub}
+              aria-label={`${row.title}: ${row.sub}`}
+              className="flex min-h-[44px] min-w-0 items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-left transition hover:bg-zinc-50"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-600"><Icon active={false} /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-zinc-900">{it.title}</span>
-                <span className="block truncate text-xs text-zinc-500">{it.sub}</span>
-              </span>
-              <span className="text-lg leading-none text-zinc-300">›</span>
+              <span className="shrink-0 text-zinc-500 [&_svg]:h-4 [&_svg]:w-4"><Icon active={false} /></span>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-800">{row.title}</span>
+              <span className="text-base leading-none text-zinc-300">›</span>
             </button>
           );
         })}
-        {goalOn ? <button
-          type="button"
-          onClick={() => setGoalOpen(true)}
-          className="flex w-full items-center gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-left shadow-sm transition hover:bg-zinc-50"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-600"><IconActivity active={false} /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-zinc-900">{is ? "Markmiðið mitt" : "My goal"}</span>
-            <span className="block truncate text-xs text-zinc-500">{is ? "Veldu 8 vikna áætlun: hraði, hröðun, bremsun, stökk eða styrkur" : "Choose an 8-week plan: speed, acceleration, braking, jump or strength"}</span>
-          </span>
-          <span className="text-lg leading-none text-zinc-300">›</span>
-        </button> : null}
-        {picksOn ? (
-          <button
-            type="button"
-            onClick={() => setPicksOpen(true)}
-            className="flex w-full items-center gap-3 rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-left shadow-sm transition hover:bg-zinc-50"
-          >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-600"><IconActivity active={false} /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-zinc-900">{is ? "Mínar æfingar" : "My exercises"}</span>
-              <span className="block truncate text-xs text-zinc-500">{is ? "Veldu fótaæfingar og efri hluta í styrktaræfinguna" : "Choose your leg and upper-body exercises"}</span>
-            </span>
-            <span className="text-lg leading-none text-zinc-300">›</span>
-          </button>
-        ) : null}
       </div>
       {goalOpen ? <PlayerGoalSheet
         lang={lang}
