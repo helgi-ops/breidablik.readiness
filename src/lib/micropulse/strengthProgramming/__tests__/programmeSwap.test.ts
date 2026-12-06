@@ -35,6 +35,14 @@ describe("matchProgrammeLine", () => {
     expect(id("Hamstring MET — 2 × 5 sek samdráttur")).toBeNull();
   });
 
+  it("knows the adductor squeeze, and leaves the per-leg \"Adductor ISO\" lines alone", () => {
+    expect(id("Adductor Plate Squeeze — 3 × 10 sek")).toBe("ex_adductor_squeeze");
+    expect(id("Adductor squeeze 10 sek × 3")).toBe("ex_adductor_squeeze");
+    expect(id("Adductor ISO — 2 × 10 sek / fót")).toBeNull();
+    expect(programmeSwapOptions("ex_copenhagen_iso", new Set()).map((o) => o.id)).toEqual(["ex_adductor_squeeze"]);
+    expect(programmeSwapOptions("ex_adductor_squeeze", new Set())).toEqual([]);
+  });
+
   it("gives no swap to notes, rest lines, choice lines and unknown exercises", () => {
     for (const line of [
       "Total time: ~12–16 mín",

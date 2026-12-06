@@ -934,9 +934,29 @@ export const EXERCISE_LIBRARY: Exercise[] = [
     defaultDosing: {
       "MD-4": { sets: 2, reps: "10s each side", intensity: "Bodyweight hold", rest: "60s" },
     },
-    alternatives: [],
+    alternatives: ["ex_adductor_squeeze"],
     contraindications: ["groin_injury"],
     evidence: "The hold version of the Copenhagen adduction: adductor loading without the lowering part. The fewer groin problems were shown for the full exercise programme (Harøy 2019), not for the hold alone. Added to the library 2026-12-06.",
+  },
+  {
+    id: "ex_adductor_squeeze",
+    nameEN: "Adductor Plate Squeeze",
+    nameIS: "Aðdráttar-kreista",
+    setup: "Lying or seated with knees bent, a plate (or ball) between the knees. Squeeze hard and hold. No pain in the groin.",
+    category: "ADDUCTOR",
+    primaryChain: "POSTERIOR",
+    isUnilateral: false,
+    hasEccentricLoad: false,
+    hasMaxVelocity: false,
+    hasHinge: false,
+    isClusterCompatible: false,
+    technicalDifficulty: "low",
+    defaultDosing: {
+      "MD-4": { sets: 3, reps: "10s", intensity: "Hard squeeze, no pain", rest: "45s" },
+    },
+    alternatives: [],
+    contraindications: ["groin_injury"],
+    evidence: "A low-load adductor hold, the easiest step before the Copenhagen. A ball squeeze between the knees is part of the active training programme that helped athletes with long-standing adductor groin pain (Hölmich 1999). Added to the library 2026-12-06.",
   },
 
   // ── ISOMETRIC MAX (RFD) ────────────────────────────────────────────────
@@ -1539,7 +1559,7 @@ export const DAY_CATEGORY: Record<string, DayCategory | null> = {
   ex_nordic_curl: "eccentric", ex_rdl: "eccentric", ex_copenhagen: "eccentric",
   // Isometrics.
   ex_imtp_iso: "iso", ex_iso_squat_90: "iso", ex_iso_split_squat: "iso", ex_spanish_squat: "iso",
-  ex_iso_ham_bridge_long: "iso", ex_wall_sit: "iso", ex_iso_calf: "iso", ex_hamstring_iso: "iso", ex_copenhagen_iso: "iso",
+  ex_iso_ham_bridge_long: "iso", ex_wall_sit: "iso", ex_iso_calf: "iso", ex_hamstring_iso: "iso", ex_copenhagen_iso: "iso", ex_adductor_squeeze: "iso",
   // Upper body.
   ex_db_bench_press: "upper", ex_chin_up: "upper", ex_db_row: "upper", ex_landmine_press: "upper", ex_weighted_pushup: "upper",
   ex_bb_bench_press: "upper", ex_bb_bent_row: "upper", ex_db_shoulder_press: "upper", ex_incline_db_press: "upper",
