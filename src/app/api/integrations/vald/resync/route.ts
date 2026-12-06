@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabaseServer";
 import { syncValdData } from "@/lib/integrations/vald";
+import { syncValdSmartSpeed } from "@/lib/integrations/vald/smartspeed";
 
 export const runtime = "nodejs";
 export const maxDuration = 300; // Allow up to 5 min for large historical re-syncs
@@ -24,16 +25,19 @@ export async function POST(req: Request) {
   try {
     const { teamId, userId } = await requireCoach(req);
     const body = (await req.json()) as Record<string, unknown>;
-    const result = await syncValdData({
-      teamId,
-      dateFrom: typeof body.dateFrom === "string" ? body.dateFrom : null,
-      dateTo: typeof body.dateTo === "string" ? body.dateTo : null,
-      athleteIds: Array.isArray(body.athleteIds) ? body.athleteIds.map(String) : null,
-      syncType: "date_range",
-      requestedBy: userId,
-      forceReprocess: true,
-    });
-    return NextResponse.json({ ok: result.status !== "failed", ...result });
+    const [result, smartspeed] = await Promise.all([
+      syncValdData({
+        teamId,
+        dateFrom: typeof body.dateFrom === "string" ? body.dateFrom : null,
+        dateTo: typeof body.dateTo === "string" ? body.dateTo : null,
+        athleteIds: Array.isArray(body.athleteIds) ? body.athleteIds.map(String) : null,
+        syncType: "date_range",
+        requestedBy: userId,
+        forceReprocess: true,
+      }),
+      syncValdSmartSpeed(teamId),
+    ]);
+    return NextResponse.json({ ok: result.status !== "failed", ...result, smartspeed });
   } catch (error) {
     return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "VALD re-sync failed." }, { status: 400 });
   }

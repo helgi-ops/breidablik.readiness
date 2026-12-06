@@ -4,6 +4,7 @@ import { getValdAccountState, listValdSyncHistory, listValdUnmatchedAthletes, sy
 import { maskSecret } from "@/lib/integrations/vald/config";
 import { runPersonalBestDetection } from "@/lib/notifications/sendPersonalBestNudge";
 import { refreshAfterJumpTests } from "@/lib/micropulse/strengthProgramming/cmjDoseRefresh";
+import { syncValdSmartSpeed } from "@/lib/integrations/vald/smartspeed";
 
 export const runtime = "nodejs";
 // A one-day sync still re-processes the 3-year NordBord/ForceFrame back-fill: 83–108 s
@@ -58,14 +59,19 @@ export async function POST(req: Request) {
   try {
     const { teamId, userId } = await requireCoach(req);
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-    const result = await syncValdData({
-      teamId,
-      dateFrom: typeof body.dateFrom === "string" ? body.dateFrom : null,
-      dateTo: typeof body.dateTo === "string" ? body.dateTo : null,
-      athleteIds: Array.isArray(body.athleteIds) ? body.athleteIds.map(String) : null,
-      syncType: "manual",
-      requestedBy: userId,
-    });
+    // SmartSpeed sprints (10 m / 30 m → the test table) run beside the main sync, so the button takes no longer;
+    // that sync never throws and never fails the main one.
+    const [result, smartspeed] = await Promise.all([
+      syncValdData({
+        teamId,
+        dateFrom: typeof body.dateFrom === "string" ? body.dateFrom : null,
+        dateTo: typeof body.dateTo === "string" ? body.dateTo : null,
+        athleteIds: Array.isArray(body.athleteIds) ? body.athleteIds.map(String) : null,
+        syncType: "manual",
+        requestedBy: userId,
+      }),
+      syncValdSmartSpeed(teamId),
+    ]);
     // Record any new personal bests from the freshly-synced tests (write-only —
     // lights up the coach's CMJ table + the player's card now; the daily cron
     // sends the celebratory push in courteous hours). Best-effort, never blocks.
@@ -77,7 +83,7 @@ export async function POST(req: Request) {
       // response; never blocks or fails the sync.
       after(() => refreshAfterJumpTests(getSupabaseServer(), teamId, new Intl.DateTimeFormat("en-CA", { timeZone: "Atlantic/Reykjavik" }).format(new Date())));
     }
-    return NextResponse.json({ ok: result.status !== "failed", ...result });
+    return NextResponse.json({ ok: result.status !== "failed", ...result, smartspeed });
   } catch (error) {
     return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "VALD sync failed." }, { status: 400 });
   }
