@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-/** Renamed route → /coach/force-plate/[playerId] (the per-player VALD/force-plate assessment report). */
+/** Renamed route → the VALD Assessment page, /coach/force-plate?player=… (one page since 2026-12-06). */
 import * as React from "react";
 import { useRouter, useParams } from "next/navigation";
 
@@ -11,7 +11,7 @@ export default function RtpPlayerMoved() {
   const params = useParams();
   React.useEffect(() => {
     const id = Array.isArray(params?.playerId) ? params.playerId[0] : params?.playerId;
-    router.replace(id ? `/coach/force-plate/${id}` : "/coach/force-plate");
+    router.replace(id ? `/coach/force-plate?player=${encodeURIComponent(id)}` : "/coach/force-plate");
   }, [router, params]);
   return null;
 }

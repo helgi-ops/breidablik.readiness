@@ -1,15 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import PagePurpose from "@/components/coach/PagePurpose";
+import ValdAssessmentView from "@/components/coach/ValdAssessmentView";
 
 type Player = { id: string; full_name: string; position: string | null };
 
-export default function ForcePlateAssessmentIndex() {
+/**
+ * VALD Assessment — one page (2026-12-06): the player list first; a click opens that player's results here
+ * (`?player=`, so Back and shared links work), with a dropdown in the results header to switch player.
+ */
+export default function ForcePlateAssessmentPage() {
+  return (
+    <Suspense fallback={null}>
+      <ForcePlateAssessment />
+    </Suspense>
+  );
+}
+
+function ForcePlateAssessment() {
   const router = useRouter();
+  const playerParam = useSearchParams().get("player");
+  const open = (id: string | null) => router.push(id ? `/coach/force-plate?player=${encodeURIComponent(id)}` : "/coach/force-plate");
   const [players, setPlayers] = useState<Player[]>([]);
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
@@ -40,6 +55,8 @@ export default function ForcePlateAssessmentIndex() {
     const s = q.trim().toLowerCase();
     return s ? players.filter((p) => p.full_name.toLowerCase().includes(s)) : players;
   }, [players, q]);
+
+  if (playerParam) return <ValdAssessmentView key={playerParam} playerId={playerParam} onSwitchPlayer={open} onBack={() => open(null)} />;
 
   return (
     <div className="mx-auto w-full max-w-4xl p-4 md:p-6">
@@ -82,7 +99,7 @@ export default function ForcePlateAssessmentIndex() {
             <button
               key={p.id}
               type="button"
-              onClick={() => router.push(`/coach/force-plate/${p.id}`)}
+              onClick={() => open(p.id)}
               className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-zinc-50"
             >
               <span className="text-sm font-medium text-zinc-900">{p.full_name}</span>

@@ -34,3 +34,26 @@ describe("buildSmartSpeedRead", () => {
     expect(buildSmartSpeedRead([row("2026-11-01", "sprint_10m", 1.75), row("2026-12-06", "sprint_10m", 1.70)]).verdict).toBe("New best 10 m sprint: 1.70 s");
   });
 });
+
+describe("reference groups (football only)", () => {
+  it("says faster / slower / inside against the population's cited group, and nothing for other teams", () => {
+    const rows = [row("2026-12-06", "sprint_10m", 1.671), row("2026-12-06", "sprint_30m", 4.25)];
+    const men = buildSmartSpeedRead(rows, "male_football");
+    expect(men.facts).toEqual([
+      "10 m: 1.67 s on 2026-12-06 · 0.07 s faster than the reference (≈1.74 s)",
+      "30 m: 4.25 s on 2026-12-06 · 0.08 s slower than the reference (≈4.17 s)",
+    ]);
+    expect(men.distances[0].reference?.citation).toBe("Oleksy 2024");
+    expect(men.verdict).toBe("First SmartSpeed 10 m sprint: 1.67 s");
+
+    const women = buildSmartSpeedRead([row("2026-12-06", "sprint_10m", 1.85), row("2026-12-06", "sprint_30m", 4.9)], "female_football");
+    expect(women.facts[0]).toBe("10 m: 1.85 s on 2026-12-06 · inside the reference range (1.81–1.89 s)");
+    expect(women.facts[1]).toBe("30 m: 4.90 s on 2026-12-06 · 0.12 s slower than the reference (4.60–4.78 s)");
+
+    for (const pop of ["male_basketball", "other", null] as const) {
+      const r = buildSmartSpeedRead(rows, pop);
+      expect(r.distances.every((d) => d.reference == null)).toBe(true);
+      expect(r.facts[0]).toBe("10 m: 1.67 s on 2026-12-06");
+    }
+  });
+});

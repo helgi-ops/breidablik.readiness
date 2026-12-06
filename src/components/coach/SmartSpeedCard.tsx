@@ -4,14 +4,16 @@
  * SmartSpeed sprints on the VALD Assessment page (2026-12-06): verdict (latest vs own best) → plain facts → the
  * per-day history and the run notes (10 m split, impossible times left out) behind "Show details". Reads the
  * existing coach fitness-test route; self-hides when the player has no SmartSpeed rows. Never the readiness colour.
+ * For football teams each distance also says how the time compares with one cited reference group (smartspeedRead.ts).
  */
 import { useEffect, useMemo, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
-import { buildSmartSpeedRead, type SmartSpeedRow } from "@/lib/integrations/vald/smartspeedRead";
+import { buildSmartSpeedRead, SPRINT_SETUP_CAVEAT, type SmartSpeedRow } from "@/lib/integrations/vald/smartspeedRead";
+import type { PopKey } from "@/lib/micropulse/vald/benchmarks";
 
 const CITATION = "Haugen & Buchheit 2016 · Nimphius 2016";
 
-export default function SmartSpeedCard({ playerId }: { playerId: string }) {
+export default function SmartSpeedCard({ playerId, pop }: { playerId: string; pop?: PopKey | null }) {
   const [rows, setRows] = useState<{ for: string; list: SmartSpeedRow[] } | null>(null);
   const [open, setOpen] = useState(false);
 
@@ -33,7 +35,8 @@ export default function SmartSpeedCard({ playerId }: { playerId: string }) {
     return () => { alive = false; };
   }, [playerId]);
 
-  const read = useMemo(() => buildSmartSpeedRead(rows?.for === playerId ? rows.list : []), [rows, playerId]);
+  const read = useMemo(() => buildSmartSpeedRead(rows?.for === playerId ? rows.list : [], pop ?? null), [rows, playerId, pop]);
+  const hasReference = read.distances.some((d) => d.reference);
   if (!read.present) return null;
 
   return (
@@ -74,12 +77,17 @@ export default function SmartSpeedCard({ playerId }: { playerId: string }) {
                 </table>
               </div>
               {d.latest.note ? <p className="mt-1 text-[11px] leading-snug text-zinc-500">{d.latest.note}</p> : null}
+              {d.reference ? (
+                <p className="mt-1 text-[11px] leading-snug text-zinc-500">
+                  <span className="font-semibold text-zinc-700">Reference {d.label}: {d.reference.value}</span> — {d.reference.group}; {d.reference.setup} ({d.reference.citation}).
+                </p>
+              ) : null}
             </div>
           ))}
         </div>
       ) : null}
       <p className="mt-2 text-[11px] text-zinc-400">
-        Standing start, best valid trial per day; lower is faster. Compared with the player&apos;s own best only.
+        Standing start, best valid trial per day; lower is faster. {hasReference ? <>The verdict is the player&apos;s own best; the reference is one published group, not a grade. {SPRINT_SETUP_CAVEAT}</> : <>Compared with the player&apos;s own best (no published reference set for this team&apos;s population).</>}
         <span className="ml-1 rounded-full bg-zinc-100 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-zinc-500">{CITATION}</span>
       </p>
     </div>
