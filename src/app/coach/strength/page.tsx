@@ -38,7 +38,7 @@ import { useLang } from "@/lib/lang";
 import type { StrengthSession, MdContext, PlayerStrengthSnapshot } from "@/lib/micropulse/strengthProgramming/types";
 import type { PaletteSlot, PaletteSlots } from "@/lib/micropulse/strengthProgramming/palette";
 import { MATCH_WEEK_HEAVY_REPS, REPS_PER_SET_CHOICES, HEAVY_MD_DAYS, setsForReps, type MdRepsPerSet, type RepsPerSet } from "@/lib/micropulse/strengthProgramming/weekRule";
-import { readinessDowngrade, STRUCTURE_LABEL, STRUCTURE_SCHEME, STRUCTURE_DEMAND, STRUCTURE_FAMILY, STRUCTURE_ISO_MODE, NO_MATCH_DAY_LABEL, type StructureKey, type MdStructures, type NoMatchWeek, type NoMatchDayKind } from "@/lib/micropulse/strengthProgramming/structures";
+import { readinessDowngrade, STRUCTURE_LABEL, STRUCTURE_SCHEME, STRUCTURE_DEMAND, STRUCTURE_FAMILY, STRUCTURE_ISO_MODE, NO_MATCH_DAY_LABEL, NO_MATCH_DAY_MD, type StructureKey, type MdStructures, type NoMatchWeek, type NoMatchDayKind } from "@/lib/micropulse/strengthProgramming/structures";
 import CoachTutorialButton from "@/components/coach/tutorials/CoachTutorialButton";
 import { CiteRefs } from "@/components/coach/CiteRefs";
 import { ISO_MODE_LABELS, ISO_MODE_CITATION } from "@/lib/micropulse/isometrics/protocols";
@@ -338,7 +338,14 @@ export default function CoachStrengthPage() {
 
   // What the live send will actually push: the coach's send-time override, else
   // the week_plans-derived MD. Shown honestly in the send UI (never pdfMdContext).
-  const sendMdLabel = sendMdOverride === "AUTO" ? (autoMd ?? t("Auto", "Sjálfvalið")) : sendMdOverride;
+  // No match from 4 days back to 5 ahead: the individualised modes build today from the coach's weekday plan for
+  // weeks without a match (engine: strengthProgramming/index.ts), so the label names that day, not the MD-3 fallback.
+  const noMatchToday = sendMdOverride === "AUTO" && sendMode !== "standard" ? autoNoMatchDay : null;
+  const sendMdLabel = noMatchToday
+    ? noMatchToday === "rest"
+      ? t("Rest day", "Hvíldardagur")
+      : t(`${NO_MATCH_DAY_LABEL[noMatchToday].en} (as ${NO_MATCH_DAY_MD[noMatchToday]})`, `${NO_MATCH_DAY_LABEL[noMatchToday].is} (eins og ${NO_MATCH_DAY_MD[noMatchToday]})`)
+    : sendMdOverride === "AUTO" ? (autoMd ?? t("Auto", "Sjálfvalið")) : sendMdOverride;
   const sendMdMismatch = sendMdOverride !== "AUTO" && autoMd != null && sendMdOverride !== autoMd;
   // Today is OFF in the week plan and the coach hasn't picked a day by hand.
   const offToday = sendMdOverride === "AUTO" && autoOffDay;
@@ -652,6 +659,8 @@ export default function CoachStrengthPage() {
             <div className="font-display text-[28px] font-extrabold tracking-tight text-[#14181c] md:text-[32px]">{todayLabel} · {offToday ? t("Day off", "Frídagur") : sendMdLabel}</div>
             <div className="text-[14px] text-[#3c4047]">{offToday
               ? t("Day off in this week's plan — no automatic send today.", "Frídagur í vikuplaninu — engin sjálfvirk sending í dag.")
+              : noMatchToday
+                ? t("No match within 5 days — from your weekday plan for weeks without a match.", "Enginn leikur innan 5 daga — úr vikuplaninu þínu fyrir vikur án leiks.")
               : sendMdOverride === "AUTO" ? t("Auto — from this week's plan", "Sjálfvirkt úr vikuáætlun") : t("Manual day override", "Handvirk yfirskrift á degi")}</div>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -750,6 +759,8 @@ export default function CoachStrengthPage() {
             ? t("Building today's sessions…", "Sæki æfingar dagsins…")
             : offToday
               ? t("Today is a day off in the week plan: no strength session goes out unless you send one.", "Í dag er frídagur í vikuplaninu: engin styrktaræfing fer út nema þú sendir hana.")
+              : noMatchToday === "rest"
+                ? t("Today is a rest day in your weekday plan for weeks without a match: no strength session today.", "Í dag er hvíldardagur í vikuplaninu fyrir vikur án leiks: engin styrktaræfing í dag.")
               : t(`Today (${sendMdLabel}): ${doseCounts.full} get the full session, ${doseCounts.light} a lighter one, ${doseCounts.skip} skip.`, `Í dag (${sendMdLabel}): ${doseCounts.full} fá fulla æfingu, ${doseCounts.light} létta og ${doseCounts.skip} sleppa.`)}
           {bulkResult ? <span className="text-[#1c7a4a]"> {t(`Sent to ${bulkResult.sent}.`, `Sent á ${bulkResult.sent}.`)}</span> : null}
         </p>
