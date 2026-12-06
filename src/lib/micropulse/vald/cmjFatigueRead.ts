@@ -6,7 +6,7 @@
  * re-classified here — the flag and the gate live in snapshot.ts. A signal beside the readiness colour, never the
  * colour. A test older than the CMJ window reads as "too old", whatever the snapshot said on its day.
  */
-import { VALD_FLAG_WINDOW_DAYS } from "@/lib/micropulse/vald/flagFreshness";
+import { CMJ_BASELINE_RULE, VALD_FLAG_WINDOW_DAYS } from "@/lib/micropulse/vald/flagFreshness";
 
 export type CmjSnapshotInput = {
   neuromuscularFlag: string | null;
@@ -23,7 +23,15 @@ export type CmjFatigueRead = {
   facts: string[];
   metrics: CmjFatigueMetric[];
   latestDate: string | null;
+  /** This jump's own values (shown even before there is a usual to compare with). */
+  values: { jumpCm: number | null; ctMs: number | null; rsiMod: number | null };
+  /** The snapshot's baseline status: ready | too_few | gap | no_prior (null when unknown). */
+  baselineStatus: string | null;
 };
+
+const NO_VALUES = { jumpCm: null, ctMs: null, rsiMod: null };
+/** What sets "his usual" (CMJ_BASELINE_RULE), in words. */
+export const CMJ_USUAL_RULE_TEXT = `His usual is set from ${CMJ_BASELINE_RULE.minTests} earlier jumps within ${CMJ_BASELINE_RULE.windowDays} days, the last no more than ${CMJ_BASELINE_RULE.maxGapDays} days before; the fatigue read starts then.`;
 
 export const CMJ_FATIGUE_CITATION = "Gathercole 2015 · Marques & Buchheit 2026 · Cormack, Newton & McGuigan 2008 · Claudino 2017";
 
@@ -60,6 +68,8 @@ export function buildCmjFatigueRead(snap: CmjSnapshotInput, today: string, lastC
       facts: ["A 30-second ForceDecks CMJ (e.g. on MD+1) lights up this check: jump height, contraction time and RSI against his own usual."],
       metrics: [],
       latestDate: null,
+      values: NO_VALUES,
+      baselineStatus: null,
     };
   }
   const ageDays = Math.floor((new Date(`${today}T12:00:00Z`).getTime() - new Date(`${latestDate}T12:00:00Z`).getTime()) / 86_400_000);
@@ -73,6 +83,8 @@ export function buildCmjFatigueRead(snap: CmjSnapshotInput, today: string, lastC
       ],
       metrics: [],
       latestDate,
+      values: NO_VALUES,
+      baselineStatus: null,
     };
   }
 
@@ -83,6 +95,8 @@ export function buildCmjFatigueRead(snap: CmjSnapshotInput, today: string, lastC
       facts: [`Last CMJ ${latestDate}; the read appears after the next VALD sync.`],
       metrics: [],
       latestDate,
+      values: NO_VALUES,
+      baselineStatus: null,
     };
   }
   const cmj = snap.cmj ?? {};
@@ -94,6 +108,9 @@ export function buildCmjFatigueRead(snap: CmjSnapshotInput, today: string, lastC
   const phase = obj(cmj.phase);
   const worst = obj(phase?.worst_real);
   const flag = snap.neuromuscularFlag;
+  const baselineStatus = typeof cmj.baseline_status === "string" ? cmj.baseline_status : null;
+  const ctRaw = (Array.isArray(phase?.metrics) ? (phase!.metrics as unknown[]) : []).map((m) => obj(m)).find((m) => m?.metric === "timeToTakeoff");
+  const values = { jumpCm: latest, ctMs: num(ctRaw?.latest), rsiMod: num(rsi?.latest) };
 
   const metrics: CmjFatigueMetric[] = (Array.isArray(phase?.metrics) ? (phase!.metrics as unknown[]) : [])
     .map((m) => obj(m))
@@ -117,7 +134,11 @@ export function buildCmjFatigueRead(snap: CmjSnapshotInput, today: string, lastC
     verdict = ret.en;
   } else if (drop == null) {
     tone = "no_baseline";
-    verdict = "Jump tested, but not enough recent tests yet to compare with his usual";
+    verdict = baselineStatus === "no_prior"
+      ? "First jump on record — no usual to compare with yet, so no fatigue read"
+      : baselineStatus === "gap"
+        ? `First jump after more than ${CMJ_BASELINE_RULE.maxGapDays} days — his usual is being set again`
+        : "Too few jumps yet to set his usual — no fatigue read yet";
   } else if (flag === "red") {
     tone = "down";
     verdict = `Jump well below his usual (${pct(drop)}) — signs of neuromuscular fatigue`;
@@ -130,6 +151,16 @@ export function buildCmjFatigueRead(snap: CmjSnapshotInput, today: string, lastC
   }
 
   const facts: string[] = [];
+  if (tone === "no_baseline" && drop == null) {
+    const v = [
+      values.jumpCm != null ? `Jump height ${values.jumpCm.toFixed(1)} cm` : null,
+      values.ctMs != null ? `contraction time ${Math.round(values.ctMs)} ms` : null,
+      values.rsiMod != null ? `RSI-modified ${values.rsiMod.toFixed(2)}` : null,
+    ].filter(Boolean);
+    if (v.length) facts.push(`${v.join(" · ")} · ${latestDate}`);
+    facts.push(CMJ_USUAL_RULE_TEXT);
+    return { tone, verdict, facts, metrics, latestDate, values, baselineStatus };
+  }
   if (latest != null && base != null) facts.push(`Jump height ${latest.toFixed(1)} cm vs his usual ${base.toFixed(1)} cm${drop != null ? ` (${pct(drop)})` : ""} · ${latestDate}`);
   const ct = metrics.find((m) => m.key === "timeToTakeoff");
   const rsiDelta = num(rsi?.delta_percent);
@@ -146,5 +177,5 @@ export function buildCmjFatigueRead(snap: CmjSnapshotInput, today: string, lastC
     facts.push("How the jump was produced (contraction time, FT:CT, impulse): no change beyond measurement noise");
   }
 
-  return { tone, verdict, facts: facts.slice(0, 3), metrics, latestDate };
+  return { tone, verdict, facts: facts.slice(0, 3), metrics, latestDate, values, baselineStatus };
 }

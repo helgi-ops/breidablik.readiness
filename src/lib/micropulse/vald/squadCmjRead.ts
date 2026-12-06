@@ -5,7 +5,7 @@
  * snapshot.ts; nothing is re-classified here. Beside the readiness colour, never the colour.
  */
 import { VALD_FLAG_WINDOW_DAYS } from "@/lib/micropulse/vald/flagFreshness";
-import { buildCmjFatigueRead, type CmjFatigueRead, type CmjSnapshotInput } from "@/lib/micropulse/vald/cmjFatigueRead";
+import { buildCmjFatigueRead, CMJ_USUAL_RULE_TEXT, type CmjFatigueRead, type CmjSnapshotInput } from "@/lib/micropulse/vald/cmjFatigueRead";
 
 export type SquadCmjPlayer = { id: string; name: string; snap: CmjSnapshotInput };
 export type SquadCmjRow = { id: string; name: string; read: CmjFatigueRead; ctPct: number | null; ctStatus: string | null; rsiPct: number | null; jumpPct: number | null; realChange: string | null };
@@ -43,6 +43,22 @@ export function buildSquadCmjRead(players: SquadCmjPlayer[], today: string, last
   const noBase = rows.filter((r) => r.read.tone === "no_baseline");
   const win = VALD_FLAG_WINDOW_DAYS.cmjDays;
 
+  // Everyone who jumped is still building his usual: nothing to compare yet — say that, not "in range".
+  if (rows.length && !ok.length && !watch.length && !down.length) {
+    const first = noBase.filter((r) => r.read.baselineStatus === "no_prior").length;
+    return {
+      tone: "none",
+      verdict: `${rows.length} player${rows.length === 1 ? "" : "s"} jumped in the last ${win} days — ${first === rows.length ? (rows.length === 1 ? "a first jump" : "all first jumps") : "too few jumps yet"}, so no fatigue read yet`,
+      facts: [
+        `Fatigue is read against each player's own usual. ${CMJ_USUAL_RULE_TEXT.replace(/^His usual/, "That usual")}`,
+        "Their values below are the start of that usual — keep the same jump (MD+1 / MD-2) and the read appears by itself.",
+        ...(untested.length ? [`No jump in the last ${win} days: ${untested.length} player${untested.length === 1 ? "" : "s"}.`] : []),
+      ],
+      rows,
+      untested,
+    };
+  }
+
   if (!rows.length) {
     return {
       tone: "none",
@@ -61,15 +77,20 @@ export function buildSquadCmjRead(players: SquadCmjPlayer[], today: string, last
     ? `${down.length} player${down.length === 1 ? "" : "s"} well below their usual jump: ${list(down.map((r) => r.name))}`
     : watch.length
       ? `${watch.length} player${watch.length === 1 ? "" : "s"} a little below their usual jump: ${list(watch.map((r) => r.name))}`
-      : "Every tested player is in his usual range — no sign of neuromuscular fatigue";
+      : noBase.length
+        ? `Every comparable player is in his usual range — no sign of neuromuscular fatigue`
+        : "Every tested player is in his usual range — no sign of neuromuscular fatigue";
 
   const parts = [`${ok.length} in range`, ...(watch.length ? [`${watch.length} a little below`] : []), ...(down.length ? [`${down.length} well below`] : []), ...(noBase.length ? [`${noBase.length} not comparable yet`] : [])];
   const facts = [`${rows.length} of ${players.length} jumped in the last ${win} days: ${parts.join(", ")}.`];
   const slower = rows.filter((r) => r.ctStatus === "real" && (r.ctPct ?? 0) > 0).map((r) => r.name);
   const otherReal = rows.filter((r) => r.realChange && !slower.includes(r.name)).map((r) => r.name);
+  // The phase claim only holds for players whose phases have a usual to compare with.
+  const phaseCompared = rows.some((r) => r.read.metrics.some((m) => m.deltaPct != null));
   if (slower.length) facts.push(`Slower off the ground (contraction time, beyond noise): ${list(slower)}.`);
   else if (otherReal.length) facts.push(`A jump measure moved beyond its noise: ${list(otherReal)}.`);
-  else facts.push("Contraction time, RSI and the other jump phases: no change beyond measurement noise.");
+  else if (phaseCompared) facts.push("Contraction time, RSI and the other jump phases: no change beyond measurement noise.");
+  else if (noBase.length) facts.push(`${list(noBase.map((r) => r.name))}: too few jumps yet for a usual — not counted.`);
   if (untested.length) facts.push(`No jump in the last ${win} days: ${untested.length} player${untested.length === 1 ? "" : "s"}.`);
   return { tone, verdict, facts: facts.slice(0, 3), rows, untested };
 }

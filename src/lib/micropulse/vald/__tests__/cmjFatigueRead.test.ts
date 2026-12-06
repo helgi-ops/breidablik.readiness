@@ -44,9 +44,17 @@ describe("buildCmjFatigueRead", () => {
     expect(r.metrics.map((m) => m.key)).toEqual(["timeToTakeoff", "peakForce"]);
   });
 
-  it("says when the timing metrics are missing and when there is no baseline", () => {
+  it("with no usual yet, shows the jump's own values and the rule that sets the usual", () => {
     const r = buildCmjFatigueRead({ neuromuscularFlag: null, latestCmjAt: "2026-12-06T09:00:00Z", cmj: { latest: 44, delta_percent: null, phase: { available: false } } }, "2026-12-06");
     expect(r.tone).toBe("no_baseline");
+    expect(r.verdict).toBe("Too few jumps yet to set his usual — no fatigue read yet");
+    expect(r.facts[0]).toBe("Jump height 44.0 cm · 2026-12-06");
+    expect(r.facts[1]).toContain("3 earlier jumps within 90 days");
+  });
+
+  it("says when the timing metrics are missing from a compared jump", () => {
+    const r = buildCmjFatigueRead({ neuromuscularFlag: "green", latestCmjAt: "2026-12-06T09:00:00Z", cmj: { baseline: 44, latest: 44, delta_percent: 0, phase: { available: false } } }, "2026-12-06");
+    expect(r.tone).toBe("ok");
     expect(r.facts).toContain("Contraction time and RSI-modified are not in this jump's export");
   });
 });

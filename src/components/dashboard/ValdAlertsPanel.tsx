@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { aggregateTrialsByTest, metricSeries, type TrialMetricRow } from "@/lib/micropulse/vald/trialAggregate";
@@ -1298,6 +1298,9 @@ const ROW_DOT: Record<string, string> = { down: "bg-[#a83e28]", watch: "bg-[#de9
 const SQUAD_STATUS_LABEL: Record<string, string> = { real: "Real change", "worth-watching": "Watch", noise: "Within noise", insufficient: "Too few tests" };
 const SQUAD_STATUS_CLASS: Record<string, string> = { real: "text-[#a83e28] font-semibold", "worth-watching": "text-[#b06a12] font-semibold", noise: "text-slate-500", insufficient: "text-slate-400" };
 const fmtPct = (v: number | null) => (v == null ? "–" : `${v > 0 ? "+" : ""}${v.toFixed(1)}%`);
+/** vs his usual when there is one; else this jump's own value, greyed (no usual to compare with yet). */
+const cell = (pct: number | null, raw: number | null, fmt: (v: number) => string): ReactNode =>
+  pct != null ? fmtPct(pct) : raw != null ? <span className="text-slate-400">{fmt(raw)}</span> : "–";
 
 /** Layer 0 + 1 + the per-player rows: the squad verdict, 2–3 plain facts, then each player who jumped inside the CMJ
  *  window (worst first) with jump / contraction time / RSI vs his usual; a row opens to the CV-gated phase table. */
@@ -1321,9 +1324,9 @@ function SquadFatigueRead({ read }: { read: SquadCmjRead }) {
               <tr className="border-b border-slate-100 bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                 <th className="px-3 py-1.5 text-left">Player</th>
                 <th className="px-3 py-1.5 text-left">Last jump</th>
-                <th className="px-3 py-1.5 text-right">Jump height</th>
-                <th className="px-3 py-1.5 text-right">Contraction time</th>
-                <th className="px-3 py-1.5 text-right">RSI-mod</th>
+                <th className="px-3 py-1.5 text-right">Jump height<span className="block font-normal normal-case tracking-normal">vs usual</span></th>
+                <th className="px-3 py-1.5 text-right">Contraction time<span className="block font-normal normal-case tracking-normal">vs usual</span></th>
+                <th className="px-3 py-1.5 text-right">RSI-mod<span className="block font-normal normal-case tracking-normal">vs usual</span></th>
                 <th className="px-3 py-1.5 text-left">Read</th>
               </tr>
             </thead>
@@ -1342,10 +1345,10 @@ function SquadFatigueRead({ read }: { read: SquadCmjRead }) {
                         </span>
                       </td>
                       <td className="px-3 py-2 text-slate-500">{r.read.latestDate ?? "–"}</td>
-                      <td className={`px-3 py-2 text-right tabular-nums ${r.read.tone === "down" ? "font-semibold text-[#a83e28]" : r.read.tone === "watch" ? "font-semibold text-[#b06a12]" : "text-slate-700"}`}>{fmtPct(r.jumpPct)}</td>
-                      <td className={`px-3 py-2 text-right tabular-nums ${ctBad ? "font-semibold text-[#a83e28]" : "text-slate-700"}`}>{fmtPct(r.ctPct)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtPct(r.rsiPct)}</td>
-                      <td className="px-3 py-2 text-slate-600">{r.read.tone === "no_baseline" ? "Not comparable yet" : r.realChange ? `${r.realChange} moved beyond noise` : r.read.tone === "ok" ? "In his usual range" : "Below his usual"}</td>
+                      <td className={`px-3 py-2 text-right tabular-nums ${r.read.tone === "down" ? "font-semibold text-[#a83e28]" : r.read.tone === "watch" ? "font-semibold text-[#b06a12]" : "text-slate-700"}`}>{cell(r.jumpPct, r.read.values.jumpCm, (v) => `${v.toFixed(1)} cm`)}</td>
+                      <td className={`px-3 py-2 text-right tabular-nums ${ctBad ? "font-semibold text-[#a83e28]" : "text-slate-700"}`}>{cell(r.ctPct, r.read.values.ctMs, (v) => `${Math.round(v)} ms`)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums text-slate-700">{cell(r.rsiPct, r.read.values.rsiMod, (v) => v.toFixed(2))}</td>
+                      <td className="px-3 py-2 text-slate-600">{r.read.tone === "no_baseline" ? (r.read.baselineStatus === "no_prior" ? "First jump — no usual yet" : "Building his usual") : r.realChange ? `${r.realChange} moved beyond noise` : r.read.tone === "ok" ? "In his usual range" : "Below his usual"}</td>
                     </tr>
                     {isOpen ? (
                       <tr className="bg-slate-50/50">
