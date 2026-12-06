@@ -47,6 +47,8 @@ export type ValdBenchmarkPanelProps = {
   /** Groin (Hip AD/AB) asymmetry %. */
   groinAsymPct?: number | null;
   className?: string;
+  /** Leave out the "To improve" box (the page shows the same levers in Training focus). */
+  hideImprove?: boolean;
 };
 
 export default function ValdBenchmarkPanel(props: ValdBenchmarkPanelProps) {
@@ -110,7 +112,7 @@ export default function ValdBenchmarkPanel(props: ValdBenchmarkPanelProps) {
         })}
       </div>
 
-      {tips.length > 0 ? (
+      {props.hideImprove ? null : tips.length > 0 ? (
         <div className="mt-3 rounded-xl bg-zinc-50 p-3">
           <div className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{isEN ? "To improve" : "Til að bæta"}</div>
           <ul className="mt-1.5 space-y-1 text-[12px] text-zinc-700">

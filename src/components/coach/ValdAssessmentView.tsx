@@ -216,7 +216,7 @@ export default function ValdAssessmentView({ playerId, onSwitchPlayer, initialPl
       {/* Layer 0 — the verdict, first and boldest, with its confidence (which tests it rests on). */}
       <section className={`rounded-xl border px-4 py-4 ${decisionTone}`}>
         <div className="text-[11px] font-bold uppercase tracking-wide opacity-80">{a.mode === "RTP" ? "Return-to-play decision (rules)" : "Assessment summary (rules)"}</div>
-        <p className="font-display mt-1 text-lg font-bold leading-snug">{a.decision}</p>
+        <p className="font-display mt-1 text-lg font-bold leading-snug">{verdictText(a.decision)}</p>
         <p className="mt-1 text-xs opacity-80">
           {a.criteriaMet} of {a.criteriaTotal} measured criteria met{a.injury?.weeksPostInjury != null ? ` · ${a.injury.weeksPostInjury} weeks post-injury` : ""}{a.injury?.stage != null ? ` · RTP stage ${a.injury.stage}/5` : ""}
         </p>
@@ -232,7 +232,39 @@ export default function ValdAssessmentView({ playerId, onSwitchPlayer, initialPl
         <p className="mt-2.5 text-[11.5px] opacity-75">
           Based on: {a.coverage.present.join(", ") || "—"}{a.coverage.pending.length ? ` · not measured yet: ${a.coverage.pending.join(", ")}` : ""}
         </p>
+        {a.recommendations.length || !narrative ? (
+          <div className="mt-3 flex flex-wrap items-end justify-between gap-3 border-t border-black/10 pt-3">
+            {a.recommendations.length ? (
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-bold uppercase tracking-wide opacity-80">Next step (rules)</div>
+                <ul className="mt-1 space-y-0.5 text-[13px] font-medium">
+                  {a.recommendations.map((r, i) => <li key={i}>{r}</li>)}
+                </ul>
+              </div>
+            ) : <span />}
+            {!narrative ? (
+              <button type="button" onClick={generateNarrative} disabled={narrLoading} className="shrink-0 rounded-lg border border-[#2740e6] bg-white px-3 py-1 text-xs font-semibold text-[#2740e6] disabled:opacity-50">
+                {narrLoading ? "Writing…" : "Generate AI summary"}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </section>
+
+      {/* AI executive summary — only once generated; labelled AI, rephrases the rule statuses, shows the facts used. */}
+      {narrative ? (
+        <section className="rounded-xl border border-zinc-200 bg-white p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-sm font-semibold text-zinc-900">Executive summary</div>
+            <span className="text-[11px] font-medium text-zinc-400">AI synthesis · Claude Haiku</span>
+          </div>
+          <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-zinc-700">{narrative}</p>
+          <button type="button" onClick={() => setShowFacts((v) => !v)} className="mt-2 text-[11px] font-semibold text-[#2740e6]">{showFacts ? "Hide facts used" : "Show facts used"}</button>
+          {showFacts ? (
+            <pre className="mt-1.5 max-h-56 overflow-auto rounded-lg bg-zinc-50 p-2 text-[10px] text-zinc-600">{JSON.stringify({ cmj: a.cmj, cod: a.cod, criteria: a.criteria, injury: a.injury }, null, 2)}</pre>
+          ) : null}
+        </section>
+      ) : null}
 
       {/* Layer 1 — the plain why: each benchmark with its target, visible without a click. */}
       {a.criteria.length ? (
@@ -256,66 +288,32 @@ export default function ValdAssessmentView({ playerId, onSwitchPlayer, initialPl
         <SmartSpeedCard playerId={playerId} pop={a.benchmarkPop} />
       </div>
 
-      {/* How he compares vs his population (cited context, never the verdict) + what to train. */}
-      <ValdBenchmarkPanel
-        pop={a.benchmarkPop}
-        imtpRelForceNkg={a.imtp?.relPeakForceNkg}
-        imtpRelForce200Nkg={a.imtp?.relForce200Nkg}
-        imtpForce100N={a.imtp?.force100N}
-        imtpForce200N={a.imtp?.force200N}
-        imtpRfd0100Ns={a.imtp?.rfd100}
-        imtpRfd0200Ns={a.imtp?.rfd200}
-        imtpAsymPct={a.imtp?.asymmetryPct}
-        cmjJumpHeightCm={a.cmj?.jumpHeightCm}
-        cmjRsiMod={a.cmj?.rsiMod}
-        cmjRelPeakPowerWkg={a.cmj?.relPeakPowerWkg}
-        cmjAsymPct={a.cmj?.asymmetryPct}
-        djRsi={djRsiFromBattery(a.battery)}
-        cmrjRsi={cmrjRsiFromBattery(a.battery)}
-        beltSquatRelForceNkg={beltSquatRelForceFromBattery(a.battery)}
-        slHamstringLsi={slHamstringLsiFromBattery(a.battery)}
-        nordbordMeanN={nbMean}
-        groinAsymPct={ff?.asymmetryPct ?? null}
-      />
       <ValdTrainingFocus plan={buildValdTrainingPlan(a, false)} is={false} />
 
-      {a.recommendations.length ? (
-        <section className="rounded-xl border border-zinc-200 bg-white p-4">
-          <div className="text-sm font-semibold text-zinc-900">Recommendations <span className="font-normal text-zinc-400">· from the rules above</span></div>
-          <ul className="mt-2 space-y-1.5">
-            {a.recommendations.map((r, i) => (
-              <li key={i} className="flex gap-2 text-[13px] leading-snug text-zinc-700">
-                <span className="text-[#2740e6]">•</span><span>{r}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {/* AI executive summary (labelled AI; rephrases the rule statuses, cites the facts it used). */}
-      <section className="rounded-xl border border-zinc-200 bg-white p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-sm font-semibold text-zinc-900">Executive summary</div>
-          {!narrative ? (
-            <button type="button" onClick={generateNarrative} disabled={narrLoading} className="rounded-lg border border-[#2740e6] px-3 py-1 text-xs font-semibold text-[#2740e6] disabled:opacity-50">
-              {narrLoading ? "Writing…" : "Generate AI summary"}
-            </button>
-          ) : (
-            <span className="text-[11px] font-medium text-zinc-400">AI synthesis · Claude Haiku</span>
-          )}
-        </div>
-        {narrative ? (
-          <>
-            <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-zinc-700">{narrative}</p>
-            <button type="button" onClick={() => setShowFacts((v) => !v)} className="mt-2 text-[11px] font-semibold text-[#2740e6]">{showFacts ? "Hide facts used" : "Show facts used"}</button>
-            {showFacts ? (
-              <pre className="mt-1.5 max-h-56 overflow-auto rounded-lg bg-zinc-50 p-2 text-[10px] text-zinc-600">{JSON.stringify({ cmj: a.cmj, cod: a.cod, criteria: a.criteria, injury: a.injury }, null, 2)}</pre>
-            ) : null}
-          </>
-        ) : (
-          <p className="mt-2 text-[12.5px] text-zinc-400">Rules compute the statuses above. The AI summary only rephrases them — generate it when you want the prose.</p>
-        )}
-      </section>
+      {/* How he compares with other players — cited population bands (context, never the verdict); the levers are in Training focus. */}
+      <Fold title="How he compares with other players" sub="Population reference bands, cited — context, not the verdict">
+        <ValdBenchmarkPanel
+          pop={a.benchmarkPop}
+          imtpRelForceNkg={a.imtp?.relPeakForceNkg}
+          imtpRelForce200Nkg={a.imtp?.relForce200Nkg}
+          imtpForce100N={a.imtp?.force100N}
+          imtpForce200N={a.imtp?.force200N}
+          imtpRfd0100Ns={a.imtp?.rfd100}
+          imtpRfd0200Ns={a.imtp?.rfd200}
+          imtpAsymPct={a.imtp?.asymmetryPct}
+          cmjJumpHeightCm={a.cmj?.jumpHeightCm}
+          cmjRsiMod={a.cmj?.rsiMod}
+          cmjRelPeakPowerWkg={a.cmj?.relPeakPowerWkg}
+          cmjAsymPct={a.cmj?.asymmetryPct}
+          djRsi={djRsiFromBattery(a.battery)}
+          cmrjRsi={cmrjRsiFromBattery(a.battery)}
+          beltSquatRelForceNkg={beltSquatRelForceFromBattery(a.battery)}
+          slHamstringLsi={slHamstringLsiFromBattery(a.battery)}
+          nordbordMeanN={nbMean}
+          groinAsymPct={ff?.asymmetryPct ?? null}
+          hideImprove
+        />
+      </Fold>
 
       {/* Layer 2 — every raw number, behind one toggle. */}
       <Fold title="All measurements" sub="IMTP, CMJ, every ForceDecks test, NordBord, ForceFrame, change of direction, sprint capacity">
@@ -425,6 +423,12 @@ export default function ValdAssessmentView({ playerId, onSwitchPlayer, initialPl
       </Fold>
     </div>
   );
+}
+
+/** The rule verdict without its "ASSESSMENT — " / "RTP — " prefix (the card's label already says which). */
+function verdictText(decision: string): string {
+  const t = decision.replace(/^(ASSESSMENT|RTP)\s*[—–-]\s*/u, "");
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : decision;
 }
 
 /** A collapsed section (layer 2): title + one-line "what's inside", opens in place. */

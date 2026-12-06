@@ -242,7 +242,8 @@ export function buildValdTrainingPlan(v: ValdGradable, is: boolean): ValdTrainin
   const tierRank = (t: string) => (t === "primary" ? 0 : 1);
   priorities.sort((a, b) => bandRank(a.band) - bandRank(b.band) || tierRank(a.tier) - tierRank(b.tier) || a.quality.localeCompare(b.quality));
 
-  const top = priorities.slice(0, 2).map((p) => p.quality.toLowerCase());
+  // Lower-case only a plain first word ("Jump height" → "jump height"); acronyms stay ("IMTP rel. peak force").
+  const top = priorities.slice(0, 2).map((p) => (/^[A-Z]{2,}\b/.test(p.quality) ? p.quality : p.quality.charAt(0).toLowerCase() + p.quality.slice(1)));
   const verdict = priorities.length === 0
     ? (graded.length === 0
         ? (is ? "Engin metanleg VALD-gögn enn." : "No gradable VALD data yet.")
