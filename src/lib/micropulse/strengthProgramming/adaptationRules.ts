@@ -475,21 +475,39 @@ export function applyAdaptationRules(
     }
   }
 
-  // ── RULE 12: Foster Strain HIGH — drop main compound to 2 cluster sets ─
+  // ── RULE 12: Foster Strain HIGH — a third off the first main compound lift ─
   // Evidence: Foster 1998 — high strain indicates accumulated weekly load.
-  // Microdose has no accessory block to cut, so we drop the main compound
-  // from 3 cluster sets to 2 (keeping intensity, just trimming volume).
+  // Microdose has no accessory block to cut, so the first main compound lift loses a third of its sets (intensity
+  // kept). The week rule holds (the coach's call, 2026-12-06): a lift carrying the week rule's heavy reps or the
+  // near-match dose is never cut here; the strain is then said, not acted on, and the line says why.
   if (snap.fosterStrain != null && snap.fosterStrain >= 6000) {
-    if (reduceVolume(blocks, "COMPOUND_STRENGTH", 0.67,
-        `Main lift cut to 2 sets — Foster Strain ${snap.fosterStrain.toFixed(0)} (HIGH)`)) {
+    const strain = snap.fosterStrain.toFixed(0);
+    const trigger = { en: `Foster Strain ${strain} (HIGH)`, is: `Foster Strain ${strain} (HÁTT)` };
+    const evidence = "Strain accumulation marker — preserve intensity, trim volume (Foster 1998). The week rule's heavy reps hold (MicroPulse rule, the coach's call 2026-12-06).";
+    const held = (e: PrescribedExercise) => !!(e.dose.weekRule || e.dose.nearMatch);
+    const first = findExerciseByCategory(blocks, "COMPOUND_STRENGTH");
+    const firstEx = first ? first.block.exercises[first.idx] : null;
+    if (firstEx && held(firstEx)) {
       audit.push({
         ruleId: "FOSTER_STRAIN_VOLUME_CUT",
-        triggerEN: `Foster Strain ${snap.fosterStrain.toFixed(0)} (HIGH)`,
-        triggerIS: `Foster Strain ${snap.fosterStrain.toFixed(0)} (HÁTT)`,
-        actionEN: "Main lift trimmed to 2 cluster sets (intensity preserved)",
-        actionIS: "Aðallyfta minnkuð í 2 cluster sett (intensitet haldið)",
-        evidence: "Strain accumulation marker — preserve intensity, trim volume (Foster 1998).",
+        triggerEN: trigger.en, triggerIS: trigger.is,
+        // No exercise name: the team palette can still swap the lift after this rule.
+        actionEN: "No cut: the main lift carries the week rule's heavy reps, which hold.",
+        actionIS: "Engin skerðing: aðallyftan ber þungar endurtekningar vikureglunnar, sem haldast.",
+        evidence,
       });
+    } else if (firstEx) {
+      const before = firstEx.dose.sets;
+      if (reduceVolume(blocks, "COMPOUND_STRENGTH", 0.67, `Main lift cut by a third — Foster Strain ${strain} (HIGH)`)) {
+        const after = first!.block.exercises[first!.idx].dose.sets;
+        audit.push({
+          ruleId: "FOSTER_STRAIN_VOLUME_CUT",
+          triggerEN: trigger.en, triggerIS: trigger.is,
+          actionEN: `Main lift: ${before} → ${after} sets (intensity kept).`,
+          actionIS: `Aðallyftan: ${before} → ${after} sett (ákefð haldið).`,
+          evidence,
+        });
+      }
     }
   }
 
