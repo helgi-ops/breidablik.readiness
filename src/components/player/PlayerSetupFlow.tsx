@@ -21,7 +21,7 @@ import {
 import { GoalSheetBody, goalLabel } from "./PlayerGoalSheet";
 import { ExercisePicksBody } from "./PlayerExercisePicksSheet";
 import { GOAL_URL, PICKS_URL, getSetupJson } from "./setupReplyCache";
-import { goalSkipped, setGoalSkipped } from "./setupGoalSkip";
+import { goalSkipped, saveGoalSkip, serverGoalSkipped, setGoalSkipped } from "./setupGoalSkip";
 
 type Reply = Record<string, unknown> | null;
 
@@ -62,7 +62,10 @@ export default function PlayerSetupFlow({ lang, startAt, onClose }: { lang?: "IS
       if (!alive) return;
       if (!p && !g) { setLoaded("error"); return; }
       setPicks(p); setGoal(g);
-      const s = withGoalSkipped(setupStatus(p, g), goalSkipped());
+      // A skip made on another device counts too (the server has it).
+      const skipped = goalSkipped() || serverGoalSkipped(g);
+      setSkip(skipped);
+      const s = withGoalSkipped(setupStatus(p, g), skipped);
       const steps = setupSteps(s);
       setStep(startAt && steps.includes(startAt) ? startAt : firstOpenStep(s));
       setLoaded("ready");
@@ -81,6 +84,7 @@ export default function PlayerSetupFlow({ lang, startAt, onClose }: { lang?: "IS
   const skipGoal = () => {
     setGoalSkipped(true);
     setSkip(true);
+    void saveGoalSkip(true);
     const after = setupSteps(withGoalSkipped(status, true)).find((k) => k !== "done");
     if (after) setStep(after);
     else onClose();

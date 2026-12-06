@@ -19,7 +19,7 @@
 
 import * as React from "react";
 import { getSetupJson } from "./setupReplyCache";
-import { goalSkipped, setGoalSkipped } from "./setupGoalSkip";
+import { goalSkipped, saveGoalSkip, serverGoalSkipped, setGoalSkipped } from "./setupGoalSkip";
 import {
   firstOpenStep, setupComplete, setupStatus, setupSteps, stepDone, withGoalSkipped, type SetupStatus, type SetupStepKey,
 } from "@/lib/micropulse/strengthProgramming/playerSetupFlow";
@@ -76,8 +76,13 @@ export default function PlayerSetupSteps({
       if (!alive || (!picks && !goal)) return;
       const read = setupStatus(picks, goal);
       // A goal is open (started here or from "My goal"): a skip remembered on the device no longer applies. Otherwise
-      // read the skip again (the guided flow may have set it since this card mounted).
+      // the skip is the server's (a skip from another device) or this device's (the guided flow may have set it since
+      // this card mounted). A device skip the server does not have yet (made before it was stored, or a failed send)
+      // is sent up once, so the coach sees it.
+      const onServer = serverGoalSkipped(goal);
       if (read.goalDone) setGoalSkipped(false);
+      else if (onServer) setGoalSkipped(true);
+      else if (goal && goalSkipped()) void saveGoalSkip(true);
       setSkip(read.goalDone ? false : goalSkipped());
       setRaw(read);
       const next = withGoalSkipped(read, read.goalDone ? false : goalSkipped());
@@ -113,6 +118,7 @@ export default function PlayerSetupSteps({
   const skipGoal = () => {
     setGoalSkipped(true);
     setSkip(true);
+    void saveGoalSkip(true);
     const after = withGoalSkipped(status, true);
     if (setupSteps(after).length === 0 || setupComplete(after)) markDone();
   };

@@ -29,7 +29,7 @@ import { goalFail, requireGoalPlayer } from "./_shared";
 import { readGoalSeason } from "@/lib/micropulse/goalPlan/season";
 import { pausedReasonOf, startGate } from "@/lib/micropulse/goalPlan/seasonPause";
 import { PLAYER_BLOCK_TEXT, autoStartDate, cleanPlayerNote, isGoalQuality, playerMayWithdraw } from "@/lib/micropulse/goalPlan/requests";
-import { goalsWithoutApprovalFor } from "@/lib/micropulse/strengthProgramming/playerPicksStore";
+import { goalsWithoutApprovalFor, readGoalSkippedAt, setGoalSkip } from "@/lib/micropulse/strengthProgramming/playerPicksStore";
 import { loadDsiGoalSuggestions } from "@/lib/micropulse/strengthProgramming/loadDsiForTeam";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -40,7 +40,7 @@ export async function GET(req: Request) {
   try {
     const sb = getSupabaseServer();
     const { playerId, teamId } = await requireGoalPlayer(sb, req);
-    const [eligibility, current, historyCount, autoStart, dsi, season] = await Promise.all([
+    const [eligibility, current, historyCount, autoStart, dsi, season, goalSkippedAt] = await Promise.all([
       loadGoalEligibility(sb, teamId, playerId),
       playerCurrentGoalSynced(sb, playerId),
       playerGoalHistoryCount(sb, teamId, playerId).catch(() => 0),
@@ -50,6 +50,8 @@ export async function GET(req: Request) {
       // Read beside the others, not after them (2026-12-06: it added a round trip to every open); used only when a
       // goal can start. Fail → null here, read again below.
       readGoalSeason(sb, teamId, today(), { withNext: true }).catch(() => null),
+      // "Skip the goal" (2026-12-06): when the player said they want no goal for now, or null.
+      readGoalSkippedAt(sb, playerId, teamId),
     ]);
     const open = !!current && (current.status === "requested" || current.status === "approved" || current.status === "paused");
     const sug = autoStart && !open ? dsi.get(playerId) ?? null : null;
@@ -68,6 +70,8 @@ export async function GET(req: Request) {
       // "moved_to_preseason" / "pause_until_preseason": in season, the sheet says the goal starts at pre-season.
       startGate: gate?.kind ?? null,
       dsiSuggestion,
+      // An open goal wins: a skip is only reported while no goal is open.
+      goalSkippedAt: open ? null : goalSkippedAt,
       eligibility: eligibility.map((e) => ({ quality: e.quality, blocked: e.blocked, blockedText: e.blocked ? PLAYER_BLOCK_TEXT[e.blocked] : null })),
       current: current && {
         id: current.id, quality: current.quality, status: current.status, note: current.player_note,
@@ -110,7 +114,33 @@ export async function POST(req: Request) {
       }, { status: 403 });
     }
     const res = await createGoalRequest(sb, { teamId, playerId, userId, quality, note: cleanPlayerNote(body.note), priority, autoStart });
+    // A goal after "Skip the goal": the skip no longer holds. A failed clear never fails the start (GET hides a skip
+    // while a goal is open anyway).
+    await setGoalSkip(sb, { playerId, teamId, skipped: false, actor: { role: "player", userId } }).catch(() => null);
     return NextResponse.json({ ok: true, id: res.id, status: res.status });
+  } catch (e) {
+    return goalFail(e);
+  }
+}
+
+/**
+ * PATCH { skipped: boolean } — "Skip the goal" on "Set up your training" (2026-12-06): the player wants no 8-week goal
+ * for now (true), or takes that back (false). Stored for the coach (player_strength_picks.goal_skipped_at, logged).
+ * Not allowed while a goal is open (409): the open goal is the answer.
+ */
+export async function PATCH(req: Request) {
+  try {
+    const sb = getSupabaseServer();
+    const { userId, playerId, teamId } = await requireGoalPlayer(sb, req);
+    const body = (await req.json().catch(() => ({}))) as { skipped?: unknown };
+    if (typeof body.skipped !== "boolean") return NextResponse.json({ error: "Bad body", error_is: "Ógild beiðni" }, { status: 400 });
+    if (body.skipped) {
+      const current = await playerCurrentGoalSynced(sb, playerId);
+      const open = !!current && (current.status === "requested" || current.status === "approved" || current.status === "paused");
+      if (open) return NextResponse.json({ error: "You have a goal running.", error_is: "Þú ert með markmið í gangi." }, { status: 409 });
+    }
+    const goalSkippedAt = await setGoalSkip(sb, { playerId, teamId, skipped: body.skipped, actor: { role: "player", userId } });
+    return NextResponse.json({ ok: true, goalSkippedAt });
   } catch (e) {
     return goalFail(e);
   }

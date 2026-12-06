@@ -44,6 +44,8 @@ type PlayerRow = {
   suggestion?: Suggestion | null;
   updatedAt: string | null;
   updatedByRole: "player" | "coach" | null;
+  /** "Skip the goal" (2026-12-06): when the player chose no 8-week goal for now, or null. */
+  goalSkippedAt?: string | null;
 };
 type State = {
   mode: SendMode;
@@ -130,6 +132,9 @@ export default function PlayerExercisePicksPanel({ isEN }: { isEN: boolean }) {
   const outs = s ? s.players.filter((p) => p.choicesOff) : [];
   // Only the players who take part under the team's mode.
   const rows = s ? s.players.filter((p) => p.takesPart) : [];
+  // "Skip the goal" (2026-12-06): players who take part and said they want no 8-week goal for now.
+  const skippers = rows.filter((p) => p.goalSkippedAt);
+  const skipDate = (iso: string) => new Date(iso).toLocaleDateString(isEN ? "en-GB" : "is-IS", { day: "numeric", month: "short" });
   const modeName = (m: SendMode) => (isEN ? SEND_MODE_TEXT[m].label.en : SEND_MODE_TEXT[m].label.is);
 
   const verdict = (st: State) => {
@@ -156,6 +161,13 @@ export default function PlayerExercisePicksPanel({ isEN }: { isEN: boolean }) {
       {s ? (
         <>
           <p className="mt-1 text-[15px] font-semibold text-slate-900">{verdict(s)}</p>
+          {skippers.length ? (
+            <p className="mt-1 text-[13px] text-slate-700" data-testid="picks-goal-skipped">
+              {T(`Chose no 8-week goal for now (${skippers.length}): `, `Völdu ekkert 8 vikna markmið í bili (${skippers.length}): `)}
+              {skippers.map((p) => `${p.name} (${skipDate(p.goalSkippedAt!)})`).join(", ")}
+              {T(". The player can start one any time from My goal.", ". Leikmaður getur byrjað hvenær sem er undir Markmiðið mitt.")}
+            </p>
+          ) : null}
           {!s.hasList ? (
             <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[12px] text-slate-600">
               <li>{T("A player who takes part starts an 8-week goal (top speed, acceleration, braking, jump, maximal strength, explosive power, strength + power) themselves; it starts the next Monday without your approval. You see it in the list above and can stop it with a reason. Players who don't take part can't start one.", "Leikmaður sem tekur þátt byrjar sjálfur 8 vikna markmið (hámarkshraði, hröðun, bremsun, stökk, hámarksstyrkur, sprengikraftur, styrkur + sprengikraftur) næsta mánudag án samþykkis þíns. Þú sérð það í listanum hér fyrir ofan og getur stöðvað með ástæðu. Leikmenn sem taka ekki þátt geta ekki byrjað.")}</li>
@@ -277,6 +289,11 @@ export default function PlayerExercisePicksPanel({ isEN }: { isEN: boolean }) {
                           {p.name}
                           {p.updatedByRole === "coach" ? <span className="ml-1 text-[10px] font-normal text-slate-400">{T("(you changed)", "(þú breyttir)")}</span> : null}
                           {p.testEnabled && s.mode !== "individualised_goals" ? <span className="ml-1 rounded bg-[#2740e6]/10 px-1 text-[10px] font-semibold text-[#2740e6]">{T("let in", "hleypt inn")}</span> : null}
+                          {p.goalSkippedAt ? (
+                            <span className="mt-0.5 block text-[10px] font-normal text-slate-500" title={T("The player chose \"Skip the goal\" on Set up your training.", "Leikmaðurinn valdi „Sleppa markmiði“ í Settu upp æfingakerfið þitt.")}>
+                              {T(`No 8-week goal · player's choice, ${skipDate(p.goalSkippedAt)}`, `Ekkert 8 vikna markmið · val leikmanns, ${skipDate(p.goalSkippedAt)}`)}
+                            </span>
+                          ) : null}
                         </td>
                         <td className="border-b border-slate-100 px-2 py-1.5">
                           <button type="button" onClick={() => setEdit(edit?.playerId === p.id && edit.slot === GOAL_CELL ? null : { playerId: p.id, slot: GOAL_CELL })}

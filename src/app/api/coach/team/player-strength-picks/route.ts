@@ -3,7 +3,9 @@
  * goals + one-player test (lota 2), 2026-11-17.
  *
  * GET → { ok, mode, enabled, hasList, groups, goals, players: [{ id, name, picks, locked, goal, goalLocked, testEnabled,
- *         choicesOff, takesPart, suggestion, updatedAt, updatedByRole }], picked, withGoal, testing, out, taking, total }
+ *         choicesOff, takesPart, suggestion, updatedAt, updatedByRole, goalSkippedAt }], picked, withGoal, testing, out,
+ *         taking, total }
+ *       `goalSkippedAt` (2026-12-06): when the player chose "Skip the goal" (no 8-week goal for now), or null.
  *       `mode` (2026-11-17): the team's send mode, the one switch for player choices (set on the strength send page);
  *       `enabled` = the team is on the goals mode.
  *       `suggestion`: the 8-week gym goal the player's force-plate tests (DSI, against the team) suggest
@@ -92,6 +94,8 @@ async function teamState(sb: Sb, teamId: string) {
       suggestion: suggestions.get(p.id) ?? null,
       updatedAt: r?.updatedAt ?? null,
       updatedByRole: r?.updatedByRole ?? null,
+      // "Skip the goal" (2026-12-06): the player chose no 8-week goal for now (cleared when they start one).
+      goalSkippedAt: r?.goalSkippedAt ?? null,
     };
   });
   const picked = players.filter((p) => Object.keys(p.picks).length > 0).length;

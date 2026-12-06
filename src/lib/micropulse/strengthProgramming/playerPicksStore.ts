@@ -61,6 +61,8 @@ export type PlayerPicksRow = {
   choicesOff: boolean;
   updatedAt: string | null;
   updatedByRole: "player" | "coach" | null;
+  /** When the player chose "Skip the goal" (no 8-week goal for now, 2026-12-06), or null. */
+  goalSkippedAt: string | null;
 };
 
 type RawRow = {
@@ -72,8 +74,9 @@ type RawRow = {
   choices_off?: boolean | null;
   updated_at?: string | null;
   updated_by_role?: string | null;
+  goal_skipped_at?: string | null;
 };
-const ROW_COLS = "picks, locked_slots, strength_goal, goal_locked, test_enabled, choices_off, updated_at, updated_by_role";
+const ROW_COLS = "picks, locked_slots, strength_goal, goal_locked, test_enabled, choices_off, updated_at, updated_by_role, goal_skipped_at";
 
 type TeamRow = {
   slots: PaletteSlots;
@@ -154,6 +157,7 @@ function toRow(raw: RawRow | null, slots: PaletteSlots): PlayerPicksRow {
     choicesOff: !!raw?.choices_off,
     updatedAt: raw?.updated_at ?? null,
     updatedByRole: raw?.updated_by_role === "player" || raw?.updated_by_role === "coach" ? raw.updated_by_role : null,
+    goalSkippedAt: raw?.goal_skipped_at ?? null,
   };
 }
 
@@ -203,7 +207,7 @@ async function logEvent(
 
 /** A row that belongs to ANOTHER team (the player moved) is never edited: the picks are per team. When a write
  *  lands on a row from another team, everything from the old team (picks, locks, goal, test) is cleared. */
-const FRESH_TEAM = { strength_goal: null, goal_locked: false, test_enabled: false, choices_off: false };
+const FRESH_TEAM = { strength_goal: null, goal_locked: false, test_enabled: false, choices_off: false, goal_skipped_at: null };
 
 async function existingRow(sb: SupabaseClient, playerId: string) {
   const { data, error } = await sb
@@ -310,6 +314,55 @@ export async function saveGoal(
   if (error) throw new Error(error.message);
   await logEvent(sb, { teamId: args.teamId, playerId: args.playerId, kind: "goal_set", before, after: { goal: args.goal }, actor: args.actor, reason: args.reason });
   return readPlayerPicks(sb, args.playerId, args.teamId, args.slots);
+}
+
+/** When the player skipped the 8-week goal on this team, or null (a row from another team counts as not skipped). One
+ *  small read; a failed read → null (nothing is hidden or shown by mistake: the device keeps its own flag). */
+export async function readGoalSkippedAt(sb: SupabaseClient, playerId: string, teamId: string): Promise<string | null> {
+  const { data, error } = await sb.from("player_strength_picks").select("goal_skipped_at").eq("player_id", playerId).eq("team_id", teamId).maybeSingle();
+  if (error) return null;
+  return ((data as { goal_skipped_at?: string | null } | null)?.goal_skipped_at) ?? null;
+}
+
+/**
+ * "Skip the goal" (2026-12-06): the player says they want no 8-week goal for now (`skipped`), or that no longer holds
+ * (they started a goal). Stored so the coach sees it; logged as goal_skipped / goal_unskipped. Nothing changes when
+ * the state is already the same (no row is created just to clear it). Does not touch picks, locks or the old goal.
+ */
+export async function setGoalSkip(
+  sb: SupabaseClient,
+  args: { playerId: string; teamId: string; skipped: boolean; actor: PickActor },
+): Promise<string | null> {
+  const { data: prior, error: readErr } = await sb
+    .from("player_strength_picks")
+    .select("team_id, goal_skipped_at")
+    .eq("player_id", args.playerId)
+    .maybeSingle();
+  if (readErr) throw new Error(readErr.message);
+  const row = prior as { team_id: string; goal_skipped_at: string | null } | null;
+  const sameTeam = row?.team_id === args.teamId;
+  const was = sameTeam ? row?.goal_skipped_at ?? null : null;
+  if (args.skipped === (was != null)) return was;
+  if (!args.skipped && !sameTeam) return null;
+  const at = args.skipped ? new Date().toISOString() : null;
+  const { error } = await sb.from("player_strength_picks").upsert(
+    {
+      player_id: args.playerId,
+      team_id: args.teamId,
+      ...(sameTeam ? {} : { picks: {}, locked_slots: [], ...FRESH_TEAM }),
+      goal_skipped_at: at,
+      updated_by: args.actor.userId,
+      updated_by_role: args.actor.role,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "player_id" },
+  );
+  if (error) throw new Error(error.message);
+  await logEvent(sb, {
+    teamId: args.teamId, playerId: args.playerId, kind: args.skipped ? "goal_skipped" : "goal_unskipped",
+    before: { skippedAt: was }, after: { skippedAt: at }, actor: args.actor,
+  });
+  return at;
 }
 
 /** Coach locks / unlocks the player's goal (with a reason). */
