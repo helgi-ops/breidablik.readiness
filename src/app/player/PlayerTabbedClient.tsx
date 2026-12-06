@@ -669,6 +669,9 @@ function AteCommandCardPortal({ activeTab, clubThemeColor, lang }: { activeTab: 
 
 function TodayMorePortal({ activeTab, lang, onOpen, isBasketball }: { activeTab: DevPlayerTab; lang?: "IS" | "EN"; onOpen: (tab: DevPlayerTab) => void; isBasketball?: boolean }) {
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
+  // "Set up your training" sits right under the day's session (2026-12-06), in its own slot that the Today layout puts
+  // first below the grid; the rest of this portal stays at the bottom ("See more").
+  const [setupNode, setSetupNode] = useState<HTMLElement | null>(null);
   // "My goal" sheet (goal plan request). Reads nothing until opened, so Today's first load is unchanged.
   const [goalOpen, setGoalOpen] = useState(false);
   // "My exercises" (player exercise picks) and "My goal": shown only when the player takes part under the team's send
@@ -712,7 +715,18 @@ function TodayMorePortal({ activeTab, lang, onOpen, isBasketball }: { activeTab:
         anchor.parentElement!.insertBefore(slot, anchor.nextSibling);
       }
 
+      // The setup card's own slot: first placed just before "See more"; the Today layout (apply) then moves it to
+      // right under the session.
+      let setup = document.getElementById("dev-setup-steps-slot");
+      if (!setup) {
+        setup = document.createElement("div");
+        setup.id = "dev-setup-steps-slot";
+        setup.className = "mt-3";
+        slot.parentElement!.insertBefore(setup, slot);
+      }
+
       setMountNode((prev) => (prev === slot ? prev : slot));
+      setSetupNode((prev) => (prev === setup ? prev : setup));
     };
 
     place();
@@ -730,11 +744,17 @@ function TodayMorePortal({ activeTab, lang, onOpen, isBasketball }: { activeTab:
     { key: "dashboard", title: is ? "Yfirlit" : "Overview", sub: is ? "Öll gögnin þín — álag, styrkur, saga" : "All your data — load, strength, history", Icon: IconBarChart },
   ];
 
-  return createPortal(
+  const setupCard = (
+    <ClientErrorBoundary>
+      <PlayerSetupSteps lang={lang} enabled={picksOn || goalOn} refreshKey={setupKey} onOpenFlow={(step) => setFlowStep(step)} />
+    </ClientErrorBoundary>
+  );
+
+  return <>
+    {setupNode ? createPortal(setupCard, setupNode) : null}
+    {createPortal(
     <div className="mt-3">
-      <ClientErrorBoundary>
-        <PlayerSetupSteps lang={lang} enabled={picksOn || goalOn} refreshKey={setupKey} onOpenFlow={(step) => setFlowStep(step)} />
-      </ClientErrorBoundary>
+      {setupNode ? null : setupCard}
       <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">{is ? "Skoða meira" : "See more"}</div>
       <div className="space-y-2">
         {items.map((it) => {
@@ -792,7 +812,8 @@ function TodayMorePortal({ activeTab, lang, onOpen, isBasketball }: { activeTab:
       {flowStep ? <PlayerSetupFlow lang={lang} startAt={flowStep} onClose={() => { setFlowStep(null); setSetupKey((k) => k + 1); }} /> : null}
     </div>,
     mountNode,
-  );
+  )}
+  </>;
 }
 
 // ── Return-to-training progress portal ───────────────────────────────────────
@@ -2578,6 +2599,7 @@ export default function DevPlayerClient() {
             card.id === "dev-today-load-slot" ||
             card.id === "dev-today-recap-slot" ||
             card.id === "dev-today-more-slot" ||
+            card.id === "dev-setup-steps-slot" ||
             card.id === "dev-rpe-reminder-slot" ||
             card.id === "dev-signal-pack-slot" ||
             card.id === "dev-nudge-prefs-slot"
@@ -2650,13 +2672,14 @@ export default function DevPlayerClient() {
           }
         }
 
-        // (2) Below the whole grid (= under the session): RPE → see-more, then
+        // (2) Below the whole grid (= under the session): "Set up your training" (until done, 2026-12-06) → RPE →
+        // see-more, then
         // nudge-prefs stays last (it self-appends as the wrapper's lastChild).
         // This puts the RPE row and reminders under the session, per the spec.
         const contentWrapper = mainGrid.parentElement;
         if (contentWrapper) {
           let prevAfterGrid: ChildNode = mainGrid;
-          for (const id of ["dev-rpe-reminder-slot", "dev-today-more-slot"]) {
+          for (const id of ["dev-setup-steps-slot", "dev-rpe-reminder-slot", "dev-today-more-slot"]) {
             const el = document.getElementById(id);
             if (!el) continue;
             if (el.parentElement !== contentWrapper || el.previousSibling !== prevAfterGrid) {
