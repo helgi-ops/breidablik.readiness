@@ -73,6 +73,12 @@ export function setupStatus(picks: PicksResponse, goal: GoalResponse): SetupStat
   };
 }
 
+/** The player skipped the goal (2026-12-06, "Skip the goal"): the goal step is left out until they start one. An open
+ *  goal always wins (a goal started from "My goal" shows as done, whatever the device remembers). */
+export function withGoalSkipped(s: SetupStatus, skipped: boolean): SetupStatus {
+  return skipped && !s.goalDone ? { ...s, goalOn: false } : s;
+}
+
 /** The steps that apply, in order, always ending with the summary when anything applies. */
 export function setupSteps(s: SetupStatus): SetupStepKey[] {
   const out: SetupStepKey[] = [];

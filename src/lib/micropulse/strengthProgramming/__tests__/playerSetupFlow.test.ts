@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canGoNext, firstOpenStep, setupComplete, setupStatus, setupSteps, stepDone } from "../playerSetupFlow";
+import { canGoNext, firstOpenStep, setupComplete, setupStatus, setupSteps, stepDone, withGoalSkipped } from "../playerSetupFlow";
 
 const g = (...slots: string[]) => slots.map((slot) => ({ slot, max: 3, options: [] }));
 const ALL = g("bilateral_strength", "unilateral_strength", "power_explosive", "upper_pull", "upper_press");
@@ -64,5 +64,36 @@ describe("player setup flow (goal → legs → upper body / power → summary)",
   it("no upper body / power offered: no optional step", () => {
     const s = setupStatus(picksRes({}, g("bilateral_strength", "unilateral_strength")), goalRes("approved"));
     expect(setupSteps(s)).toEqual(["goal", "legs", "done"]);
+  });
+});
+
+describe("Skip the goal (2026-12-06): the goal step is left out until the player starts one", () => {
+  it("legs not chosen: only the exercise steps, Start opens the legs", () => {
+    const s = withGoalSkipped(setupStatus(picksRes({}), goalRes(null)), true);
+    expect(setupSteps(s)).toEqual(["legs", "extra", "done"]);
+    expect(firstOpenStep(s)).toBe("legs");
+    expect(setupComplete(s)).toBe(false);
+  });
+
+  it("legs already chosen: the card is done (it goes away)", () => {
+    const s = withGoalSkipped(setupStatus(picksRes({ bilateral_strength: ["a"], unilateral_strength: ["b"] }), goalRes(null)), true);
+    expect(setupComplete(s)).toBe(true);
+  });
+
+  it("no exercise list: nothing left to set up", () => {
+    const s = withGoalSkipped(setupStatus({ enabled: false }, goalRes(null)), true);
+    expect(setupSteps(s)).toEqual([]);
+    expect(setupComplete(s)).toBe(true);
+  });
+
+  it("an open goal wins over a skip remembered on the device", () => {
+    const s = withGoalSkipped(setupStatus(picksRes({}), goalRes("approved")), true);
+    expect(setupSteps(s)[0]).toBe("goal");
+    expect(stepDone("goal", s)).toBe(true);
+  });
+
+  it("not skipped: unchanged", () => {
+    const base = setupStatus(picksRes({}), goalRes(null));
+    expect(withGoalSkipped(base, false)).toBe(base);
   });
 });

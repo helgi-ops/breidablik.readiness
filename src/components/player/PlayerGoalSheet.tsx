@@ -28,6 +28,7 @@
 import * as React from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { GOAL_URL, dropSetupReply, getSetupReply } from "./setupReplyCache";
+import { setGoalSkipped } from "./setupGoalSkip";
 import type { Bi, GoalQuality } from "@/lib/micropulse/goalPlan/types";
 import { PLAYER_NOTE_MAX } from "@/lib/micropulse/goalPlan/requests";
 import type { GoalHistoryItem } from "@/lib/micropulse/goalPlan/history";
@@ -311,6 +312,8 @@ export function GoalSheetBody({ lang, onStarted, inFlow = false }: { lang?: "IS"
     setBusy(false);
     if (!res.ok) { setMsg(errText(j, T("Could not send. Try again.", "Tókst ekki að senda. Reyndu aftur."))); return; }
     dropSetupReply(GOAL_URL);
+    // A goal chosen after "Skip the goal": the skip no longer applies (so the card can come back if this goal ends).
+    setGoalSkipped(false);
     setPick(null); setNote(""); setSwitchedFrom(null); setKept(false); setReload((n) => n + 1);
     onStarted?.();
   };

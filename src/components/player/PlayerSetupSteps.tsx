@@ -19,8 +19,9 @@
 
 import * as React from "react";
 import { getSetupJson } from "./setupReplyCache";
+import { goalSkipped, setGoalSkipped } from "./setupGoalSkip";
 import {
-  firstOpenStep, setupComplete, setupStatus, setupSteps, stepDone, type SetupStatus, type SetupStepKey,
+  firstOpenStep, setupComplete, setupStatus, setupSteps, stepDone, withGoalSkipped, type SetupStatus, type SetupStepKey,
 } from "@/lib/micropulse/strengthProgramming/playerSetupFlow";
 
 // "Done" is a time, not forever (2026-12-06): a player whose goal ended or was cancelled saw no card again, because
@@ -36,6 +37,11 @@ function storageGet(key: string): string | null {
 }
 function storageSet(key: string, v: string) {
   try { window.localStorage.setItem(key, v); } catch { /* ignore */ }
+}
+
+/** All required steps done: the card skips its check for a day (DONE_RECHECK_MS). */
+function markDone() {
+  storageSet(DONE_KEY, String(Date.now()));
 }
 
 /** Shared with the guided flow (setupReplyCache): what the card reads here, the flow opens with. */
@@ -54,7 +60,10 @@ export default function PlayerSetupSteps({
     return Number.isFinite(snooze) && Date.now() < snooze;
   });
   const [snoozed, setSnoozed] = React.useState(false);
-  const [status, setStatus] = React.useState<SetupStatus | null>(null);
+  // "Skip the goal": the goal step is left out until the player starts one (setupGoalSkip.ts).
+  const [skip, setSkip] = React.useState(goalSkipped);
+  const [raw, setRaw] = React.useState<SetupStatus | null>(null);
+  const status = raw ? withGoalSkipped(raw, skip) : null;
 
   React.useEffect(() => {
     if (!enabled || hidden) return;
@@ -65,8 +74,13 @@ export default function PlayerSetupSteps({
         getJson("/api/player/goal-plan").catch(() => null),
       ]);
       if (!alive || (!picks && !goal)) return;
-      const next = setupStatus(picks, goal);
-      setStatus(next);
+      const read = setupStatus(picks, goal);
+      // A goal is open (started here or from "My goal"): a skip remembered on the device no longer applies. Otherwise
+      // read the skip again (the guided flow may have set it since this card mounted).
+      if (read.goalDone) setGoalSkipped(false);
+      setSkip(read.goalDone ? false : goalSkipped());
+      setRaw(read);
+      const next = withGoalSkipped(read, read.goalDone ? false : goalSkipped());
       if (setupSteps(next).length && setupComplete(next)) storageSet(DONE_KEY, String(Date.now()));
     })();
     return () => { alive = false; };
@@ -95,6 +109,13 @@ export default function PlayerSetupSteps({
   const doneCount = steps.filter((s) => s.done && !s.optional).length;
   const needed = steps.filter((s) => !s.optional).length;
   const start = firstOpenStep(status) ?? keys[0];
+  const canSkipGoal = keys.includes("goal") && !status.goalDone;
+  const skipGoal = () => {
+    setGoalSkipped(true);
+    setSkip(true);
+    const after = withGoalSkipped(status, true);
+    if (setupSteps(after).length === 0 || setupComplete(after)) markDone();
+  };
 
   return (
     <section className="mb-3 rounded-2xl border border-[#2740e6]/30 bg-white p-4 shadow-sm" aria-labelledby="setup-steps-title" data-testid="player-setup-steps">
@@ -105,6 +126,11 @@ export default function PlayerSetupSteps({
       <p className="mt-1 text-xs text-zinc-500">
         {T("You choose the goal and the exercises. Your coach and the app set the rest and adjust it to your check-in.", "Þú velur markmiðið og æfingarnar. Þjálfarinn og appið ákveða restina og laga hana að check-in-inu þínu.")}
       </p>
+      {skip && !status.goalDone ? (
+        <p className="mt-1 text-xs text-zinc-500" data-testid="setup-goal-skipped">
+          {T("No goal for now. You can choose one any time under See more → My goal.", "Ekkert markmið núna. Þú getur valið það hvenær sem er undir Skoða meira → Markmiðið mitt.")}
+        </p>
+      ) : null}
       <ol className="mt-3 space-y-2">
         {steps.map((s, i) => (
           <li key={s.key}>
@@ -124,13 +150,20 @@ export default function PlayerSetupSteps({
         ))}
       </ol>
       <div className="mt-3 flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => { storageSet(SNOOZE_KEY, String(Date.now() + SNOOZE_MS)); setSnoozed(true); }}
-          className="text-[11px] font-medium text-zinc-400 hover:text-zinc-600"
-        >
-          {T("Later", "Seinna")}
-        </button>
+        <span className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => { storageSet(SNOOZE_KEY, String(Date.now() + SNOOZE_MS)); setSnoozed(true); }}
+            className="text-[11px] font-medium text-zinc-400 hover:text-zinc-600"
+          >
+            {T("Later", "Seinna")}
+          </button>
+          {canSkipGoal ? (
+            <button type="button" onClick={skipGoal} className="text-[11px] font-medium text-zinc-400 hover:text-zinc-600" data-testid="setup-skip-goal">
+              {T("Skip the goal", "Sleppa markmiði")}
+            </button>
+          ) : null}
+        </span>
         <button
           type="button"
           onClick={() => onOpenFlow(start)}

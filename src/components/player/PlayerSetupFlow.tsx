@@ -16,11 +16,12 @@
 import * as React from "react";
 import type { Bi, GoalQuality } from "@/lib/micropulse/goalPlan/types";
 import {
-  EXTRA_SLOTS, LEG_SLOTS, canGoNext, firstOpenStep, setupStatus, setupSteps, type SetupStepKey,
+  EXTRA_SLOTS, LEG_SLOTS, canGoNext, firstOpenStep, setupStatus, setupSteps, withGoalSkipped, type SetupStepKey,
 } from "@/lib/micropulse/strengthProgramming/playerSetupFlow";
 import { GoalSheetBody, goalLabel } from "./PlayerGoalSheet";
 import { ExercisePicksBody } from "./PlayerExercisePicksSheet";
 import { GOAL_URL, PICKS_URL, getSetupJson } from "./setupReplyCache";
+import { goalSkipped, setGoalSkipped } from "./setupGoalSkip";
 
 type Reply = Record<string, unknown> | null;
 
@@ -46,6 +47,8 @@ export default function PlayerSetupFlow({ lang, startAt, onClose }: { lang?: "IS
   const [goal, setGoal] = React.useState<Reply>(null);
   const [loaded, setLoaded] = React.useState<"loading" | "ready" | "error">("loading");
   const [step, setStep] = React.useState<SetupStepKey | null>(null);
+  // "Skip the goal" (setupGoalSkip.ts): the goal step is left out until the player starts one.
+  const [skip, setSkip] = React.useState(goalSkipped);
 
   const readGoal = React.useCallback(async () => setGoal(await getJson(GOAL_URL).catch(() => null)), []);
 
@@ -59,7 +62,7 @@ export default function PlayerSetupFlow({ lang, startAt, onClose }: { lang?: "IS
       if (!alive) return;
       if (!p && !g) { setLoaded("error"); return; }
       setPicks(p); setGoal(g);
-      const s = setupStatus(p, g);
+      const s = withGoalSkipped(setupStatus(p, g), goalSkipped());
       const steps = setupSteps(s);
       setStep(startAt && steps.includes(startAt) ? startAt : firstOpenStep(s));
       setLoaded("ready");
@@ -67,12 +70,21 @@ export default function PlayerSetupFlow({ lang, startAt, onClose }: { lang?: "IS
     return () => { alive = false; };
   }, [startAt]);
 
-  const status = setupStatus(picks, goal);
+  const status = withGoalSkipped(setupStatus(picks, goal), skip);
   const steps = setupSteps(status);
   const work = steps.filter((k) => k !== "done");
   const at = step ? steps.indexOf(step) : -1;
   const next = at >= 0 && at < steps.length - 1 ? steps[at + 1] : null;
   const prev = at > 0 ? steps[at - 1] : null;
+
+  // "Skip the goal": remembered on the device; on to the exercises, or close when there is nothing else to set up.
+  const skipGoal = () => {
+    setGoalSkipped(true);
+    setSkip(true);
+    const after = setupSteps(withGoalSkipped(status, true)).find((k) => k !== "done");
+    if (after) setStep(after);
+    else onClose();
+  };
 
   // The plan was started: go straight on to the exercises; the goal (status, start date) is read again meanwhile.
   const onStarted = () => {
@@ -121,7 +133,7 @@ export default function PlayerSetupFlow({ lang, startAt, onClose }: { lang?: "IS
               <ExercisePicksBody key="extra" lang={lang} slots={EXTRA_SLOTS} compact onChange={setPicks} />
             </div>
           ) : null}
-          {loaded === "ready" && step === "done" ? <Summary lang={lang} picks={picks} goal={goal} /> : null}
+          {loaded === "ready" && step === "done" ? <Summary lang={lang} picks={picks} goal={goal} goalSkipped={skip} /> : null}
         </div>
 
         {loaded === "ready" && step ? (
@@ -132,7 +144,9 @@ export default function PlayerSetupFlow({ lang, startAt, onClose }: { lang?: "IS
             {step === "done" ? (
               <button type="button" onClick={onClose} className="rounded-xl bg-[#2740e6] px-5 py-2.5 text-sm font-semibold text-white">{T("Close", "Loka")}</button>
             ) : step === "goal" && !canGoNext("goal", status) ? (
-              <span className="text-right text-xs text-slate-500">{T("Pick a goal above to go on.", "Veldu markmið hér fyrir ofan til að halda áfram.")}</span>
+              <button type="button" onClick={skipGoal} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50" data-testid="setup-flow-skip-goal">
+                {T("Skip the goal", "Sleppa markmiði")}
+              </button>
             ) : step === "legs" && !canGoNext("legs", status) ? (
               <span className="text-right text-xs text-slate-500">{status.legSlots.length > 1 ? T("Pick one in each group to go on.", "Veldu eina í hvorum flokki til að halda áfram.") : T("Pick one to go on.", "Veldu eina til að halda áfram.")}</span>
             ) : (
@@ -148,7 +162,7 @@ export default function PlayerSetupFlow({ lang, startAt, onClose }: { lang?: "IS
 }
 
 /** The summary: verdict → 2–3 plain facts. Built from the two replies already read; no new request. */
-function Summary({ lang, picks, goal }: { lang?: "IS" | "EN"; picks: Reply; goal: Reply }) {
+function Summary({ lang, picks, goal, goalSkipped: skipped = false }: { lang?: "IS" | "EN"; picks: Reply; goal: Reply; goalSkipped?: boolean }) {
   const is = lang === "IS";
   const T = (en: string, isText: string) => (is ? isText : en);
   const L = (b: Bi) => (is ? b.is : b.en);
@@ -181,6 +195,9 @@ function Summary({ lang, picks, goal }: { lang?: "IS" | "EN"; picks: Reply; goal
           <li>{firsts.length
             ? T(`Your exercises: ${firsts.join(", ")}. Your 2nd and 3rd picks are your swaps on Today.`, `Æfingarnar þínar: ${firsts.join(", ")}. Annað og þriðja val eru þín skipti á Í dag.`)
             : T("No exercise picks: your coach's order is used.", "Ekkert æfingaval: röð þjálfarans er notuð.")}</li>
+        ) : null}
+        {skipped && !open ? (
+          <li>{T("No goal for now. You can choose one any time under See more → My goal.", "Ekkert markmið núna. Þú getur valið það hvenær sem er undir Skoða meira → Markmiðið mitt.")}</li>
         ) : null}
         <li>{T("It counts from the next session you get. Your coach sees your choices.", "Það gildir frá næstu æfingu sem þú færð. Þjálfarinn sér valið þitt.")}</li>
         <li>{T("Your coach and the app set the sets, reps and load, and your morning check-in decides how hard each day is.", "Þjálfarinn og appið ákveða sett, endurtekningar og þyngd, og morgun-innskráningin ræður hversu erfið hver æfing er.")}</li>
