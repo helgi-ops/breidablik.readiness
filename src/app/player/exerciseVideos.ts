@@ -87,6 +87,7 @@ const ENGINE_ALIAS_PAIRS: Array<[engineName: string, dbName: string]> = [
   ["Jump shrug (stökk-axlalyfta)", "Jump Shrug"],
   ["Single-leg RDL", "Single-Leg RDL"], ["Einfætta RDL", "Single-Leg RDL"],
   ["Bulgarian split squat", "Bulgarian Split Squat"],
+  ["Banded glute med (clamshell / side-walk)", "Clamshell (banded)"], ["Glute med með band", "Clamshell (banded)"],
 ];
 
 const ENGINE_ALIASES: Record<string, string> = (() => {
