@@ -11,11 +11,15 @@ describe("pctForZone: the % a speed zone stands for in the lift's own line", () 
     expect(pctForZone("ex_back_squat", { min: 0.8, max: 0.9 })).toEqual({ lo: 65, hi: 70, ref: "Sánchez-Medina 2017" });
     expect(pctForZone("ex_back_squat", { min: 0.55, max: 0.65 })).toMatchObject({ lo: 80, hi: 85 });
   });
+  it("front squat takes the back-squat line (Spitz 2019)", () => {
+    expect(pctForZone("ex_front_squat", { min: 0.8, max: 0.9 })).toMatchObject({ lo: 65, hi: 70 });
+    expect(pctForZone("ex_front_squat", { min: 0.55, max: 0.65 })!.ref).toContain("Spitz 2019");
+  });
   it("Bulgarian split squat (Liao 2023) matches the day rule's 70–80%", () => {
     expect(pctForZone("ex_bulgarian_ss", { min: 0.41, max: 0.5 })).toMatchObject({ lo: 70, hi: 80 });
   });
   it("no line for the lift, or a zone outside the loads measured → null", () => {
-    expect(pctForZone("ex_front_squat", { min: 0.8, max: 0.9 })).toBeNull();
+    expect(pctForZone("ex_ssb_squat", { min: 0.8, max: 0.9 })).toBeNull();
     expect(pctForZone("ex_trap_bar_dl", { min: 1.3, max: 1.5 })).toBeNull();
   });
 });
@@ -41,6 +45,8 @@ describe("zoneDecidesIntensity: the zone wins over a % that does not fit", () =>
   it("no %, no zone or no line → null", () => {
     expect(zoneDecidesIntensity("ex_bulgarian_ss", "RPE 8", { min: 0.41, max: 0.5 })).toBeNull();
     expect(zoneDecidesIntensity("ex_trap_bar_dl", "85% 1RM", null)).toBeNull();
-    expect(zoneDecidesIntensity("ex_front_squat", "75% 1RM / RPE 8", { min: 0.55, max: 0.8 })).toBeNull();
+    expect(zoneDecidesIntensity("ex_ssb_squat", "75% 1RM / RPE 8", { min: 0.55, max: 0.8 })).toBeNull();
+    // Front squat now has a line: 80–85% does not fit 0.80–0.90 m/s.
+    expect(zoneDecidesIntensity("ex_front_squat", "80–85% 1RM · 0.8–0.9 m/s", { min: 0.8, max: 0.9 })!.intensity).toBe("≈ 65–70% 1RM · 0.8–0.9 m/s");
   });
 });

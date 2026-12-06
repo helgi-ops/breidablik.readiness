@@ -13,7 +13,7 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Í viðmótinu má smella á stutta tilvísun til að sjá fulla heimild (eða ástæðuna fyrir því að hún er óstaðfest).
 - Kóðinn: `src/lib/micropulse/references/ruleRefs.ts`. Próf passar að hver tilvísun í kóðanum sé hér.
 
-Æfingakerfið: 202 heimildir staðfestar og 5 ekki. Aðrar heimildir: 57 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 283 staðfestar og 13 ekki.
+Æfingakerfið: 203 heimildir staðfestar og 5 ekki. Aðrar heimildir: 57 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 283 staðfestar og 13 ekki.
 
 ## Heimildir
 
@@ -191,6 +191,7 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Smilios I, Sotiropoulos K, Christou M, Douda H, Spaias A, Tokmakidis SP. Maximum power training load determination and its effects on load-power relationship, maximum strength, and vertical jump performance. J Strength Cond Res 2013;27(5):1223–1233. doi:10.1519/JSC.0b013e3182654a1c
 - Speirs DE, Bennett MA, Finn CV, Turner AP. Unilateral vs. Bilateral Squat Training for Strength, Sprints, and Agility in Academy Rugby Players. J Strength Cond Res 2016;30(2):386–392. doi:10.1519/JSC.0000000000001096 PMID 26200193
 - Spiering BA, Mujika I, Sharp MA, Foulis SA. Maintaining Physical Performance: The Minimal Dose of Exercise Needed to Preserve Endurance and Strength Over Time. J Strength Cond Res 2021;35(5):1449–1458. doi:10.1519/JSC.0000000000003964 PMID 33629972
+- Spitz RW, Gonzalez AM, Ghigiarelli JJ, Sell KM, Mangine GT. Load-Velocity Relationships of the Back vs. Front Squat Exercises in Resistance-Trained Men. J Strength Cond Res 2019;33(2):301–306. doi:10.1519/JSC.0000000000002962 PMID 30688871
 - Stanley J, Peake JM, Buchheit M. Cardiac parasympathetic reactivation following exercise: implications for training prescription. Sports Med 2013;43(12):1259–1277. doi:10.1007/s40279-013-0083-4 PMID 23912805
 - Stevens TGA, de Ruiter CJ, Twisk JWR, Savelsbergh GJP, Beek PJ. Quantification of in-season training load relative to match load in professional Dutch Eredivisie football players. Sci Med Football 2017;1(2):117–125. doi:10.1080/24733938.2017.1282163
 - Stockbrugger BA, Haennel RG. Contributing factors to performance of a medicine ball explosive power test: a comparison between jump and nonjump athletes. J Strength Cond Res 2003;17(4):768–774. doi:10.1519/1533-4287(2003)017<0768:cftpoa>2.0.co;2 PMID 14636108

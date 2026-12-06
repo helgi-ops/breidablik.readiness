@@ -118,8 +118,11 @@ describe("MD-4 — max strength + power", () => {
     expect(z.triggerIS).toBe("MD-4: hraðasvæðið ræður þyngdinni");
     expect(z.actionEN).toContain("Gantois 2023");
     // A lift with no published line for its zone keeps its %.
+    const ssb = enforceDayRules(session("MD-4", [blk("COMPOUND", [ex("ex_ssb_squat", { sets: 3, reps: "3", intensity: "75% 1RM", speedZone: { min: 0.8, max: 0.9 } })])]));
+    expect(find(ssb, "ex_ssb_squat")!.dose.intensity).toBe("75% 1RM");
+    // The front squat takes the back-squat line (Spitz 2019): 75% at 0.80–0.90 m/s → ≈ 65–70%.
     const fs = enforceDayRules(session("MD-4", [blk("COMPOUND", [ex("ex_front_squat", { sets: 3, reps: "3", intensity: "75% 1RM", speedZone: { min: 0.8, max: 0.9 } })])]));
-    expect(find(fs, "ex_front_squat")!.dose.intensity).toBe("75% 1RM");
+    expect(find(fs, "ex_front_squat")!.dose.intensity).toBe("0.8–0.9 m/s (≈ 65–70% 1RM)");
   });
 
   it("trimmed: 5 × 3 heavy (15) → 4 × 3; a set at 20% speed loss → 15%; jumps over 20 contacts", () => {

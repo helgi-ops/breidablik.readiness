@@ -15,22 +15,30 @@
  *    velocity are close.
  *  - Back squat: %1RM = −12.87 × MV² − 46.31 × MV + 116.3 (R² 0.948; 80 national-level athletes, full squat on a
  *    Smith machine, mean velocity; 40–100% of max) — Sánchez-Medina 2017.
+ *  - Front squat: the back-squat line above. No study has published a front-squat equation; in 11 trained men the front
+ *    and back squat lost speed with load in the same way (no lift × load interaction, no slope difference; 30–90% of
+ *    each lift's own max), and the authors conclude the same approach can be used for both — Spitz 2019 (abstract).
  *  - Bulgarian split squat: %1RM = −115.1 × MV + 127.6 (GymAware, free-weight barbell, fastest rep per load) — Liao 2023.
- * Other lifts (front squat, safety-bar squat, belt squat, jumps): no equation for the lift — the % is left as written
- * and the zone still decides on the day.
+ * Safety-bar squat: deliberately none. No equation is published, and the back-squat line does not carry over: at the
+ * same % of its own max the safety bar moved faster than a straight bar (mean propulsive velocity at 65% and 85%; 19
+ * university athletes, Sports 2026;14(4):146), so the back-squat line would read it too light. Belt squat, goblet squat
+ * and jumps have none either: the % is left as written and the zone still decides on the day.
  */
 import type { SpeedZone } from "./loadFromSpeed";
 
 type Equation = { pct: (v: number) => number; vMin: number; vMax: number; ref: string; lift: string };
 
+const backSquatPct = (v: number) => -12.87 * v * v - 46.31 * v + 116.3;
+
 export const ZONE_PCT_EQUATIONS: Record<string, Equation> = {
   ex_trap_bar_dl: { pct: (v) => -68.648 * v + 118.79, vMin: 0.29, vMax: 1.29, ref: "Gantois 2023", lift: "trap-bar deadlift" },
-  ex_back_squat: { pct: (v) => -12.87 * v * v - 46.31 * v + 116.3, vMin: 0.32, vMax: 1.19, ref: "Sánchez-Medina 2017", lift: "back squat" },
+  ex_back_squat: { pct: backSquatPct, vMin: 0.32, vMax: 1.19, ref: "Sánchez-Medina 2017", lift: "back squat" },
+  ex_front_squat: { pct: backSquatPct, vMin: 0.32, vMax: 1.19, ref: "Sánchez-Medina 2017's back-squat line (Spitz 2019: the front squat's is the same)", lift: "front squat" },
   ex_bulgarian_ss: { pct: (v) => -115.1 * v + 127.6, vMin: 0.2, vMax: 0.85, ref: "Liao 2023", lift: "Bulgarian split squat" },
 };
 
 export const ZONE_PCT_EVIDENCE =
-  "The speed zone decides the load (the coach's rule, 2026-12-06). A % of an old max may no longer be the % meant, speed follows the day, and the same % moves at different speeds in different lifts, so the % comes from the lift's own load–velocity equation and the player's own line is better still (Weakley 2021). Trap-bar deadlift: %1RM = −68.648 × mean propulsive velocity + 118.79 (Gantois 2023, 25 trained men). Back squat: %1RM = −12.87 × MV² − 46.31 × MV + 116.3 (Sánchez-Medina 2017, 80 athletes, Smith machine). Bulgarian split squat: %1RM = −115.1 × MV + 127.6 (Liao 2023). Rounded to 5%.";
+  "The speed zone decides the load (the coach's rule, 2026-12-06). A % of an old max may no longer be the % meant, speed follows the day, and the same % moves at different speeds in different lifts, so the % comes from the lift's own load–velocity equation and the player's own line is better still (Weakley 2021). Trap-bar deadlift: %1RM = −68.648 × mean propulsive velocity + 118.79 (Gantois 2023, 25 trained men). Back squat: %1RM = −12.87 × MV² − 46.31 × MV + 116.3 (Sánchez-Medina 2017, 80 athletes, Smith machine). Front squat: the back-squat line, since front and back squat lose speed with load the same way (Spitz 2019). Bulgarian split squat: %1RM = −115.1 × MV + 127.6 (Liao 2023). Rounded to 5%. The safety-bar squat has no line (it moves faster than a straight bar at the same % of max), so it keeps its %.";
 
 const round5 = (x: number) => Math.round(x / 5) * 5;
 
