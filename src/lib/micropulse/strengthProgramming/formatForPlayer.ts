@@ -56,7 +56,7 @@ export function formatSessionForPlayer(
       const vbtHere = session.blockEmphasis?.vbt && blockTakesVbt(block) ? session.blockEmphasis.vbt : null;
       if (vbtHere) lines.push(`  ⏱ ${formatVbtForPlayer(vbtHere, lang).headline}`);
       for (const ex of block.exercises) {
-        const name = lang === "IS" ? ex.nameIS : ex.nameEN;
+        const name = ex.nameEN || ex.nameIS; // exercise names stay in English (2026-12-05)
         const doseBits: string[] = [
           `${ex.dose.sets} × ${ex.dose.reps}`,
           ex.dose.intensity,

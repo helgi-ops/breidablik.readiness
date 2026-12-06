@@ -301,7 +301,7 @@ export function prescriptionToStructure(p: CorrectivePrescription, isEN: boolean
     items: grp.items.map((e) => {
       const dose = L(e.dose);
       const cue = L(e.cue);
-      return `${L(e.name)} — ${dose}${cue ? ` · ${cue}` : ""}`;
+      return `${e.name.en || e.name.is} — ${dose}${cue ? ` · ${cue}` : ""}`;
     }),
   }));
 }

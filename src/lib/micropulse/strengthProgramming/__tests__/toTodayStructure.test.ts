@@ -210,6 +210,12 @@ describe("strengthSessionToTodayStructure — coach's bar-speed method (Weakley 
     expect(strengthSessionToTodayStructure(prepOnly, "EN").some((b) => b.prescription)).toBe(false);
   });
 
+  it("is hidden when the day's dose does not follow the block", () => {
+    const accum = { ...blockEmphasis, pct1rm: { en: "65–80% 1RM", is: "65–80% 1RM" }, intent: { en: "3–4 × 8–12, moderate load", is: "3–4 × 8–12, hófleg þyngd" } };
+    // The fixture's main lift is 4 × 3 at 30% 1RM: outside 65–80% and 8–12 reps.
+    expect(strengthSessionToTodayStructure(makeSession({ blockEmphasis: accum }), "EN").some((b) => b.prescription)).toBe(false);
+  });
+
   it("is absent without a coach rule", () => {
     const { vbt: _drop, ...noVbt } = blockEmphasis;
     void _drop;

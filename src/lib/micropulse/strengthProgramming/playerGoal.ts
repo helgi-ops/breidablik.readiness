@@ -154,7 +154,7 @@ export function applyPlayerGoal(
         triggerEN: `Player's goal: ${label.en}`,
         triggerIS: `Markmið leikmanns: ${label.is}`,
         actionEN: `One more set of ${ex.nameEN} (${ex.dose.sets} → ${ex.dose.sets + 1}).`,
-        actionIS: `Eitt sett í viðbót af ${ex.nameIS || ex.nameEN} (${ex.dose.sets} → ${ex.dose.sets + 1}).`,
+        actionIS: `Eitt sett í viðbót af ${ex.nameEN || ex.nameIS} (${ex.dose.sets} → ${ex.dose.sets + 1}).`,
         evidence: GOAL_EVIDENCE[goal],
       }];
     }

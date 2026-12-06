@@ -291,7 +291,7 @@ function mergeLifts(a: MergeArgs): Merged {
   const used = new Set<string>(); // "b:i" already taken by another lift
   const steps: Step[] = [];
   const leftOut: { en: string; is: string }[] = [];
-  const skip = (lift: GoalPlanGymLift, en: string, is: string) => leftOut.push({ en: `${lift.nameEN} left out: ${en}`, is: `${lift.nameIS || lift.nameEN} sleppt: ${is}` });
+  const skip = (lift: GoalPlanGymLift, en: string, is: string) => leftOut.push({ en: `${lift.nameEN} left out: ${en}`, is: `${lift.nameEN || lift.nameIS} sleppt: ${is}` });
   // Spots are looked for in today's blocks and in the blocks still to come (indexes past `blocks` are `later`).
   const pool = [...blocks, ...later];
   const spareUpper = spareUpperOf(pool);
@@ -415,7 +415,7 @@ function mergeLifts(a: MergeArgs): Merged {
       blk.exercises = blk.exercises.map((e) => (e.goalPlan || e.dose.sets !== slotSets ? e : { ...e, dose: { ...e.dose, sets } }));
     }
     const what = `${lib.nameEN} ${sets} × ${ex.dose.reps}${zText ? ` at ${zText}` : ""}`;
-    const whatIS = `${lib.nameIS || lib.nameEN} ${sets} × ${ex.dose.reps}${zText ? ` á ${zText.replace(/(\d)\.(\d)/g, "$1,$2")}` : ""}`;
+    const whatIS = `${lib.nameEN || lib.nameIS} ${sets} × ${ex.dose.reps}${zText ? ` á ${zText.replace(/(\d)\.(\d)/g, "$1,$2")}` : ""}`;
     if (zone && zDay) {
       const zIS = zText!.replace(/(\d)\.(\d)/g, "$1,$2");
       const floor = zone.max == null;
@@ -424,7 +424,7 @@ function mergeLifts(a: MergeArgs): Merged {
         en: `${lib.nameEN} ${floor ? `at least ${zText!.replace("≥ ", "")}` : zText}${zoneLoad
           ? ` (start at ${zoneLoad.to.replace("1RM", "of max")}, the zone's load in this lift by ${zoneLoad.ref}, in place of the plan's ${zoneLoad.from}: the zone decides)`
           : step.lift.intensity ? ` (the plan's ${step.lift.intensity} is where to start)` : ""}`,
-        is: `${lib.nameIS || lib.nameEN} ${floor ? `minnst ${zIS.replace("≥ ", "")}` : zIS}${zoneLoad
+        is: `${lib.nameEN || lib.nameIS} ${floor ? `minnst ${zIS.replace("≥ ", "")}` : zIS}${zoneLoad
           ? ` (byrjaðu á ${zoneLoad.to.replace("1RM", "af hámarki")}, þyngd svæðisins í þessari lyftu eftir ${zoneLoad.ref}, í stað ${zoneLoad.from.replace("1RM", "af hámarki")} áætlunarinnar: svæðið ræður)`
           : step.lift.intensity ? ` (${step.lift.intensity.replace("1RM", "af hámarki")} áætlunarinnar er byrjunarþyngdin)` : ""}`,
       });
@@ -442,7 +442,7 @@ function mergeLifts(a: MergeArgs): Merged {
     const capIS = dayShape ? dayShape.is : !capped ? under?.is ?? "" : heavy ? ` (${sets} sett: dagurinn hefur ${heavy.dayReps} þungar endurtekningar eftir vikureglunni; áætlunin segir ${step.lift.sets})` : ` (${sets} sett eins og æfing liðsins; áætlunin segir ${step.lift.sets})`;
     said.set(step, {
       en: base && base.exerciseId !== lib.id ? `${what} in place of ${base.nameEN}${capEN}` : base ? `${what}${capEN || (giveBack ? "" : " (the plan's dose)")}` : `${what} (added: nothing in that slot)`,
-      is: base && base.exerciseId !== lib.id ? `${whatIS} í stað ${base.nameIS || base.nameEN}${capIS}` : base ? `${whatIS}${capIS || (giveBack ? "" : " (skammtur áætlunarinnar)")}` : `${whatIS} (bætt við: ekkert í því sæti)`,
+      is: base && base.exerciseId !== lib.id ? `${whatIS} í stað ${base.nameEN || base.nameIS}${capIS}` : base ? `${whatIS}${capIS || (giveBack ? "" : " (skammtur áætlunarinnar)")}` : `${whatIS} (bætt við: ekkert í því sæti)`,
       // In the day's reps a set (heavy.reps), what was done counts in the plan's sets (9 reps of a plan of 6 a set = 1),
       // so the week's give-back still owes the rest and the goal's weekly work is kept.
       result: { lift: step.lift, planSets: target, sets: heavy?.reps ? Math.floor((sets * Number(heavy.reps)) / (repsRange(step.lift.reps)?.low ?? 1)) : sets },
@@ -660,14 +660,14 @@ export function applyGoalNearMatch(
   };
   const z = NEAR_MATCH_ZONE[day];
   const what = `${lib.nameEN} ${dose.sets} × ${dose.reps}`;
-  const whatIS = `${lib.nameIS || lib.nameEN} ${dose.sets} × ${dose.reps}`;
+  const whatIS = `${lib.nameEN || lib.nameIS} ${dose.sets} × ${dose.reps}`;
   const zEN = dose.speedZone ? speedZoneText(dose.speedZone) : null;
   const zIS = zEN?.replace(/(\d)\.(\d)/g, "$1,$2") ?? null;
   const how = !pick.loaded ? { en: "body weight, as fast as possible", is: "eigin þyngd, eins hratt og hægt er" }
     : zEN && dose.speedZone?.max == null && day === "MD-2" ? { en: `at least ${zEN.replace("≥ ", "")} bar speed`, is: `minnst ${zIS!.replace("≥ ", "")} stangarhraði` }
     : zEN ? { en: `${zEN} (${day === "MD-1" ? "speed" : "speed-strength"} zone)`, is: `${zIS} (${day === "MD-1" ? "speed" : "speed-strength"} svæði)` }
     : { en: `${z.load}, as fast as possible`, is: `${z.load.replace("1RM", "af hámarki")}, eins hratt og hægt er` };
-  const inPlace = base.exerciseId !== lib.id ? { en: ` in place of ${base.nameEN}`, is: ` í stað ${base.nameIS || base.nameEN}` } : { en: "", is: "" };
+  const inPlace = base.exerciseId !== lib.id ? { en: ` in place of ${base.nameEN}`, is: ` í stað ${base.nameEN || base.nameIS}` } : { en: "", is: "" };
   return [{
     ruleId: "GOAL_PLAN_NEAR_MATCH",
     triggerEN: `8-week goal: ${q.en}, week ${g.week} of ${g.weeksTotal}, close to the match`,

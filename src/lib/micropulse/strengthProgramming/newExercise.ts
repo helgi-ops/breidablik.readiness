@@ -73,7 +73,7 @@ export function applyNewExerciseIntro(session: StrengthSession | null, snap: Pic
       if (!counts(b, ex) || known.has(ex.exerciseId)) return true;
       const trigger = {
         triggerEN: `New exercise: ${ex.nameEN} is not in this player's logged sets (last ${NEW_EXERCISE_LOOKBACK_DAYS} days)`,
-        triggerIS: `Ný æfing: ${ex.nameIS || ex.nameEN} er ekki í skráðum settum leikmannsins (síðustu ${NEW_EXERCISE_LOOKBACK_DAYS} daga)`,
+        triggerIS: `Ný æfing: ${ex.nameEN || ex.nameIS} er ekki í skráðum settum leikmannsins (síðustu ${NEW_EXERCISE_LOOKBACK_DAYS} daga)`,
       };
       // The week rule's lift: learn it in the warm-up, then do today's working sets (any day).
       if (ex.dose.weekRule || ex.dose.nearMatch) {
@@ -83,7 +83,7 @@ export function applyNewExerciseIntro(session: StrengthSession | null, snap: Pic
           out.push({
             ruleId: NEW_EXERCISE_INTRO, ...trigger,
             actionEN: `${ex.nameEN} is new: 2 easy sets in the warm-up to learn it first, then today's working sets (the week rule's dose holds).`,
-            actionIS: `${ex.nameIS || ex.nameEN} er ný: 2 auðveld sett í upphitun til að læra hana fyrst, svo vinnusett dagsins (skammtur vikureglunnar heldur).`,
+            actionIS: `${ex.nameEN || ex.nameIS} er ný: 2 auðveld sett í upphitun til að læra hana fyrst, svo vinnusett dagsins (skammtur vikureglunnar heldur).`,
             evidence: NEW_EXERCISE_EVIDENCE,
           });
         }
@@ -96,7 +96,7 @@ export function applyNewExerciseIntro(session: StrengthSession | null, snap: Pic
           out.push({
             ruleId: NEW_EXERCISE_INTRO, ...trigger,
             actionEN: `${ex.nameEN} is shown first as a light intro in ${where.en}: 2 easy sets to learn it. Once it is logged it can be a working lift.`,
-            actionIS: `${ex.nameIS || ex.nameEN} er kynnt fyrst létt í ${where.is}: 2 auðveld sett til að læra hana. Þegar hún hefur verið skráð getur hún orðið vinnulyfta.`,
+            actionIS: `${ex.nameEN || ex.nameIS} er kynnt fyrst létt í ${where.is}: 2 auðveld sett til að læra hana. Þegar hún hefur verið skráð getur hún orðið vinnulyfta.`,
             evidence: NEW_EXERCISE_EVIDENCE,
           });
         }
@@ -104,7 +104,7 @@ export function applyNewExerciseIntro(session: StrengthSession | null, snap: Pic
         out.push({
           ruleId: NEW_EXERCISE_HELD, ...trigger,
           actionEN: `${ex.nameEN} left out today: a new exercise comes in first as a light intro on MD-4 or in a light week.`,
-          actionIS: `${ex.nameIS || ex.nameEN} sleppt í dag: ný æfing kemur fyrst inn sem létt kynning á MD-4 eða í léttri viku.`,
+          actionIS: `${ex.nameEN || ex.nameIS} sleppt í dag: ný æfing kemur fyrst inn sem létt kynning á MD-4 eða í léttri viku.`,
           evidence: NEW_EXERCISE_EVIDENCE,
         });
       }

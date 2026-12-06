@@ -19,6 +19,7 @@
 
 import type { StrengthSession, SessionBlock, ExerciseCategory } from "./types";
 import { EXERCISES_BY_ID } from "./exerciseLibrary";
+import { sessionFollowsBlock } from "./blockFit";
 import { pickPool } from "./playerPicks";
 import { formatVbtForPlayer, type VbtPlayerCard } from "@/lib/micropulse/vbtMethods";
 
@@ -116,7 +117,7 @@ export function strengthSessionToTodayStructure(
         block: isIS ? "Corrective (hreyfiskimun)" : "Corrective (movement screen)",
         kind: "prep",
         items: session.correctives.map((c) => {
-          const item: TodayStructureItem = { name: (isIS ? c.nameIS : c.nameEN) || c.nameEN };
+          const item: TodayStructureItem = { name: c.nameEN || c.nameIS }; // exercise names stay in English (2026-12-05)
           const dose = isIS ? c.doseIS : c.doseEN;
           const cue = isIS ? c.cueIS : c.cueEN;
           const note = isIS ? c.sourceNoteIS : c.sourceNoteEN;
@@ -198,10 +199,11 @@ export function strengthSessionToTodayStructure(
   // Surface the coach's authored block prescription (quality · %1RM · scheme) on the first main strength
   // block, so the player SEES the block rule the coach set. The day's METHOD is NOT shown here — it's
   // owned by the per-MD structures and already rendered on each block (structureId → method how-to).
-  // Never on a warm-up / mobility block: the block rule is about the lifts, not the prep.
+  // Never on a warm-up / mobility block: the block rule is about the lifts, not the prep. Not at all on a day whose own
+  // dose does not follow the block (2026-12-06): the line would tell the player the opposite of the session (blockFit.ts).
   const be = session.blockEmphasis;
   const mainIdx = strengthBlocks.findIndex((b) => b.kind !== "prep");
-  if (be && mainIdx >= 0) {
+  if (be && mainIdx >= 0 && sessionFollowsBlock(session.blocks, be)) {
     const detail = [
       isIS ? be.pct1rm?.is : be.pct1rm?.en,
       isIS ? be.intent.is : be.intent.en,

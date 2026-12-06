@@ -44,7 +44,7 @@ export default function PlayerRobustnessCard({ lang }: { lang: "IS" | "EN" }) {
         {drills.map((d) => (
           <div key={d.id} className="rounded-xl border border-zinc-100 bg-zinc-50/60 px-3 py-2">
             <div className="text-sm font-medium text-zinc-800">
-              {is ? d.name.is : d.name.en}
+              {d.name.en}
               <span className="ml-2 text-[11px] font-normal text-zinc-400">{d.dose}</span>
             </div>
             <div className="mt-0.5 text-[12px] text-zinc-600">{is ? d.cue.is : d.cue.en}</div>

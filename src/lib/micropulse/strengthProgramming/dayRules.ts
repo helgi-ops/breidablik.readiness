@@ -403,7 +403,7 @@ function trimToCap(
     const ex = blocks[s.b].exercises[s.i];
     if (ex.dose.sets === before[k]) return;
     const swap = coachOwn(ex);
-    const name = { en: `${ex.nameEN}${swap ? " (coach's swap, kept)" : ""}`, is: `${ex.nameIS || ex.nameEN}${swap ? " (skipting þjálfara, heldur sér)" : ""}` };
+    const name = { en: `${ex.nameEN}${swap ? " (coach's swap, kept)" : ""}`, is: `${ex.nameEN || ex.nameIS}${swap ? " (skipting þjálfara, heldur sér)" : ""}` };
     const from = doseText(before[k], ex.dose.reps), to = doseText(ex.dose.sets, ex.dose.reps);
     out.push(trimLine(md, why(start), ex.dose.sets > 0
       ? { en: `${name.en}: ${from} → ${to}.`, is: `${name.is}: ${from} → ${to}.` }
@@ -462,7 +462,7 @@ export function enforceDayRules(session: StrengthSession | null): StrengthSessio
     b.exercises = b.exercises.filter((ex) => {
       const why = coachOwn(ex) ? null : banned(ex);
       if (!why) return true;
-      out.push(trimLine(md, why, { en: `${ex.nameEN} taken out.`, is: `${ex.nameIS || ex.nameEN} tekin út.` }));
+      out.push(trimLine(md, why, { en: `${ex.nameEN} taken out.`, is: `${ex.nameEN || ex.nameIS} tekin út.` }));
       return false;
     });
   }
@@ -471,7 +471,7 @@ export function enforceDayRules(session: StrengthSession | null): StrengthSessio
   for (const s of spots((ex) => /fail|amrap|rir\s*0\b/i.test(ex.dose.intensity))) {
     const ex = s.ex;
     blocks[s.b].exercises[s.i] = { ...ex, dose: { ...ex.dose, intensity: "RPE 8 (2 reps in reserve)" } };
-    out.push(trimLine(md, { en: "no sets to failure", is: "engin sett að þroti" }, { en: `${ex.nameEN}: stop with 2 reps in reserve.`, is: `${ex.nameIS || ex.nameEN}: hætta með 2 endurtekningar í varasjóði.` }));
+    out.push(trimLine(md, { en: "no sets to failure", is: "engin sett að þroti" }, { en: `${ex.nameEN}: stop with 2 reps in reserve.`, is: `${ex.nameEN || ex.nameIS}: hætta með 2 endurtekningar í varasjóði.` }));
   }
 
   // 3. Velocity-loss cap on loaded lifts.
@@ -483,7 +483,7 @@ export function enforceDayRules(session: StrengthSession | null): StrengthSessio
       const cue = ex.dose.cue?.replace(new RegExp(`${from}% (velocity|speed) loss`, "gi"), `${vl}% $1 loss`);
       blocks[s.b].exercises[s.i] = { ...ex, dose: { ...ex.dose, velocityLossCap: vl as 10 | 15, ...(cue != null ? { cue } : {}) } };
       out.push(trimLine(md, { en: `sets stop at ${vl}% speed loss`, is: `settum er hætt við ${vl}% hraðatap` },
-        { en: `${ex.nameEN}: stop at ${vl}% speed loss (was ${from}%).`, is: `${ex.nameIS || ex.nameEN}: hætta við ${vl}% hraðatap (var ${from}%).` }, VL_EVIDENCE));
+        { en: `${ex.nameEN}: stop at ${vl}% speed loss (was ${from}%).`, is: `${ex.nameEN || ex.nameIS}: hætta við ${vl}% hraðatap (var ${from}%).` }, VL_EVIDENCE));
     }
   }
     // A heavy goal lift carries no cap of its own (it takes nothing from the slot), so Today showed the plan's general
@@ -494,14 +494,14 @@ export function enforceDayRules(session: StrengthSession | null): StrengthSessio
       const ex = s.ex;
       blocks[s.b].exercises[s.i] = { ...ex, dose: { ...ex.dose, velocityLossCap: vl as 10 | 15 } };
       out.push(trimLine(md, { en: `sets stop at ${vl}% speed loss`, is: `settum er hætt við ${vl}% hraðatap` },
-        { en: `${ex.nameEN} (8-week goal): stop at ${vl}% speed loss.`, is: `${ex.nameIS || ex.nameEN} (8 vikna markmið): hætta við ${vl}% hraðatap.` }, VL_EVIDENCE));
+        { en: `${ex.nameEN} (8-week goal): stop at ${vl}% speed loss.`, is: `${ex.nameEN || ex.nameIS} (8 vikna markmið): hætta við ${vl}% hraðatap.` }, VL_EVIDENCE));
     }
 
   // 4. Heavy reps per lift.
   const perLift = rule.caps.heavyRepsPerLift;
   if (perLift != null) {
     for (const s of spots(isHeavyMainLift)) {
-      out.push(...trimToCap(blocks, [s], repsOf, perLift, md, (n) => ({ en: `at most ${perLift} heavy reps per lift (${s.ex.nameEN} had ${n})`, is: `mest ${perLift} þungar endurtekningar í lyftu (${s.ex.nameIS || s.ex.nameEN} var með ${n})` })));
+      out.push(...trimToCap(blocks, [s], repsOf, perLift, md, (n) => ({ en: `at most ${perLift} heavy reps per lift (${s.ex.nameEN} had ${n})`, is: `mest ${perLift} þungar endurtekningar í lyftu (${s.ex.nameEN || s.ex.nameIS} var með ${n})` })));
     }
   }
 
@@ -531,7 +531,7 @@ export function enforceDayRules(session: StrengthSession | null): StrengthSessio
     for (const s of spots((ex) => DROP_JUMP_IDS.has(ex.exerciseId) && ex.dose.sets > 0 && !/\d+\s*cm/i.test(`${ex.dose.cue ?? ""} ${ex.dose.intensity}`))) {
       const ex = blocks[s.b].exercises[s.i];
       blocks[s.b].exercises[s.i] = { ...ex, dose: { ...ex.dose, cue: [ex.dose.cue, `Drop from ${height} cm or lower`].filter(Boolean).join(" · ") } };
-      out.push(trimLine(md, { en: `drop jumps from ${height} cm at most`, is: `fallstökk mest úr ${height} cm` }, { en: `${ex.nameEN}: drop height ${height} cm or lower.`, is: `${ex.nameIS || ex.nameEN}: fallhæð ${height} cm eða lægri.` }));
+      out.push(trimLine(md, { en: `drop jumps from ${height} cm at most`, is: `fallstökk mest úr ${height} cm` }, { en: `${ex.nameEN}: drop height ${height} cm or lower.`, is: `${ex.nameEN || ex.nameIS}: fallhæð ${height} cm eða lægri.` }));
     }
   }
 
@@ -548,7 +548,7 @@ export function enforceDayRules(session: StrengthSession | null): StrengthSessio
         triggerEN: `${md} day rule: ballistic lifts at ${z}`,
         triggerIS: `Dagsregla ${md}: ballistic lyftur við ${zIs}`,
         actionEN: `${ex.nameEN}: ${z} on each rep (the speed sets the load).`,
-        actionIS: `${ex.nameIS || ex.nameEN}: ${zIs} í hverri endurtekningu (hraðinn ræður þyngdinni).`,
+        actionIS: `${ex.nameEN || ex.nameIS}: ${zIs} í hverri endurtekningu (hraðinn ræður þyngdinni).`,
         evidence: `${DAY_RULES_SOURCE} The zone is the coach's, kept as written.`,
       });
     }
@@ -569,7 +569,7 @@ export function enforceDayRules(session: StrengthSession | null): StrengthSessio
       triggerEN: `${md}: the speed zone decides the load`,
       triggerIS: `${md}: hraðasvæðið ræður þyngdinni`,
       actionEN: `${ex.nameEN}: start at ${change.to.replace("1RM", "of max")} (the zone's load in this lift by ${change.ref}) in place of ${change.from}; the bar speed sets the weight.`,
-      actionIS: `${ex.nameIS || ex.nameEN}: byrja á ${toIS} (þyngd svæðisins í þessari lyftu eftir ${change.ref}) í stað ${change.from.replace("1RM", "af hámarki")}; stangarhraðinn ræður þyngdinni.`,
+      actionIS: `${ex.nameEN || ex.nameIS}: byrja á ${toIS} (þyngd svæðisins í þessari lyftu eftir ${change.ref}) í stað ${change.from.replace("1RM", "af hámarki")}; stangarhraðinn ræður þyngdinni.`,
       evidence: ZONE_PCT_EVIDENCE,
     });
   }
@@ -668,9 +668,9 @@ export function alignTimeTrimToGreen(session: StrengthSession, green: StrengthSe
       out.push({
         ruleId: TIME_BUDGET_TRIM,
         triggerEN: `${session.mdContext} time budget: the green day takes ${ex.nameEN} out for time`,
-        triggerIS: `Tímarammi ${session.mdContext}: grænn dagur tekur ${ex.nameIS || ex.nameEN} út vegna tíma`,
+        triggerIS: `Tímarammi ${session.mdContext}: grænn dagur tekur ${ex.nameEN || ex.nameIS} út vegna tíma`,
         actionEN: `${ex.nameEN} taken out here too: a lighter day is never more than a green one.`,
-        actionIS: `${ex.nameIS || ex.nameEN} líka tekin út hér: léttari dagur er aldrei meira en grænn.`,
+        actionIS: `${ex.nameEN || ex.nameIS} líka tekin út hér: léttari dagur er aldrei meira en grænn.`,
         evidence: TIME_BUDGET_EVIDENCE,
       });
       return false;
@@ -716,7 +716,7 @@ function trimForTime(blocks: SessionBlock[], md: string, prior: AppliedAdaptatio
       blocks[bi].exercises.splice(i, 1);
       removed.push({ exerciseId: ex.exerciseId, sets: ex.dose.sets, role });
       out.push(line({ en: `estimated at ${before} min`, is: `metin ${before} mín.` },
-        { en: `${ex.nameEN} (${label.en}) taken out.`, is: `${ex.nameIS || ex.nameEN} (${label.is}) tekin út.` }));
+        { en: `${ex.nameEN} (${label.en}) taken out.`, is: `${ex.nameEN || ex.nameIS} (${label.is}) tekin út.` }));
     }
   };
   // On MD+1 for a player who played, the upper body IS the day's strength work (MDPLUS1_UPPER_STRENGTH), not a filler.
@@ -736,7 +736,7 @@ function trimForTime(blocks: SessionBlock[], md: string, prior: AppliedAdaptatio
         blocks[bi].exercises[i] = { ...ex, dose: { ...ex.dose, sets: ex.dose.sets - 1 } };
         removed.push({ exerciseId: ex.exerciseId, sets: 1, role: "B2", setOnly: true });
         out.push(line({ en: `estimated at ${before} min`, is: `metin ${before} mín.` },
-          { en: `${ex.nameEN}: ${ex.dose.sets - 1} sets (${B2_SET_MARK} off).`, is: `${ex.nameIS || ex.nameEN}: ${ex.dose.sets - 1} sett (eitt sett af B2 tekið af).` }));
+          { en: `${ex.nameEN}: ${ex.dose.sets - 1} sets (${B2_SET_MARK} off).`, is: `${ex.nameEN || ex.nameIS}: ${ex.dose.sets - 1} sett (eitt sett af B2 tekið af).` }));
       }
     }
   }

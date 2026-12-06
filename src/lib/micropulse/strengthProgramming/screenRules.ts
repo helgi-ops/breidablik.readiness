@@ -170,7 +170,7 @@ export function screenWarmupBlock(snap: PlayerStrengthSnapshot, existing: Sessio
   if (existing.some((c) => c.slug === ex.slug)) {
     return { add: null, audit: { ruleId: SCREEN_SLB_WARMUP, triggerEN, triggerIS,
       actionEN: `${ex.name.en} is already in the warm-up from the screen's correctives.`,
-      actionIS: `${ex.name.is} er þegar í upphitun úr leiðréttingaræfingum skimunarinnar.`, evidence } };
+      actionIS: `${ex.name.en} er þegar í upphitun úr leiðréttingaræfingum skimunarinnar.`, evidence } };
   }
   return {
     add: {
@@ -179,6 +179,6 @@ export function screenWarmupBlock(snap: PlayerStrengthSnapshot, existing: Sessio
     },
     audit: { ruleId: SCREEN_SLB_WARMUP, triggerEN, triggerIS,
       actionEN: `Added ${ex.name.en} (${ex.dose.en}) to the warm-up.`,
-      actionIS: `Bætti ${ex.name.is} (${ex.dose.is}) við upphitun.`, evidence },
+      actionIS: `Bætti ${ex.name.en} (${ex.dose.is}) við upphitun.`, evidence },
   };
 }

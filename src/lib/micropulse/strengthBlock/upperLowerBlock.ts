@@ -140,7 +140,7 @@ export function buildBlockSession(dayKey: BlockDayKey, week: number, lang: Lang,
     const lib = EXERCISES_BY_ID.get(id);
     const sc = SCHEME[role][wi];
     const item: TodayStructureItem = {
-      name: lib ? (isIS ? lib.nameIS : lib.nameEN) || lib.nameEN : id,
+      name: lib ? lib.nameEN || lib.nameIS : id,
       sets: sc.sets, reps: sc.reps, rest: REST[role],
       method: `${sc.rpe} · ${methodNote(role, method, isIS)}`,
     };
@@ -149,7 +149,7 @@ export function buildBlockSession(dayKey: BlockDayKey, week: number, lang: Lang,
       const alts = (lib.alternatives ?? [])
         .map((aid) => EXERCISES_BY_ID.get(aid))
         .filter((a): a is NonNullable<typeof a> => !!a && a.id !== lib.id)
-        .map((a) => ({ id: a.id, name: (isIS ? a.nameIS : a.nameEN) || a.nameEN }));
+        .map((a) => ({ id: a.id, name: a.nameEN || a.nameIS }));
       if (alts.length) item.alternatives = alts;
     }
     return item;
@@ -193,7 +193,7 @@ export function blockDayMatrix(dayKey: BlockDayKey, lang: Lang, method: BlockMet
   const exercises = (METHOD_SLOTS[method][dayKey] ?? []).map(({ id, role }) => {
     const lib = EXERCISES_BY_ID.get(id);
     return {
-      name: lib ? (isIS ? lib.nameIS : lib.nameEN) || lib.nameEN : id,
+      name: lib ? lib.nameEN || lib.nameIS : id,
       role, rest: REST[role],
       weeks: SCHEME[role].map((s) => ({ sets: s.sets, reps: s.reps, rpe: s.rpe })),
     };

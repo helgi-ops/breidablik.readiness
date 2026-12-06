@@ -418,13 +418,14 @@ function applyTeamPalette(
 
 /** Audit line for the player's own picks that made it into the session (only when at least one did). */
 function playerPickAudit(ids: string[]): AppliedAdaptation {
-  const names = (lang: "en" | "is") => ids.map((id) => {
-    try { const e = lookupExercise(id); return lang === "is" ? e.nameIS || e.nameEN : e.nameEN; } catch { return id; }
+  // Exercise names stay in English in both languages (the coach's call, 2026-12-05).
+  const names = ids.map((id) => {
+    try { const e = lookupExercise(id); return e.nameEN || e.nameIS; } catch { return id; }
   }).join(", ");
   return {
     ruleId: "PLAYER_PICK_APPLIED",
-    triggerEN: `Player's own picks from the team list: ${names("en")}`,
-    triggerIS: `Val leikmanns af lista liðsins: ${names("is")}`,
+    triggerEN: `Player's own picks from the team list: ${names}`,
+    triggerIS: `Val leikmanns af lista liðsins: ${names}`,
     actionEN: "Used the player's picks first in their group; the dose, the injury-prevention block and the safety rules are unchanged.",
     actionIS: "Notaði val leikmanns fyrst í flokknum; skammtur, meiðslaforvörn og öryggisreglur óbreytt.",
     evidence: "Choice within limits the coach sets (the team list); choice may support motivation and adherence (self-determination theory, Ntoumanis et al. 2021 meta-analysis).",

@@ -510,8 +510,6 @@ function dropJumpRx(seg: Segment): Built {
 export function rxForBlock(b: BlockIn, ctx: RxContext): LiftRx[] {
   const en = segments(b.dose.en);
   if (!en.length) return [];
-  const is = segments(b.dose.is);
-  const sameShape = is.length === en.length;
   const swapOption = swapMark(b)?.option;
   const whatName = stripWhat(b.what);
   const out: LiftRx[] = [];
@@ -519,7 +517,6 @@ export function rxForBlock(b: BlockIn, ctx: RxContext): LiftRx[] {
     const profile = profileOf(b, seg, i, ctx);
     if (!profile) return;
     const nameEn = seg.name || whatName.en;
-    const nameIs = (sameShape ? is[i].name : "") || whatName.is;
     const built =
       profile === "heavy" ? heavyRx(seg, ctx, swapOption)
       : profile === "technique" ? techniqueRx(seg, ctx)
@@ -533,7 +530,7 @@ export function rxForBlock(b: BlockIn, ctx: RxContext): LiftRx[] {
       : profile === "single_leg" ? singleLegRx()
       : profile === "drop_jump" ? dropJumpRx(seg)
       : youthRx();
-    out.push({ profile, exercise: { en: cap(nameEn), is: cap(nameIs) }, sets: seg.sets, reps: seg.reps, ...built });
+    out.push({ profile, exercise: { en: cap(nameEn), is: cap(nameEn) } /* exercise names stay in English in both languages (2026-12-06) */, sets: seg.sets, reps: seg.reps, ...built });
   });
   return out;
 }

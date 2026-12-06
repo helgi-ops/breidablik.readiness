@@ -19,6 +19,7 @@ import { getSupabaseClient } from "@/lib/supabaseClient";
 import type { GoalTodayCard } from "@/lib/micropulse/goalPlan/today";
 import { isGymQuality, type Bi } from "@/lib/micropulse/goalPlan/types";
 import { LiftRxDetails } from "@/components/trainer/LiftRxTable";
+import { playerDose } from "@/lib/micropulse/goalPlan/playerNames";
 
 export default function PlayerGoalTodayCard({ lang = "EN" }: { lang?: "IS" | "EN" }) {
   const [card, setCard] = React.useState<GoalTodayCard | null>(null);
@@ -143,10 +144,10 @@ export function GoalTodayCardView({ card, lang = "EN", onMark, busy = false, err
           <ul className="mt-2 space-y-1.5">
             {t.blocks.map((b, i) => (
               <li key={i} className="text-[12.5px] leading-snug text-zinc-700">
-                <span className="font-semibold text-zinc-900">{L(b.what)}</span>
+                <span className="font-semibold text-zinc-900">{b.what.en /* exercise names stay in English (2026-12-06) */}</span>
                 {b.supervised ? <span className="ml-1 text-[10px] font-semibold uppercase tracking-wide text-[#2740e6]">{T("with a coach", "með þjálfara")}</span> : null}
                 {b.swapped ? <span className="ml-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">{T("chosen by your coach", "valið af þjálfara")}</span> : null}
-                <span className="block text-zinc-600">{L(b.dose)}</span>
+                <span className="block text-zinc-600">{playerDose(b.dose, lang === "IS")}</span>
                 <LiftRxDetails rx={b.rx} lang={lang} player />
               </li>
             ))}

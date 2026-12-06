@@ -592,7 +592,7 @@ function applyLedgerEmphasisRules(
         triggerEN: `Deficit ledger: ${spec.en} target`,
         triggerIS: `Halla-bók: ${spec.is} markmið`,
         actionEN: `Added ${ex.nameEN} (${spec.en})`,
-        actionIS: `Bætti við ${ex.nameIS} (${spec.is})`,
+        actionIS: `Bætti við ${ex.nameEN || ex.nameIS} (${spec.is})`,
         evidence: "Reconciled deficit ledger (movement screen / VALD / IMA) — see Total Player Analysis.",
       });
     }
