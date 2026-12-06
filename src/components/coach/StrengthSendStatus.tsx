@@ -66,13 +66,15 @@ export default function StrengthSendStatus({ lang }: { lang: "IS" | "EN" }) {
   }
 
   const box = tone === "warn"
-    ? "border-amber-300 bg-amber-50 text-amber-950"
-    : tone === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-950" : "border-slate-200 bg-slate-50 text-slate-700";
+    ? "bg-[#fdf3e2] text-[#8a5a12]"
+    : tone === "ok" ? "bg-[#e8f3ec] text-[#145a37]" : "bg-[#f7f5f0] text-[#3c4047]";
+  const dot = tone === "warn" ? "bg-[#de9328]" : tone === "ok" ? "bg-[#1c7a4a]" : "bg-[#8b8f96]";
   const history = data.days.slice(1).filter((d) => d.state !== "missing");
 
   return (
-    <div className={`w-full rounded-md border p-2 text-[11px] leading-snug ${box}`} data-testid="strength-send-status">
+    <div className={`w-full rounded-xl px-3.5 py-2.5 text-[13px] leading-snug ${box}`} data-testid="strength-send-status">
       <div className="font-semibold">
+        <span aria-hidden className={`mr-2 inline-block h-2 w-2 rounded-full align-middle ${dot}`} />
         <span className="mr-1 font-normal opacity-80">{t("Automatic send today:", "Sjálfvirk sending í dag:")}</span>
         {line}
       </div>
@@ -91,28 +93,28 @@ export default function StrengthSendStatus({ lang }: { lang: "IS" | "EN" }) {
         </div>
       ) : null}
       {skippedPeople.length || history.length ? (
-        <button type="button" onClick={() => setOpen((o) => !o)} className="mt-1 font-medium text-indigo-700 hover:underline" aria-expanded={open}>
+        <button type="button" onClick={() => setOpen((o) => !o)} className="mt-1 font-medium text-[#2740e6] hover:underline" aria-expanded={open}>
           {open ? t("Hide details", "Fela nánar") : t("Show details", "Sýna nánar")}
         </button>
       ) : null}
       {open ? (
-        <div className="mt-1 space-y-2 text-slate-700">
+        <div className="mt-1.5 space-y-2 text-[#3c4047]">
           {skippedPeople.length ? (
             <ul className="space-y-0.5">
               {skippedPeople.map((p) => (
                 <li key={p.playerId}>
-                  <span className="font-semibold text-slate-800">{name(p.playerId)}</span>: {L(p.reason)}
+                  <span className="font-semibold text-[#14181c]">{name(p.playerId)}</span>: {L(p.reason)}
                 </li>
               ))}
             </ul>
           ) : null}
           {history.length ? (
             <div>
-              <div className="font-semibold text-slate-800">{t("Earlier this week", "Fyrr í vikunni")}</div>
+              <div className="font-semibold text-[#14181c]">{t("Earlier this week", "Fyrr í vikunni")}</div>
               <ul className="space-y-0.5">
                 {history.map((d) => (
                   <li key={d.date}>
-                    <span className="tabular-nums text-slate-500">{d.date.slice(5)}</span> · {L(d.line)}
+                    <span className="tabular-nums text-[#5d6168]">{d.date.slice(5)}</span> · {L(d.line)}
                     {d.people.some((p) => p.status === "failed")
                       ? ` (${d.people.filter((p) => p.status === "failed").map((p) => name(p.playerId)).join(", ")})`
                       : ""}

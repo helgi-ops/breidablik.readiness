@@ -162,9 +162,9 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
 
   if (loading) {
     return (
-      <div className="rounded-lg border-2 border-slate-200 bg-slate-50 p-4">
-        <div className="h-3 w-32 bg-slate-200 rounded animate-pulse" />
-        <div className="mt-2 h-2 w-48 bg-slate-200 rounded animate-pulse" />
+      <div className="rounded-2xl bg-white p-5 shadow-card">
+        <div className="h-3 w-32 animate-pulse rounded bg-[#ebe8e0]" />
+        <div className="mt-2 h-2 w-48 animate-pulse rounded bg-[#ebe8e0]" />
       </div>
     );
   }
@@ -175,38 +175,39 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
   const noStrength = totalExercises === 0;
 
   return (
-    <div className="rounded-lg border-2 border-indigo-200 bg-indigo-50/60 p-4">
+    <div className="rounded-2xl bg-white p-4 text-[#14181c] shadow-card sm:p-5">
       {/* Header */}
       <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h3 className="text-sm font-bold uppercase tracking-wide text-indigo-900">
+        <div className="flex flex-col gap-1">
+          <h3 className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#5d6168]">
             {t("Strength session", "Styrktaræfing")}
           </h3>
-          <p className="mt-0.5 text-xs text-indigo-800 opacity-80">
+          <p className="text-[14px] text-[#3c4047]">
             {t(
               "Individualized program based on today's signals",
               "Sérstillt prógramm út frá daglegum gögnum",
             )}
           </p>
         </div>
-        <div className="inline-flex items-center gap-1 rounded-md bg-indigo-700 text-white px-2.5 py-1 text-xs font-bold">
-          {session.mdContext}
-          <span className="ml-1 opacity-80">· ~{session.durationMin} min</span>
+        <div className="inline-flex items-center gap-1 rounded-full bg-[#2740e6] px-3 py-1.5 text-[13px] font-semibold text-white">
+          <span className="font-display font-bold">{session.mdContext}</span>
+          <span className="ml-1 opacity-85">· ~{session.durationMin} min</span>
         </div>
       </div>
 
       {/* MD-context picker */}
-      <div className="mt-3 flex items-center gap-1 text-xs">
-        <span className="text-indigo-700 mr-1">{t("Context:", "Samhengi:")}</span>
+      <div className="mt-4 flex flex-wrap items-center gap-1.5 text-[13px]">
+        <span className="mr-1 text-[#5d6168]">{t("Context:", "Samhengi:")}</span>
         {(["AUTO", "MD-4", "MD-3", "MD-2", "MD-1", "MD+1"] as const).map((opt) => (
           <button
             key={opt}
             type="button"
             onClick={() => setMd(opt)}
-            className={`rounded px-2 py-0.5 transition ${
+            aria-pressed={md === opt}
+            className={`h-8 rounded-full border px-3 transition ${
               md === opt
-                ? "bg-indigo-600 text-white font-semibold"
-                : "bg-white text-indigo-800 border border-indigo-200 hover:bg-indigo-100"
+                ? "border-[#2740e6] bg-[#2740e6] font-semibold text-white"
+                : "border-[#d9d5ca] bg-white text-[#3c4047] hover:border-[#2740e6]"
             }`}
           >
             {opt === "AUTO" ? t("Auto", "Sjálfvalið") : opt}
@@ -219,32 +220,32 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
         const be = session.blockEmphasis!;
         const lean = playerBlockLean((blockGoalKey ?? null) as BlockGoalKey | null, playerEmphasis ?? null);
         return (
-          <div className="mt-3 rounded-md border border-[#7a5cc4]/30 bg-[#7a5cc4]/5 p-2.5 text-xs">
+          <div className="mt-4 rounded-xl bg-[#f1edf9] px-3.5 py-3 text-[13px] text-[#3d2f66]">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="rounded bg-[#7a5cc4]/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#7a5cc4]">{t("Block", "Blokk")}</span>
-              <span className="font-semibold text-slate-900">{lang === "IS" ? be.blockLabel.is : be.blockLabel.en}</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5a4b85]">{t("Block", "Blokk")}</span>
+              <span className="font-semibold text-[#14181c]">{lang === "IS" ? be.blockLabel.is : be.blockLabel.en}</span>
               <span className="text-slate-300">→</span>
               <span className="font-semibold text-[#7a5cc4]">{lang === "IS" ? be.quality.is : be.quality.en}</span>
             </div>
-            <p className="mt-1 text-slate-700">{lang === "IS" ? be.applied.is : be.applied.en}</p>
+            <p className="mt-1 text-[#3c4047]">{lang === "IS" ? be.applied.is : be.applied.en}</p>
             {be.vbt && (
-              <p className="mt-1 text-slate-700">
+              <p className="mt-1 text-[#3c4047]">
                 <span className="font-semibold">{t("Bar speed (main lifts)", "Stangarhraði (aðallyftur)")}:</span> {formatVbtForCoach(be.vbt, lang === "IS" ? "IS" : "EN")}
               </p>
             )}
             {lean && (
-              <p className="mt-1 flex items-start gap-1.5 text-slate-700">
-                <span className="mt-0.5 rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-800">{t("His lean", "Hans halli")}</span>
+              <p className="mt-1.5 flex items-start gap-2 text-[#3c4047]">
+                <span className="mt-0.5 shrink-0 rounded-full bg-[#fdf3e2] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#8a5a12]">{t("His lean", "Hans halli")}</span>
                 <span>{lang === "IS" ? lean.is : lean.en}</span>
               </p>
             )}
-            <p className="mt-1 text-[9px] text-slate-400"><CiteRefs text={be.cite} is={lang === "IS"} /> ·{t("Descriptive — applied on top of MD + readiness tuning; adjust as needed.", "Lýsandi — sett ofan á MD + viðbragðs-stillingu; aðlagaðu eftir þörf.")}</p>
+            <p className="mt-1.5 text-[11px] text-[#5d6168]"><CiteRefs text={be.cite} is={lang === "IS"} /> ·{t("Descriptive — applied on top of MD + readiness tuning; adjust as needed.", "Lýsandi — sett ofan á MD + viðbragðs-stillingu; aðlagaðu eftir þörf.")}</p>
           </div>
         );
       })()}
 
       {/* Summary */}
-      <p className="mt-3 text-sm text-indigo-900 leading-snug">
+      <p className="mt-4 text-[15px] font-medium leading-snug text-[#14181c]">
         {lang === "IS" ? session.summaryIS : session.summaryEN}
       </p>
 
@@ -259,7 +260,7 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
           );
           return (
             <div className="mt-3 space-y-2">
-              <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              <div className="rounded-xl bg-[#fdf3e2] px-3.5 py-3 text-[13px] text-[#8a5a12]">
                 {injuryBlocked
                   ? t(
                       "Player is on rehab — no team strength session today. Assign a rehab protocol below.",
@@ -271,11 +272,11 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                     )}
               </div>
               {injuryBlocked && (
-                <div className="rounded-md border border-indigo-200 bg-white p-3">
-                  <p className="mb-2 text-xs font-semibold text-indigo-900">
+                <div className="rounded-xl border border-[#ece9e1] bg-white p-3.5">
+                  <p className="mb-2 text-[14px] font-semibold text-[#14181c]">
                     {t("Assign a rehab / recovery protocol", "Úthluta rehab / recovery protocol")}
                   </p>
-                  <p className="mb-3 text-[11px] text-slate-600 leading-relaxed">
+                  <p className="mb-3 text-[13px] leading-relaxed text-[#3c4047]">
                     {t(
                       "Pulls from the recovery_protocols library (tendinopathy stages, ankle sprain 5-stage, post-match restore, etc.). The protocol shows up in the player's app exactly like a sent strength session.",
                       "Sækir úr recovery_protocols safninu (sin-rehab fasar, ökla rehab 5-stiga, post-match restore, o.fl.). Protocol-inn birtist í app leikmannsins eins og send styrktaræfing.",
@@ -290,42 +291,42 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
       ) : (
         <>
           {/* Blocks */}
-          <div className="mt-3 space-y-3">
+          <div className="mt-4 space-y-4">
             {session.blocks.map((block) => (
               <div
                 key={block.id}
-                className="rounded-md border border-indigo-200 bg-white p-3"
+                className="rounded-xl border border-[#ece9e1] bg-white"
               >
-                <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                  <h4 className="text-xs font-bold uppercase tracking-wide text-indigo-800">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-t-xl bg-[#f7f5f0] px-3.5 py-2.5">
+                  <h4 className="font-display text-[15px] font-bold text-[#14181c]">
                     {lang === "IS" ? block.titleIS : block.titleEN}
                   </h4>
-                  <span className="text-[10px] uppercase tracking-wide text-indigo-500">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#5d6168]">
                     {block.type.replace(/_/g, " ").toLowerCase()}
                   </span>
                 </div>
                 {(block.noteEN || block.noteIS) && (
-                  <p className="mt-1 text-[11px] text-slate-600 italic leading-snug">
+                  <p className="px-3.5 pt-2.5 text-[13px] italic leading-snug text-[#3c4047]">
                     {lang === "IS" ? (block.noteIS ?? block.noteEN) : (block.noteEN ?? block.noteIS)}
                   </p>
                 )}
-                <ul className="mt-2 space-y-1.5">
+                <ul className="divide-y divide-[#ece9e1]">
                   {block.exercises.map((ex, i) => (
                     <li
                       key={`${ex.exerciseId}-${i}`}
-                      className={`rounded border px-2.5 py-1.5 text-xs ${
+                      className={`px-3.5 py-3 text-[13px] ${
                         ex.modificationReason
-                          ? "border-amber-200 bg-amber-50"
+                          ? "bg-[#fdf8ee]"
                           : ex.isAdaptiveAddition
-                            ? "border-emerald-200 bg-emerald-50"
-                            : "border-slate-200 bg-slate-50"
+                            ? "bg-[#f1f8f3]"
+                            : ""
                       }`}
                     >
-                      <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                        <span className="font-semibold text-slate-900">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-[14px] font-semibold text-[#14181c]">
                           {lang === "IS" ? ex.nameIS : ex.nameEN}
                         </span>
-                        <span className="text-[11px] tabular-nums text-slate-700">
+                        <span className="ml-auto text-[13px] tabular-nums text-[#3c4047]">
                           {ex.dose.sets} × {ex.dose.reps} · {ex.dose.intensity} · rest {ex.dose.rest}
                           {ex.dose.intraRepRestSec ? ` · cluster ${ex.dose.intraRepRestSec}s` : ""}
                           {ex.dose.velocityLossCap ? ` · stop @ −${ex.dose.velocityLossCap}%v` : ""}
@@ -340,8 +341,8 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                             const entry = canon ? working[canon] : null;
                             return (
                               <>
-                                {" "}<b className="text-slate-900">→ {kg} kg</b>
-                                {entry ? <span className="ml-1 text-[9px] uppercase tracking-wide text-slate-400">{entry.source}{entry.needs_retest ? " · retest" : ""}</span> : null}
+                                {" "}<b className="text-[#14181c]">→ {kg} kg</b>
+                                {entry ? <span className="ml-1 text-[10px] uppercase tracking-wide text-[#8b8f96]">{entry.source}{entry.needs_retest ? " · retest" : ""}</span> : null}
                               </>
                             );
                           })()}
@@ -354,40 +355,40 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                             originalId: ex.exerciseId,
                             category: ex.category,
                           })}
-                          className="text-[10px] text-indigo-700 hover:text-indigo-900 underline"
+                          className="h-8 rounded-full border border-[#d9d5ca] bg-white px-3 text-[12px] font-medium text-[#14181c] hover:border-[#2740e6] hover:text-[#2740e6]"
                           title={t("Swap this exercise", "Skipta um æfingu")}
                         >
                           ↻ {t("swap", "skipta")}
                         </button>
                       </div>
                       {ex.dose.cue && (
-                        <p className="mt-0.5 text-[10px] text-slate-600 italic">→ {ex.dose.cue}</p>
+                        <p className="mt-1 text-[12px] italic text-[#3c4047]">→ {ex.dose.cue}</p>
                       )}
                       {!hasVbt && (() => {
                         // RPE autoregulation suggestion from his last logged session (coach approves).
                         const rm = String(ex.dose.intensity ?? "").match(/rpe\s*(\d+(?:\.\d+)?)/i);
                         const ar = autoregFor(ex.nameEN, rm ? Number(rm[1]) : null, logSets);
                         if (!ar || ar.suggestion === "hold") return null;
-                        const tone = ar.suggestion === "add_load" ? "text-emerald-700" : "text-amber-800";
+                        const tone = ar.suggestion === "add_load" ? "text-[#1c7a4a]" : "text-[#8a5a12]";
                         const word = ar.suggestion === "add_load" ? (lang === "IS" ? "↑ bæta álagi" : "↑ add load") : (lang === "IS" ? "↓ minnka álag" : "↓ reduce load");
                         return (
-                          <p className={`mt-0.5 text-[10px] font-medium ${tone}`} title={lang === "IS" ? ar.note.is : ar.note.en}>
+                          <p className={`mt-1 text-[12px] font-medium ${tone}`} title={lang === "IS" ? ar.note.is : ar.note.en}>
                             {word} · {lang === "IS" ? "skráð RPE" : "logged RPE"} {ar.loggedRpeMean} {lang === "IS" ? "vs" : "vs"} {ar.prescribedRpe} — {lang === "IS" ? "þjálfari samþykkir" : "coach approves"}
                           </p>
                         );
                       })()}
                       {ex.modificationReason && (
-                        <p className="mt-0.5 text-[10px] text-amber-800 font-medium">
+                        <p className="mt-1 text-[12px] font-medium text-[#8a5a12]">
                           ⚙ {ex.modificationReason}
                         </p>
                       )}
                       {ex.isAdaptiveAddition && !ex.modificationReason && (
-                        <p className="mt-0.5 text-[10px] text-emerald-800 font-medium">
+                        <p className="mt-1 text-[12px] font-medium text-[#145a37]">
                           ＋ {t("Added by adaptation engine", "Bætt við af adaptation engine")}
                         </p>
                       )}
                       {ex.rationale && (
-                        <p className="mt-0.5 text-[10px] text-slate-500 leading-snug">
+                        <p className="mt-1 text-[12px] leading-snug text-[#5d6168]">
                           {ex.rationale}
                         </p>
                       )}
@@ -407,11 +408,12 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
 
           {/* Adaptations audit trail */}
           {session.appliedAdaptations.length > 0 && (
-            <div className="mt-3">
+            <div className="mt-4">
               <button
                 type="button"
                 onClick={() => setShowAdaptations((v) => !v)}
-                className="text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+                aria-expanded={showAdaptations}
+                className="min-h-9 text-[13px] font-semibold text-[#2740e6] hover:underline"
               >
                 {showAdaptations ? "▾" : "▸"}{" "}
                 {t(
@@ -424,15 +426,15 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                   {session.appliedAdaptations.map((a: AppliedAdaptation) => (
                     <li
                       key={a.ruleId}
-                      className="rounded border border-indigo-200 bg-white px-2.5 py-1.5 text-[11px]"
+                      className="rounded-xl bg-[#f7f5f0] px-3.5 py-2.5 text-[13px]"
                     >
-                      <p className="font-semibold text-indigo-900">
+                      <p className="font-semibold text-[#14181c]">
                         {lang === "IS" ? a.triggerIS : a.triggerEN}
                       </p>
-                      <p className="mt-0.5 text-slate-700">
+                      <p className="mt-0.5 text-[#3c4047]">
                         → {lang === "IS" ? a.actionIS : a.actionEN}
                       </p>
-                      <p className="mt-0.5 text-[10px] text-slate-500 italic"><CiteRefs text={a.evidence} is={lang === "IS"} /></p>
+                      <p className="mt-1 text-[11px] italic text-[#5d6168]"><CiteRefs text={a.evidence} is={lang === "IS"} /></p>
                     </li>
                   ))}
                 </ul>
@@ -446,16 +448,17 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
           notes + signals and suggests coach overrides on top of the
           deterministic engine. Coach reviews and one-click applies. */}
       {!noStrength && (
-        <div className="mt-4 border-t border-indigo-200 pt-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-bold text-violet-900">
-                ✨ {t("AI refinement", "AI sérstilling")}
-                <span className="ml-1 rounded-full border border-violet-300 bg-white px-1.5 py-px text-[8px] uppercase tracking-wide text-violet-700">
+        <div className="mt-5 border-t border-[#ece9e1] pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-[14px] font-semibold text-[#14181c]">
+                <span className="rounded-full bg-[#e9ecfd] px-2 py-0.5 text-[11px] font-bold text-[#1b2fb3]">AI</span>
+                {t("AI refinement", "AI sérstilling")}
+                <span className="rounded-full border border-[#d9d5ca] bg-white px-2 py-px text-[10px] uppercase tracking-wide text-[#5d6168]">
                   ELITE
                 </span>
               </p>
-              <p className="text-[10px] text-violet-700">
+              <p className="mt-0.5 text-[12px] text-[#5d6168]">
                 {t(
                   "Reads history + wellness notes, suggests coach swaps with cited signals.",
                   "Les sögu + wellness notes, leggur til breytingar með rökstuðningi.",
@@ -503,10 +506,10 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                 }
               }}
               disabled={aiLoading}
-              className={`shrink-0 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex h-11 shrink-0 items-center rounded-[10px] border px-4 text-[14px] font-medium transition ${
                 aiLoading
-                  ? "bg-violet-200 text-violet-700 cursor-wait"
-                  : "bg-violet-600 text-white hover:bg-violet-700"
+                  ? "cursor-wait border-[#d9d5ca] bg-[#f7f5f0] text-[#5d6168]"
+                  : "border-[#2740e6] bg-white text-[#2740e6] hover:bg-[#f3f5ff]"
               }`}
               title={t(
                 "Asks Claude (AI) to read this player's history + wellness notes and suggest 0-3 swaps.",
@@ -521,15 +524,16 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
             </button>
           </div>
           {aiError && (
-            <p className="mt-2 text-[11px] text-rose-700">{aiError}</p>
+            <p className="mt-2 text-[13px] text-[#a83e28]">{aiError}</p>
           )}
           {aiResult && (
-            <div className="mt-3 rounded-md border border-violet-200 bg-violet-50/50 p-3">
+            <div className="mt-3 rounded-xl border border-[#c9d0fb] bg-[#f3f5ff] p-3.5">
+              <p className="mb-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-[#1b2fb3]">{t("Written by AI · rules decide", "Skrifað af gervigreind · reglur ráða")}</p>
               {aiResult.narrative && (
-                <p className="text-xs text-slate-800 leading-relaxed">{aiResult.narrative}</p>
+                <p className="text-[13px] leading-relaxed text-[#14181c]">{aiResult.narrative}</p>
               )}
               {aiResult.suggestedOverrides.length === 0 ? (
-                <p className="mt-2 text-[11px] text-violet-800 italic">
+                <p className="mt-2 text-[13px] italic text-[#3c4047]">
                   {t(
                     "No refinements suggested — the engine's prescription already fits this player today.",
                     "Engar sérstillingar — kerfið hefur þegar lagað æfinguna að þessum leikmanni í dag.",
@@ -540,25 +544,25 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                   {aiResult.suggestedOverrides.map((s, idx) => (
                     <li
                       key={`${s.blockId}-${s.position}-${idx}`}
-                      className="rounded border border-violet-300 bg-white p-2 text-[11px]"
+                      className="rounded-xl border border-[#ece9e1] bg-white p-3 text-[13px]"
                     >
                       <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                        <span className="font-semibold text-violet-900">
+                        <span className="font-semibold text-[#14181c]">
                           {s.currentExerciseId.replace(/^ex_/, "").replace(/_/g, " ")}
                           {" → "}
                           {s.suggestedExerciseId.replace(/^ex_/, "").replace(/_/g, " ")}
                         </span>
-                        <span className={`rounded-full px-1.5 py-px text-[9px] font-bold uppercase ${
-                          s.confidence === "high" ? "bg-emerald-600 text-white"
-                            : s.confidence === "moderate" ? "bg-amber-500 text-white"
-                              : "bg-slate-400 text-white"
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          s.confidence === "high" ? "bg-[#e8f3ec] text-[#145a37]"
+                            : s.confidence === "moderate" ? "bg-[#fdf3e2] text-[#8a5a12]"
+                              : "bg-[#f7f5f0] text-[#5d6168]"
                         }`}>
                           {s.confidence}
                         </span>
                       </div>
-                      <p className="mt-1 text-slate-700">{s.reason}</p>
+                      <p className="mt-1 text-[#3c4047]">{s.reason}</p>
                       {s.citedSignals.length > 0 && (
-                        <p className="mt-1 text-[10px] text-slate-500 italic">
+                        <p className="mt-1 text-[12px] italic text-[#5d6168]">
                           {t("Signals cited: ", "Vitnaðar vísbendingar: ")}
                           {s.citedSignals.join(" · ")}
                         </p>
@@ -595,7 +599,7 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                             setApplyingIdx(null);
                           }
                         }}
-                        className="mt-2 rounded bg-violet-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-violet-700 disabled:bg-violet-300"
+                        className="mt-2 inline-flex h-9 items-center rounded-[10px] bg-[#2740e6] px-3.5 text-[13px] font-semibold text-white hover:bg-[#1f33c0] disabled:bg-[#d9d5ca] disabled:text-[#5d6168]"
                       >
                         {applyingIdx === idx
                           ? t("Applying…", "Beiti…")
@@ -606,14 +610,14 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                 </ul>
               )}
               {aiResult.suggestedPlayerNote && (
-                <p className="mt-3 rounded border border-indigo-200 bg-white p-2 text-[10px] italic text-slate-700">
-                  <span className="font-semibold not-italic text-indigo-900">
+                <p className="mt-3 rounded-xl bg-white p-3 text-[13px] italic text-[#3c4047]">
+                  <span className="font-semibold not-italic text-[#14181c]">
                     {t("Suggested player note: ", "Tillaga að player-skilaboðum: ")}
                   </span>
                   {aiResult.suggestedPlayerNote}
                 </p>
               )}
-              <p className="mt-2 text-[9px] text-violet-600/80">
+              <p className="mt-2 text-[11px] text-[#5d6168]">
                 {t("Generated ", "Búið til ")}
                 {new Date(aiResult.generatedAt).toLocaleTimeString()}
               </p>
@@ -624,18 +628,18 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
 
       {/* Send-to-player block (only when there's a real session) */}
       {!noStrength && (
-        <div className="mt-4 border-t border-indigo-200 pt-3">
+        <div className="mt-5 border-t border-[#ece9e1] pt-4">
           {!showNoteBox ? (
             <button
               type="button"
               onClick={() => setShowNoteBox(true)}
               disabled={sendStatus === "sending" || sendStatus === "sent"}
-              className={`w-full rounded-md px-3 py-2 text-xs font-semibold transition ${
+              className={`inline-flex h-11 w-full items-center justify-center rounded-[10px] px-4 text-[14px] font-semibold transition ${
                 sendStatus === "sent"
-                  ? "bg-emerald-100 text-emerald-800 cursor-default"
+                  ? "cursor-default bg-[#e8f3ec] text-[#145a37]"
                   : sendStatus === "sending"
-                    ? "bg-indigo-200 text-indigo-700 cursor-wait"
-                    : "bg-indigo-600 text-white hover:bg-indigo-700"
+                    ? "cursor-wait bg-[#d9d5ca] text-[#5d6168]"
+                    : "bg-[#2740e6] text-white hover:bg-[#1f33c0]"
               }`}
               title={t(
                 "Sends this session as a message to the player's app with a push notification.",
@@ -646,30 +650,31 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                 ? t("✓ Sent to player's app", "✓ Sent í app leikmannsins")
                 : sendStatus === "sending"
                   ? t("Sending…", "Sendi…")
-                  : t("📲 Send to player's app", "📲 Senda í app leikmannsins")}
+                  : t("Send to player's app", "Senda í app leikmannsins")}
             </button>
           ) : null}
           {!showNoteBox && sendStatus === "sent" && sentOnOffDay ? (
-            <p className="mt-1.5 text-[11px] text-amber-800">
+            <p className="mt-2 text-[13px] text-[#8a5a12]">
               {t("Today is a day off in the week plan. Sent because you chose to; the session says so.",
                 "Dagurinn er frídagur í vikuplaninu. Sent af því þú valdir það; æfingin segir frá því.")}
             </p>
           ) : null}
           {!showNoteBox ? null : (
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-indigo-900">
+            <div className="space-y-2.5 rounded-xl border border-[#c9d0fb] bg-[#f3f5ff] p-3.5">
+              <label htmlFor={`coach-note-${playerId}`} className="block text-[13px] font-semibold text-[#14181c]">
                 {t("Optional note for the player:", "Valfrjáls athugasemd til leikmanns:")}
               </label>
               {md === "AUTO" ? (
-                <div className="rounded border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] text-slate-600">
+                <div className="rounded-[10px] bg-white px-3 py-2 text-[13px] text-[#3c4047]">
                   {t(`Sending ${session.mdContext} — this week's scheduled day.`, `Sendi ${session.mdContext} — áætlaðan dag vikunnar.`)}
                 </div>
               ) : (
-                <div className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800">
-                  ⚠ {t(`Sending a manual ${md} override — not the scheduled day. Set the day dropdown to Auto to send this week's plan.`, `Sendi handvirka ${md} yfirskrift — ekki áætlaðan dag. Settu dag-valið á Sjálfvalið til að senda vikuplanið.`)}
+                <div className="rounded-[10px] bg-[#fdf3e2] px-3 py-2 text-[13px] text-[#8a5a12]">
+                  {t(`Sending a manual ${md} override — not the scheduled day. Set the day dropdown to Auto to send this week's plan.`, `Sendi handvirka ${md} yfirskrift — ekki áætlaðan dag. Settu dag-valið á Sjálfvalið til að senda vikuplanið.`)}
                 </div>
               )}
               <textarea
+                id={`coach-note-${playerId}`}
                 value={coachNote}
                 onChange={(e) => setCoachNote(e.target.value.slice(0, 280))}
                 rows={2}
@@ -677,7 +682,7 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                   "e.g. 'Pair this with your warm-up before tomorrow's session.'",
                   "t.d. 'Tengdu þetta við upphitun fyrir æfinguna á morgun.'",
                 )}
-                className="w-full rounded border border-indigo-200 bg-white px-2 py-1.5 text-xs placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-[10px] border border-[#d9d5ca] bg-white px-3 py-2.5 text-[14px] placeholder:text-[#8b8f96] focus:outline-none focus:ring-2 focus:ring-[#2740e6]"
               />
               <div className="flex gap-2">
                 <button
@@ -724,7 +729,7 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                     }
                   }}
                   disabled={sendStatus === "sending"}
-                  className="flex-1 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:bg-indigo-300"
+                  className="inline-flex h-11 flex-1 items-center justify-center rounded-[10px] bg-[#2740e6] px-4 text-[14px] font-semibold text-white hover:bg-[#1f33c0] disabled:bg-[#d9d5ca] disabled:text-[#5d6168]"
                 >
                   {sendStatus === "sending"
                     ? t("Sending…", "Sendi…")
@@ -737,20 +742,20 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                     setCoachNote("");
                     setSendStatus("idle");
                   }}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50"
+                  className="inline-flex h-11 items-center justify-center rounded-[10px] border border-[#d9d5ca] bg-white px-4 text-[14px] font-medium text-[#14181c] hover:bg-[#f7f5f0]"
                 >
                   {t("Cancel", "Hætta við")}
                 </button>
               </div>
               {sendError && (
-                <p className="text-[10px] text-rose-700">{sendError}</p>
+                <p className="text-[13px] text-[#a83e28]">{sendError}</p>
               )}
             </div>
           )}
         </div>
       )}
 
-      <div className="mt-3 flex items-center justify-between text-[10px] text-indigo-700/70">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#5d6168]">
         <span>
           {t("Duration ~", "Lengd ~")}
           {session.durationMin} min
@@ -798,23 +803,23 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
             onClick={() => closeSwap()}
           >
             <div
-              className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-lg bg-white p-4 shadow-xl"
+              className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 text-[#14181c] shadow-xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="mb-2 flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="font-display text-[18px] font-bold text-[#14181c]">
                   {t("Swap exercise", "Skipta um æfingu")}
                 </h3>
                 <button
                   type="button"
                   onClick={() => closeSwap()}
-                  className="text-slate-500 hover:text-slate-900"
+                  className="grid h-10 w-10 place-items-center rounded-full text-[#5d6168] hover:bg-[#f7f5f0] hover:text-[#14181c]"
                   aria-label={t("Close", "Loka")}
                 >
                   ✕
                 </button>
               </div>
-              <p className="mb-3 text-xs text-slate-600">
+              <p className="mb-3 text-[13px] text-[#3c4047]">
                 {paletteBound
                   ? t(
                       "From your team palette (safe swaps marked and listed first). Saved for today only.",
@@ -830,7 +835,7 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                       `Veldu staðgengil úr ${swapTarget.category.replace(/_/g, " ").toLowerCase()} safninu. Vistað bara fyrir daginn í dag.`,
                     )}
               </p>
-              <div className="mb-3 rounded border border-slate-200 bg-slate-50 p-2">
+              <div className="mb-3 rounded-xl bg-[#f7f5f0] p-3">
                 <CoachReasonPicker
                   kind="swap"
                   lang={lang === "IS" ? "IS" : "EN"}
@@ -839,8 +844,8 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                   label={t("Why the swap? (one tap, then pick the exercise)", "Af hverju skipt? (einn smellur, svo velja æfingu)")}
                 />
               </div>
-              {swapError && <p className="mb-2 text-[11px] text-red-700">{swapError}</p>}
-              <ul className="space-y-1">
+              {swapError && <p className="mb-2 text-[13px] text-[#a83e28]">{swapError}</p>}
+              <ul className="space-y-1.5">
                 {candidates.map((c) => (
                   <li key={c.id}>
                     <button
@@ -876,28 +881,28 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                           setSwapError(t("Could not save the swap.", "Ekki tókst að vista skiptin."));
                         }
                       }}
-                      className={`w-full rounded border px-2 py-1.5 text-left text-xs transition ${
+                      className={`w-full rounded-xl border px-3 py-2.5 text-left text-[13px] transition disabled:cursor-not-allowed ${
                         c.id === swapTarget.originalId
-                          ? "border-indigo-300 bg-indigo-50 text-indigo-900 cursor-default"
-                          : "border-slate-200 bg-white hover:bg-slate-50"
+                          ? "cursor-default border-[#2740e6] bg-[#f3f5ff]"
+                          : "border-[#ece9e1] bg-white hover:border-[#2740e6] disabled:opacity-60"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-900">
+                        <span className="font-semibold text-[#14181c]">
                           {lang === "IS" ? c.nameIS : c.nameEN}
                           {safeIds.has(c.id) && (
-                            <span className="ml-1.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-800 align-middle">
+                            <span className="ml-1.5 rounded-full bg-[#e8f3ec] px-2 py-0.5 align-middle text-[10px] font-semibold text-[#145a37]">
                               {t("safe swap", "öruggur")}
                             </span>
                           )}
                         </span>
                         {c.id === swapTarget.originalId && (
-                          <span className="text-[10px] text-indigo-700">
+                          <span className="text-[12px] text-[#2740e6]">
                             {t("(current)", "(núverandi)")}
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-[10px] text-slate-500 leading-snug">
+                      <p className="mt-0.5 text-[12px] leading-snug text-[#5d6168]">
                         {c.evidence}
                       </p>
                     </button>
@@ -905,7 +910,7 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                 ))}
               </ul>
               {candidates.length === 0 && (
-                <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+                <p className="rounded-xl bg-[#fdf3e2] px-3.5 py-2.5 text-[13px] text-[#8a5a12]">
                   {t(
                     "Your team palette has no approved swap for this exercise. Add one in the strength palette, or revert to the engine's choice below.",
                     "Palette liðsins er ekki með samþykktan staðgengil fyrir þessa æfingu. Bættu einum við í styrktar-palette, eða settu aftur á tillögu kerfisins hér að neðan.",
@@ -917,13 +922,13 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                   <button
                     type="button"
                     onClick={() => setClearMode(true)}
-                    className="text-xs text-rose-700 hover:text-rose-900 underline"
+                    className="min-h-9 text-[13px] text-[#a83e28] underline"
                   >
                     {t("Revert to engine choice", "Setja aftur á tillögu kerfis")}
                   </button>
                 </div>
               ) : (
-                <div className="mt-3 space-y-2 rounded border border-rose-200 bg-rose-50 p-2">
+                <div className="mt-3 space-y-2.5 rounded-xl bg-[#f7e9e5] p-3">
                   <CoachReasonPicker
                     kind="swap_clear"
                     lang={lang === "IS" ? "IS" : "EN"}
@@ -932,7 +937,7 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                     label={t("Why back to the engine's choice? (one tap)", "Af hverju aftur á tillögu kerfis? (einn smellur)")}
                   />
                   <div className="flex justify-end gap-3">
-                    <button type="button" onClick={() => setClearMode(false)} className="text-xs text-slate-600 underline">
+                    <button type="button" onClick={() => setClearMode(false)} className="min-h-9 text-[13px] text-[#3c4047] underline">
                       {t("Cancel", "Hætta við")}
                     </button>
                     <button
@@ -966,7 +971,7 @@ export const PlayerStrengthSessionCard: FC<{ playerId: string; paletteIds?: stri
                           setSwapError(t("Could not revert.", "Ekki tókst að setja aftur."));
                         }
                       }}
-                      className="rounded bg-rose-700 px-2 py-1 text-xs font-semibold text-white disabled:opacity-40"
+                      className="inline-flex h-10 items-center rounded-[10px] bg-[#a83e28] px-4 text-[13px] font-semibold text-white disabled:opacity-40"
                     >
                       {t("Revert", "Setja aftur")}
                     </button>
