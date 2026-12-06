@@ -201,6 +201,15 @@ describe("strengthSessionToTodayStructure — coach's bar-speed method (Weakley 
     expect(is[1].vbt?.headline).toContain("stangarhraðinn fellur um 10%");
   });
 
+  it("puts the block rule on the first main block, never on the warm-up", () => {
+    const out = strengthSessionToTodayStructure(makeSession({ blockEmphasis }), "EN");
+    expect(out[0].prescription).toBeUndefined(); // movement prep
+    expect(out[1].prescription).toBe("Strength–power · 3–5 × 3–5");
+    const prepOnly = makeSession({ blockEmphasis });
+    prepOnly.blocks = prepOnly.blocks.filter((b) => b.type === "PREP");
+    expect(strengthSessionToTodayStructure(prepOnly, "EN").some((b) => b.prescription)).toBe(false);
+  });
+
   it("is absent without a coach rule", () => {
     const { vbt: _drop, ...noVbt } = blockEmphasis;
     void _drop;

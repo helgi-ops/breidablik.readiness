@@ -41,6 +41,12 @@ describe("applyDsiEmphasis", () => {
     expect([d.sets, d.reps]).toEqual([4, "3"]);
     expect(said[0].ruleId).toBe(DSI_SESSION_RULE);
   });
+  it("adds its cue after a cue that ends in a full stop without doubling it", () => {
+    const b = heavy();
+    b[0].exercises[0].dose.cue = "Cluster: 3 reps, 25s pause, repeat as singles within set.";
+    applyDsiEmphasis(b, { tier: "ballistic", ratio: 0.5, squadN: 5, testDate: null });
+    expect(b[0].exercises[0].dose.cue).toBe("Cluster: 3 reps, 25s pause, repeat as singles within set. Move the bar as fast as you can on every rep");
+  });
   it("high DSI: 3 points heavier, top at 90, only up to 4 reps a set", () => {
     const b = heavy("3", "85–88% 1RM");
     applyDsiEmphasis(b, { tier: "max_strength", ratio: 0.85, squadN: 5, testDate: null });

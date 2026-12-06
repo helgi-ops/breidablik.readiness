@@ -195,17 +195,19 @@ export function strengthSessionToTodayStructure(
       }),
     }));
 
-  // Surface the coach's authored block prescription (quality · %1RM · scheme) on the first strength
+  // Surface the coach's authored block prescription (quality · %1RM · scheme) on the first main strength
   // block, so the player SEES the block rule the coach set. The day's METHOD is NOT shown here — it's
   // owned by the per-MD structures and already rendered on each block (structureId → method how-to).
+  // Never on a warm-up / mobility block: the block rule is about the lifts, not the prep.
   const be = session.blockEmphasis;
-  if (be && strengthBlocks.length > 0) {
+  const mainIdx = strengthBlocks.findIndex((b) => b.kind !== "prep");
+  if (be && mainIdx >= 0) {
     const detail = [
       isIS ? be.pct1rm?.is : be.pct1rm?.en,
       isIS ? be.intent.is : be.intent.en,
     ].filter(Boolean).join(" · ");
     const label = isIS ? be.quality.is : be.quality.en;
-    strengthBlocks[0] = { ...strengthBlocks[0], prescription: detail ? `${label} · ${detail}` : label };
+    strengthBlocks[mainIdx] = { ...strengthBlocks[mainIdx], prescription: detail ? `${label} · ${detail}` : label };
   }
 
   return [...correctiveBlock, ...strengthBlocks];

@@ -177,7 +177,7 @@ export function applyDsiEmphasis(blocks: SessionBlock[], read: DsiSessionRead | 
         dose: {
           ...ex.dose,
           intensity: intensity.replace(r.match, newRange),
-          cue: ex.dose.cue ? `${ex.dose.cue}. ${cue}` : cue,
+          cue: ex.dose.cue ? `${ex.dose.cue.replace(/[\s.]+$/, "")}. ${cue}` : cue,
         },
       };
     });
