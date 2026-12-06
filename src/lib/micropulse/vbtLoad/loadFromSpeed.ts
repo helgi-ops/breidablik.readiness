@@ -84,14 +84,14 @@ const valid = (s: SpeedSet) => Number.isFinite(s.loadKg) && s.loadKg > 0 && Numb
 const f2 = (v: number) => v.toFixed(2);
 const isN = (s: string) => s.replace(/(\d)\.(\d)/g, "$1,$2");
 
-/** The day's zone for a lift: the session item's own zone wins, else the day rule's (`DAY_RULES[md].liftZone`). */
+/** The day's zone for a lift: the session item's own zone wins, else the day rule's (`DAY_RULES[md].liftZones`). */
 export function dayZoneForLift(md: string | null | undefined, exerciseId: string, itemZone?: unknown): SpeedZone | null {
   if (itemZone && typeof itemZone === "object") {
     const { min, max } = itemZone as { min?: unknown; max?: unknown };
     if (typeof min === "number" && min > 0 && min < 3 && (max == null || (typeof max === "number" && max > min && max < 3))) return { min, max: (max as number | null | undefined) ?? null };
   }
   const rule = md ? DAY_RULES[md.toUpperCase() as MdContext] : undefined;
-  return rule?.liftZone && rule.liftZone.ids.includes(exerciseId) ? rule.liftZone.zone : null;
+  return rule?.liftZones?.find((z) => z.ids.includes(exerciseId))?.zone ?? null;
 }
 
 function fit(sets: SpeedSet[]): { slope: number; intercept: number; r2: number } | null {

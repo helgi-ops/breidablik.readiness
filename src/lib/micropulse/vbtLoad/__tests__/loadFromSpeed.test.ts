@@ -14,7 +14,8 @@ describe("loadFromSpeed", () => {
     expect(dayZoneForLift("MD-4", "ex_trap_bar_dl")).toEqual({ min: 0.55, max: 0.8 });
     expect(dayZoneForLift("MD+3", "ex_trap_bar_dl")).toEqual({ min: 0.55, max: 0.8 });
     expect(dayZoneForLift("MD-3", "ex_trap_bar_dl")).toEqual({ min: 0.8, max: null });
-    expect(dayZoneForLift("MD-4", "ex_bulgarian_ss")).toBeNull();
+    expect(dayZoneForLift("MD-4", "ex_bulgarian_ss")).toEqual({ min: 0.41, max: 0.5 });
+    expect(dayZoneForLift("MD-3", "ex_bulgarian_ss")).toBeNull();
     // The session item's own zone wins.
     expect(dayZoneForLift("MD-4", "ex_bulgarian_ss", { min: 1, max: 1.3 })).toEqual({ min: 1, max: 1.3 });
     expect(aimSpeed({ min: 0.55, max: 0.8 })).toBeCloseTo(0.675);

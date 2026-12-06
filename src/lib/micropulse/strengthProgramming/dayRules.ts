@@ -90,9 +90,9 @@ export type DayRule = {
   bans: { heavyEccentric?: true; eccentric?: true; heavyLift?: true; goalWork?: true; heavyLegs?: true; everything?: true };
   /** Bar-speed zone set on a loaded squat jump (trap-bar jump squat) that has none (m/s). */
   ballisticZone?: { min: number; max: number | null };
-  /** The day's bar-speed zone for named lifts, as structured data (the same numbers as `intensity`): the suggested
-   *  weight from the player's own bar speed reads it (vbtLoad/loadFromSpeed.ts). */
-  liftZone?: { ids: string[]; zone: { min: number; max: number | null } };
+  /** The day's bar-speed zones for named lifts, as structured data (the same numbers as `intensity`): the suggested
+   *  weight from the player's own bar speed reads them (vbtLoad/loadFromSpeed.ts). */
+  liftZones?: { ids: string[]; zone: { min: number; max: number | null } }[];
   /** Where this row differs from the coach's table, and why (shown under "Show details"). */
   note?: Bi;
   /** The day the row stands in for (MD-5 / MD+3 / MD+4 use MD-4's row; OFF uses MD+2's). */
@@ -103,8 +103,16 @@ const MD4: DayRule = {
   md: "MD-4",
   purpose: { en: "Max strength + power", is: "Hámarksstyrkur + kraftur" },
   allowed: ["heavy", "plyo", "iso", "eccentric", "upper"],
-  intensity: { en: "Trap bar 0.55–0.80 m/s · speed loss ≤ 15% · 2+ reps in reserve", is: "Trap bar 0,55–0,80 m/s · hraðatap ≤ 15% · 2+ endurtekningar í varasjóði" },
-  liftZone: { ids: ["ex_trap_bar_dl"], zone: { min: 0.55, max: 0.8 } },
+  intensity: { en: "Trap bar 0.55–0.80 m/s · Bulgarian split squat 0.41–0.50 m/s · speed loss ≤ 15% · 2+ reps in reserve", is: "Trap bar 0,55–0,80 m/s · Bulgarian split squat 0,41–0,50 m/s · hraðatap ≤ 15% · 2+ endurtekningar í varasjóði" },
+  // Bulgarian split squat (2026-12-06, the coach's call): 70–80% of max, the range around its own dose (3 × 8 each side
+  // at RPE 8: 8 reps with 2 in reserve ≈ a 10-rep max ≈ 75% by Epley 1985). Speed from the group line in 75 trained men
+  // with GymAware and a barbell, %1RM = −115.1 × mean velocity + 127.6 (Liao 2023; the fastest rep at each load) →
+  // 80% ≈ 0.41 m/s, 70% ≈ 0.50 m/s. The line is a group line: the player's own speed decides (Liao 2023 found the
+  // individual prediction error large). Which range is MicroPulse's rule.
+  liftZones: [
+    { ids: ["ex_trap_bar_dl"], zone: { min: 0.55, max: 0.8 } },
+    { ids: ["ex_bulgarian_ss"], zone: { min: 0.41, max: 0.5 } },
+  ],
   caps: { heavyRepsPerLift: 12, contacts: 20, minutes: 25, minutesAfter: 8, vlMax: 15 },
   notAllowed: [
     { en: "Sets to failure", is: "Sett að þroti" },
@@ -122,7 +130,7 @@ const MD3: DayRule = {
   purpose: { en: "Speed + power", is: "Hraði + kraftur" },
   allowed: ["fast", "ballistic", "plyo", "sprint"],
   intensity: { en: "Loaded ≥ 0.80 m/s · ballistic ≥ 1.1 m/s · speed loss ≤ 10%", is: "Hlaðið ≥ 0,80 m/s · ballistic ≥ 1,1 m/s · hraðatap ≤ 10%" },
-  liftZone: { ids: ["ex_trap_bar_dl"], zone: { min: 0.8, max: null } },
+  liftZones: [{ ids: ["ex_trap_bar_dl"], zone: { min: 0.8, max: null } }],
   caps: { loadedReps: 9, contacts: 30, dropJumpContacts: 9, dropHeightCm: 30, minutes: 15, vlMax: 10 },
   // A light loaded jump in a contrast round (≤ 40% of max) counts in the 30 contacts, not the 9 loaded reps (2026-11-23).
   notAllowed: [

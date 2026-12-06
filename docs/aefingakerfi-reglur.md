@@ -116,7 +116,7 @@ Dagsreglurnar eru athugaðar síðast og skera aðeins niður.
 
 | Dagur | Tilgangur | Hámark | Tekið út | Hámarks hraðatap | Hraði |
 |---|---|---|---|---|---|
-| MD-4 | Hámarksstyrkur + kraftur | 12 þungar endurt. á lyftu; 20 snertingar; **25 mín + 8 eftir** | Ekkert til uppgjafar (verður RPE 8) | **15%** | Trap bar 0,55–0,80 m/s, 2+ endurt. í varasjóði |
+| MD-4 | Hámarksstyrkur + kraftur | 12 þungar endurt. á lyftu; 20 snertingar; **25 mín + 8 eftir** | Ekkert til uppgjafar (verður RPE 8) | **15%** | Trap bar 0,55–0,80 m/s; Bulgarian split squat 0,41–0,50 m/s (70–80% af hámarki, Liao 2023); 2+ endurt. í varasjóði |
 | MD-3 | Hraði + kraftur | **9 hlaðnar fótaendurt.** (þunga lyftan í contrast telur); 30 snertingar; 9 fallhopp; fallhæð ≤30 cm; 15 mín | Nordic, RDL (Copenhagen með eigin þyngd má) | **10%** | Hlaðið ≥0,80, ballísk ≥1,1 m/s (`DAY_RULE_ZONE` setur ≥1,1 á trap-bar hopp) |
 | MD-2 | Viðhald, aðeins hratt | 6 hlaðnar endurt. (4×4 nálægt leik telst ekki með); 6 snertingar; 20 mín | **Allt þungt**; markmiðsvinna (nema markmiðslyfta nálægt leik); Nordic, RDL | **10%** | Fætur 1,0–1,3 m/s (40–55% 1RM), sama og vikureglan |
 | MD-1 | Virkjun | 6 hlaðnar endurt.; 6 snertingar; 10 mín | Allt þungt; allt eccentrískt (Nordic, RDL, Copenhagen) | 10% | ≥1,1 m/s |
@@ -562,6 +562,7 @@ passar að hver tilvísun sé skráð, annaðhvort full eða á listanum yfir ó
 - Issurin VB. New horizons for the methodology and physiology of training periodization. Sports Med 2010;40(3):189–206. doi:10.2165/11319770-000000000-00000 PMID 20199119
 - Krause DA, Boyd MS, Hager AN, Smoyer EC, Thompson AT, Hollman JH. Reliability and accuracy of a goniometer mobile device application for video measurement of the functional movement screen deep squat test. Int J Sports Phys Ther 2015;10(1):37–44. PMID 25709861
 - Lauersen JB, Andersen TE, Andersen LB. Strength training as superior, dose-dependent and safe prevention of acute and overuse sports injuries: a systematic review, qualitative analysis and meta-analysis. Br J Sports Med 2018;52(24):1557–1563. doi:10.1136/bjsports-2018-099078 PMID 30131332
+- Liao K, Bian C, Chen Z, Yuan Z, Bishop C, Han M, Li Y, Zheng Y. Repetition velocity as a measure of loading intensity in the free weight and Smith machine Bulgarian split squat. PeerJ 2023;11:e15863. doi:10.7717/peerj.15863 PMID 37601249
 - Lum D, Barbosa TM. Brief Review: Effects of Isometric Strength Training on Strength and Dynamic Performance. Int J Sports Med 2019;40(6):363–375. doi:10.1055/a-0863-4539 PMID 30943568
 - Malone JJ, Di Michele R, Morgans R, Burgess D, Morton JP, Drust B. Seasonal training-load quantification in elite English premier league soccer players. Int J Sports Physiol Perform 2015;10(4):489–497. doi:10.1123/ijspp.2014-0352 PMID 25393111
 - Malone S, Roe M, Doran DA, Gabbett TJ, Collins K. High chronic training loads and exposure to bouts of maximal velocity running reduce injury risk in elite Gaelic football. J Sci Med Sport 2017;20(3):250–254. doi:10.1016/j.jsams.2016.08.005 PMID 27554923
