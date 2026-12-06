@@ -20,7 +20,7 @@ import ValdTrainingFocus from "@/components/coach/ValdTrainingFocus";
 import SmartSpeedCard from "@/components/coach/SmartSpeedCard";
 import { djRsiFromBattery, cmrjRsiFromBattery, slHamstringLsiFromBattery, beltSquatRelForceFromBattery, buildValdTrainingPlan } from "@/lib/micropulse/vald/valdSummary";
 import { buildGroinStrength, findGroinAdductorTest, GROIN_STRENGTH_CITATION } from "@/lib/micropulse/vald/groinStrength";
-import type { RtpAssessment, RtpCriterion, RtpLimbStrengthTest } from "@/lib/micropulse/rtp/types";
+import type { RtpAssessment, RtpCod, RtpCriterion, RtpLimbStrengthTest } from "@/lib/micropulse/rtp/types";
 import { recommendValdTests, REGION_LABEL, type RtpRegion } from "@/lib/micropulse/rtp/testRecommender";
 import type { CriticalSpeedRead, CsCombinedResult, CsTestRead, AnaerobicSpeedReserveRead } from "@/lib/micropulse/load/criticalSpeed";
 
@@ -203,6 +203,11 @@ export default function ValdAssessmentView({ playerId, onSwitchPlayer, initialPl
   const nb = a.limbStrength.find((l) => l.device === "nordbord");
   const ff = a.limbStrength.find((l) => l.device === "forceframe");
   const nbMean = nb && nb.leftN != null && nb.rightN != null ? (nb.leftN + nb.rightN) / 2 : null;
+  // The newest VALD test behind the page — said with its age, so an old test reads as old.
+  const latestTest = [a.imtp?.testDate, a.cmj?.testDate, ...a.battery.map((b) => b.testDate), ...a.limbStrength.map((l) => l.testDate)]
+    .filter((d): d is string => !!d)
+    .sort()
+    .pop() ?? null;
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 p-4 md:p-6">
@@ -230,7 +235,7 @@ export default function ValdAssessmentView({ playerId, onSwitchPlayer, initialPl
           </div>
         ) : null}
         <p className="mt-2.5 text-[11.5px] opacity-75">
-          Based on: {a.coverage.present.join(", ") || "—"}{a.coverage.pending.length ? ` · not measured yet: ${a.coverage.pending.join(", ")}` : ""}
+          Based on{latestTest ? ` (latest test ${latestTest}, ${testAge(latestTest)})` : ""}: {a.coverage.present.map(prettyLimbLabel).join(", ") || "—"}{a.coverage.pending.length ? ` · not measured yet: ${a.coverage.pending.join(", ")}` : ""}
         </p>
         {a.recommendations.length || !narrative ? (
           <div className="mt-3 flex flex-wrap items-end justify-between gap-3 border-t border-black/10 pt-3">
@@ -312,71 +317,82 @@ export default function ValdAssessmentView({ playerId, onSwitchPlayer, initialPl
           nordbordMeanN={nbMean}
           groinAsymPct={ff?.asymmetryPct ?? null}
           hideImprove
+          embedded
         />
       </Fold>
 
-      {/* Layer 2 — every raw number, behind one toggle. */}
-      <Fold title="All measurements" sub="IMTP, CMJ, every ForceDecks test, NordBord, ForceFrame, change of direction, sprint capacity">
-        <div className="grid gap-4 sm:grid-cols-2">
-          {a.imtp ? (
-            <MetricCard title="Isometric Mid-Thigh Pull" rows={[
-              ["Peak force", a.imtp.peakForceN == null ? "—" : `${a.imtp.peakForceN} N`],
-              ["Rel. peak force", a.imtp.relPeakForceNkg == null ? "—" : `${a.imtp.relPeakForceNkg.toFixed(1)} N/kg`],
-              ["Net peak force", a.imtp.netPeakForceN == null ? "—" : `${a.imtp.netPeakForceN} N`],
-              ["Force @100ms", a.imtp.force100N == null ? "—" : `${a.imtp.force100N} N`],
-              ["Force @200ms", a.imtp.force200N == null ? "—" : `${a.imtp.force200N} N`],
-              ["Rel. force @200ms", a.imtp.relForce200Nkg == null ? "—" : `${a.imtp.relForce200Nkg.toFixed(1)} N/kg`],
-              ["RFD 0-100ms", a.imtp.rfd100 == null ? "—" : `${a.imtp.rfd100} N/s`],
-              ["RFD 0-200ms", a.imtp.rfd200 == null ? "—" : `${a.imtp.rfd200} N/s`],
-              ["Impulse @200ms", a.imtp.impulse200 == null ? "—" : `${a.imtp.impulse200} N·s`],
-              ["Left / Right", `${a.imtp.leftN ?? "—"} / ${a.imtp.rightN ?? "—"} N`],
-              ["Asymmetry", a.imtp.asymmetryPct == null ? "—" : `${a.imtp.asymmetryPct.toFixed(1)}%`],
-              ...(a.imtp.lsiPct != null ? [["LSI (inv/uninv)", `${a.imtp.lsiPct}%`] as [string, string]] : []),
-              ["Trials (mean)", `${a.imtp.trialCount}`],
-            ]} sub={a.imtp.testDate ?? undefined} />
+      {/* Layer 2 — every raw number, behind one toggle, grouped by device; empty fields listed, not shown as dashes. */}
+      <Fold
+        title="All measurements"
+        sub={`${latestTest ? `Latest test ${latestTest} (${testAge(latestTest)}) · ` : ""}force plate, NordBord, ForceFrame, change of direction, sprint capacity`}
+      >
+        <div className="space-y-5">
+          {a.imtp || a.cmj || a.battery.length ? (
+            <MeasureGroup title="Force plate" device="ForceDecks">
+              {a.imtp ? (
+                <MetricCard title="Isometric mid-thigh pull (IMTP)" date={a.imtp.testDate} rows={[
+                  ["Peak force", a.imtp.peakForceN == null ? null : `${a.imtp.peakForceN} N`],
+                  ["Rel. peak force", a.imtp.relPeakForceNkg == null ? null : `${a.imtp.relPeakForceNkg.toFixed(1)} N/kg`],
+                  ["Net peak force", a.imtp.netPeakForceN == null ? null : `${a.imtp.netPeakForceN} N`],
+                  ["Force @100ms", a.imtp.force100N == null ? null : `${a.imtp.force100N} N`],
+                  ["Force @200ms", a.imtp.force200N == null ? null : `${a.imtp.force200N} N`],
+                  ["Rel. force @200ms", a.imtp.relForce200Nkg == null ? null : `${a.imtp.relForce200Nkg.toFixed(1)} N/kg`],
+                  ["RFD 0-100ms", a.imtp.rfd100 == null ? null : `${a.imtp.rfd100} N/s`],
+                  ["RFD 0-200ms", a.imtp.rfd200 == null ? null : `${a.imtp.rfd200} N/s`],
+                  ["Impulse @200ms", a.imtp.impulse200 == null ? null : `${a.imtp.impulse200} N·s`],
+                  ["Left / right", a.imtp.leftN == null && a.imtp.rightN == null ? null : `${a.imtp.leftN ?? "—"} / ${a.imtp.rightN ?? "—"} N`],
+                  ["Asymmetry", a.imtp.asymmetryPct == null ? null : `${a.imtp.asymmetryPct.toFixed(1)}%`],
+                  ...(a.imtp.lsiPct != null ? [["LSI (inv/uninv)", `${a.imtp.lsiPct}%`] as [string, string]] : []),
+                ]} foot={`Mean of ${a.imtp.trialCount} trial${a.imtp.trialCount === 1 ? "" : "s"}`} />
+              ) : null}
+              {a.cmj ? (
+                <MetricCard title="Countermovement jump (CMJ)" date={a.cmj.testDate} rows={[
+                  ["Jump height", a.cmj.jumpHeightCm == null ? null : `${a.cmj.jumpHeightCm.toFixed(1)} cm`],
+                  ["RSI-modified", a.cmj.rsiMod == null ? null : a.cmj.rsiMod.toFixed(2)],
+                  ["Peak power", a.cmj.peakPowerW == null ? null : `${Math.round(a.cmj.peakPowerW)} W`],
+                  ["Rel. peak power", a.cmj.relPeakPowerWkg == null ? null : `${a.cmj.relPeakPowerWkg.toFixed(1)} W/kg`],
+                  ["Contraction time", a.cmj.contractionTimeMs == null ? null : `${Math.round(a.cmj.contractionTimeMs)} ms`],
+                  ["Concentric peak velocity", a.cmj.concentricPeakVelocityMS == null ? null : `${a.cmj.concentricPeakVelocityMS.toFixed(2)} m/s`],
+                  ["Concentric RFD", a.cmj.concentricRfdNS == null ? null : `${Math.round(a.cmj.concentricRfdNS)} N/s`],
+                  ["Limb asymmetry", a.cmj.asymmetryPct == null ? null : `${a.cmj.asymmetryPct.toFixed(1)}%${a.cmj.asymmetrySide ? ` (${a.cmj.asymmetrySide})` : ""}`],
+                ]} foot={`Mean of ${a.cmj.trialCount} trial${a.cmj.trialCount === 1 ? "" : "s"}`} />
+              ) : null}
+              {a.battery.map((b) => (
+                <MetricCard key={b.testType} title={b.label} date={b.testDate} rows={[
+                  [b.primaryLabel, b.primaryValue == null ? null : `${b.primaryValue}${b.primaryUnit ? " " + b.primaryUnit : ""}`],
+                  ...(b.relForceNkg != null ? [["Rel. peak force", `${b.relForceNkg.toFixed(1)} N/kg`] as [string, string]] : []),
+                  ["Left / right", b.left == null && b.right == null ? null : `${b.left ?? "—"} / ${b.right ?? "—"}`],
+                  ["Asymmetry", b.asymmetryPct == null ? null : `${b.asymmetryPct.toFixed(1)}%`],
+                  ...(b.stiffnessAsymPct != null ? [["Stiffness asym", `${b.stiffnessAsymPct.toFixed(1)}%`] as [string, string]] : []),
+                  ...(b.lsiPct != null ? [["LSI (inv/uninv)", `${b.lsiPct}%`] as [string, string]] : []),
+                ]} />
+              ))}
+            </MeasureGroup>
           ) : null}
-          {a.cmj ? (
-            <MetricCard title="Countermovement Jump" rows={[
-              ["Jump height", a.cmj.jumpHeightCm == null ? "—" : `${a.cmj.jumpHeightCm.toFixed(1)} cm`],
-              ["RSI-modified", a.cmj.rsiMod == null ? "—" : a.cmj.rsiMod.toFixed(2)],
-              ["Peak power", a.cmj.peakPowerW == null ? "—" : `${Math.round(a.cmj.peakPowerW)} W`],
-              ["Rel. peak power", a.cmj.relPeakPowerWkg == null ? "—" : `${a.cmj.relPeakPowerWkg.toFixed(1)} W/kg`],
-              ["Contraction time", a.cmj.contractionTimeMs == null ? "—" : `${Math.round(a.cmj.contractionTimeMs)} ms`],
-              ["Concentric peak velocity", a.cmj.concentricPeakVelocityMS == null ? "—" : `${a.cmj.concentricPeakVelocityMS.toFixed(2)} m/s`],
-              ["Concentric RFD", a.cmj.concentricRfdNS == null ? "—" : `${Math.round(a.cmj.concentricRfdNS)} N/s`],
-              ["Limb asymmetry", a.cmj.asymmetryPct == null ? "—" : `${a.cmj.asymmetryPct.toFixed(1)}%${a.cmj.asymmetrySide ? ` (${a.cmj.asymmetrySide})` : ""}`],
-              ["Trials (mean)", `${a.cmj.trialCount}`],
-            ]} sub={a.cmj.testDate ?? undefined} />
+          {a.limbStrength.length ? (
+            <MeasureGroup title="Hamstring & hip strength" device={[...new Set(a.limbStrength.map((l) => (l.device === "nordbord" ? "NordBord" : "ForceFrame")))].join(" · ")}>
+              {a.limbStrength.map((l) => (
+                <LimbStrengthCard key={`${l.device}-${l.testType}-${l.direction ?? ""}`} test={l} />
+              ))}
+            </MeasureGroup>
           ) : null}
-          {a.battery.map((b) => (
-            <MetricCard key={b.testType} title={b.label} rows={[
-              [b.primaryLabel, b.primaryValue == null ? "—" : `${b.primaryValue}${b.primaryUnit ? " " + b.primaryUnit : ""}`],
-              ...(b.relForceNkg != null ? [["Rel. peak force", `${b.relForceNkg.toFixed(1)} N/kg`] as [string, string]] : []),
-              ["Left / Right", `${b.left ?? "—"} / ${b.right ?? "—"}`],
-              ["Asymmetry", b.asymmetryPct == null ? "—" : `${b.asymmetryPct.toFixed(1)}%`],
-              ...(b.stiffnessAsymPct != null ? [["Stiffness asym", `${b.stiffnessAsymPct.toFixed(1)}%`] as [string, string]] : []),
-              ...(b.lsiPct != null ? [["LSI (inv/uninv)", `${b.lsiPct}%`] as [string, string]] : []),
-            ]} sub={b.testDate ?? undefined} />
-          ))}
-          {a.limbStrength.map((l) => (
-            <LimbStrengthCard key={`${l.device}-${l.testType}-${l.direction ?? ""}`} test={l} />
-          ))}
-          {a.cod ? (
-            <MetricCard title="Change-of-Direction (14d)" rows={[
-              ["Left (high)", `${a.cod.highLeft}`],
-              ["Right (high)", `${a.cod.highRight}`],
-              ["Asymmetry", a.cod.asymPct == null ? "—" : `${a.cod.asymPct.toFixed(1)}%`],
-              ["Flag", a.cod.flag.toUpperCase()],
-              ["Sessions", `${a.cod.sessions}`],
-            ]} />
+          {a.cod || csSprint ? (
+            <MeasureGroup title="On the pitch" device="GPS">
+              {a.cod ? (
+                <MetricCard title={`Change of direction (last ${a.cod.windowDays} days)`} rows={[
+                  ["Left / right (high-intensity)", `${a.cod.highLeft} / ${a.cod.highRight}`],
+                  ["Asymmetry", a.cod.asymPct == null ? null : `${a.cod.asymPct.toFixed(1)}%`],
+                ]} chip={COD_CHIP[a.cod.flag]} foot={`${a.cod.sessions} session${a.cod.sessions === 1 ? "" : "s"}`} />
+              ) : null}
+              {/* Anaerobic sprint capacity (D′ reserve) — same CS/D′ read as the Conditioning card; in the PDF too. */}
+              {csSprint ? (
+                <div className="mb-4 break-inside-avoid">
+                  <DPrimeSprintCostBlock csKmh={csSprint.csKmh} dPrimeM={csSprint.dPrimeM} dPrimePercentile={csSprint.dPrimePercentile} mssKmh={csSprint.mssKmh} />
+                </div>
+              ) : null}
+            </MeasureGroup>
           ) : null}
         </div>
-        {/* Anaerobic sprint capacity (D′ reserve) — same CS/D′ read as the Conditioning card; in the PDF too. */}
-        {csSprint ? (
-          <div className="mt-4">
-            <DPrimeSprintCostBlock csKmh={csSprint.csKmh} dPrimeM={csSprint.dPrimeM} dPrimePercentile={csSprint.dPrimePercentile} mssKmh={csSprint.mssKmh} />
-          </div>
-        ) : null}
       </Fold>
 
       {/* Which VALD tests to run for an injury (rule-based decision support) — open when the player is injured. */}
@@ -454,20 +470,17 @@ function LimbStrengthCard({ test }: { test: RtpLimbStrengthTest }) {
   const l = test;
   const asymText = l.asymmetryPct == null ? "—" : `${l.asymmetryPct.toFixed(1)}%${l.asymmetrySide ? ` (${l.asymmetrySide} weaker)` : ""}`;
   const hasHistory = l.history.length > 1;
+  const r0 = (v: number | null) => (v == null ? "—" : `${Math.round(v)}`);
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-4">
-      <div className="flex items-baseline justify-between">
-        <div className="text-sm font-semibold text-zinc-900">{l.label}</div>
-        <div className="text-[11px] text-zinc-400">{l.device === "nordbord" ? "NordBord" : "ForceFrame"}{l.testDate ? ` · ${l.testDate}` : ""}</div>
-      </div>
+    <div className="mb-4 break-inside-avoid rounded-xl border border-zinc-200 bg-white p-4">
+      <CardHead title={prettyLimbLabel(l.label)} date={l.testDate} chip={statusChip(l.status)} />
       <div className="mt-2 divide-y divide-zinc-100">
         {[
-          ["Left / Right (peak)", `${l.leftN ?? "—"} / ${l.rightN ?? "—"} N`],
-          ...(l.avgLeftN != null || l.avgRightN != null ? [["Left / Right (avg)", `${l.avgLeftN ?? "—"} / ${l.avgRightN ?? "—"} N`] as [string, string]] : []),
-          ...(l.maxRfdLeftNS != null || l.maxRfdRightNS != null ? [["Max RFD (L / R)", `${l.maxRfdLeftNS != null ? Math.round(l.maxRfdLeftNS) : "—"} / ${l.maxRfdRightNS != null ? Math.round(l.maxRfdRightNS) : "—"} N/s`] as [string, string]] : []),
+          ["Left / right (peak)", `${r0(l.leftN)} / ${r0(l.rightN)} N`],
+          ...(l.avgLeftN != null || l.avgRightN != null ? [["Left / right (average)", `${r0(l.avgLeftN)} / ${r0(l.avgRightN)} N`] as [string, string]] : []),
+          ...(l.maxRfdLeftNS != null || l.maxRfdRightNS != null ? [["Max RFD (left / right)", `${r0(l.maxRfdLeftNS)} / ${r0(l.maxRfdRightNS)} N/s`] as [string, string]] : []),
           ["Asymmetry", asymText],
           ...(l.lsiPct != null ? [["LSI (inv/uninv)", `${l.lsiPct}%`] as [string, string]] : []),
-          ["Status", l.status],
         ].map(([k, v]) => (
           <div key={k} className="flex items-center justify-between py-1.5 text-[13px]">
             <span className="text-zinc-500">{k}</span>
@@ -540,21 +553,83 @@ function GroinAdductorCard({ limbStrength }: { limbStrength: RtpLimbStrengthTest
   );
 }
 
-function MetricCard({ title, rows, sub }: { title: string; rows: [string, string][]; sub?: string }) {
+/** A device group in "All measurements": a small heading, then cards in two masonry columns (no ragged gaps). */
+function MeasureGroup({ title, device, children }: { title: string; device?: string; children: ReactNode }) {
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-4">
-      <div className="flex items-baseline justify-between">
-        <div className="text-sm font-semibold text-zinc-900">{title}</div>
-        {sub ? <div className="text-[11px] text-zinc-400">{sub}</div> : null}
+    <section>
+      <div className="mb-2 flex items-baseline gap-2">
+        <h3 className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">{title}</h3>
+        {device ? <span className="text-[11px] text-zinc-400">{device}</span> : null}
       </div>
+      <div className="columns-1 gap-4 sm:columns-2">{children}</div>
+    </section>
+  );
+}
+
+/** Card title + test date with its age (+ the rule status chip when the card has one). */
+type Chip = { tone: RtpCriterion["status"]; label: string };
+const statusChip = (s: RtpCriterion["status"]): Chip => ({ tone: s, label: s === "NO_DATA" ? "no data" : s.toLowerCase() });
+const COD_CHIP: Record<RtpCod["flag"], Chip> = {
+  ok: { tone: "PASS", label: "ok" },
+  watch: { tone: "CAUTION", label: "watch" },
+  concern: { tone: "FLAG", label: "concern" },
+  high: { tone: "FLAG", label: "high" },
+  no_data: { tone: "NO_DATA", label: "no data" },
+};
+
+function CardHead({ title, date, chip }: { title: string; date?: string | null; chip?: Chip | null }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+      <div className="min-w-0">
+        <div className="text-sm font-semibold text-zinc-900">{title}</div>
+        {date ? <div className="text-[11px] text-zinc-400">{date} · {testAge(date)}</div> : null}
+      </div>
+      {chip ? (
+        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${STATUS_STYLE[chip.tone]}`}>{chip.label}</span>
+      ) : null}
+    </div>
+  );
+}
+
+/** "today", "5 days ago", "3 weeks ago", "19 months ago" — how old a test is, said plainly. */
+function testAge(date: string): string {
+  const days = Math.floor((Date.now() - new Date(`${date.slice(0, 10)}T12:00:00Z`).getTime()) / 86_400_000);
+  if (!Number.isFinite(days) || days < 1) return "today";
+  if (days < 14) return `${days} day${days === 1 ? "" : "s"} ago`;
+  if (days < 60) return `${Math.round(days / 7)} weeks ago`;
+  const months = Math.round(days / 30.44);
+  return months < 24 ? `${months} months ago` : `${Math.round(days / 365.25)} years ago`;
+}
+
+/** Plain names for the ForceFrame hip rows ("Hip AD/AB (groin) · Adduction" → "Hip adduction (groin)"). Display only —
+ *  the stored label keeps "(groin)" for the readers that match on it. */
+function prettyLimbLabel(label: string): string {
+  if (/^hip ad\/ab/i.test(label)) {
+    if (/groin|squeeze|adduct/i.test(label)) return "Hip adduction (groin)";
+    if (/pull|abduct/i.test(label)) return "Hip abduction";
+  }
+  return label;
+}
+
+function MetricCard({ title, rows, date, chip, foot }: { title: string; rows: [string, string | null][]; date?: string | null; chip?: Chip | null; foot?: string }) {
+  const shown = rows.filter((r): r is [string, string] => r[1] != null);
+  const missing = rows.filter((r) => r[1] == null).map((r) => r[0]);
+  return (
+    <div className="mb-4 break-inside-avoid rounded-xl border border-zinc-200 bg-white p-4">
+      <CardHead title={title} date={date} chip={chip} />
       <div className="mt-2 divide-y divide-zinc-100">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex items-center justify-between py-1.5 text-[13px]">
+        {shown.map(([k, v]) => (
+          <div key={k} className="flex items-center justify-between gap-3 py-1.5 text-[13px]">
             <span className="text-zinc-500">{k}</span>
-            <span className="font-semibold text-zinc-900">{v}</span>
+            <span className="font-semibold tabular-nums text-zinc-900">{v}</span>
           </div>
         ))}
       </div>
+      {foot || missing.length ? (
+        <p className="mt-2 text-[11px] leading-snug text-zinc-400">
+          {foot}{foot && missing.length ? " · " : ""}{missing.length ? `Not in this test: ${missing.join(", ")}` : ""}
+        </p>
+      ) : null}
     </div>
   );
 }

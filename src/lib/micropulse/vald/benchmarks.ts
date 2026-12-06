@@ -401,3 +401,38 @@ export function benchmarkPopulationNote(pop: PopKey): Bi {
     is: `Engin hóp-viðmiðsbönd sett fyrir ${p.is} enn — sýni gildi, aðeins ósamhverfa metin (miðað við algenga 10–15% flagglínu — Parkinson 2021).`,
   };
 }
+
+/**
+ * The bands a metric can land in, worst → best, for the coach page's small band scale (2026-12-06):
+ * higher-is-better metrics have four (below → elite), lower-is-better ones (asymmetry) three
+ * (below → above average). Null for context-only metrics and metrics without a band for this population.
+ */
+export function metricBandSteps(metricKey: string, pop: PopKey = "male_football"): BenchBand[] | null {
+  const m = UNIVERSAL[metricKey] ?? POP_BENCHMARKS[pop]?.[metricKey];
+  if (!m) return null;
+  if (m.spec.dir === "higher") return ["below", "average", "good", "elite"];
+  if (m.spec.dir === "lower") return ["below", "average", "good"];
+  return null;
+}
+
+/**
+ * One plain line over the graded measures (2026-12-06): "Elite on 2, above average on 3, average on 2 of 7
+ * graded measures." Context-only and ungraded values are not counted. Descriptive — never a verdict.
+ */
+export function benchmarkBandSummary(bands: BenchBand[]): { graded: number; text: Bi } {
+  const order: Array<Exclude<BenchBand, "context" | "na">> = ["elite", "good", "average", "below"];
+  const graded = bands.filter((b) => b !== "context" && b !== "na").length;
+  if (!graded) return { graded: 0, text: { en: "No graded measures for this population yet.", is: "Engar metnar mælingar fyrir þetta þýði enn." } };
+  const parts = order
+    .map((b) => ({ b, n: bands.filter((x) => x === b).length }))
+    .filter((p) => p.n > 0);
+  const en = parts.map((p, i) => `${i === 0 ? BAND_LABEL[p.b].en : BAND_LABEL[p.b].en.toLowerCase()} on ${p.n}`).join(", ");
+  const is = parts.map((p, i) => `${i === 0 ? BAND_LABEL[p.b].is : BAND_LABEL[p.b].is.toLowerCase()} í ${p.n}`).join(", ");
+  return {
+    graded,
+    text: {
+      en: `${en} of ${graded} graded measure${graded === 1 ? "" : "s"}.`,
+      is: `${is} af ${graded} metnum mælingum.`,
+    },
+  };
+}

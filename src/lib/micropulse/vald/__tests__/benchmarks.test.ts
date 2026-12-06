@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { classifyValdMetric, resolveBenchmarkPop, hasPopBands } from "../benchmarks";
+import { classifyValdMetric, resolveBenchmarkPop, hasPopBands, benchmarkBandSummary, metricBandSteps } from "../benchmarks";
 
 describe("classifyValdMetric", () => {
   it("grades CMJ jump height into higher-is-better bands", () => {
@@ -137,5 +137,26 @@ describe("population-aware benchmarks", () => {
   it("female football uses the female IMTP scale", () => {
     expect(classifyValdMetric("imtpRelForceNkg", 25, "female_football")!.band).toBe("good"); // >=24
     expect(classifyValdMetric("imtpRelForceNkg", 25, "male_football")!.band).toBe("below"); // <28
+  });
+});
+
+
+describe("benchmarkBandSummary", () => {
+  it("counts graded bands best first and skips context", () => {
+    const s = benchmarkBandSummary(["average", "good", "context", "context", "average", "elite", "good", "good", "elite"]);
+    expect(s.graded).toBe(7);
+    expect(s.text.en).toBe("Elite on 2, above average on 3, average on 2 of 7 graded measures.");
+    expect(s.text.is).toBe("Afburða í 2, yfir meðallagi í 3, meðallag í 2 af 7 metnum mælingum.");
+  });
+  it("says so when nothing is graded", () => {
+    expect(benchmarkBandSummary(["context", "na"]).graded).toBe(0);
+  });
+});
+
+describe("metricBandSteps", () => {
+  it("gives four steps for higher-is-better, three for asymmetry, none for context", () => {
+    expect(metricBandSteps("cmjJumpHeightCm", "male_football")).toEqual(["below", "average", "good", "elite"]);
+    expect(metricBandSteps("asymmetry", "male_football")).toEqual(["below", "average", "good"]);
+    expect(metricBandSteps("imtpForce100N", "male_football")).toBeNull();
   });
 });
