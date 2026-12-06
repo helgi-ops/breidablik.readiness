@@ -18,6 +18,7 @@
     { "path": "/api/integrations/catapult/daily-sync?nightly=1", "schedule": "0 2 * * *" },
     { "path": "/api/integrations/basketball/daily-sync", "schedule": "0 3 * * *" },
     { "path": "/api/integrations/titan/daily-sync", "schedule": "0 4 * * *" },
+    { "path": "/api/integrations/uru/sync", "schedule": "30 4 * * *" },
     { "path": "/api/integrations-live/sync/scheduled", "schedule": "0 7 * * *" },
     { "path": "/api/integrations-live/sync/scheduled", "schedule": "0 5 * * *" },
     { "path": "/api/wearables/sync", "schedule": "0 5 * * *" },

@@ -407,17 +407,15 @@ async function fetchVbtDataForPlayers(
   const result = new Map<string, { today: VbtSessionRow[]; history: VbtSessionRow[]; referenceExercise: string }>();
   if (!playerIds.length) return result;
 
-  // Check if GymAware is configured for this team
-  const { data: settings } = await sb
-    .from("gymaware_settings")
-    .select("reference_exercise, sync_enabled")
-    .eq("team_id", teamId)
-    .eq("sync_enabled", true)
-    .maybeSingle();
+  // Check if GymAware (or URU, whose sets land in the same table since 2026-12-06) is configured for this team
+  const [{ data: settings }, { data: uru }] = await Promise.all([
+    sb.from("gymaware_settings").select("reference_exercise, sync_enabled").eq("team_id", teamId).eq("sync_enabled", true).maybeSingle(),
+    sb.from("uru_settings").select("team_id").eq("team_id", teamId).eq("sync_enabled", true).maybeSingle(),
+  ]);
 
-  if (!settings) return result;
+  if (!settings && !uru) return result;
 
-  const refExercise = settings.reference_exercise ?? "Trap Bar Deadlift";
+  const refExercise = settings?.reference_exercise ?? "Trap Bar Deadlift";
 
   // Compute 28 days back from date
   const dateObj = new Date(`${date}T00:00:00Z`);

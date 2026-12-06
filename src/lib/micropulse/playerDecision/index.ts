@@ -468,15 +468,14 @@ export async function fetchVbtDataForPlayers(
   // `team_settings.vbt_reference_exercise`, neither of which backs GymAware here.
   // The real table is `gymaware_vbt_sessions`, gated by `gymaware_settings`
   // (sync_enabled). No-op today (empty for 30d); correct when VBT data resumes.
-  const { data: settings } = await sb
-    .from("gymaware_settings")
-    .select("reference_exercise, sync_enabled")
-    .eq("team_id", teamId)
-    .eq("sync_enabled", true)
-    .maybeSingle();
-  if (!settings) return new Map(playerIds.map((pid) => [pid, null] as const));
+  // URU sets land in the same table (source "uru", 2026-12-06), so a URU-only team reads it too.
+  const [{ data: settings }, { data: uru }] = await Promise.all([
+    sb.from("gymaware_settings").select("reference_exercise, sync_enabled").eq("team_id", teamId).eq("sync_enabled", true).maybeSingle(),
+    sb.from("uru_settings").select("team_id").eq("team_id", teamId).eq("sync_enabled", true).maybeSingle(),
+  ]);
+  if (!settings && !uru) return new Map(playerIds.map((pid) => [pid, null] as const));
   const referenceExercise =
-    (settings as { reference_exercise?: string | null }).reference_exercise || "Trap Bar Deadlift";
+    (settings as { reference_exercise?: string | null } | null)?.reference_exercise || "Trap Bar Deadlift";
 
   const { data } = await sb
     .from("gymaware_vbt_sessions")

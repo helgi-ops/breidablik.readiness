@@ -27,6 +27,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useLang } from "@/lib/lang";
 import LvProfilePanel from "@/components/trainer/LvProfilePanel";
 import VbtLoadSuggestPanel from "@/components/coach/VbtLoadSuggestPanel";
+import UruConnectPanel from "@/components/coach/UruConnectPanel";
 
 type Player = { id: string; name: string };
 
@@ -88,6 +89,7 @@ export default function CoachLvProfilePage() {
         </p>
       </header>
 
+      <UruConnectPanel lang={lang === "EN" ? "EN" : "IS"} />
       <VbtLoadSuggestPanel lang={lang === "EN" ? "EN" : "IS"} />
 
       {error ? (
