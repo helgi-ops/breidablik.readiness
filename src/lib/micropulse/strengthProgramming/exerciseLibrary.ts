@@ -383,6 +383,30 @@ export const EXERCISE_LIBRARY: Exercise[] = [
     alternatives: ["ex_trap_bar_jump_squat", "ex_hip_thrust"],
     evidence: "Hip-extension power; high RFD output (Otto 2012).",
   },
+  {
+    // The coach's call (2026-12-06): a primer first in the session, never a working lift. Put in the team's power list
+    // to turn it on; it is never placed in another exercise's spot or offered as a player pick (yuriPrimer.ts).
+    id: "ex_yuri",
+    nameEN: "Yuri (standing horizontal hip drive)",
+    nameIS: "Yuri (lárétt mjaðmaýting standandi)",
+    setup: "Band or cable fixed behind the hips. Stand in a sprint stance and drive the hips straight forward off the stance leg, the swing leg up. Head, trunk and hips in line, push from the big toe, no arching of the lower back.",
+    category: "BALLISTIC",
+    primaryChain: "POSTERIOR",
+    isUnilateral: true,
+    hasEccentricLoad: false,
+    hasMaxVelocity: false,
+    hasHinge: false,
+    isClusterCompatible: false,
+    technicalDifficulty: "low",
+    defaultDosing: {
+      "MD-4": { sets: 3, reps: "4 each leg", intensity: "Band or cable, fast drive", rest: "60s" },
+      "MD-3": { sets: 3, reps: "4 each leg", intensity: "Band or cable, fast drive", rest: "60s" },
+      "MD-1": { sets: 2, reps: "3 each leg", intensity: "Light band, fast drive", rest: "—" },
+    },
+    alternatives: [],
+    contraindications: ["hamstring_injury", "groin_injury"],
+    evidence: "No study has tested the Yuri itself (Cal Dietz, Triphasic). In acceleration, pointing force forward matters (Hicks 2020); a hip thrust before sprinting made the sprint faster right after (Lin 2026).",
+  },
 
   // ── MED-BALL ───────────────────────────────────────────────────────────
   {
@@ -1458,6 +1482,8 @@ export const DAY_CATEGORY: Record<string, DayCategory | null> = {
   // Loaded explosive lifts.
   ex_jump_shrug: "ballistic", ex_hang_high_pull: "ballistic", ex_mid_thigh_pull_dynamic: "ballistic",
   ex_hang_power_clean: "ballistic", ex_db_snatch: "ballistic", ex_trap_bar_jump_squat: "ballistic", ex_kb_swing: "ballistic",
+  // The Yuri primer: a light band drive, not a loaded lift or a jump (yuriPrimer.ts).
+  ex_yuri: null,
   // Jumps (contacts are counted from these).
   ex_box_jump: "plyo", ex_depth_jump: "plyo", ex_broad_jump: "plyo", ex_single_leg_box_jump: "plyo",
   ex_lateral_bound: "plyo", ex_pogo_hops: "plyo", ex_hurdle_hops: "plyo",

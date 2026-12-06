@@ -67,6 +67,7 @@ import { alignTimeTrimToGreen, enforceDayRules, estimateSessionMinutes } from ".
 import { applyNewExerciseIntro } from "./newExercise";
 import { applyCmjDose } from "./cmjDose";
 import { applyTestAddons } from "./testAddons";
+import { applyYuriPrimer } from "./yuriPrimer";
 import { asymmetryReviewAudit, asymmetrySwapAllowed, confirmedNote } from "./asymmetryReview";
 import { applyScreenHeavySlot, screenWarmupBlock } from "./screenRules";
 import { applyStrengthEmphasis } from "./strengthFirstRule";
@@ -993,6 +994,9 @@ function buildStrengthSessionCore(
   // NordBord / ForceFrame tests: one extra Nordic (MD-4) / Copenhagen (MD-3) set, after the goal so the week's cap
   // sees the goal's set (brief §4b).
   audit.push(...applyTestAddons(tmpl.blocks, snap));
+  // The Yuri primer (2026-12-06): first in the session for an acceleration goal on MD-4 / MD-3 and for everyone on MD-1,
+  // when the team list has it. After the goal (which it does not touch), before the coach's swaps (coach's last word).
+  if (!isBasketball) audit.push(...applyYuriPrimer(tmpl.blocks, individualised ? snap : { ...snap, goalPlanGym: undefined }, (id) => safetyRulesOut(id, trace)));
 
   if (noMatchKind) {
     const wd = weekdayOf(snap.todayIso);

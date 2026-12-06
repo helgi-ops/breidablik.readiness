@@ -13,7 +13,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
-import { PALETTE_SLOTS, SLOT_LABEL, exercisesForSlot, sanitizePaletteSlots } from "@/lib/micropulse/strengthProgramming/palette";
+import { PALETTE_SLOTS, PRIMER_NOTE, SLOT_LABEL, exercisesForSlot, sanitizePaletteSlots } from "@/lib/micropulse/strengthProgramming/palette";
 import { HEAVY_MD_DAYS, MATCH_WEEK_HEAVY_REPS, REPS_PER_SET_CHOICES, sanitizeMdRepsPerSet } from "@/lib/micropulse/strengthProgramming/weekRule";
 import { STRUCTURES_ALLOWED_BY_MD, DEFAULT_STRUCTURE_BY_MD, STRUCTURE_LABEL, sanitizeMdStructures, sanitizeNoMatchWeek, noMatchWeekToStore } from "@/lib/micropulse/strengthProgramming/structures";
 
@@ -38,7 +38,7 @@ function slotOptions() {
   return PALETTE_SLOTS.map((slot) => ({
     slot,
     label: SLOT_LABEL[slot],
-    options: exercisesForSlot(slot).map((e) => ({ id: e.id, nameEN: e.nameEN, nameIS: e.nameIS, unilateral: e.isUnilateral })),
+    options: exercisesForSlot(slot).map((e) => ({ id: e.id, nameEN: e.nameEN, nameIS: e.nameIS, unilateral: e.isUnilateral, ...(PRIMER_NOTE[e.id] ? { primer: PRIMER_NOTE[e.id] } : {}) })),
   }));
 }
 

@@ -13,7 +13,7 @@
  * player's picks or lock a group (`locked`), and the switch for the team is off until the coach turns it on.
  * The coach can also turn it on for ONE player to test (`test_enabled` on the player's row, lota 2).
  */
-import { isUpperPull, type PaletteSlots } from "./palette";
+import { PRIMER_ONLY_IDS, isUpperPull, type PaletteSlots } from "./palette";
 
 // The upper body is ONE list for the coach (palette slot `upper_body`) and TWO groups for the player (2026-12-05, the
 // coach's call): pulls and presses, up to 2 in each. `pickPool` splits the list; the engine takes one of each when the
@@ -53,7 +53,8 @@ export const PICK_SLOT_LABEL: Record<PickSlot, { en: string; is: string }> = {
 export function pickPool(slot: string, palette: PaletteSlots | null | undefined): string[] {
   if (slot === "upper_pull") return (palette?.upper_body ?? []).filter(isUpperPull);
   if (slot === "upper_press") return (palette?.upper_body ?? []).filter((id) => !isUpperPull(id));
-  return (palette as Record<string, string[] | undefined> | null | undefined)?.[slot] ?? [];
+  // A primer-only exercise (the Yuri) turns its rule on from the list; it never fills a spot or is a pick.
+  return ((palette as Record<string, string[] | undefined> | null | undefined)?.[slot] ?? []).filter((id) => !PRIMER_ONLY_IDS.has(id));
 }
 
 /** Groups a player can choose in: on the team's list with at least 2 exercises (otherwise there is no choice). */

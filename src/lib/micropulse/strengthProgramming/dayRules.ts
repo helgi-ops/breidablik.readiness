@@ -28,6 +28,7 @@
 
 import type { AppliedAdaptation, ExerciseCategory, MdContext, PrescribedExercise, SessionBlock, StrengthSession } from "./types";
 import { DAY_CATEGORY, EXERCISES_BY_ID, type DayCategory } from "./exerciseLibrary";
+import { PRIMER_ONLY_IDS } from "./palette";
 
 /** A bar-speed bound as text: one decimal unless it needs two ("1.0", "1.3", "0.55"). */
 export const zoneNum = (n: number): string => n.toFixed(2).replace(/(\.\d)0$/, "$1");
@@ -600,6 +601,8 @@ export function timeRoles(blocks: SessionBlock[]): TimeRole[][] {
     if (b.type === "PREP" || b.type === "MOBILITY" || ex.category === "MOVEMENT_PREP" || ex.category === "MOBILITY") return "warmup";
     if (coachOwn(ex)) return "coach";
     if (PREVENTION_IDS.has(ex.exerciseId)) return "prevention";
+    // The Yuri primer (yuriPrimer.ts) is the day's first fast work: A, never trimmed for time.
+    if (PRIMER_ONLY_IDS.has(ex.exerciseId)) return "A";
     if (b1 && b1[0] === bi && b1[1] === i) return "B1";
     if (ex.category === "UPPER_BODY") return "upper";
     const c = dayCategoryOf(ex);

@@ -1,0 +1,101 @@
+/**
+ * The Yuri primer (the coach's rule, 2026-12-06): a standing horizontal hip drive against a band or cable, first in the
+ * session, before the jumps and the heavy lifts.
+ *
+ *   - An 8-week acceleration goal (pre-/off-season, while the plan runs): 3 × 4 each leg on MD-4 / MD-3 (and the days
+ *     built like MD-4), band or cable, a fast drive.
+ *   - Everyone on MD-1: a light version, 2 × 3 each leg with a light band and no extra rest. A technical primer before
+ *     the pitch session's speed work, not a contrast set: the acute gains in the studies came with heavy loads and
+ *     ≥ 4 min rest (Lin 2026), which MD-1 does not allow.
+ *
+ * On only when the coach has put the Yuri in the team's power list (`PRIMER_ONLY_IDS`: the list turns the rule on; the
+ * exercise never fills another exercise's spot and is never a player pick). A yellow day takes one set off; a red / hold
+ * day gets none. A safety rule that rules it out (hamstring or groin) leaves it out. The new-exercise rule runs after
+ * this one, so a player who has never logged it learns it in the MD-4 warm-up first and does not get it on MD-3 / MD-1
+ * until then (newExercise.ts). Not counted in the day's loaded reps or jump contacts (a light band drive), never trimmed
+ * for time (it is the day's primer). Pure; mutates `blocks`.
+ */
+
+import type { AppliedAdaptation, PlayerStrengthSnapshot, PrescribedExercise, SessionBlock } from "./types";
+import { DAY_RULES } from "./dayRules";
+import { getExercise } from "./exerciseLibrary";
+import { goalSeasonOf } from "./playerGoal";
+
+export const YURI_ID = "ex_yuri";
+export const YURI_PRIMER = "YURI_PRIMER";
+const BLOCK_ID = "yuri-primer";
+
+export const YURI_EVIDENCE =
+  "MicroPulse rule (the coach's call, 2026-12-06). No study has tested the Yuri itself (Cal Dietz's Triphasic " +
+  "exercise). Indirect support: in acceleration, pointing force forward matters (Hicks 2020), and a hip thrust before sprinting made the sprint faster right after (Lin 2026, a review of 20 trials " +
+  "with low certainty), with more sets and ≥ 4 min rest. The light band version is a technical primer; its acute effect " +
+  "is unproven. Doses and days are MicroPulse's.";
+
+type Use = "acceleration" | "md1";
+
+function yuriDayOf(snap: PlayerStrengthSnapshot): Use | null {
+  const md = snap.mdContext;
+  if (md === "MD-1") return "md1";
+  const heavyDay = md === "MD-4" || md === "MD-3" || DAY_RULES[md]?.sameAs === "MD-4";
+  if (heavyDay && snap.goalPlanGym?.quality === "acceleration" && goalSeasonOf(snap) === "build") return "acceleration";
+  return null;
+}
+
+/** Puts the Yuri primer first in today's session when the rule applies. Returns the audit line(s). */
+export function applyYuriPrimer(blocks: SessionBlock[], snap: PlayerStrengthSnapshot, isRuledOut: (id: string) => boolean): AppliedAdaptation[] {
+  if (!(snap.teamPalette?.power_explosive ?? []).includes(YURI_ID)) return [];
+  if (!blocks.length || blocks.some((b) => b.id === BLOCK_ID)) return [];
+  const use = yuriDayOf(snap);
+  if (!use) return [];
+  if (snap.verdict === "RECOVERY" || snap.verdict === "HOLD") return [];
+  const lib = getExercise(YURI_ID);
+  const trigger = use === "md1"
+    ? { en: "MD-1: the Yuri primer for everyone (the team list has it)", is: "MD-1: Yuri virkjun fyrir alla (á æfingalista liðsins)" }
+    : { en: `8-week goal: acceleration, ${snap.mdContext} (the team list has the Yuri)`, is: `8 vikna markmið: hröðun, ${snap.mdContext} (Yuri á æfingalista liðsins)` };
+  if (isRuledOut(YURI_ID)) {
+    return [{
+      ruleId: YURI_PRIMER, triggerEN: trigger.en, triggerIS: trigger.is,
+      actionEN: "The Yuri left out today: a safety rule (hamstring or groin) rules it out.",
+      actionIS: "Yuri sleppt í dag: öryggisregla (aftanlæri eða nári) útilokar hana.",
+      evidence: YURI_EVIDENCE,
+    }];
+  }
+  const yellow = snap.verdict === "MODIFIED" || snap.verdict === "REDUCED";
+  const base = use === "md1" ? lib.defaultDosing["MD-1"]! : lib.defaultDosing["MD-4"]!;
+  const sets = Math.max(1, base.sets - (yellow ? 1 : 0));
+  const dose: PrescribedExercise["dose"] = { ...base, sets, ...(use === "md1" ? { rest: "30s" } : {}) };
+  const ex: PrescribedExercise = {
+    exerciseId: lib.id, nameEN: lib.nameEN, nameIS: lib.nameIS, category: lib.category, dose,
+    rationale: lib.evidence, isAdaptiveAddition: true,
+    modificationReason: use === "md1" ? "Yuri primer (MD-1)" : "Yuri primer (acceleration goal)",
+  };
+  const block: SessionBlock = {
+    id: BLOCK_ID,
+    titleEN: "Primer: Yuri",
+    titleIS: "Virkjun: Yuri",
+    type: "POWER_PRIMER",
+    exercises: [ex],
+    noteEN: use === "md1"
+      ? "Light and fast: drive the hips forward, then on to the pitch. Not a hard set."
+      : "First, before the jumps and the heavy lifts: drive the hips straight forward, stop a set when the drive slows.",
+    noteIS: use === "md1"
+      ? "Létt og hratt: ýttu mjöðminni fram, svo út á völl. Ekki erfitt sett."
+      : "Fyrst, á undan hoppum og þungum lyftum: ýttu mjöðminni beint fram, hættu settinu þegar ýtingin hægist.",
+  };
+  // First after the warm-up.
+  let at = 0;
+  while (at < blocks.length && blocks[at].type === "PREP") at++;
+  blocks.splice(at, 0, block);
+  const dosed = `${sets} × ${dose.reps}`;
+  const yellowNote = yellow ? { en: " (yellow day: one set less)", is: " (gulur dagur: einu setti færra)" } : { en: "", is: "" };
+  return [{
+    ruleId: YURI_PRIMER, triggerEN: trigger.en, triggerIS: trigger.is,
+    actionEN: use === "md1"
+      ? `Yuri first, ${dosed} with a light band${yellowNote.en}: a short reminder of the sprint position before the pitch session. Not counted in the day's loaded reps.`
+      : `Yuri first, ${dosed} with a band or cable${yellowNote.en}, before the jumps and the heavy lifts.`,
+    actionIS: use === "md1"
+      ? `Yuri fyrst, ${dosed.replace("each leg", "á hvorn fót")} með léttri teygju${yellowNote.is}: stutt áminning um sprettstöðuna áður en farið er á völlinn. Telst ekki með í hlöðnum endurtekningum dagsins.`
+      : `Yuri fyrst, ${dosed.replace("each leg", "á hvorn fót")} með teygju eða kapli${yellowNote.is}, á undan hoppum og þungum lyftum.`,
+    evidence: YURI_EVIDENCE,
+  }];
+}

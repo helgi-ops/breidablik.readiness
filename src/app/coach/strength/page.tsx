@@ -65,7 +65,7 @@ const DOSE_META = {
 const ROW_COLS = "grid-cols-[minmax(150px,1.3fr)_minmax(120px,0.9fr)_minmax(80px,0.6fr)_minmax(180px,1.6fr)_minmax(150px,1.2fr)_auto]";
 
 /** One eligible library exercise for a palette slot (from the endpoint). */
-type SlotOption = { id: string; nameEN: string; nameIS: string; unilateral: boolean };
+type SlotOption = { id: string; nameEN: string; nameIS: string; unilateral: boolean; /** A primer-only exercise: what turning it on does. */ primer?: { en: string; is: string } };
 type SlotOptionGroup = { slot: PaletteSlot; label: { en: string; is: string }; options: SlotOption[] };
 /** Per-MD structure options (from the endpoint). */
 type StructureOptionGroup = { md: string; defaultKey: StructureKey | null; options: { key: StructureKey; label: { en: string; is: string } }[] };
@@ -1001,6 +1001,11 @@ export default function CoachStrengthPage() {
                             <span className="text-[11px] text-slate-500">{t("No library exercises for this slot.", "Engar æfingar í safninu fyrir þennan reit.")}</span>
                           )}
                         </div>
+                        {grp.options.filter((o) => o.primer).map((o) => (
+                          <p key={o.id} className={`mt-1.5 text-[11px] leading-relaxed ${chosen.has(o.id) ? "text-slate-700" : "text-slate-500"}`}>
+                            {t(o.primer!.en, o.primer!.is)}
+                          </p>
+                        ))}
                       </div>
                     );
                   })}

@@ -69,6 +69,18 @@ export function powerKindOf(ex: Pick<Exercise, "id" | "category">): ExerciseCate
  *  none of that kind: a held pull is not a loaded jump or a throw. */
 export const POWER_SAME_KIND_ONLY: ReadonlySet<string> = new Set(["ex_imtp_iso"]);
 
+/** Exercises the team list turns ON as a rule of their own, never placed in a spot or offered as a pick (2026-12-06):
+ *  the Yuri primer goes first in the session for an acceleration goal (MD-4 / MD-3) and for everyone on MD-1
+ *  (yuriPrimer.ts). In the power list so the coach finds it there. */
+export const PRIMER_ONLY_IDS: ReadonlySet<string> = new Set(["ex_yuri"]);
+/** What turning a primer-only exercise on does, for the coach's list. */
+export const PRIMER_NOTE: Record<string, { en: string; is: string }> = {
+  ex_yuri: {
+    en: "Yuri turns on a rule: first in the session for players on an acceleration goal (MD-4 / MD-3, pre-season), and a light 2 × 3 each leg for everyone on MD-1. It never takes another exercise's place. Needs a band or cable fixed behind the hips.",
+    is: "Yuri kveikir á reglu: fyrst á æfingunni hjá leikmönnum með hröðunarmarkmið (MD-4 / MD-3, undirbúningstímabil) og létt 2 × 3 á hvorn fót fyrir alla á MD-1. Hún kemur aldrei í stað annarrar æfingar. Þarf teygju eða kapal festan aftan við mjaðmir.",
+  },
+};
+
 /** Upper-body pulls (2026-12-05): the upper list splits into pull and press for the player's choice, and a session
  *  with two upper lifts takes one of each. Every other upper-body exercise is a press (push). */
 export const UPPER_PULL_IDS: ReadonlySet<string> = new Set([

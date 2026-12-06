@@ -60,7 +60,8 @@ Styrktaræfing dagsins er byggð í `buildStrengthSession` (`SP/index.ts`), í �
     - markmiðslyftur renna inn;
     - „skilað til baka“-sett;
     - skammtur nálægt leik endurskrifaður fyrir lyftuna sem er komin í plássið;
-    - +1 sett frá markmiði og frá NordBord/ForceFrame.
+    - +1 sett frá markmiði og frá NordBord/ForceFrame;
+    - Yuri virkjun fremst (`YURI_PRIMER`), ef hún er á lista liðsins.
 11. **Skiptingar þjálfarans** (`COACH_OVERRIDE_APPLIED`): koma á eftir vélinni.
 12. **Upphitun:** leiðréttingaræfingar og jafnvægisupphitun fara fremst.
 13. **Hoppapróf (CMJ):** niðurskurður ef stökkprófið er undir bilinu.
@@ -346,6 +347,7 @@ Eftirtöldum ákvörðunum má breyta:
 | `TIME_BUDGET_TRIM` | Sjá kafla 2 | Regla þjálfarans |
 | **`NEW_EXERCISE_INTRO`** / **`NEW_EXERCISE_HELD`** | Æfing sem ekki hefur verið skráð í 120 daga fer í upphitun á MD-4 eða í hvíldarviku: **2 × 5 við RPE 4–5, 1 mín hvíld**. Aðra daga er henni sleppt. Lyfta vikureglunnar (þung á MD-4/MD-3, hröð á MD-2/MD-1) heldur sér: 2 auðveld sett í upphitun og svo vinnusettin. **Óvirk þar til leikmenn skrá sett** (taflan er tóm) | MicroPulse-regla; McHugh 2003 |
 | `GOAL_PRIORITY` | Eitt aðalmarkmið (kafli 7) | — |
+| **`YURI_PRIMER`** (frá 6. des. 2026) | Kveikt með því að setja Yuri (lárétt mjaðmaýting standandi) á kraftlista liðsins. Fer **fremst á æfinguna**, á eftir upphitun: (1) **hröðunarmarkmið** á undirbúnings-/utan tímabils, MD-4/MD-3 (og dagar byggðir eins og MD-4): **3 × 4 á hvorn fót** með teygju eða kapli, 60 s hvíld; (2) **allir á MD-1**: **2 × 3 á hvorn fót** með léttri teygju, 30 s hvíld (tæknileg virkjun, ekki contrast). Gulur dagur −1 sett; rauður/hald: engin. Kemur aldrei í stað annarrar æfingar og er aldrei val leikmanns. Telst ekki í hlöðnum endurtekningum eða snertingum og er aldrei skorin vegna tíma. Öryggisregla (aftanlæri, nári) tekur hana út. Leikmaður sem hefur skráð sett en aldrei Yuri lærir hana fyrst í upphitun á MD-4 (`NEW_EXERCISE_INTRO`) og fær hana ekki á MD-3/MD-1 fyrr | Regla þjálfarans. Engar rannsóknir á Yuri sjálfri; óbeinn stuðningur: Hicks 2020; Lin 2026 (bráð áhrif hip thrust á sprett, við fleiri sett og ≥4 mín hvíld). Skammtar og dagar eru MicroPulse-regla |
 | `MISSED_DAY_NOT_SHIFTED` | Misstur dagur ekki færður (kafli 1) | — |
 | Röð í contrast | Kraftur fyrst, svo styrkur. Undantekning: French contrast byrjar á þungu lyftunni | Regla þjálfarans |
 | RPE-aðlögun | Tillaga á spjaldi þjálfara (+2,5–5% eða −5%). Breytir aldrei æfingunni | Zourdos 2016; Helms 2016 |
@@ -540,6 +542,8 @@ passar að hver tilvísun sé skráð, annaðhvort full eða á listanum yfir ó
 - Claudino JG, Cronin J, Mezêncio B, McMaster DT, McGuigan M, Tricoli V, Amadio AC, Serrão JC. The countermovement jump to monitor neuromuscular status: A meta-analysis. J Sci Med Sport 2017;20(4):397–402. doi:10.1016/j.jsams.2016.08.011 PMID 27663764
 - Cuthbert M, Haff GG, Arent SM, Ripley N, McMahon JJ, Evans M, Comfort P. Effects of variations in resistance training frequency on strength development in well-trained populations and implications for in-season athlete training: a systematic review and meta-analysis. Sports Med 2021;51:1967–1982.
 - Dos'Santos T, McBurnie A, Comfort P, Jones PA. The effects of six-weeks change of direction speed and technique modification training on cutting performance and movement quality in male youth soccer players. Sports 2019;7(9):205. doi:10.3390/sports7090205
+- Hicks DS, Schuster JG, Samozino P, Morin J-B. Improving mechanical effectiveness during sprint acceleration: practical recommendations and guidelines. Strength Cond J 2020;42(2):45–62.
+- Lin et al. Acute and long-term effects of hip thrust training on athletic performance: a systematic review and meta-analysis. PeerJ 2026.
 - van Dyk N, Behan FP, Whiteley R. Including the Nordic hamstring exercise in injury prevention programmes halves the rate of hamstring injuries: a systematic review and meta-analysis of 8459 athletes. Br J Sports Med 2019;53(21):1362–1370. doi:10.1136/bjsports-2018-100045 PMID 30808663
 - Edouard P, Mendiguchia J, Lahti J, Arnal PJ, Gimenez P, Jiménez-Reyes P, Brughelli M, Samozino P, Morin JB. Sprint Acceleration Mechanics in Fatigue Conditions: Compensatory Role of Gluteal Muscles in Horizontal Force Production and Potential Protection of Hamstring Muscles. Front Physiol 2018;9:1706. doi:10.3389/fphys.2018.01706 PMID 30555346
 - Fessi MS, Zarrouk N, Di Salvo V, Filetti C, Barker AR, Moalla W. Effects of tapering on physical match activities in professional soccer players. J Sports Sci 2016;34(24):2189–2194. doi:10.1080/02640414.2016.1171891 PMID 27065344
