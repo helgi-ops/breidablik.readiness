@@ -30,6 +30,8 @@ export default function CorrectiveRunner({ lang, items, week }: {
   const router = useRouter();
   const steps = useMemo(() => buildSteps(items), [items]);
   const pick = (en?: string | null, is?: string | null) => (IS ? is || en : en || is) ?? "";
+  // Exercise names stay in English in both languages (the coach's call, 2026-12-06).
+  const exName = (en?: string | null, is?: string | null) => (en || is) ?? "";
 
   const [index, setIndex] = useState(0);
   const [holdEnd, setHoldEnd] = useState<number | null>(null);
@@ -147,7 +149,7 @@ export default function CorrectiveRunner({ lang, items, week }: {
     );
   }
 
-  const name = pick(step.item.name, step.item.nameIs);
+  const name = exName(step.item.name, step.item.nameIs);
   const dose = pick(step.item.dose, step.item.doseIs);
   const cue = pick(step.item.cue, step.item.cueIs);
   const sideLabel = step.side === "left" ? (IS ? "Vinstri hlið" : "Left side") : step.side === "right" ? (IS ? "Hægri hlið" : "Right side") : null;
@@ -159,7 +161,7 @@ export default function CorrectiveRunner({ lang, items, week }: {
     ? (IS ? "Síðasta æfingin" : "Last one")
     : next.itemIndex === step.itemIndex
       ? `${IS ? "Næst" : "Next"}: ${next.side === "right" ? (IS ? "hægri hlið" : "right side") : next.side === "left" ? (IS ? "vinstri hlið" : "left side") : (IS ? "næsta sett" : "next set")}`
-      : `${IS ? "Næst" : "Next"}: ${pick(next.item.name, next.item.nameIs)}`;
+      : `${IS ? "Næst" : "Next"}: ${exName(next.item.name, next.item.nameIs)}`;
 
   const showTimer = step.holdSeconds != null;
 

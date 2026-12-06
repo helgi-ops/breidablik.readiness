@@ -44,6 +44,8 @@ export default function ClientCorrectiveCard({ data, lang, primary = false }: { 
   const [open, setOpen] = useState(false);
   const [showList, setShowList] = useState(false);
   const pick = (en?: string | null, is?: string | null) => (isIS ? is || en : en || is) ?? "";
+  // Exercise names stay in English in both languages (the coach's call, 2026-12-06).
+  const exName = (en?: string | null, is?: string | null) => (en || is) ?? "";
   if (!data.items.length) return null;
 
   if (data.done_today) {
@@ -72,7 +74,7 @@ export default function ClientCorrectiveCard({ data, lang, primary = false }: { 
         <span className="rounded-md bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">AI</span>
       </div>
       <p className="mt-2 text-sm text-slate-700">
-        {data.items.slice(0, 3).map((it) => pick(it.name, it.nameIs)).join(", ")}
+        {data.items.slice(0, 3).map((it) => exName(it.name, it.nameIs)).join(", ")}
         {data.items.length > 3 ? ` +${data.items.length - 3} ${isIS ? "fleiri" : "more"}` : ""}
       </p>
       <div className="mt-2 text-xs text-slate-500">
@@ -97,7 +99,7 @@ export default function ClientCorrectiveCard({ data, lang, primary = false }: { 
       <>
       <ul className="mt-2.5 space-y-2">
         {data.items.map((it, i) => {
-          const name = pick(it.name, it.nameIs);
+          const name = exName(it.name, it.nameIs);
           const dose = pick(it.dose, it.doseIs);
           const cue = pick(it.cue, it.cueIs);
           return (

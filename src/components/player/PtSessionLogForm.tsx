@@ -453,10 +453,8 @@ export default function PtSessionLogForm({ lang = "IS", date: dateProp, prefillF
                               onClick={() => { updateExercise(exIdx, { name: o.name }); setActiveAuto(null); }}
                               className="block w-full px-3 py-1.5 text-left text-sm hover:bg-indigo-50"
                             >
+                              {/* English name only (the coach's call, 2026-12-06); the Icelandic name still finds it in the search. */}
                               <span className="font-medium text-slate-800">{o.name}</span>
-                              {o.name_is && o.name_is.toLowerCase() !== o.name.toLowerCase() && (
-                                <span className="ml-2 text-xs text-slate-400">{o.name_is}</span>
-                              )}
                             </button>
                           </li>
                         ))}
