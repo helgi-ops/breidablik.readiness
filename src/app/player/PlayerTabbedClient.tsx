@@ -737,11 +737,10 @@ function TodayMorePortal({ activeTab, lang, onOpen, isBasketball }: { activeTab:
 
   if (!mountNode || activeTab !== "today") return null;
 
+  // Game and Overview are not here: both sit in the bottom nav (Match / Dashboard), the coach's call 2026-12-06.
   const items: { key: DevPlayerTab; title: string; sub: string; Icon: typeof IconReport }[] = [
-    { key: "gamereport", title: is ? "Leikur" : "Game", sub: isBasketball ? (is ? "Hreyfing á leikdegi — PlayerLoad, stökk" : "Game-day movement — PlayerLoad, jumps") : (is ? "Leikjaskýrslan þín — síðasti leikur" : "Your game report — last match"), Icon: IconReport },
     { key: "stats", title: is ? "Tölfræði" : "Stats", sub: isBasketball ? (is ? "Tölfræðin þín — stig, fráköst, stoð" : "Your stats — points, rebounds, assists") : (is ? "Tölfræðin þín — tímabilið" : "Your stats — the season"), Icon: IconBarChart },
     { key: "movement", title: is ? "Hreyfing" : "Movement", sub: isBasketball ? (is ? "Hreyfing — PlayerLoad, stökk, ákefð (Titan)" : "Movement — PlayerLoad, jumps, intensity (Titan)") : (is ? "Match movement — spretta, hröðun, vegalengd" : "Match movement — sprint, accel, distance"), Icon: IconActivity },
-    { key: "dashboard", title: is ? "Yfirlit" : "Overview", sub: is ? "Öll gögnin þín — álag, styrkur, saga" : "All your data — load, strength, history", Icon: IconBarChart },
   ];
 
   const setupCard = (
