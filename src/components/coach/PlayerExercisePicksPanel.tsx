@@ -71,6 +71,15 @@ const dsiGoalLabel = (id: string, isEN: boolean) => (DSI_GOAL[id] ? (isEN ? DSI_
 
 const API = "/api/coach/team/player-strength-picks";
 
+// The look from the Claude Design draft (2026-12-06), same tokens as the goal-requests page.
+const BTN_PRIMARY = "min-h-11 rounded-[10px] bg-[#2740e6] px-5 text-[14px] font-semibold text-white hover:bg-[#1f34c4] disabled:opacity-50";
+const BTN_SECONDARY = "min-h-11 rounded-[10px] border border-slate-300 bg-white px-4 text-[14px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50";
+const FIELD = "min-h-11 rounded-[10px] border border-slate-300 bg-white px-3 text-[14px]";
+const CHIP_ON = "border-[#2740e6] bg-[#2740e6] text-white";
+const CHIP_OFF = "border-slate-300 bg-white text-slate-700 hover:bg-slate-50";
+const TH = "px-3.5 py-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-slate-500";
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
+
 async function call(method: "GET" | "PUT", body?: unknown) {
   const tok = (await getSupabaseClient().auth.getSession()).data.session?.access_token ?? "";
   const res = await fetch(API, {
@@ -162,25 +171,47 @@ export default function PlayerExercisePicksPanel({ isEN }: { isEN: boolean }) {
 
       {s ? (
         <>
-          <p className="mt-1.5 font-display text-[20px] font-bold leading-tight text-slate-900">{verdict(s)}</p>
+          {/* Headline, then the same counts as four plain tiles (the old one-sentence verdict split up). */}
+          <p className="mt-1.5 font-display text-[22px] font-bold leading-tight tracking-tight text-slate-900 md:text-[24px]">
+            {s.mode === "individualised_goals" ? T(`${s.taking} of ${s.total} players take part`, `${s.taking} af ${s.total} leikmönnum taka þátt`) : verdict(s)}
+          </p>
+          {s.mode === "individualised_goals" ? (
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {[
+                { n: <>{s.taking}<span className="text-[15px] font-semibold text-slate-500"> / {s.total}</span></>, label: T("take part", "taka þátt"), show: true },
+                { n: s.picked, label: T("have picked exercises", "hafa valið æfingar"), show: s.hasList },
+                { n: s.withGoal, label: T("have a goal", "eru með markmið"), show: s.hasList },
+                { n: skippers.length, label: T("chose no 8-week goal", "völdu ekkert 8 vikna markmið"), show: true },
+              ].filter((t) => t.show).map((t, i) => (
+                <div key={i} className="rounded-xl bg-[#f7f5f0] p-3.5">
+                  <div className="font-display text-[26px] font-bold leading-none text-slate-900">{t.n}</div>
+                  <div className="mt-1.5 text-[12.5px] text-slate-500">{t.label}</div>
+                </div>
+              ))}
+            </div>
+          ) : null}
           {skippers.length ? (
-            <p className="mt-2 text-[14px] text-slate-700" data-testid="picks-goal-skipped">
-              {T(`Chose no 8-week goal for now (${skippers.length}): `, `Völdu ekkert 8 vikna markmið í bili (${skippers.length}): `)}
-              {skippers.map((p) => `${p.name} (${skipDate(p.goalSkippedAt!)})`).join(", ")}
-              {T(". The player can start one any time from My goal.", ". Leikmaður getur byrjað hvenær sem er undir Markmiðið mitt.")}
-            </p>
+            <div className="mt-3 text-[13.5px] text-slate-700" data-testid="picks-goal-skipped">
+              <span>{T(`Chose no 8-week goal for now (${skippers.length}): `, `Völdu ekkert 8 vikna markmið í bili (${skippers.length}): `)}</span>
+              <span className="inline-flex flex-wrap gap-1.5 align-middle">
+                {skippers.map((p) => (
+                  <span key={p.id} className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[12.5px] text-slate-700">{p.name} · {skipDate(p.goalSkippedAt!)}</span>
+                ))}
+              </span>
+              <span className="mt-1 block text-[12.5px] text-slate-500">{T("The player can start one any time from My goal.", "Leikmaður getur byrjað hvenær sem er undir Markmiðið mitt.")}</span>
+            </div>
           ) : null}
           {/* The rules, unchanged, behind "How this works" (2026-12-06: less text on the page). */}
-          <details className="mt-1.5">
-            <summary className="cursor-pointer text-[12px] font-medium text-[#2740e6]">{T("How this works", "Hvernig þetta virkar")}</summary>
+          <details className="mt-3">
+            <summary className="cursor-pointer text-[13px] font-medium text-[#2740e6]">{T("How this works", "Hvernig þetta virkar")}</summary>
           {!s.hasList ? (
-            <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[12px] text-slate-600">
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-[13px] text-slate-600">
               <li>{T("A player who takes part starts an 8-week goal (top speed, acceleration, braking, jump, maximal strength, explosive power, strength + power) themselves; it starts the next Monday without your approval. You see it in the list above and can stop it with a reason. Players who don't take part can't start one.", "Leikmaður sem tekur þátt byrjar sjálfur 8 vikna markmið (hámarkshraði, hröðun, bremsun, stökk, hámarksstyrkur, sprengikraftur, styrkur + sprengikraftur) næsta mánudag án samþykkis þíns. Þú sérð það í listanum hér fyrir ofan og getur stöðvað með ástæðu. Leikmenn sem taka ekki þátt geta ekki byrjað.")}</li>
               <li>{T("Same plan and safety rules as when you approve with no changes. Injured or returning players can't start one; under-18s get the youth plan.", "Sama áætlun og öryggisreglur og þegar þú samþykkir án breytinga. Meiddir eða leikmenn í endurkomu geta ekki byrjað; undir 18 ára fá unglingaáætlun.")}</li>
               <li>{T("Exercise picks and a strength goal come too once the team has an exercise list (Strength → Exercise palette, at least 2 exercises in a group).", "Æfingaval og styrktarmarkmið bætast við þegar liðið er komið með æfingalista (Styrkur → Æfingasafn, a.m.k. 2 æfingar í flokki).")}</li>
             </ul>
           ) : (
-          <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[12px] text-slate-600">
+          <ul className="mt-2 list-disc space-y-1 pl-4 text-[13px] text-slate-600">
             <li>{T("Players choose from your team list (Strength → Exercise palette). Their picks go first in that group; you see every pick here.", "Leikmenn velja af æfingalista liðsins (Styrkur → Æfingasafn). Valið fer fremst í flokknum; þú sérð allt val hér.")}</li>
             <li>{T("No approval: a pick counts from the player's next session sent. Sets, reps and rest don't change, and the Nordic / Copenhagen block stays.", "Ekkert samþykki: valið gildir frá næstu æfingu sem leikmaður fær. Sett, endurtekningar og hvíld breytast ekki og Nordic / Copenhagen haldast.")}</li>
             <li>{T("In pre-season and off-season the “Stronger hamstrings” goal adds one set of Nordics on MD-4 (with no match within 5 days, every strength day). In season the session is maintenance: no extra set, the goal is kept.", "Á undirbúnings- og hvíldartímabili bætir markmiðið „Sterkari aftan í læri“ við einu setti af Nordic á MD-4 (enginn leikur innan 5 daga: hver styrktardagur). Á tímabili er æfingin viðhald: ekkert aukasett, markmiðið er geymt.")}</li>
@@ -194,132 +225,140 @@ export default function PlayerExercisePicksPanel({ isEN }: { isEN: boolean }) {
           </details>
 
           {/* The switch is the team's send mode (strength send page). */}
-          <p className="mt-3 text-[13px] text-slate-800" data-testid="picks-mode">
+          <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-200 px-4 py-2.5 text-[13.5px] text-slate-800" data-testid="picks-mode">
+            <span aria-hidden="true" className={`h-2 w-2 flex-none rounded-full ${s.mode === "individualised_goals" ? "bg-[#1c7a4a]" : "bg-slate-400"}`} />
+            <span className="min-w-0 flex-1">
             {s.mode === "individualised_goals"
               ? T("On: the team's mode is Individualised + goals. ", "Kveikt: hamur liðsins er Einstaklingsmiðað + markmið. ")
               : T("To let the whole team choose, set Individualised + goals as the team's mode. ", "Til að leyfa öllu liðinu að velja, gerðu Einstaklingsmiðað + markmið að ham liðsins. ")}
-            <Link href="/coach/strength" className="font-semibold text-[#2740e6] underline">{T("Strength send page", "Sendingarsíða styrktaræfinga")}</Link>
+            </span>
+            <Link href="/coach/strength" className="text-[13px] font-semibold text-[#2740e6] hover:underline">{T("Strength send page", "Sendingarsíða styrktaræfinga")} →</Link>
           </p>
 
           {s.mode === "individualised_goals" ? (
-            <div className="mt-3 rounded-lg border border-dashed border-slate-300 p-3" data-testid="picks-out">
-              <button type="button" onClick={() => setManageOpen((o) => !o)} aria-expanded={manageOpen} className="text-[12px] font-semibold text-slate-800">
-                {T("Take a player out", "Taka leikmann út")}{outs.length ? T(` (${outs.length} out)`, ` (${outs.length} úti)`) : ""} <span className="text-slate-400">{manageOpen ? "▴" : "▾"}</span>
+            <div className="mt-4" data-testid="picks-out">
+              <button type="button" onClick={() => setManageOpen((o) => !o)} aria-expanded={manageOpen} className={BTN_SECONDARY}>
+                {T("Take a player out", "Taka leikmann út")}{outs.length ? T(` · ${outs.length} out`, ` · ${outs.length} úti`) : ""} <span className="text-slate-400">{manageOpen ? "▴" : "▾"}</span>
               </button>
-              {manageOpen ? (<>
-              <p className="mt-0.5 text-[12px] text-slate-600">
+              {manageOpen ? (<div className="mt-2 space-y-2.5 rounded-xl bg-[#f7f5f0] p-4">
+              <p className="text-[13px] text-slate-700">
                 {T("That player gets the data + screen session without their own goal or picks, and can't start a new 8-week goal. A goal already running finishes as its own card. The reason is kept in the history.",
                   "Sá leikmaður fær æfingu út frá gögnum og skimun án eigin markmiðs og vals og getur ekki byrjað nýtt 8 vikna markmið. Markmið sem er í gangi klárast sem sér spjald. Ástæðan er vistuð í sögunni.")}
               </p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <select value={outPick} onChange={(e) => setOutPick(e.target.value)} disabled={busy}
-                  className="min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[13px]">
+                  className={`${FIELD} min-w-0 max-w-full`}>
                   <option value="">{T("Choose a player…", "Veldu leikmann…")}</option>
                   {s.players.filter((p) => !p.choicesOff).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
                 <input value={outReason} onChange={(e) => setOutReason(e.target.value)} maxLength={500} disabled={busy}
                   placeholder={T("Reason (required)", "Ástæða (skylda)")}
-                  className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[13px]" />
+                  className={`${FIELD} min-w-0 flex-1`} />
                 <button type="button" disabled={busy || !outPick || outReason.trim().length < PICK_REASON_MIN}
                   onClick={async () => { const m = await put({ action: "out", playerId: outPick, out: true, reason: outReason }); if (m) setErr(m); else { setOutPick(""); setOutReason(""); } }}
-                  className="rounded-lg bg-[#2740e6] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50">
+                  className={BTN_PRIMARY}>
                   {T("Take out", "Taka út")}
                 </button>
               </div>
               {outs.length > 0 ? (
-                <ul className="mt-2 space-y-1">
+                <ul className="space-y-1">
                   {outs.map((p) => (
-                    <li key={p.id} className="flex flex-wrap items-center gap-2 text-[12px] text-slate-700">
+                    <li key={p.id} className="flex flex-wrap items-center gap-2 text-[13px] text-slate-700">
                       <span className="font-medium">{p.name}</span>
                       <span className="text-slate-400">{T("out", "úti")}</span>
                       <button type="button" disabled={busy || outReason.trim().length < PICK_REASON_MIN}
                         title={T("Write a reason above first", "Skrifaðu ástæðu fyrir ofan fyrst")}
                         onClick={async () => { const m = await put({ action: "out", playerId: p.id, out: false, reason: outReason }); if (m) setErr(m); else setOutReason(""); }}
-                        className="rounded border border-slate-300 px-2 py-0.5 text-[11px] text-slate-600 hover:bg-slate-50 disabled:opacity-50">
+                        className="min-h-9 rounded-[8px] border border-slate-300 bg-white px-3 text-[12.5px] text-slate-700 hover:bg-slate-50 disabled:opacity-50">
                         {T("Put back", "Setja aftur inn")}
                       </button>
                     </li>
                   ))}
                 </ul>
               ) : null}
-              </>) : null}
+              </div>) : null}
             </div>
           ) : s.mode === "individualised" ? (
-            <div className="mt-3 rounded-lg border border-dashed border-slate-300 p-3" data-testid="picks-test">
-              <button type="button" onClick={() => setManageOpen((o) => !o)} aria-expanded={manageOpen} className="text-[12px] font-semibold text-slate-800">
-                {T("Let one player take part", "Hleypa einum leikmanni inn")}{testers.length ? T(` (${testers.length} in)`, ` (${testers.length} inni)`) : ""} <span className="text-slate-400">{manageOpen ? "▴" : "▾"}</span>
+            <div className="mt-4" data-testid="picks-test">
+              <button type="button" onClick={() => setManageOpen((o) => !o)} aria-expanded={manageOpen} className={BTN_SECONDARY}>
+                {T("Let one player take part", "Hleypa einum leikmanni inn")}{testers.length ? T(` · ${testers.length} in`, ` · ${testers.length} inni`) : ""} <span className="text-slate-400">{manageOpen ? "▴" : "▾"}</span>
               </button>
-              {manageOpen ? (<>
-              <p className="mt-0.5 text-[12px] text-slate-600">
+              {manageOpen ? (<div className="mt-2 space-y-2.5 rounded-xl bg-[#f7f5f0] p-4">
+              <p className="text-[13px] text-slate-700">
                 {s.hasList
                   ? T("Only this player sees “My goal” and “My exercises & goal”, and their goal goes into their strength session; the rest of the team sees nothing new. Good for a test.", "Aðeins þessi leikmaður sér „Markmiðið mitt“ og „Mínar æfingar og markmið“, og markmiðið fer inn í styrktaræfinguna; restin af liðinu sér ekkert nýtt. Hentar sem prufa.")
                   : T("Only this player can start an 8-week goal (without approval); the rest of the team sees nothing new. Good for a test.", "Aðeins þessi leikmaður getur byrjað 8 vikna markmið (án samþykkis); restin af liðinu sér ekkert nýtt. Hentar sem prufa.")}
               </p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <select value={testPick} onChange={(e) => setTestPick(e.target.value)} disabled={busy}
-                  className="min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[13px]">
+                  className={`${FIELD} min-w-0 max-w-full`}>
                   <option value="">{T("Choose a player…", "Veldu leikmann…")}</option>
                   {s.players.filter((p) => !p.testEnabled).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
                 <button type="button" disabled={busy || !testPick}
                   onClick={async () => { const m = await put({ action: "test", playerId: testPick, on: true }); if (m) setErr(m); else setTestPick(""); }}
-                  className="rounded-lg bg-[#2740e6] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50">
+                  className={BTN_PRIMARY}>
                   {T("Let this player in", "Hleypa þessum leikmanni inn")}
                 </button>
               </div>
               {testers.length > 0 ? (
-                <ul className="mt-2 space-y-1">
+                <ul className="space-y-1">
                   {testers.map((p) => (
-                    <li key={p.id} className="flex flex-wrap items-center gap-2 text-[12px] text-slate-700">
+                    <li key={p.id} className="flex flex-wrap items-center gap-2 text-[13px] text-slate-700">
                       <span className="font-medium">{p.name}</span>
                       <button type="button" disabled={busy}
                         onClick={async () => { const m = await put({ action: "test", playerId: p.id, on: false }); if (m) setErr(m); }}
-                        className="rounded border border-slate-300 px-2 py-0.5 text-[11px] text-slate-600 hover:bg-slate-50 disabled:opacity-50">
+                        className="min-h-9 rounded-[8px] border border-slate-300 bg-white px-3 text-[12.5px] text-slate-700 hover:bg-slate-50 disabled:opacity-50">
                         {T("Take out", "Taka út")}
                       </button>
                     </li>
                   ))}
                 </ul>
               ) : null}
-              </>) : null}
+              </div>) : null}
             </div>
           ) : null}
 
           {rows.length > 0 && s.groups.length > 0 ? (
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full min-w-[560px] border-collapse text-[12px]">
+            <div className="mt-5 overflow-x-auto rounded-2xl border border-slate-200">
+              <table className="w-full min-w-[680px] border-collapse text-[13.5px]">
                 <thead>
-                  <tr className="text-left text-slate-500">
-                    <th className="border-b border-slate-200 py-1.5 pr-2 font-medium">{T("Player", "Leikmaður")}</th>
-                    <th className="border-b border-slate-200 px-2 py-1.5 font-medium">{T("Goal", "Markmið")}</th>
-                    {s.groups.map((g) => <th key={g.slot} className="border-b border-slate-200 px-2 py-1.5 font-medium">{isEN ? g.label.en : g.label.is}</th>)}
+                  <tr className="bg-[#faf9f6] text-left">
+                    <th className={TH}>{T("Player", "Leikmaður")}</th>
+                    <th className={TH}>{T("Goal", "Markmið")}</th>
+                    {s.groups.map((g) => <th key={g.slot} className={TH}>{isEN ? g.label.en : g.label.is}</th>)}
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((p) => (
                     <React.Fragment key={p.id}>
-                      <tr className="align-top">
-                        <td className="border-b border-slate-100 py-1.5 pr-2 font-medium text-slate-900">
-                          {p.name}
-                          {p.updatedByRole === "coach" ? <span className="ml-1 text-[10px] font-normal text-slate-400">{T("(you changed)", "(þú breyttir)")}</span> : null}
-                          {p.testEnabled && s.mode !== "individualised_goals" ? <span className="ml-1 rounded bg-[#2740e6]/10 px-1 text-[10px] font-semibold text-[#2740e6]">{T("let in", "hleypt inn")}</span> : null}
+                      <tr className="border-t border-slate-200/70 align-top">
+                        <td className="px-3.5 py-3">
+                          <div className="flex items-center gap-2.5">
+                          <span aria-hidden="true" className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[#2740e6]/10 font-display text-[12px] font-bold text-[#2740e6]">{initials(p.name)}</span>
+                          <span className="min-w-0">
+                          <span className="block font-semibold text-slate-900">{p.name}</span>
+                          {p.updatedByRole === "coach" ? <span className="block text-[11.5px] text-slate-500">{T("(you changed)", "(þú breyttir)")}</span> : null}
+                          {p.testEnabled && s.mode !== "individualised_goals" ? <span className="mt-0.5 inline-block rounded-full bg-[#2740e6]/10 px-2 text-[11px] font-semibold text-[#2740e6]">{T("let in", "hleypt inn")}</span> : null}
                           {p.goalSkippedAt ? (
-                            <span className="mt-0.5 block text-[10px] font-normal text-slate-500" title={T("The player chose \"Skip the goal\" on Set up your training.", "Leikmaðurinn valdi „Sleppa markmiði“ í Settu upp æfingakerfið þitt.")}>
+                            <span className="mt-0.5 block text-[11.5px] font-normal text-slate-500" title={T("The player chose \"Skip the goal\" on Set up your training.", "Leikmaðurinn valdi „Sleppa markmiði“ í Settu upp æfingakerfið þitt.")}>
                               {T(`No 8-week goal · player's choice, ${skipDate(p.goalSkippedAt)}`, `Ekkert 8 vikna markmið · val leikmanns, ${skipDate(p.goalSkippedAt)}`)}
                             </span>
                           ) : null}
+                          </span>
+                          </div>
                         </td>
-                        <td className="border-b border-slate-100 px-2 py-1.5">
+                        <td className="px-2 py-2">
                           <button type="button" onClick={() => setEdit(edit?.playerId === p.id && edit.slot === GOAL_CELL ? null : { playerId: p.id, slot: GOAL_CELL })}
-                            className={`w-full rounded px-1.5 py-1 text-left hover:bg-slate-50 ${edit?.playerId === p.id && edit.slot === GOAL_CELL ? "bg-[#2740e6]/5" : ""}`}>
+                            className={`min-h-11 w-full rounded-[10px] px-2.5 py-2 text-left hover:bg-slate-50 ${edit?.playerId === p.id && edit.slot === GOAL_CELL ? "bg-[#2740e6]/[0.07] ring-[1.5px] ring-inset ring-[#2740e6]" : ""}`}>
                             {p.goal ? <span className="block text-slate-800">{goalName(p.goal)}</span> : <span className="text-slate-400">{T("none", "ekkert")}</span>}
-                            {p.retiredGoal ? <span className="mt-0.5 block text-[10px] text-slate-400" title={isEN ? p.retiredGoal.en : p.retiredGoal.is}>{T("old goal retired", "gamalt markmið hætt")}</span> : null}
+                            {p.retiredGoal ? <span className="mt-0.5 block text-[11.5px] text-slate-400" title={isEN ? p.retiredGoal.en : p.retiredGoal.is}>{T("old goal retired", "gamalt markmið hætt")}</span> : null}
                             {p.suggestion ? (
-                              <span className="mt-0.5 block text-[10px] text-slate-500" title={`${isEN ? p.suggestion.reasonEN : p.suggestion.reasonIS} (${[p.suggestion.cmjDate, p.suggestion.imtpDate].filter(Boolean).join(" / ")}, ${p.suggestion.tested} ${T("tested", "prófaðir")}). ${p.suggestion.source}`}>
+                              <span className="mt-0.5 block text-[11.5px] text-slate-500" title={`${isEN ? p.suggestion.reasonEN : p.suggestion.reasonIS} (${[p.suggestion.cmjDate, p.suggestion.imtpDate].filter(Boolean).join(" / ")}, ${p.suggestion.tested} ${T("tested", "prófaðir")}). ${p.suggestion.source}`}>
                                 {p.suggestion.basis === "imtp" ? T("Pull test suggests: ", "Togpróf bendir á: ") : T("DSI suggests: ", "DSI bendir á: ")}{dsiGoalName(p.suggestion.goal)}
                               </span>
                             ) : null}
-                            {p.goalLocked ? <span className="mt-0.5 block text-[10px] font-semibold text-[#de9328]">{T("Locked", "Læst")}</span> : null}
+                            {p.goalLocked ? <span className="mt-1 inline-block rounded-full bg-[#de9328]/15 px-2 py-0.5 text-[11px] font-semibold text-[#8a5a12]">{T("Locked", "Læst")}</span> : null}
                           </button>
                         </td>
                         {s.groups.map((g) => {
@@ -327,12 +366,12 @@ export default function PlayerExercisePicksPanel({ isEN }: { isEN: boolean }) {
                           const locked = p.locked.includes(g.slot);
                           const open = edit?.playerId === p.id && edit.slot === g.slot;
                           return (
-                            <td key={g.slot} className="border-b border-slate-100 px-2 py-1.5">
-                              <button type="button" onClick={() => setEdit(open ? null : { playerId: p.id, slot: g.slot })}
-                                className={`w-full rounded px-1.5 py-1 text-left hover:bg-slate-50 ${open ? "bg-[#2740e6]/5" : ""}`}>
+                            <td key={g.slot} className="px-2 py-2">
+                              <button type="button" onClick={() => setEdit(open ? null : { playerId: p.id, slot: g.slot })} aria-expanded={open}
+                                className={`min-h-11 w-full rounded-[10px] px-2.5 py-2 text-left hover:bg-slate-50 ${open ? "bg-[#2740e6]/[0.07] ring-[1.5px] ring-inset ring-[#2740e6]" : ""}`}>
                                 {ids.length ? ids.map((id, i) => <span key={id} className="block text-slate-800">{ids.length > 1 ? `${i + 1}. ` : ""}{nameOf(g, id)}</span>)
                                   : <span className="text-slate-400">{T("your order", "þín röð")}</span>}
-                                {locked ? <span className="mt-0.5 block text-[10px] font-semibold text-[#de9328]">{T("Locked", "Læst")}</span> : null}
+                                {locked ? <span className="mt-1 inline-block rounded-full bg-[#de9328]/15 px-2 py-0.5 text-[11px] font-semibold text-[#8a5a12]">{T("Locked", "Læst")}</span> : null}
                               </button>
                             </td>
                           );
@@ -340,7 +379,7 @@ export default function PlayerExercisePicksPanel({ isEN }: { isEN: boolean }) {
                       </tr>
                       {edit?.playerId === p.id ? (
                         <tr>
-                          <td colSpan={s.groups.length + 2} className="border-b border-slate-200 bg-slate-50 p-3">
+                          <td colSpan={s.groups.length + 2} className="border-t border-slate-200/70 bg-[#f7f5f0] px-4 py-4 md:px-5">
                             {edit.slot === GOAL_CELL ? (
                               <GoalEditor key={`${p.id}-goal`} isEN={isEN} player={p} goals={s.goals} busy={busy}
                                 onSave={async (body) => { const m = await put({ ...body, playerId: p.id }); if (!m) setEdit(null); return m; }}
@@ -384,36 +423,36 @@ function CellEditor({ isEN, player, group, busy, onSave, onClose }: {
     : cur.length >= group.max ? (group.max === 1 ? [id] : [...cur.slice(0, group.max - 1), id]) : [...cur, id]);
 
   return (
-    <div className="space-y-2">
-      <p className="text-[12px] font-semibold text-slate-800">{player.name} · {isEN ? group.label.en : group.label.is}</p>
-      <div className="flex flex-wrap gap-1.5">
+    <div className="space-y-3">
+      <p className="text-[14px] font-semibold text-slate-900">{player.name} · {isEN ? group.label.en : group.label.is}</p>
+      <div className="flex flex-wrap gap-2">
         {group.options.map((o) => {
           const rank = ids.indexOf(o.id);
           return (
             <button key={o.id} type="button" onClick={() => toggle(o.id)} aria-pressed={rank >= 0}
-              className={`rounded-full border px-2.5 py-1 text-[12px] ${rank >= 0 ? "border-[#2740e6] bg-[#2740e6] text-white" : "border-slate-300 bg-white text-slate-700"}`}>
+              className={`min-h-10 rounded-full border px-3.5 text-[13px] ${rank >= 0 ? CHIP_ON : CHIP_OFF}`}>
               {rank >= 0 && group.max > 1 ? `${rank + 1}. ` : ""}{isEN ? o.nameEN : o.nameIS}
             </button>
           );
         })}
       </div>
-      <label className="block text-[12px] text-slate-700">
+      <label className="block text-[12.5px] text-slate-700">
         <span className="font-semibold">{T("Reason (required, kept in the history)", "Ástæða (skylda, vistuð í sögunni)")}</span>
         <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500}
-          className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[13px]" />
+          className={`${FIELD} mt-1 block w-full`} />
       </label>
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy || !reasonOk}
           onClick={async () => setMsg(await onSave({ action: "set", ids, reason }))}
-          className="rounded-lg bg-[#2740e6] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50">
+          className={BTN_PRIMARY}>
           {T("Save picks", "Vista val")}
         </button>
         <button type="button" disabled={busy || !reasonOk}
           onClick={async () => setMsg(await onSave({ action: "lock", locked: !locked, reason }))}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[12px] font-medium text-slate-700 disabled:opacity-50">
+          className={BTN_SECONDARY}>
           {locked ? T("Unlock (player can choose)", "Aflæsa (leikmaður má velja)") : T("Lock (player can't change)", "Læsa (leikmaður getur ekki breytt)")}
         </button>
-        <button type="button" onClick={onClose} className="px-2 text-[12px] text-slate-500">{T("Cancel", "Hætta við")}</button>
+        <button type="button" onClick={onClose} className="min-h-11 rounded-[10px] px-3 text-[14px] text-slate-500 hover:bg-white">{T("Cancel", "Hætta við")}</button>
       </div>
       {msg ? <p className="text-[12px] text-[#a83e28]">{msg}</p> : null}
     </div>
@@ -435,21 +474,21 @@ function GoalEditor({ isEN, player, goals, busy, onSave, onClose }: {
   const reasonOk = reason.trim().length >= PICK_REASON_MIN;
 
   return (
-    <div className="space-y-2">
-      <p className="text-[12px] font-semibold text-slate-800">{player.name} · {T("Goal", "Markmið")}</p>
-      <div className="flex flex-wrap gap-1.5">
+    <div className="space-y-3">
+      <p className="text-[14px] font-semibold text-slate-900">{player.name} · {T("Goal", "Markmið")}</p>
+      <div className="flex flex-wrap gap-2">
         {goals.map((g) => (
           <button key={g.id} type="button" onClick={() => setGoal(goal === g.id ? null : g.id)} aria-pressed={goal === g.id} title={isEN ? g.whatEN : g.whatIS}
-            className={`rounded-full border px-2.5 py-1 text-[12px] ${goal === g.id ? "border-[#2740e6] bg-[#2740e6] text-white" : "border-slate-300 bg-white text-slate-700"}`}>
+            className={`min-h-10 rounded-full border px-3.5 text-[13px] ${goal === g.id ? CHIP_ON : CHIP_OFF}`}>
             {isEN ? g.en : g.is}
           </button>
         ))}
         <button type="button" onClick={() => setGoal(null)} aria-pressed={goal === null}
-          className={`rounded-full border px-2.5 py-1 text-[12px] ${goal === null ? "border-slate-700 bg-slate-700 text-white" : "border-slate-300 bg-white text-slate-700"}`}>
+          className={`min-h-10 rounded-full border px-3.5 text-[13px] ${goal === null ? "border-slate-700 bg-slate-700 text-white" : CHIP_OFF}`}>
           {T("No goal", "Ekkert markmið")}
         </button>
       </div>
-      {goal ? <p className="text-[12px] text-slate-600">{(() => { const g = goals.find((x) => x.id === goal); return g ? (isEN ? g.whatEN : g.whatIS) : null; })()}</p> : null}
+      {goal ? <p className="text-[13px] text-slate-600">{(() => { const g = goals.find((x) => x.id === goal); return g ? (isEN ? g.whatEN : g.whatIS) : null; })()}</p> : null}
       {player.retiredGoal ? <p className="text-[12px] text-slate-500">{isEN ? player.retiredGoal.en : player.retiredGoal.is}</p> : null}
       {player.suggestion ? (
         <p className="text-[12px] text-slate-600" data-testid="coach-goal-suggestion">
@@ -461,23 +500,23 @@ function GoalEditor({ isEN, player, goals, busy, onSave, onClose }: {
           </span>
         </p>
       ) : null}
-      <label className="block text-[12px] text-slate-700">
+      <label className="block text-[12.5px] text-slate-700">
         <span className="font-semibold">{T("Reason (required, kept in the history)", "Ástæða (skylda, vistuð í sögunni)")}</span>
         <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500}
-          className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[13px]" />
+          className={`${FIELD} mt-1 block w-full`} />
       </label>
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy || !reasonOk}
           onClick={async () => setMsg(await onSave({ action: "goal", goal, reason }))}
-          className="rounded-lg bg-[#2740e6] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50">
+          className={BTN_PRIMARY}>
           {T("Save goal", "Vista markmið")}
         </button>
         <button type="button" disabled={busy || !reasonOk}
           onClick={async () => setMsg(await onSave({ action: "goal_lock", locked: !player.goalLocked, reason }))}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[12px] font-medium text-slate-700 disabled:opacity-50">
+          className={BTN_SECONDARY}>
           {player.goalLocked ? T("Unlock (player can choose)", "Aflæsa (leikmaður má velja)") : T("Lock (player can't change)", "Læsa (leikmaður getur ekki breytt)")}
         </button>
-        <button type="button" onClick={onClose} className="px-2 text-[12px] text-slate-500">{T("Cancel", "Hætta við")}</button>
+        <button type="button" onClick={onClose} className="min-h-11 rounded-[10px] px-3 text-[14px] text-slate-500 hover:bg-white">{T("Cancel", "Hætta við")}</button>
       </div>
       {msg ? <p className="text-[12px] text-[#a83e28]">{msg}</p> : null}
     </div>
