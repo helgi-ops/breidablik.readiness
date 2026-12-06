@@ -1,7 +1,8 @@
 /**
  * The three strength send modes (2026-11-17). Pure and client-safe.
  *
- *   standard              — the team's Custom Programme (what the coach authored; any length). Players choose nothing.
+ *   standard              — the team's Custom Programme (what the coach authored; any length). Players choose nothing,
+ *                           except swapping a programme exercise for a safe option (programmeSwap.ts, 2026-12-06).
  *   individualised        — data + screen: each player's own session (readiness, MD day, movement screen, the
  *                           player's data). Players choose nothing.
  *   individualised_goals  — data + screen + goals: as above, and the players take part: exercise picks, a strength

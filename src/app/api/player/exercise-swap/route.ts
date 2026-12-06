@@ -17,12 +17,22 @@
  *      dose preserved; a note records the player swap).
  *
  * DELETE reverts a swap (restores the coach-sent exercise for that slot).
+ *
+ * Standard mode (2026-12-06): `source: "programme"` swaps a line of the team's Custom Programme (layer 3). The
+ * programme is free text, so the line's exercise is found by `matchProgrammeLine` and the options are
+ * `programmeSwapOptions` (curated alternatives inside the team palette) — the same functions the card uses. Only
+ * effect 1 happens: the row in player_exercise_swaps. Neither the programme table nor
+ * player_today_strength_override is written; the card shows the swap at read time (`overlayProgrammeSwaps`).
+ * Allowed only while the team is in Standard mode. GET returns what the card needs for that: whether it is on, the
+ * palette, and today's swaps.
  */
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { requireAuthedPlayerId, getPlayerTeamId } from "@/lib/session-rpe/server";
 import { EXERCISES_BY_ID } from "@/lib/micropulse/strengthProgramming/exerciseLibrary";
 import type { TodayStructureBlock, TodayStructureItem } from "@/lib/micropulse/strengthProgramming/toTodayStructure";
+import { normalizeSendMode } from "@/lib/micropulse/strengthProgramming/sendMode";
+import { palettePoolOf, programmeSwapOptions } from "@/lib/micropulse/strengthProgramming/programmeSwap";
 
 export const runtime = "nodejs";
 
@@ -38,12 +48,48 @@ function exName(id: string): string {
   return ex ? ex.nameEN || ex.nameIS : id;
 }
 
+/** The team's Standard-mode swap context: on only in Standard mode; the palette bounds the options. */
+async function programmeContext(sb: ReturnType<typeof getSupabaseAdmin>, teamId: string | null) {
+  if (!teamId) return { enabled: false, palette: [] as string[] };
+  const [{ data: team }, { data: pal }] = await Promise.all([
+    sb.from("teams").select("strength_send_mode").eq("id", teamId).maybeSingle(),
+    sb.from("team_strength_palette").select("slots").eq("team_id", teamId).maybeSingle(),
+  ]);
+  const enabled = normalizeSendMode((team as { strength_send_mode?: string | null } | null)?.strength_send_mode) === "standard";
+  return { enabled, palette: [...palettePoolOf((pal as { slots?: unknown } | null)?.slots)] };
+}
+
+/** GET ?date= — Standard-mode swap context for the player's card + that day's swaps. */
+export async function GET(req: Request) {
+  try {
+    const sb = getSupabaseAdmin();
+    const { playerId } = await requireAuthedPlayerId(sb, req);
+    const q = new URL(req.url).searchParams.get("date") ?? "";
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : todayIso();
+    const teamId = await getPlayerTeamId(sb, playerId);
+    const ctx = await programmeContext(sb, teamId);
+    if (!ctx.enabled) return NextResponse.json({ ok: true, enabled: false, palette: [], swaps: [] });
+    const { data } = await sb
+      .from("player_exercise_swaps")
+      .select("block, position, from_exercise_id, to_exercise_id")
+      .eq("player_id", playerId)
+      .eq("entry_date", date);
+    const swaps = ((data ?? []) as { block: string; position: number; from_exercise_id: string; to_exercise_id: string }[])
+      .map((r) => ({ block: r.block, position: r.position, from: r.from_exercise_id, to: r.to_exercise_id }));
+    return NextResponse.json({ ok: true, enabled: true, palette: ctx.palette, swaps });
+  } catch (e) {
+    const message = toMessage(e);
+    const code = message === "Unauthorized" ? 401 : /not mapped/i.test(message) ? 403 : 500;
+    return NextResponse.json({ ok: false, error: message }, { status: code });
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const sb = getSupabaseAdmin();
     const { playerId } = await requireAuthedPlayerId(sb, req);
     const body = (await req.json().catch(() => null)) as
-      | { block?: string; position?: number; fromExerciseId?: string; toExerciseId?: string; date?: string; lang?: string }
+      | { block?: string; position?: number; fromExerciseId?: string; toExerciseId?: string; date?: string; lang?: string; source?: string }
       | null;
     if (!body) return NextResponse.json({ ok: false, error: "Bad body" }, { status: 400 });
 
@@ -57,6 +103,33 @@ export async function POST(req: Request) {
     const from = EXERCISES_BY_ID.get(fromExerciseId);
     const to = EXERCISES_BY_ID.get(toExerciseId);
     if (!from || !to) return NextResponse.json({ ok: false, error: "Unknown exercise" }, { status: 400 });
+
+    // Standard mode: a line of the team programme. Log only — the card shows it at read time.
+    if (body.source === "programme") {
+      const teamId = await getPlayerTeamId(sb, playerId);
+      const ctx = await programmeContext(sb, teamId);
+      if (!ctx.enabled) return NextResponse.json({ ok: false, error: "Swaps on the team programme are off" }, { status: 409 });
+      if (!programmeSwapOptions(fromExerciseId, new Set(ctx.palette)).some((o) => o.id === toExerciseId)) {
+        return NextResponse.json({ ok: false, error: "Not a safe alternative for this exercise" }, { status: 400 });
+      }
+      const { error } = await sb.from("player_exercise_swaps").upsert(
+        {
+          player_id: playerId,
+          team_id: teamId,
+          entry_date: date,
+          block,
+          position,
+          from_exercise_id: fromExerciseId,
+          to_exercise_id: toExerciseId,
+          from_name: exName(fromExerciseId),
+          to_name: exName(toExerciseId),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "player_id,entry_date,block,position" },
+      );
+      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      return NextResponse.json({ ok: true, structureUpdated: false });
+    }
 
     // Safety gate: the stored item at (block, position) must be the exercise the player
     // is swapping FROM, and the target must be one of the options stored on it.
@@ -127,7 +200,7 @@ export async function DELETE(req: Request) {
     const sb = getSupabaseAdmin();
     const { playerId } = await requireAuthedPlayerId(sb, req);
     const body = (await req.json().catch(() => null)) as
-      | { block?: string; position?: number; date?: string; lang?: string }
+      | { block?: string; position?: number; date?: string; lang?: string; source?: string }
       | null;
     const block = body?.block;
     const position = body?.position;
@@ -150,7 +223,8 @@ export async function DELETE(req: Request) {
 
     const fromId = (row as { from_exercise_id?: string } | null)?.from_exercise_id ?? null;
     let applied = false;
-    if (fromId) {
+    // Standard mode: nothing stored to restore — removing the row shows the programme's own exercise again.
+    if (fromId && body?.source !== "programme") {
       // Restore the coach-sent exercise with the same options the item carries now (the
       // send-time list: palette-bound, safety-filtered), current exercise swapped back in.
       const stored = await readItem(sb, playerId, date, block, position);

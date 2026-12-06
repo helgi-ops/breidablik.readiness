@@ -87,6 +87,8 @@ import {
 import { getExerciseRecommendationUiInfo } from "@/lib/exercise-recommendations/ui";
 import { GROUP_OPTIONS } from "@/lib/exercise-recommendations/constants";
 import { coachTemplateToBlocks } from "@/lib/micropulse/strengthProgramming/parseCoachWorkoutText";
+import { collectProgrammeSwappable, overlayProgrammeSwaps, type ProgrammeSwapRow } from "@/lib/micropulse/strengthProgramming/programmeSwap";
+import { normalizeSendMode } from "@/lib/micropulse/strengthProgramming/sendMode";
 import PullToRefresh from "@/components/player/PullToRefresh";
 import type { ExerciseRecommendationInput, SupportedExerciseId } from "@/lib/exercise-recommendations/types";
 import { buildEnforcedSessionPlan } from "@/lib/micropulse/lightAte/enforcement";
@@ -2394,6 +2396,8 @@ type SwappableItem = {
   /** `mine` = one of the player's own picks (2026-12-03). */
   alternatives: { id: string; name: string; mine?: boolean }[];
   swapped: boolean;
+  /** Team programme (Standard mode) only: the exercise the programme names — swapping back to it removes the swap. */
+  originId?: string;
 };
 
 function collectSwappable(structure: unknown): SwappableItem[] {
@@ -2499,6 +2503,9 @@ type TodaySessionOpts = {
    *  default team session for today). Renders a labelled "sent by coach" banner
    *  and suppresses the readiness auto-adjust (already tuned when built). */
   sentByCoach?: boolean;
+  /** Standard mode (2026-12-06): the player may swap a team-programme exercise for a safe option. The palette bounds
+   *  the options; `swaps` are today's stored swaps, shown at read time (programmeSwap.ts). Null = no swaps. */
+  programmeSwap?: { palette: string[]; swaps: ProgrammeSwapRow[] } | null;
   /** Override the big card heading ("Today's session"). Used to distinguish a
    *  coach-sent template ("Recommended session") from the auto team session. */
   heading?: string | null;
@@ -3400,14 +3407,34 @@ function TodaySessionCard({ structure, opts }: { structure: unknown; opts: Today
       /* keep optimistic state */
     }
   }, []);
-  const { blocks } = useMemo(
-    () => buildSessionBlocks(liveStructure, adjust, opts.themeColor ?? null, opts.preserveOrder ?? false),
-    [liveStructure, adjust, opts.themeColor, opts.preserveOrder]
+  // Team programme (Standard mode): the player's swaps are kept apart and shown at read time — the programme text is
+  // never rewritten, only the exercise name in a swapped line.
+  const programmeSwap = !opts.sentByCoach ? opts.programmeSwap ?? null : null;
+  // Local edits after a swap; a new list from the parent (another day, a reload) replaces them.
+  const progSrc = programmeSwap?.swaps;
+  const [progLocal, setProgLocal] = useState<{ src: ProgrammeSwapRow[] | undefined; rows: ProgrammeSwapRow[] }>({ src: progSrc, rows: progSrc ?? [] });
+  const progSwaps = useMemo(() => (progLocal.src === progSrc ? progLocal.rows : progSrc ?? []), [progLocal, progSrc]);
+  const paletteKey = (programmeSwap?.palette ?? []).join(",");
+  const progPalette = useMemo(() => new Set(paletteKey ? paletteKey.split(",") : []), [paletteKey]);
+  const shownStructure = useMemo(
+    () => (programmeSwap ? overlayProgrammeSwaps(liveStructure, progSwaps) : liveStructure),
+    [programmeSwap, liveStructure, progSwaps]
   );
-  // Player exercise swap (coach-sent sessions only) — from the exercise's curated
-  // safe alternatives. Persists via /api/player/exercise-swap and mutates the local
-  // structure so the card updates without a reload.
-  const swappable = useMemo(() => (opts.sentByCoach ? collectSwappable(liveStructure) : []), [opts.sentByCoach, liveStructure]);
+  const { blocks } = useMemo(
+    () => buildSessionBlocks(shownStructure, adjust, opts.themeColor ?? null, opts.preserveOrder ?? false),
+    [shownStructure, adjust, opts.themeColor, opts.preserveOrder]
+  );
+  // Player exercise swap — from the exercise's curated safe alternatives. A coach-sent session persists via
+  // /api/player/exercise-swap and mutates the local structure; the team programme (Standard mode) stores the swap
+  // only and shows it at read time.
+  const swappable = useMemo<SwappableItem[]>(() => {
+    if (opts.sentByCoach) return collectSwappable(liveStructure);
+    if (!programmeSwap) return [];
+    return collectProgrammeSwappable(liveStructure, progSwaps, progPalette).map((p) => ({
+      block: p.block, position: p.position, name: p.name, exerciseId: p.exerciseId,
+      alternatives: p.alternatives, swapped: p.swapped, originId: p.originId,
+    }));
+  }, [opts.sentByCoach, programmeSwap, liveStructure, progSwaps, progPalette]);
   const applySwapLocally = (block: string, position: number, next: { name: string; exerciseId: string; alternatives: { id: string; name: string }[]; note?: string }) => {
     setLiveStructure((prev: unknown) => {
       if (!Array.isArray(prev)) return prev;
@@ -3434,6 +3461,29 @@ function TodaySessionCard({ structure, opts }: { structure: unknown; opts: Today
       const sb = getSupabaseClient();
       const token = (await sb.auth.getSession()).data.session?.access_token;
       if (!token) return;
+      if (item.originId) {
+        // Team programme: back to the programme's own exercise = remove the swap; anything else = store it.
+        const back = to.id === item.originId;
+        const r = await fetch("/api/player/exercise-swap", {
+          method: back ? "DELETE" : "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify(back
+            ? { source: "programme", block: item.block, position: item.position }
+            : { source: "programme", block: item.block, position: item.position, fromExerciseId: item.originId, toExerciseId: to.id, lang: isIS ? "IS" : "EN" }),
+        });
+        if (r.ok) {
+          const origin = item.originId;
+          setProgLocal({
+            src: progSrc,
+            rows: [
+              ...progSwaps.filter((x) => !(x.block === item.block && x.position === item.position)),
+              ...(back ? [] : [{ block: item.block, position: item.position, from: origin, to: to.id }]),
+            ],
+          });
+          setSwapOpenKey(null);
+        }
+        return;
+      }
       const res = await fetch("/api/player/exercise-swap", {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -3776,8 +3826,8 @@ function TodaySessionCard({ structure, opts }: { structure: unknown; opts: Today
           </div>
         ) : null}
 
-        {/* Player exercise swap — from the exercise's SAFE alternatives only. Coach-
-            sent sessions only; the swap is logged for the coach. */}
+        {/* Player exercise swap — from the exercise's SAFE alternatives only. Coach-sent sessions, and the team
+            programme in Standard mode; the swap is logged for the coach. */}
         {swappable.length > 0 ? (
           <div className="divide-y divide-zinc-100 border-t border-zinc-100">
             <div className="px-4 pt-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
@@ -4645,6 +4695,9 @@ export default function PlayerClient() {
   const [clubThemeColor, setClubThemeColor] = useState<string | null>(null);
   // The team's 09:00 automatic strength send is on in an individualised mode: before 09:00 Today's card is a preview.
   const [teamAutoSendIndividual, setTeamAutoSendIndividual] = useState(false);
+  // Standard mode: players may swap a team-programme exercise for a safe option (2026-12-06).
+  const [teamStandardMode, setTeamStandardMode] = useState(false);
+  const [programmeSwapCtx, setProgrammeSwapCtx] = useState<{ day: string; palette: string[]; swaps: ProgrammeSwapRow[] } | null>(null);
 
   // Titan (indoor IMU) team → its "Player Load" is the IMU Load Index; relabel the tile so it reads
   // the same as the movement card ("Load Index") instead of the GPS term "Total Player Load".
@@ -5986,6 +6039,7 @@ export default function PlayerClient() {
           {
             const tr = teamRow as { strength_auto_send?: boolean | null; strength_send_mode?: string | null } | null;
             setTeamAutoSendIndividual(!!tr?.strength_auto_send && String(tr?.strength_send_mode ?? "individualised") !== "standard");
+            setTeamStandardMode(normalizeSendMode(tr?.strength_send_mode) === "standard");
           }
           // Basketball teams deliver strength by Week Setup session type (see fetchStage4Plan).
           resolvedIsBasketball = String((teamRow as { sport?: string | null } | null)?.sport ?? "").toLowerCase() === "basketball";
@@ -6706,6 +6760,28 @@ export default function PlayerClient() {
         todayColour: parseFinalFlag(coachFinalFlag?.final_flag ?? null) ?? parseFinalFlag(coachFinalFlag?.final_color ?? null),
       })
     : null;
+
+  // Standard mode: today's team-programme swaps + the palette that bounds the options (the swap route says if it is on).
+  const programmeSwapWanted = teamStandardMode && day === todayISO() && !!plan && plan.source !== "COACH_SENT";
+  useEffect(() => {
+    if (!programmeSwapWanted) return;
+    let alive = true;
+    (async () => {
+      try {
+        const tok = (await getSupabaseClient().auth.getSession()).data.session?.access_token ?? "";
+        const res = await fetch(`/api/player/exercise-swap?date=${day}`, { headers: { Authorization: `Bearer ${tok}` }, cache: "no-store" });
+        const j = (await res.json().catch(() => ({}))) as { enabled?: boolean; palette?: string[]; swaps?: ProgrammeSwapRow[] };
+        if (alive) setProgrammeSwapCtx(res.ok && j.enabled ? { day, palette: j.palette ?? [], swaps: j.swaps ?? [] } : null);
+      } catch {
+        if (alive) setProgrammeSwapCtx(null);
+      }
+    })();
+    return () => { alive = false; };
+  }, [programmeSwapWanted, day]);
+  const programmeSwapOpt = useMemo(
+    () => (programmeSwapWanted && programmeSwapCtx?.day === day ? { palette: programmeSwapCtx.palette, swaps: programmeSwapCtx.swaps } : null),
+    [programmeSwapWanted, programmeSwapCtx, day]
+  );
 
   // ── "Af hverju?" explanation lines ──────────────────────────────────
   const explanationLines: ExplanationLine[] = useMemo(() => {
@@ -8213,6 +8289,7 @@ export default function PlayerClient() {
                     return plan?.deload_week ? { ...a, setReduction: Math.min(2, a.setReduction + 1) } : a;
                   })(),
                   sentByCoach: plan?.source === "COACH_SENT",
+                  programmeSwap: programmeSwapOpt,
                   handSentNote: handSentLevelToday
                     ? {
                         level: handSentLevelToday,

@@ -140,6 +140,22 @@ coach chose to") and return `offDay: true`, which the send button / squad send s
 the dates that are OFF when it is sent and returns them as `skippedOffDays`. A `?md=` override skips the check (the
 coach set the day by hand). The `corrective` send is unchanged.
 
+## Player swaps (coach-sent sessions, and the team programme in Standard mode)
+
+A player may swap a prescribed exercise for one of its **curated safe alternatives** (the library's `alternatives`,
+strictly inside the team's strength palette when the coach set one). Every swap is a row in `player_exercise_swaps`
+(player, date, block, position → from / to), which the coach sees.
+
+- **Coach-sent (layer 2):** the item carries `exerciseId` + `alternatives` from `toTodayStructure`; the route checks
+  the stored item and rewrites that item in the override row (same row, no new writer).
+- **Team programme in Standard mode (layer 3, 2026-12-06):** the programme is free text, so
+  `strengthProgramming/programmeSwap.ts` finds the library exercise a line names (`matchProgrammeLine` — notes, rest
+  lines, choice lines such as "X eða Y" and unknown exercises get no swap) and gives the same palette-bound options.
+  `POST /api/player/exercise-swap` with `source: "programme"` writes **only** the swap row — never the programme
+  table, never `player_today_strength_override`. The card shows the swap at read time (`overlayProgrammeSwaps`: only
+  the exercise name in the line changes, the dose text stays); a swap whose line no longer names `from` (the coach
+  edited the programme) is ignored. Off unless `teams.strength_send_mode = 'standard'`; today only.
+
 ## Collision preview
 
 `GET /api/coach/player/[id]/today-conflicts?dates=…` (admin-aware) returns, for a set of target dates:
