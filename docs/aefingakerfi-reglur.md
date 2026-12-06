@@ -289,6 +289,8 @@ Eftirtöldum ákvörðunum má breyta:
   - Frá 5. des. 2026: ef endurtekningar áætlunarinnar í setti færu yfir þak dagsreglunnar (MD-3: 9 hlaðnar
     endurtekningar), tekur lyftan sett dagsins (t.d. 3 × 3 = 9 í stað 1 × 6). Það sem vantar upp á áætlunina er
     gert á hinum þunga degi vikunnar eins og áður.
+  - Frá 6. des. 2026 (samþykkt af þjálfara): markmiðslyfta fær hámarks hraðatap dagsreglunnar (MD-4/MD-5 15%,
+    MD-3 10%) í stað almennu línunnar „10–20%“. Skráð sem `DAY_RULE_TRIM` („settum er hætt við 10% hraðatap“).
 - **`GOAL_PLAN_SPEED_ZONE`:** svæðin eru í m/s og fara eftir markmiði og degi.
   - Hámarksstyrkur: MD-4 0,55–0,65; MD-3 0,8–0,9.
   - Sprengikraftur: MD-4 0,8–0,9 og 1,1–1,3; MD-3 0,8–0,9 og 1,2–1,4.
@@ -332,7 +334,7 @@ Eftirtöldum ákvörðunum má breyta:
   - Fallhopp mest 30 cm.
 - **Lyftur almennt:**
   - Þungt við 75–85%, aldrei til uppgjafar.
-  - Stöðvað við 10–20% hraðatap.
+  - Stöðvað við 10–20% hraðatap (á MD-4/MD-3 gildir hámark dagsreglunnar, 15% / 10%).
   - Ef hraðinn er meira en 0,06 m/s frá markinu breytist þyngdin um ±4–5%.
 
 ---

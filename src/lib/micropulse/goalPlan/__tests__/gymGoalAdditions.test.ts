@@ -137,7 +137,9 @@ describe("in the strength session", () => {
     expect(heavy.dose.sets * reps).toBe(9);
     expect(reps).toBeLessThan(6);
     expect(heavy.dose.speedZone).toEqual({ min: 0.8, max: 0.9 });
-    expect(s?.appliedAdaptations.some((a) => a.ruleId === "DAY_RULE_TRIM" && /Trap-bar|squat/i.test(a.actionEN))).toBe(false);
+    // MD-3's day rule: sets stop at 10% speed loss, also on the goal's lift (it showed the general 10–20% before).
+    expect(heavy.dose.velocityLossCap).toBe(10);
+    expect(s?.appliedAdaptations.some((a) => a.ruleId === "DAY_RULE_TRIM" && /2 × 6 → 1 × 6/.test(a.actionEN))).toBe(false);
     expect(rule(s, "GOAL_PLAN_GYM_MERGED")?.actionIS).toMatch(/settum dagsins/);
   });
 

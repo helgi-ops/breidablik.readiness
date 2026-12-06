@@ -165,7 +165,8 @@ describe("into the strength session", () => {
       expect(goal.length).toBeGreaterThan(0);
       for (const e of goal) {
         expect(e.dose.intraRepRestSec ?? null).toBeNull();
-        expect(e.dose.velocityLossCap ?? null).toBeNull();
+        // Nothing from the slot; the day rule's own speed-loss cap goes on the heavy lift (MD-4 15%, 2026-12-05).
+        expect(e.dose.velocityLossCap ?? null).toBe(e.category === "COMPOUND_STRENGTH" ? 15 : null);
         expect(e.modificationReason).toMatch(/the goal's own dose/);
       }
       const heavy = goal.find((e) => e.category === "COMPOUND_STRENGTH")!;

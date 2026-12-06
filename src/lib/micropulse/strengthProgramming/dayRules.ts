@@ -471,6 +471,16 @@ export function enforceDayRules(session: StrengthSession | null): StrengthSessio
         { en: `${ex.nameEN}: stop at ${vl}% speed loss (was ${from}%).`, is: `${ex.nameIS || ex.nameEN}: hætta við ${vl}% hraðatap (var ${from}%).` }, VL_EVIDENCE));
     }
   }
+    // A heavy goal lift carries no cap of its own (it takes nothing from the slot), so Today showed the plan's general
+    // "10–20%" line against the day rule's 10% on MD-3 (2026-12-05): the day's cap goes on it, logged. On MD-3 the goal's
+    // fast-day zone (from 0.80 m/s) makes the lift "fast", not "heavy", so both count here.
+    for (const s of spots((ex) => !!ex.goalPlan && !ex.goalPlan.nearMatch && ex.dose.velocityLossCap == null && ex.category === "COMPOUND_STRENGTH"
+      && (dayCategoryOf(ex) === "heavy" || dayCategoryOf(ex) === "fast") && repsOfLine(ex.dose.reps) > 0 && repsOfLine(ex.dose.reps) <= 6)) {
+      const ex = s.ex;
+      blocks[s.b].exercises[s.i] = { ...ex, dose: { ...ex.dose, velocityLossCap: vl as 10 | 15 } };
+      out.push(trimLine(md, { en: `sets stop at ${vl}% speed loss`, is: `settum er hætt við ${vl}% hraðatap` },
+        { en: `${ex.nameEN} (8-week goal): stop at ${vl}% speed loss.`, is: `${ex.nameIS || ex.nameEN} (8 vikna markmið): hætta við ${vl}% hraðatap.` }, VL_EVIDENCE));
+    }
 
   // 4. Heavy reps per lift.
   const perLift = rule.caps.heavyRepsPerLift;

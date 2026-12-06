@@ -46,7 +46,8 @@ describe("a heavy goal lift inside the day's heavy reps", () => {
     const s = buildStrengthSession(snap({ todayIso: day(2), mdContext: "MD-3", goalPlanGym: gym([heavy("3", "6")], { slot: "B" }) }));
     const lift = goalLifts(s)[0];
     expect(`${lift.dose.sets} × ${lift.dose.reps}`).toBe("3 × 3");
-    expect((s?.appliedAdaptations ?? []).some((a) => a.ruleId === "DAY_RULE_TRIM" && /Trap-bar deadlift|Squat/.test(a.actionEN))).toBe(false);
+    expect((s?.appliedAdaptations ?? []).some((a) => a.ruleId === "DAY_RULE_TRIM" && /Trap-bar deadlift|Squat/.test(a.actionEN) && !/speed loss/.test(a.actionEN))).toBe(false);
+    expect(lift.dose.velocityLossCap).toBe(10);
     expect(all(s).find((e) => e.category === "PLYOMETRIC")!.dose.sets).toBe(3);
     expect(rule(s, "GOAL_PLAN_GYM_MERGED")!.actionEN).toMatch(/the day's 9 heavy reps in the day's sets of 3/);
     expect(rule(s, "GOAL_PLAN_GYM_MERGED")!.actionIS).toMatch(/9 þungar endurtekningar dagsins í settum dagsins/);
