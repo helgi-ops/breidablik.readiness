@@ -11,6 +11,7 @@ import BodyMassWidget from "@/components/coach/BodyMassWidget";
 import DPrimeSprintCostBlock from "@/components/coach/DPrimeSprintCostBlock";
 import ValdBenchmarkPanel from "@/components/coach/ValdBenchmarkPanel";
 import ValdTrainingFocus from "@/components/coach/ValdTrainingFocus";
+import SmartSpeedCard from "@/components/coach/SmartSpeedCard";
 import { djRsiFromBattery, cmrjRsiFromBattery, slHamstringLsiFromBattery, beltSquatRelForceFromBattery, buildValdTrainingPlan } from "@/lib/micropulse/vald/valdSummary";
 import { buildGroinStrength, findGroinAdductorTest, GROIN_STRENGTH_CITATION } from "@/lib/micropulse/vald/groinStrength";
 import type { RtpAssessment, RtpCriterion, RtpLimbStrengthTest } from "@/lib/micropulse/rtp/types";
@@ -349,6 +350,9 @@ export default function RtpAssessmentPage() {
           ]} />
         ) : null}
       </div>
+
+      {/* SmartSpeed sprints (timing gates) — latest vs own best; self-hides without SmartSpeed tests. */}
+      {playerId ? <SmartSpeedCard playerId={playerId} /> : null}
 
       {/* How he compares vs his population reference + how to improve.
           Population context (cited), never the verdict — player-shareable. */}
