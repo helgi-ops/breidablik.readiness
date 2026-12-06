@@ -49,6 +49,9 @@ function norm(s: string): string {
 
 /** Common short names in coaches' programmes → library id. Only names that mean one library exercise. */
 const SHORT_NAMES: Record<string, string> = {
+  "iso hamstring": "ex_hamstring_iso",
+  "hamstring isometric": "ex_hamstring_iso",
+  "copenhagen hold": "ex_copenhagen_iso",
   "trap bar dl": "ex_trap_bar_dl",
   "trapbar deadlift": "ex_trap_bar_dl",
   "trapbar dl": "ex_trap_bar_dl",

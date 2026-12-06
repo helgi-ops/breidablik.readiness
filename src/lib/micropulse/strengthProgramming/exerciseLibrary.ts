@@ -918,6 +918,26 @@ export const EXERCISE_LIBRARY: Exercise[] = [
     contraindications: ["groin_injury", "sore_groin"],
     evidence: "41% reduction in groin injuries in elite male soccer (Harøy 2019).",
   },
+  {
+    id: "ex_copenhagen_iso",
+    nameEN: "Copenhagen ISO",
+    nameIS: "Copenhagen ISO (hald)",
+    setup: "Side plank with the top leg on a bench (knee = short lever, ankle = long lever), hips up, hold. No pain in the groin.",
+    category: "ADDUCTOR",
+    primaryChain: "POSTERIOR",
+    isUnilateral: true,
+    hasEccentricLoad: false,
+    hasMaxVelocity: false,
+    hasHinge: false,
+    isClusterCompatible: false,
+    technicalDifficulty: "low",
+    defaultDosing: {
+      "MD-4": { sets: 2, reps: "10s each side", intensity: "Bodyweight hold", rest: "60s" },
+    },
+    alternatives: [],
+    contraindications: ["groin_injury"],
+    evidence: "The hold version of the Copenhagen adduction: adductor loading without the lowering part. The fewer groin problems were shown for the full exercise programme (Harøy 2019), not for the hold alone. Added to the library 2026-12-06.",
+  },
 
   // ── ISOMETRIC MAX (RFD) ────────────────────────────────────────────────
   {
@@ -1021,6 +1041,26 @@ export const EXERCISE_LIBRARY: Exercise[] = [
     },
     alternatives: ["ex_nordic_curl"],
     evidence: "Keeps hamstring loading without the eccentric stretch while the Nordic is off. It does not replace the Nordic's protective effect (van Dyk 2019).",
+  },
+  {
+    id: "ex_hamstring_iso",
+    nameEN: "Hamstring ISO",
+    nameIS: "Hamstring ISO (hald)",
+    setup: "Heel or ankle against a fixed point (bench, partner or a Nordic hold). Press and hold without moving, long or short range as written. No pain.",
+    category: "ISOMETRIC_LONG",
+    primaryChain: "POSTERIOR",
+    isUnilateral: true,
+    hasEccentricLoad: false,
+    hasMaxVelocity: false,
+    hasHinge: false,
+    isClusterCompatible: false,
+    technicalDifficulty: "low",
+    defaultDosing: {
+      "MD-4": { sets: 2, reps: "10s each leg", intensity: "70-80% MVC", rest: "60s" },
+    },
+    alternatives: ["ex_iso_ham_bridge_long"],
+    contraindications: ["hamstring_injury"],
+    evidence: "Hamstring loading without the eccentric stretch; strength gains from holds follow the muscle length and effort used (Oranchuk 2019). It does not replace the Nordic's protective effect (van Dyk 2019). Added to the library 2026-12-06.",
   },
 
   {
@@ -1499,7 +1539,7 @@ export const DAY_CATEGORY: Record<string, DayCategory | null> = {
   ex_nordic_curl: "eccentric", ex_rdl: "eccentric", ex_copenhagen: "eccentric",
   // Isometrics.
   ex_imtp_iso: "iso", ex_iso_squat_90: "iso", ex_iso_split_squat: "iso", ex_spanish_squat: "iso",
-  ex_iso_ham_bridge_long: "iso", ex_wall_sit: "iso", ex_iso_calf: "iso",
+  ex_iso_ham_bridge_long: "iso", ex_wall_sit: "iso", ex_iso_calf: "iso", ex_hamstring_iso: "iso", ex_copenhagen_iso: "iso",
   // Upper body.
   ex_db_bench_press: "upper", ex_chin_up: "upper", ex_db_row: "upper", ex_landmine_press: "upper", ex_weighted_pushup: "upper",
   ex_bb_bench_press: "upper", ex_bb_bent_row: "upper", ex_db_shoulder_press: "upper", ex_incline_db_press: "upper",

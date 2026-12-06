@@ -25,6 +25,16 @@ describe("matchProgrammeLine", () => {
     expect(id("2b Pull-ups – 5 reps")).toBe("ex_pull_up");
   });
 
+  it("knows the hamstring and Copenhagen holds (added 2026-12-06)", () => {
+    expect(id("Hamstring ISO — 2 × 5 sek / fót")).toBe("ex_hamstring_iso");
+    expect(id("Hamstring ISO (Nordic hold) 10 sek × 3")).toBe("ex_hamstring_iso");
+    expect(id("Hamstring Iso 10 sec x 2")).toBe("ex_hamstring_iso");
+    expect(id("ISO hamstring (short) 2×5s")).toBe("ex_hamstring_iso");
+    expect(id("Copenhagen ISO — 2 × 5 sek / fót")).toBe("ex_copenhagen_iso");
+    expect(id("ISO adductor / Copenhagen — 2 × 20–30 sek / fót")).toBeNull();
+    expect(id("Hamstring MET — 2 × 5 sek samdráttur")).toBeNull();
+  });
+
   it("gives no swap to notes, rest lines, choice lines and unknown exercises", () => {
     for (const line of [
       "Total time: ~12–16 mín",
@@ -32,7 +42,6 @@ describe("matchProgrammeLine", () => {
       "Veldu 1 primer leið:",
       "Trap-bar DL eða RFESS 3×3 @ ~0.45–0.65 m/s",
       "A2. Box Jump / Broad Jump — 1 rep",
-      "Hamstring ISO — 2 × 5 sek / fót",
       "Moye Start — 1 rep each leg × 2",
       "B1. Heavy: TrapBar Deadlift 3 reps",
       "Stoppa ef velocity ↓ >10%",
