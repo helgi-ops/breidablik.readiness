@@ -26,6 +26,7 @@ export const dynamic = "force-dynamic";
  */
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { useLang } from "@/lib/lang";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import PagePurpose from "@/components/coach/PagePurpose";
@@ -34,6 +35,8 @@ import { GoalPlanView } from "@/components/coach/GoalPlanPreviewCard";
 import type { Bi, GoalPlan, GoalQuality } from "@/lib/micropulse/goalPlan/types";
 import {
   AUTO_STARTED_TAG,
+  GOAL_LIST_GROUPS,
+  goalListGroup,
   eventLabel,
   REASON_MIN,
   STATUS_LABEL,
@@ -98,6 +101,15 @@ const fmtDate = (iso: string | null, isEN: boolean) =>
   iso ? new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(isEN ? "en-GB" : "is-IS", { day: "numeric", month: "short" }) : "";
 
 export default function GoalRequestsPage() {
+  // useSearchParams (the ?tab= deep link) needs a Suspense boundary, as on the Strength hub.
+  return (
+    <React.Suspense fallback={null}>
+      <GoalRequestsBody />
+    </React.Suspense>
+  );
+}
+
+function GoalRequestsBody() {
   const [lang] = useLang();
   const isEN = lang !== "IS";
   const L = (b: Bi) => (isEN ? b.en : b.is);
@@ -108,6 +120,16 @@ export default function GoalRequestsPage() {
   const [err, setErr] = React.useState<string | null>(null);
   const [sel, setSel] = React.useState<string | null>(null);
   const [reload, setReload] = React.useState(0);
+  // Two tabs (2026-12-06): the requests and plans, and the players' choices table. Kept in the URL (?tab=choices).
+  const params = useSearchParams();
+  const [picked, setPicked] = React.useState<"requests" | "choices" | null>(null);
+  const tab = picked ?? (params.get("tab") === "choices" ? "choices" : "requests");
+  const pickTab = (t: "requests" | "choices") => {
+    setPicked(t);
+    const url = new URL(window.location.href);
+    if (t === "choices") url.searchParams.set("tab", t); else url.searchParams.delete("tab");
+    window.history.replaceState(null, "", url.toString());
+  };
 
   React.useEffect(() => {
     let alive = true;
@@ -159,42 +181,86 @@ export default function GoalRequestsPage() {
       {err ? <p className="text-[13px] text-[#a83e28]">{err}</p> : null}
       {!err && season ? <SeasonNote season={season} isEN={isEN} /> : null}
 
-      {items && items.length === 0 ? (
-        <p className="rounded-xl border border-slate-200 bg-white p-4 text-[13px] text-slate-600">
-          {T("No requests yet. Players ask from Today → See more → My goal.", "Engar beiðnir enn. Leikmenn biðja um í Today → Skoða meira → Markmiðið mitt.")}
-        </p>
-      ) : null}
+      <div className="flex flex-wrap gap-1 border-b border-slate-200" role="tablist" aria-label={T("Goal requests tabs", "Flipar markmiðsbeiðna")}>
+        {([
+          ["requests", T("Requests and plans", "Beiðnir og áætlanir")],
+          ["choices", T("Players' choices", "Val leikmanna")],
+        ] as const).map(([key, label]) => {
+          const on = tab === key;
+          return (
+            <button key={key} type="button" role="tab" aria-selected={on} onClick={() => pickTab(key)}
+              className={`-mb-px rounded-t-lg border-b-2 px-3 py-2 text-sm font-medium transition-colors ${on ? "border-[#2740e6] font-semibold text-[#2740e6]" : "border-transparent text-slate-600 hover:text-slate-900"}`}>
+              {label}
+              {key === "requests" && waiting ? <span className="ml-1.5 rounded-full bg-[#de9328]/15 px-1.5 py-0.5 text-[11px] font-semibold text-[#8a5a12]">{waiting}</span> : null}
+            </button>
+          );
+        })}
+      </div>
 
-      {items && items.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-[260px_minmax(0,1fr)]">
-          <ul className="space-y-1.5">
-            {items.map((i) => (
-              <li key={i.id}>
-                <button type="button" onClick={() => setSel(i.id)}
-                  className={`w-full rounded-lg border px-3 py-2 text-left ${sel === i.id ? "border-primary bg-primary/5" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
-                  <span className="block text-[13px] font-semibold text-slate-900">{i.player_name ?? T("Player", "Leikmaður")}</span>
-                  <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                    {L(QUALITY[i.quality])}
-                    <span className={`rounded px-1.5 py-0.5 font-medium ${STATUS_STYLE[i.status]}`}>{L(STATUS_LABEL[i.status])}</span>
-                    {i.auto_started ? <span className="rounded bg-primary/10 px-1.5 py-0.5 font-medium text-primary">{L(AUTO_STARTED_TAG)}</span> : null}
-                    {fmtDate(i.requested_at, isEN)}
-                  </span>
-                  {i.testDue ? (
-                    <span className="mt-1 inline-block rounded bg-[#de9328]/15 px-1.5 py-0.5 text-[11px] font-medium text-[#8a5a12]">
-                      {L(TEST_NEED_LABEL[i.testDue.need])}{i.testDue.need === "retest" ? ` · ${L(retestWhen(i.testDue.daysToEnd))}` : ""}
-                    </span>
-                  ) : null}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="min-w-0">
-            {sel ? <ReviewPanel key={`${sel}-${reload}`} id={sel} isEN={isEN} season={season} onChanged={() => setReload((n) => n + 1)} /> : null}
-          </div>
-        </div>
-      ) : null}
+      {tab === "requests" ? (
+        <>
+          {items && items.length === 0 ? (
+            <p className="rounded-xl border border-slate-200 bg-white p-4 text-[13px] text-slate-600">
+              {T("No requests yet. Players ask from Today → See more → My goal.", "Engar beiðnir enn. Leikmenn biðja um í Today → Skoða meira → Markmiðið mitt.")}
+            </p>
+          ) : null}
 
-      <PlayerExercisePicksPanel isEN={isEN} />
+          {items && items.length > 0 ? (
+            <div className="grid gap-4 md:grid-cols-[260px_minmax(0,1fr)]">
+              {/* Grouped by status (2026-12-06): waiting → running → on hold → closed (folded). */}
+              <div className="space-y-3">
+                {GOAL_LIST_GROUPS.map((g) => {
+                  const list = items.filter((i) => goalListGroup(i.status) === g.key);
+                  if (!list.length) return null;
+                  const rows = (
+                    <ul className="mt-1.5 space-y-1.5">
+                      {list.map((i) => (
+                        <li key={i.id}>
+                          <button type="button" onClick={() => setSel(i.id)}
+                            className={`w-full rounded-lg border px-3 py-2 text-left ${sel === i.id ? "border-primary bg-primary/5" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
+                            <span className="block text-[13px] font-semibold text-slate-900">{i.player_name ?? T("Player", "Leikmaður")}</span>
+                            <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                              {L(QUALITY[i.quality])}
+                              {g.key === "closed" ? <span className={`rounded px-1.5 py-0.5 font-medium ${STATUS_STYLE[i.status]}`}>{L(STATUS_LABEL[i.status])}</span> : null}
+                              {i.auto_started ? <span className="rounded bg-primary/10 px-1.5 py-0.5 font-medium text-primary">{L(AUTO_STARTED_TAG)}</span> : null}
+                              {fmtDate(i.requested_at, isEN)}
+                            </span>
+                            {i.testDue ? (
+                              <span className="mt-1 inline-block rounded bg-[#de9328]/15 px-1.5 py-0.5 text-[11px] font-medium text-[#8a5a12]">
+                                {L(TEST_NEED_LABEL[i.testDue.need])}{i.testDue.need === "retest" ? ` · ${L(retestWhen(i.testDue.daysToEnd))}` : ""}
+                              </span>
+                            ) : null}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  );
+                  const head = (
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{L(g.label)} · {list.length}</span>
+                  );
+                  return g.key === "closed" ? (
+                    <details key={g.key} open={list.some((i) => i.id === sel)}>
+                      <summary className="cursor-pointer">{head}</summary>
+                      {rows}
+                    </details>
+                  ) : (
+                    <div key={g.key}>{head}{rows}</div>
+                  );
+                })}
+              </div>
+              <div className="min-w-0">
+                {sel ? (
+                  <ReviewPanel key={`${sel}-${reload}`} id={sel} isEN={isEN} season={season}
+                    testDue={items.find((i) => i.id === sel)?.testDue ?? null}
+                    onChanged={() => setReload((n) => n + 1)} />
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <PlayerExercisePicksPanel isEN={isEN} />
+      )}
     </div>
   );
 }
@@ -213,22 +279,30 @@ function SeasonNote({ season, isEN }: { season: GoalSeasonRead; isEN: boolean })
       </p>
     );
   }
+  // One sentence visible (2026-12-06: less text on the page); the rest behind "Show details", unchanged.
   return (
-    <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[12.5px] text-slate-800">
-      {T("In season: goal plans are paused (maintenance period) and resume on their own at the next pre-season",
-        "Keppnistímabil: markmiðsplön eru í bið (viðhaldstímabil) og halda sjálf áfram næsta undirbúningstímabil")}
-      {season.nextPreseason ? ` (${fmtDate(season.nextPreseason, isEN)})` : ""}
-      {T(". A plan you approve now starts on the Monday of the week it opens.", ". Plan sem þú samþykkir núna hefst mánudag þeirrar viku sem það hefst í.")}
-      {season.nextPreseason ? "" : T(" No saved season plan has the next pre-season yet: a new plan waits until one does.", " Engin vistuð tímabilsáætlun er með næsta undirbúningstímabil enn: nýtt plan bíður þar til hún er komin.")}
-      <span className="block text-[11px] text-slate-500">
-        {T(`Season from ${season.source === "season_plan_block" ? "the season plan's block" : "the week setup"}. Rule: goal plans build in pre-season and off-season only.`,
-          `Tímabil úr ${season.source === "season_plan_block" ? "lotu tímabilsáætlunarinnar" : "vikuuppsetningu"}. Regla: markmiðsplön byggja aðeins upp á undirbúnings- og hvíldartímabili.`)}
-      </span>
-    </p>
+    <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[12.5px] text-slate-800">
+      <p>
+        {T("In season: goal plans are paused (maintenance period) and resume on their own at the next pre-season",
+          "Keppnistímabil: markmiðsplön eru í bið (viðhaldstímabil) og halda sjálf áfram næsta undirbúningstímabil")}
+        {season.nextPreseason ? ` (${fmtDate(season.nextPreseason, isEN)})` : ""}.
+      </p>
+      <details className="mt-0.5">
+        <summary className="cursor-pointer text-[11.5px] font-medium text-primary">{T("Show details", "Sýna nánar")}</summary>
+        <p className="mt-1">
+          {T("A plan you approve now starts on the Monday of the week it opens.", "Plan sem þú samþykkir núna hefst mánudag þeirrar viku sem það hefst í.")}
+          {season.nextPreseason ? "" : T(" No saved season plan has the next pre-season yet: a new plan waits until one does.", " Engin vistuð tímabilsáætlun er með næsta undirbúningstímabil enn: nýtt plan bíður þar til hún er komin.")}
+        </p>
+        <p className="mt-0.5 text-[11px] text-slate-500">
+          {T(`Season from ${season.source === "season_plan_block" ? "the season plan's block" : "the week setup"}. Rule: goal plans build in pre-season and off-season only.`,
+            `Tímabil úr ${season.source === "season_plan_block" ? "lotu tímabilsáætlunarinnar" : "vikuuppsetningu"}. Regla: markmiðsplön byggja aðeins upp á undirbúnings- og hvíldartímabili.`)}
+        </p>
+      </details>
+    </div>
   );
 }
 
-function ReviewPanel({ id, isEN, season, onChanged }: { id: string; isEN: boolean; season: GoalSeasonRead | null; onChanged: () => void }) {
+function ReviewPanel({ id, isEN, season, testDue = null, onChanged }: { id: string; isEN: boolean; season: GoalSeasonRead | null; testDue?: { need: GoalTestNeed; daysToEnd: number } | null; onChanged: () => void }) {
   const L = (b: Bi) => (isEN ? b.en : b.is);
   const T = (en: string, is: string) => (isEN ? en : is);
   const [start, setStart] = React.useState<string | null>(null);
@@ -242,6 +316,9 @@ function ReviewPanel({ id, isEN, season, onChanged }: { id: string; isEN: boolea
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState<string | null>(null);
   const [fromWeek, setFromWeek] = React.useState<number | null>(null);
+  // Clearer review (2026-12-06): the reason box opens when the coach declines or stops; the note is optional, folded.
+  const [declining, setDeclining] = React.useState(false);
+  const [stopping, setStopping] = React.useState(false);
 
   React.useEffect(() => {
     let alive = true;
@@ -315,56 +392,19 @@ function ReviewPanel({ id, isEN, season, onChanged }: { id: string; isEN: boolea
       <GoalPlanView key={`${plan.quality}-${plan.branch?.key ?? ""}`} plan={plan} isEN={isEN} />
 
       {row.status === "requested" && plan.status === "ok" ? (
-        <div className="space-y-3 border-t border-slate-100 pt-3">
-          {data.starts.length > 1 ? (
+        <div className="space-y-3 border-t border-slate-100 pt-3" data-testid="goal-answer">
+          <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{T("Your answer", "Svar þitt")}</p>
+          <div className="flex flex-wrap items-end gap-2">
             <label className="block text-[12px] text-slate-700">
-              <span className="font-semibold">{T("Start", "Upphaf")}</span>
-              <select value={chosen ?? ""} onChange={(e) => setStart(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]">
-                {data.starts.map((s) => <option key={s.key} value={s.key}>{L(s.label)}{s.rule ? T(" (rule's suggestion)", " (tillaga reglunnar)") : ""}</option>)}
-              </select>
-              <span className="mt-0.5 block text-[11px] text-slate-500">{T("Only starts the safety rules allow for this player are listed.", "Aðeins upphöf sem öryggisreglurnar leyfa fyrir þennan leikmann eru í boði.")}</span>
+              <span className="font-semibold">{T("First week starts (Monday)", "Fyrsta vika hefst (mánudagur)")}</span>
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
             </label>
-          ) : null}
-          {data.levels && data.levels.length > 0 ? (
-            <label className="block text-[12px] text-slate-700">
-              <span className="font-semibold">{T("Level", "Stig")}</span>
-              <select value={plan.level ?? DEFAULT_LEVEL} onChange={(e) => setLevel(e.target.value as TrainingLevel)} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]">
-                {data.levels.map((lv) => (
-                  <option key={lv} value={lv}>
-                    {L(LEVEL_LABEL[lv])}{data.teamPref?.level === lv ? T(" (team's level)", " (stig liðsins)") : ""}
-                  </option>
-                ))}
-              </select>
-              <span className="mt-0.5 block text-[11px] text-slate-500">
-                {L(LEVEL_WHO[plan.level ?? DEFAULT_LEVEL])} {L(LEVEL_BASIS)}
-              </span>
-            </label>
-          ) : plan.youthLevel ? (
-            <p className="text-[11px] text-slate-500">{L(LEVEL_YOUTH_NOTE)}</p>
-          ) : null}
-          {data.teamPref && Object.keys(data.teamPref.swaps).length > 0 ? (
-            <p className="text-[11px] text-slate-500">
-              {T("The team's exercise swaps from the Programme Library are used (marked in the plan). Change them there.",
-                "Æfingaskipti liðsins úr æfingasafninu eru notuð (merkt í áætluninni). Breyttu þeim þar.")}
-            </p>
-          ) : null}
-          <label className="block text-[12px] text-slate-700">
-            <span className="font-semibold">{T("First week starts (Monday)", "Fyrsta vika hefst (mánudagur)")}</span>
-            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
-          </label>
-          <label className="block text-[12px] text-slate-700">
-            <span className="font-semibold">{changed ? T("Why another start? (required, kept in the history)", "Af hverju annað upphaf? (skylda, vistað í sögunni)") : T("Reason (required to decline, kept in the history)", "Ástæða (skylda til að hafna, vistuð í sögunni)")}</span>
-            <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
-          </label>
-          <label className="block text-[12px] text-slate-700">
-            <span className="font-semibold">{T("Note to the player (optional)", "Skilaboð til leikmanns (valfrjálst)")}</span>
-            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
-          </label>
-          <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy || (changed && !reasonOk)} onClick={() => decide("approve")}
               className="rounded-lg bg-primary px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-50">{T("Approve", "Samþykkja")}</button>
-            <button type="button" disabled={busy || !reasonOk} onClick={() => decide("decline")}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] font-medium text-slate-700 disabled:opacity-50">{T("Decline", "Hafna")}</button>
+            {declining ? null : (
+              <button type="button" disabled={busy} onClick={() => setDeclining(true)}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] font-medium text-slate-700 disabled:opacity-50">{T("Decline…", "Hafna…")}</button>
+            )}
           </div>
           {inSeason ? (
             <p className="text-[11px] font-medium text-slate-700">
@@ -375,6 +415,62 @@ function ReviewPanel({ id, isEN, season, onChanged }: { id: string; isEN: boolea
                   "Keppnistímabil, og engin vistuð tímabilsáætlun er með næsta undirbúningstímabil enn: planið er samþykkt og bíður, og fer sjálft af stað þegar undirbúningstímabilið hefst.")}
             </p>
           ) : null}
+          {changed || declining ? (
+            <label className="block text-[12px] text-slate-700">
+              <span className="font-semibold">{changed ? T("Why another start? (required, kept in the history)", "Af hverju annað upphaf? (skylda, vistað í sögunni)") : T("Reason (required to decline, kept in the history)", "Ástæða (skylda til að hafna, vistuð í sögunni)")}</span>
+              <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
+            </label>
+          ) : null}
+          {declining ? (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={busy || !reasonOk} onClick={() => decide("decline")}
+                className="rounded-lg border border-[#a83e28]/40 px-3 py-1.5 text-[13px] font-medium text-[#a83e28] disabled:opacity-50">{T("Confirm decline", "Staðfesta höfnun")}</button>
+              <button type="button" disabled={busy} onClick={() => setDeclining(false)} className="rounded-lg px-3 py-1.5 text-[13px] text-slate-600 hover:bg-slate-100">{T("Cancel", "Hætta við")}</button>
+            </div>
+          ) : null}
+          {data.starts.length > 1 || (data.levels && data.levels.length > 0) || plan.youthLevel ? (
+            <details open={changed} className="rounded-lg border border-slate-200 px-3 py-2">
+              <summary className="cursor-pointer text-[12px] font-medium text-primary">{T("Change the start or level", "Breyta upphafi eða stigi")}</summary>
+              <div className="mt-2 space-y-3">
+                {data.starts.length > 1 ? (
+                  <label className="block text-[12px] text-slate-700">
+                    <span className="font-semibold">{T("Start", "Upphaf")}</span>
+                    <select value={chosen ?? ""} onChange={(e) => setStart(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]">
+                      {data.starts.map((st) => <option key={st.key} value={st.key}>{L(st.label)}{st.rule ? T(" (rule's suggestion)", " (tillaga reglunnar)") : ""}</option>)}
+                    </select>
+                    <span className="mt-0.5 block text-[11px] text-slate-500">{T("Only starts the safety rules allow for this player are listed.", "Aðeins upphöf sem öryggisreglurnar leyfa fyrir þennan leikmann eru í boði.")}</span>
+                  </label>
+                ) : null}
+                {data.levels && data.levels.length > 0 ? (
+                  <label className="block text-[12px] text-slate-700">
+                    <span className="font-semibold">{T("Level", "Stig")}</span>
+                    <select value={plan.level ?? DEFAULT_LEVEL} onChange={(e) => setLevel(e.target.value as TrainingLevel)} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]">
+                      {data.levels.map((lv) => (
+                        <option key={lv} value={lv}>
+                          {L(LEVEL_LABEL[lv])}{data.teamPref?.level === lv ? T(" (team's level)", " (stig liðsins)") : ""}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="mt-0.5 block text-[11px] text-slate-500">
+                      {L(LEVEL_WHO[plan.level ?? DEFAULT_LEVEL])} {L(LEVEL_BASIS)}
+                    </span>
+                  </label>
+                ) : plan.youthLevel ? (
+                  <p className="text-[11px] text-slate-500">{L(LEVEL_YOUTH_NOTE)}</p>
+                ) : null}
+                {data.teamPref && Object.keys(data.teamPref.swaps).length > 0 ? (
+                  <p className="text-[11px] text-slate-500">
+                    {T("The team's exercise swaps from the Programme Library are used (marked in the plan). Change them there.",
+                      "Æfingaskipti liðsins úr æfingasafninu eru notuð (merkt í áætluninni). Breyttu þeim þar.")}
+                  </p>
+                ) : null}
+              </div>
+            </details>
+          ) : null}
+          <details>
+            <summary className="cursor-pointer text-[12px] font-medium text-primary">{T("Note to the player (optional)", "Skilaboð til leikmanns (valfrjálst)")}</summary>
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
+          </details>
           <p className="text-[11px] text-slate-500">{T("The player sees the answer on their request screen, and from the start date each day's session on Today. Nothing is sent (no push).", "Leikmaðurinn sér svarið á beiðnaskjánum og frá upphafsdegi æfingu hvers dags á Today. Ekkert er sent (engin tilkynning).")}</p>
         </div>
       ) : null}
@@ -405,15 +501,19 @@ function ReviewPanel({ id, isEN, season, onChanged }: { id: string; isEN: boolea
               ))}
             </ul>
           ) : null}
-          <p className="text-[11px] text-slate-500">
+          <details className="text-[11px] text-slate-500">
+            <summary className="cursor-pointer font-medium text-primary">{T("Show details", "Sýna nánar")}</summary>
+            <p className="mt-1">
             {T("Rules place the sessions: never on a match day, the day before or after, a rest or recovery day; at least 2 days apart. In pre-season and off-season the gym sessions go on the heavy days (MD-4, MD-3) inside the team strength session, never on MD-2. The player sees the lighter version on a yellow day and skips it on red.", "Reglur raða æfingunum: aldrei á leikdegi, deginum fyrir eða eftir, hvíldar- eða endurheimtardegi; minnst 2 dagar á milli. Á undirbúnings- og hvíldartímabili fara salaræfingar á þungu dagana (MD-4, MD-3) inn í styrktaræfingu liðsins, aldrei á MD-2. Leikmaðurinn sér léttari útgáfu á gulum degi og sleppir henni á rauðum.")}
             {data.weekView.weekKnown ? "" : T(" This week's training days are not set, so any day away from a match counts.", " Æfingadagar vikunnar eru ekki settir, svo allir dagar fjarri leik teljast með.")}
-          </p>
+            </p>
+          </details>
         </div>
       ) : null}
 
       {row.status === "paused" ? (
         <div className="space-y-3 border-t border-slate-100 pt-3">
+          <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{T("On hold", "Í bið")}</p>
           <p className="text-[12.5px] text-slate-800">
             {pausedForSeason
               ? T(`Paused in week ${pausedWeek}${row.paused_at ? ` on ${fmtDate(row.paused_at, true)}` : ""}: the competitive season started (maintenance period). It resumes on its own at the next pre-season${season?.nextPreseason ? ` (${fmtDate(season.nextPreseason, true)})` : ""}.${inSeason ? " To restart it now anyway, write a reason." : ""}`,
@@ -435,13 +535,17 @@ function ReviewPanel({ id, isEN, season, onChanged }: { id: string; isEN: boolea
               <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
             </label>
           </div>
-          <p className="text-[11px] text-slate-500">
-            {T("After a break of more than 21 days the rule restarts from week 1. Picking up later than the suggestion needs a reason.", "Eftir hlé lengra en 21 dagur byrjar reglan aftur í viku 1. Að halda áfram seinna en tillagan segir þarf ástæðu.")}
-          </p>
+          <details className="text-[11px] text-slate-500">
+            <summary className="cursor-pointer font-medium text-primary">{T("Show details", "Sýna nánar")}</summary>
+            <p className="mt-1">{T("After a break of more than 21 days the rule restarts from week 1. Picking up later than the suggestion needs a reason.", "Eftir hlé lengra en 21 dagur byrjar reglan aftur í viku 1. Að halda áfram seinna en tillagan segir þarf ástæðu.")}</p>
+          </details>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500}
             placeholder={inSeason ? T("Why restart in season? (required, kept in the history)", "Af hverju af stað á keppnistímabili? (skylda, vistað í sögunni)") : resumeNeedsReason ? T("Why pick up later than the suggestion? (required)", "Af hverju seinna en tillagan? (skylda)") : T("Reason (optional to restart, required to stop)", "Ástæða (valfrjáls til að halda áfram, skylda til að stöðva)")}
             className="block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
-          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} placeholder={T("Note to the player (optional)", "Skilaboð til leikmanns (valfrjálst)")} className="block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
+          <details>
+            <summary className="cursor-pointer text-[12px] font-medium text-primary">{T("Note to the player (optional)", "Skilaboð til leikmanns (valfrjálst)")}</summary>
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
+          </details>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy || (resumeNeedsReason && !reasonOk)} onClick={() => decide("resume")} className="rounded-lg bg-primary px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-50">{T("Restart the plan", "Halda áætluninni áfram")}</button>
             <button type="button" disabled={busy || !reasonOk} onClick={() => decide("stop")} className="rounded-lg border border-[#a83e28]/40 px-3 py-1.5 text-[13px] font-medium text-[#a83e28] disabled:opacity-50">{T("Stop the plan", "Stöðva áætlunina")}</button>
@@ -452,14 +556,23 @@ function ReviewPanel({ id, isEN, season, onChanged }: { id: string; isEN: boolea
       {row.status === "approved" ? (
         <div className="space-y-2 border-t border-slate-100 pt-3">
           {row.coach_note ? <p className="text-[12px] text-slate-600"><span className="font-semibold">{T("Your note to the player:", "Skilaboð þín til leikmanns:")}</span> {row.coach_note}</p> : null}
-          <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} placeholder={T("Reason to stop the plan", "Ástæða til að stöðva áætlunina")} className="block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
-          <button type="button" disabled={busy || !reasonOk} onClick={() => decide("stop")} className="rounded-lg border border-[#a83e28]/40 px-3 py-1.5 text-[13px] font-medium text-[#a83e28] disabled:opacity-50">{T("Stop the plan", "Stöðva áætlunina")}</button>
+          {stopping ? (
+            <>
+              <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} placeholder={T("Reason to stop the plan (required, kept in the history)", "Ástæða til að stöðva áætlunina (skylda, vistuð í sögunni)")} className="block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={busy || !reasonOk} onClick={() => decide("stop")} className="rounded-lg border border-[#a83e28]/40 px-3 py-1.5 text-[13px] font-medium text-[#a83e28] disabled:opacity-50">{T("Confirm stop", "Staðfesta stöðvun")}</button>
+                <button type="button" disabled={busy} onClick={() => setStopping(false)} className="rounded-lg px-3 py-1.5 text-[13px] text-slate-600 hover:bg-slate-100">{T("Cancel", "Hætta við")}</button>
+              </div>
+            </>
+          ) : (
+            <button type="button" disabled={busy} onClick={() => setStopping(true)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] font-medium text-slate-700 disabled:opacity-50">{T("Stop the plan…", "Stöðva áætlunina…")}</button>
+          )}
         </div>
       ) : null}
 
       {msg ? <p className="text-[12px] text-[#a83e28]">{msg}</p> : null}
 
-      {data.progress ? <ProgressPanel id={id} data={data} progress={data.progress} isEN={isEN} onChanged={onChanged} /> : null}
+      {data.progress ? <ProgressPanel id={id} data={data} progress={data.progress} isEN={isEN} testDue={!!testDue} onChanged={onChanged} /> : null}
 
       {data.events.length ? (
         <details className="border-t border-slate-100 pt-2">
@@ -509,7 +622,7 @@ const OUTCOME_STYLE = {
 } as const;
 
 /** Lota 4: what the 8 weeks did — ticks, tests, outcome — plus result entry and the PDF. */
-function ProgressPanel({ id, data, progress, isEN, onChanged }: { id: string; data: Review; progress: GoalProgress; isEN: boolean; onChanged: () => void }) {
+function ProgressPanel({ id, data, progress, isEN, testDue = false, onChanged }: { id: string; data: Review; progress: GoalProgress; isEN: boolean; testDue?: boolean; onChanged: () => void }) {
   const L = (b: Bi) => (isEN ? b.en : b.is);
   const T = (en: string, is: string) => (isEN ? en : is);
   const { row, plan } = data;
@@ -592,8 +705,13 @@ function ProgressPanel({ id, data, progress, isEN, onChanged }: { id: string; da
       ) : null}
 
       {canEnter ? (
-        <div className="space-y-2 rounded-lg bg-slate-50 p-2.5">
-          <p className="text-[12px] font-semibold text-slate-800">{T("Enter a test result", "Skrá prófniðurstöðu")}</p>
+        // Folded unless a start test or retest is due (2026-12-06: less on screen).
+        <details open={testDue} className="space-y-2 rounded-lg bg-slate-50 p-2.5">
+          <summary className="cursor-pointer text-[12px] font-semibold text-slate-800">
+            {T("Enter a test result", "Skrá prófniðurstöðu")}
+            {testDue ? <span className="ml-1.5 rounded bg-[#de9328]/15 px-1.5 py-0.5 text-[11px] font-medium text-[#8a5a12]">{T("due", "á dagskrá")}</span> : null}
+          </summary>
+          <div className="mt-2 space-y-2">
           <div className="flex flex-wrap gap-2">
             {measures.length > 1 ? (
               <select value={measure} onChange={(e) => setMeasure(e.target.value as GoalMeasure)} className="rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]">
@@ -616,7 +734,8 @@ function ProgressPanel({ id, data, progress, isEN, onChanged }: { id: string; da
             {T(`${def.better === "lower" ? "Lower is better" : "Higher is better"}. ${row.quality === "jump" ? "Jump height from VALD shows on its own; enter it here only when tested another way. " : ""}A later entry for the same test replaces the earlier one in the outcome; every entry is kept in the history.`,
               `${def.better === "lower" ? "Lægra er betra" : "Hærra er betra"}. ${row.quality === "jump" ? "Stökkhæð úr VALD birtist sjálfkrafa; skráðu hér aðeins ef prófað var öðruvísi. " : ""}Seinni skráning á sama próf kemur í stað þeirrar fyrri í niðurstöðunni; allar skráningar eru vistaðar í sögunni.`)}
           </p>
-        </div>
+          </div>
+        </details>
       ) : null}
 
       <details className="text-[11.5px] text-slate-600">
