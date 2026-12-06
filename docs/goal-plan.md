@@ -285,6 +285,14 @@ that instead. The player decides; the coach sees the same read and what the play
   (Breiðablik has a session length on only 73 of 2,844 days; the derived minutes cover 98%). A day counts with 20–150
   min (stubs and all-day files out) and ≤40 band-3 efforts. A team with no band 3 (Keflavík) uses the 3rd-highest day
   in m/s². One column per team, never mixed.
+- **Acceleration from the 10 m sprint test (2026-12-06):** when at least half the team (and ≥4 players) has a 10 m
+  time from a team test day in the last 6 months (`player_fitness_test` sprint_10m, 1.3–3.5 s), acceleration is ranked
+  on the newest 10 m time (lower = better) instead of GPS band 3; otherwise GPS as above. Never mixed: the whole team
+  uses one source. Why: timing gates are reliable for 10 m (Altmann 2019) while GPS is least accurate in hard
+  accelerations (Akenhead 2014, Roe 2017, Thornton 2019b), and acceleration counts measure exposure that depends on
+  role and filters (Varley 2017, Oliva-Lozano 2020b). Top speed stays on GPS / sprint_max: a 10–30 m split is an
+  average speed below peak speed (Haugen & Buchheit 2016, Altmann 2026). Braking stays on GPS. The 6 months and the
+  half-the-team mark are MicroPulse judgment calls. Code: `teamAccelSource` in `goalPlan/priority.ts`.
 - **Why "top half":** on 2026-11-14 the first rule ("pick not in the bottom third") suggested something on 45% of
   Breiðablik's picks (18 of 25 players), HK 26%, Keflavík 23%. A stricter weakness mark (20th) changed almost nothing;
   requiring the pick to be in the top half did: Breiðablik 35%, HK 22%, Keflavík 15%. Helgi chose that.

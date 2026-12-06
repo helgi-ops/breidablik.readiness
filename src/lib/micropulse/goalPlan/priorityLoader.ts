@@ -20,6 +20,9 @@ import {
   priorityReads,
   priorityValues,
   teamEffortMetric,
+  teamAccelSource,
+  SPRINT_TEST_MAX_AGE_DAYS,
+  type AccelSource,
   type EffortMetric,
   type GoalPriority,
   type PriorityGpsRow,
@@ -47,6 +50,7 @@ export function gpsMinutes(r: Record<string, unknown>): number | null {
 
 export type PlayerPriority = {
   metric: EffortMetric;
+  accel: AccelSource;
   reads: PriorityRead[];
   /** The rule's answer for each quality the player could pick. */
   byQuality: Record<GoalQuality, GoalPriority>;
@@ -72,7 +76,8 @@ export async function loadTeamPriorityInput(sb: Sb, teamId: string, todayIso: st
   const from = addDays(todayIso, -LOOKBACK_DAYS);
   const jumpFrom = addDays(todayIso, -MAX_JUMP_AGE_DAYS);
 
-  const [gps, sprint, cmj] = await Promise.all([
+  const sprint10From = addDays(todayIso, -SPRINT_TEST_MAX_AGE_DAYS);
+  const [gps, sprint, cmj, sprint10] = await Promise.all([
     fetchAllPages<Record<string, unknown>>((a, b) =>
       sb.from("player_external_load_daily")
         .select("player_id, date, source, max_velocity, max_vel, player_load, total_distance, session_duration_minutes, player_load_per_minute, ima_band3_accel_count, ima_band3_decel_count, max_acceleration, max_deceleration")
@@ -87,6 +92,11 @@ export async function loadTeamPriorityInput(sb: Sb, teamId: string, todayIso: st
         .gte("test_timestamp", `${jumpFrom}T00:00:00Z`).lte("test_timestamp", `${todayIso}T23:59:59Z`)
         .not("jump_height_cm", "is", null)
         .order("microplayer_id", { ascending: true }).order("test_timestamp", { ascending: true }).range(a, b)),
+    // 10 m sprints from the team's own test days only (one protocol; never an uploaded assessment's other gates).
+    fetchAllPages<Record<string, unknown>>((a, b) =>
+      sb.from("player_fitness_test").select("id, player_id, test_date, result_value")
+        .eq("team_id", teamId).in("player_id", ids).eq("test_type", "sprint_10m").gte("test_date", sprint10From).lte("test_date", todayIso)
+        .order("id", { ascending: true }).range(a, b)),
   ]);
 
   const gpsBy = new Map<string, PriorityGpsRow[]>();
@@ -109,6 +119,14 @@ export async function loadTeamPriorityInput(sb: Sb, teamId: string, todayIso: st
     const v = num(r.result_value);
     if (v != null && v > 0) sprintBy.set(r.player_id, v);
   }
+  const sprint10By = new Map<string, { date: string; s: number }[]>();
+  for (const r of sprint10) {
+    const v = num(r.result_value);
+    const date = String(r.test_date ?? "").slice(0, 10);
+    if (v == null || !date) continue;
+    const pid = String(r.player_id);
+    (sprint10By.get(pid) ?? sprint10By.set(pid, []).get(pid)!).push({ date, s: v });
+  }
   const trialsBy = new Map<string, { rawTestId: string | null; testTimestamp: string; metrics: Record<string, number | null> }[]>();
   for (const r of cmj) {
     if (r.is_valid === false) continue;
@@ -125,13 +143,15 @@ export async function loadTeamPriorityInput(sb: Sb, teamId: string, todayIso: st
     position: p.position,
     gps: gpsBy.get(p.id) ?? [],
     sprintTestKmh: sprintBy.get(p.id) ?? null,
+    sprint10: sprint10By.get(p.id) ?? [],
     jumps: aggregateTrialsByTest(trialsBy.get(p.id) ?? [], ["jump_height_cm"])
       .map((t) => ({ date: t.testTimestamp.slice(0, 10), cm: t.metrics.jump_height_cm ?? NaN, trials: t.trialCount }))
       .filter((t) => Number.isFinite(t.cm) && t.cm > 0),
   }));
   const metric = teamEffortMetric(raw);
+  const accel = teamAccelSource(raw, todayIso);
   return {
-    team: { sport: sportRaw, metric, players: raw.map((p) => ({ playerId: p.playerId, position: p.position, values: priorityValues(p, todayIso, metric) })) },
+    team: { sport: sportRaw, metric, accel, players: raw.map((p) => ({ playerId: p.playerId, position: p.position, values: priorityValues(p, todayIso, metric, accel) })) },
     sport,
     roster: roster.map((p) => ({ id: p.id, position: p.position })),
   };
@@ -143,6 +163,7 @@ export function playerPriorityFrom(input: TeamPriorityInput, playerId: string, t
   if (!me) return null;
   const { team, sport } = input;
   const metric = team.metric;
+  const accel = team.accel ?? "gps";
   const isGoalkeeper = periodGroup(me.position).key === 0;
   const blocked = Object.fromEntries(GOAL_QUALITIES.map((quality) => [quality, blockReason({
     quality, todayIso, sport, isGoalkeeper, isActive: true, ageYears: null, unavailable: false, inSeason: true,
@@ -151,8 +172,8 @@ export function playerPriorityFrom(input: TeamPriorityInput, playerId: string, t
 
   const reads = priorityReads(team, playerId, blocked);
   if (!reads) return null;
-  const byQuality = Object.fromEntries(GOAL_QUALITIES.map((q) => [q, goalPriority(reads, q, metric)])) as Record<GoalQuality, GoalPriority>;
-  return { metric, reads, byQuality };
+  const byQuality = Object.fromEntries(GOAL_QUALITIES.map((q) => [q, goalPriority(reads, q, metric, accel)])) as Record<GoalQuality, GoalPriority>;
+  return { metric, accel, reads, byQuality };
 }
 
 /** The player's read against their team. null when the player is not an active player on the team. */

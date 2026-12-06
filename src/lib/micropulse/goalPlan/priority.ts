@@ -17,8 +17,18 @@
  * Numbers:
  *   - Top speed: 3rd-fastest GPS day in 12 months, or a faster sprint test (the plan's own reference).
  *   - Jump: the latest CMJ on the force plates within 12 months, mean of its jumps.
- *   - Acceleration / braking: Catapult's top band (Acc / Dec band 3) per 90 min of GPS time over 12 months. A team
+ *   - Acceleration: the 10 m sprint time from the team's own test day (timing gates, standing start), when at least half
+ *     the team (and 4 players) has one from the last 6 months (2026-12-06, the coach's call after the evidence below).
+ *     Otherwise, like braking, Catapult's top band (Acc / Dec band 3) per 90 min of GPS time over 12 months; a team
  *     with no band 3 at all uses the 3rd-highest day in m/s² instead. One team, one column: never mixed.
+ *
+ * Why the test wins for acceleration: a GPS count of hard accelerations measures how often a player accelerates in
+ * games, which follows his position and role (Oliva-Lozano 2020b) and the device's filter and thresholds (Varley 2017,
+ * Thornton 2019b), and GPS is least accurate at the hardest accelerations (Akenhead 2014). Timing-gate sprints are
+ * reliable (most CV < 3%, Altmann 2019). Only the team's test days count (one protocol; an uploaded assessment may use
+ * other gates or another start, Haugen & Buchheit 2016). The 6 months and the half-the-team mark are MicroPulse's rules.
+ * Top speed keeps GPS (valid at max speed, Roe 2017; Altmann 2026): the 10 → 30 m split is an average speed over 20 m,
+ * below peak speed, so it is not compared with GPS km/h.
  * Goalkeepers are compared only with goalkeepers (no fallback to outfield players); outfield players never with
  * goalkeepers.
  */
@@ -50,6 +60,17 @@ export const MIN_RATE_DAYS = 3;
 export const MAX_JUMP_AGE_DAYS = 365;
 
 export type EffortMetric = "band3" | "peak";
+/** Where the acceleration number comes from: the team's 10 m test, or GPS (`EffortMetric`). */
+export type AccelSource = "test10" | "gps";
+
+/** A 10 m test older than this does not count (MicroPulse rule: about one season phase; long-term CV ~3%, Altmann 2019). */
+export const SPRINT_TEST_MAX_AGE_DAYS = 183;
+/** The team uses the 10 m test for acceleration when at least this share of its active players has a fresh one ... */
+export const SPRINT_TEST_TEAM_SHARE = 0.5;
+/** ... and at least this many (a comparison group). */
+export const SPRINT_TEST_MIN_PLAYERS = 4;
+/** Plausible 10 m times (same range as the goal page's entry check). */
+const SPRINT10_MIN_S = 1.3, SPRINT10_MAX_S = 3.5;
 
 /** One stored GPS row, reduced to what the priority read needs. */
 export type PriorityGpsRow = SpeedRow & {
@@ -68,6 +89,8 @@ export type PriorityPlayerRaw = {
   position: string | null;
   gps: PriorityGpsRow[];
   sprintTestKmh: number | null;
+  /** 10 m sprint times from the team's test days (seconds). Any order. */
+  sprint10?: { date: string; s: number }[];
   /** CMJ tests, one row per test (trials already averaged). Any order. */
   jumps: PriorityJumpTest[];
 };
@@ -89,6 +112,20 @@ const round1 = (v: number) => Math.round(v * 10) / 10;
 /** Band 3 when anyone on the team has a band-3 value (0 is a real value), else the peak in m/s². */
 export function teamEffortMetric(players: PriorityPlayerRaw[]): EffortMetric {
   return players.some((p) => p.gps.some((r) => fin(r.accelB3) || fin(r.decelB3))) ? "band3" : "peak";
+}
+
+/** The player's newest 10 m test within 6 months, or null. */
+export function freshSprint10(p: Pick<PriorityPlayerRaw, "sprint10">, todayIso: string): { date: string; s: number } | null {
+  return (p.sprint10 ?? [])
+    .filter((t) => fin(t.s) && t.s >= SPRINT10_MIN_S && t.s <= SPRINT10_MAX_S)
+    .filter((t) => { const d = daysBetween(t.date, todayIso); return d >= 0 && d <= SPRINT_TEST_MAX_AGE_DAYS; })
+    .sort((a, b) => b.date.localeCompare(a.date))[0] ?? null;
+}
+
+/** The 10 m test when at least half the team (and 4 players) has a fresh one, else GPS. */
+export function teamAccelSource(players: Pick<PriorityPlayerRaw, "sprint10">[], todayIso: string): AccelSource {
+  const tested = players.filter((p) => freshSprint10(p, todayIso)).length;
+  return tested >= SPRINT_TEST_MIN_PLAYERS && tested >= players.length * SPRINT_TEST_TEAM_SHARE ? "test10" : "gps";
 }
 
 function inWindow(date: string, todayIso: string): boolean {
@@ -134,7 +171,7 @@ export function peakThirdBest(rows: PriorityGpsRow[], kind: "accel" | "decel", t
 }
 
 /** One player's four numbers. Missing data → no entry (never 0). */
-export function priorityValues(p: PriorityPlayerRaw, todayIso: string, metric: EffortMetric): Partial<Record<GoalQuality, MetricSample>> {
+export function priorityValues(p: PriorityPlayerRaw, todayIso: string, metric: EffortMetric, accel: AccelSource = "gps"): Partial<Record<GoalQuality, MetricSample>> {
   const out: Partial<Record<GoalQuality, MetricSample>> = {};
   const speedDays = mergeSpeedDays(p.gps).filter((d) => inWindow(d.date, todayIso));
   const ref = referenceTopSpeed(speedDays, todayIso, p.sprintTestKmh);
@@ -144,7 +181,13 @@ export function priorityValues(p: PriorityPlayerRaw, todayIso: string, metric: E
       date: speedDays.at(-1)?.date ?? null, sampleSize: ref.source === "sprint_test" ? Math.max(ref.days, 2) : ref.days,
     };
   }
+  if (accel === "test10") {
+    // One timing-gate test day (best run) stands as a moderate-confidence read: the test is reliable (Altmann 2019).
+    const t = freshSprint10(p, todayIso);
+    if (t) out.acceleration = { value: Math.round(t.s * 100) / 100, unit: "s", source: "10 m sprint test", date: t.date, sampleSize: 2 };
+  }
   for (const [q, kind] of [["acceleration", "accel"], ["braking", "decel"]] as const) {
+    if (q === "acceleration" && accel === "test10") continue; // never mixed with GPS in one team
     const r = metric === "band3" ? band3Per90(p.gps, kind, todayIso) : peakThirdBest(p.gps, kind, todayIso);
     if (r) out[q] = { value: r.value, unit: metric === "band3" ? "per 90 min" : "m/s²", source: "GPS", date: r.date, sampleSize: r.days };
   }
@@ -178,6 +221,7 @@ export type GoalPriority = {
   suggested: GoalQuality | null;
   reason: PriorityReason;
   metric: EffortMetric;
+  accel: AccelSource;
   reads: PriorityRead[];
   /** Plain words for the player, only when there is a suggestion. */
   view: PriorityView | null;
@@ -195,6 +239,8 @@ export type PriorityView = {
 export type PriorityTeam = {
   sport: string | null;
   metric: EffortMetric;
+  /** Absent = GPS (older callers). */
+  accel?: AccelSource;
   players: Array<{ playerId: string; position: string | null; values: Partial<Record<GoalQuality, MetricSample>> }>;
 };
 
@@ -207,9 +253,11 @@ export function priorityReads(team: PriorityTeam, playerId: string, blocked: Par
   const gk = isGk(me.position, team.sport);
   // Goalkeepers only against goalkeepers, outfield only against outfield.
   const pool = team.players.filter((p) => isGk(p.position, team.sport) === gk);
+  // A 10 m time is ranked as the 10 m sprint (lower = better); the GPS count as accelerations in games.
+  const idOf = (q: PitchQuality): QualityId => (q === "acceleration" && team.accel === "test10" ? "sprint_10m" : QUALITY_TO_ID[q]);
   const toSignals = (v: Partial<Record<GoalQuality, MetricSample>>): AthleteSignalSet => {
     const s: AthleteSignalSet = {};
-    for (const q of PITCH_QUALITIES) if (v[q]) s[QUALITY_TO_ID[q]] = v[q];
+    for (const q of PITCH_QUALITIES) if (v[q]) s[idOf(q)] = v[q];
     return s;
   };
   const profile = buildAthleteProfile(
@@ -218,7 +266,7 @@ export function priorityReads(team: PriorityTeam, playerId: string, blocked: Par
   );
   if (!profile) return null;
   return PITCH_QUALITIES.map((quality): PriorityRead => {
-    const r = profile.qualities.find((x) => x.id === QUALITY_TO_ID[quality])!;
+    const r = profile.qualities.find((x) => x.id === idOf(quality))!;
     // A squad read with fewer than 4 players is no group at all.
     const thin = r.poolSize < MIN_POSITION_POOL;
     return {
@@ -239,8 +287,8 @@ const weak = (r: PriorityRead) => r.pctl != null && r.pctl <= WEAKNESS_PCTL;
 const usable = (r: PriorityRead) => r.value != null && r.pctl != null && r.confidence !== "low" && !r.blocked;
 
 /** The rule. */
-export function goalPriority(reads: PriorityRead[], chosen: GoalQuality, metric: EffortMetric): GoalPriority {
-  const base = { chosen, metric, reads };
+export function goalPriority(reads: PriorityRead[], chosen: GoalQuality, metric: EffortMetric, accel: AccelSource = "gps"): GoalPriority {
+  const base = { chosen, metric, accel, reads };
   const mine = reads.find((r) => r.quality === chosen);
   if (!mine || mine.blocked) return { ...base, suggested: null, reason: "blocked", view: null };
   if (!usable(mine)) return { ...base, suggested: null, reason: "no_data", view: null };
@@ -251,7 +299,7 @@ export function goalPriority(reads: PriorityRead[], chosen: GoalQuality, metric:
     .sort((a, b) => (a.pctl! - b.pctl!) || (PITCH_QUALITIES as GoalQuality[]).indexOf(a.quality) - (PITCH_QUALITIES as GoalQuality[]).indexOf(b.quality));
   const s = cands[0];
   if (!s) return { ...base, suggested: null, reason: "no_clear_weakness", view: null };
-  return { ...base, suggested: s.quality, reason: "suggest", view: priorityView(s, mine, metric) };
+  return { ...base, suggested: s.quality, reason: "suggest", view: priorityView(s, mine, metric, accel) };
 }
 
 // ── Words ───────────────────────────────────────────────────────────────────
@@ -274,14 +322,16 @@ const MEASURE: Record<GoalQuality, Record<EffortMetric, Bi>> = {
   strength_power: { band3: { en: "Strength and jump tests", is: "Styrk- og stökkpróf" }, peak: { en: "Strength and jump tests", is: "Styrk- og stökkpróf" } },
 };
 
-export function measureName(q: GoalQuality, metric: EffortMetric): Bi {
+export function measureName(q: GoalQuality, metric: EffortMetric, accel: AccelSource = "gps"): Bi {
+  if (q === "acceleration" && accel === "test10") return { en: "10 m sprint", is: "10 m sprettur" };
   return MEASURE[q][metric];
 }
 
 const num = (v: number, is: boolean) => (is ? v.toFixed(1).replace(".", ",") : v.toFixed(1));
 
 /** "32.1 km/h" / "2,1 á 90 mín". */
-export function formatValue(q: GoalQuality, metric: EffortMetric, v: number): Bi {
+export function formatValue(q: GoalQuality, metric: EffortMetric, v: number, accel: AccelSource = "gps"): Bi {
+  if (q === "acceleration" && accel === "test10") return { en: `${v.toFixed(2)} s`, is: `${v.toFixed(2).replace(".", ",")} s` };
   if (q === "top_speed") return { en: `${num(v, false)} km/h`, is: `${num(v, true)} km/klst` };
   if (q === "jump") return { en: `${num(v, false)} cm`, is: `${num(v, true)} cm` };
   return metric === "band3"
@@ -308,8 +358,14 @@ const ofPlayers = (n: number): Bi => ({
   is: `af ${n} ${oneIs(n) ? "leikmanni" : "leikmönnum"}`,
 });
 
-function howCounted(q: GoalQuality, metric: EffortMetric, r: PriorityRead): Bi {
+function howCounted(q: GoalQuality, metric: EffortMetric, r: PriorityRead, accel: AccelSource = "gps"): Bi {
   const n = r.n ?? 0;
+  if (q === "acceleration" && accel === "test10") {
+    return {
+      en: `10 m sprint: your time on the team's test day${r.date ? ` (${r.date})` : ""}, timing gates from a standing start, the last 6 months. The test shows how fast you accelerate; GPS only counts how often you do in games, which follows your role.`,
+      is: `10 m sprettur: tíminn þinn á prófdegi liðsins${r.date ? ` (${r.date})` : ""}, tímahlið úr kyrrstöðu, síðustu 6 mánuði. Prófið sýnir hve hratt þú eykur hraðann; GPS telur bara hve oft þú gerir það í leikjum, sem fer eftir hlutverki þínu.`,
+    };
+  }
   if (q === "top_speed") {
     return { en: "Top speed: your 3rd-fastest GPS day in the last 12 months (or a faster sprint test).", is: "Hámarkshraði: 3. hraðasti GPS-dagurinn þinn síðustu 12 mánuði (eða hraðara sprettpróf)." };
   }
@@ -334,9 +390,9 @@ export const PRIORITY_RULE: Bi = {
   is: "Reglur ráða, ekki gervigreind. Tillaga birtist aðeins þegar annar þáttur er í neðsta þriðjungi (30. hundraðsmark eða neðar) samanburðarhópsins og sá sem þú valdir er í efri helmingnum (50. eða ofar). Bæði mörkin eru reglur MicroPulse (30. markið er það sama og í leikmannagreiningu þjálfarans), ekki úr rannsókn.",
 };
 
-function priorityView(s: PriorityRead, c: PriorityRead, metric: EffortMetric): PriorityView {
-  const sName = measureName(s.quality, metric), cName = measureName(c.quality, metric);
-  const sVal = formatValue(s.quality, metric, s.value!), cVal = formatValue(c.quality, metric, c.value!);
+function priorityView(s: PriorityRead, c: PriorityRead, metric: EffortMetric, accel: AccelSource): PriorityView {
+  const sName = measureName(s.quality, metric, accel), cName = measureName(c.quality, metric, accel);
+  const sVal = formatValue(s.quality, metric, s.value!, accel), cVal = formatValue(c.quality, metric, c.value!, accel);
   const position = s.benchmark === "position";
   const group: Bi = position ? { en: "players in your position", is: "leikmanna í þinni stöðu" } : { en: "players on your team", is: "leikmanna liðsins" };
   const pool = otherPlayers(Math.max(0, s.poolSize - 1));
@@ -348,8 +404,8 @@ function priorityView(s: PriorityRead, c: PriorityRead, metric: EffortMetric): P
       { en: `${cName.en}: ${cVal.en}, in the top half.`, is: `${cName.is}: ${cVal.is}, í efri helmingnum.` },
     ],
     details: [
-      howCounted(s.quality, metric, s),
-      howCounted(c.quality, metric, c),
+      howCounted(s.quality, metric, s, accel),
+      howCounted(c.quality, metric, c, accel),
       position
         ? { en: `Compared with ${pool.en} in your position on the team: ${Q_EN[s.quality]} at the ${ordinal(s.pctl!)} percentile, ${Q_EN[c.quality]} at the ${ordinal(c.pctl!)}.`,
             is: `Borið saman við ${pool.is} í þinni stöðu í liðinu: ${Q_ACC[s.quality]} á ${s.pctl}. hundraðsmarki, ${Q_ACC[c.quality]} á ${c.pctl}.` }
@@ -372,6 +428,8 @@ export type GoalPrioritySnapshot = {
   suggested: GoalQuality;
   outcome: "switched" | "kept";
   metric: EffortMetric;
+  /** Absent on requests sent before 2026-12-06 (GPS). */
+  accel?: AccelSource;
   reads: Array<Pick<PriorityRead, "quality" | "value" | "pctl" | "benchmark" | "poolSize">>;
 };
 
@@ -385,15 +443,17 @@ export function prioritySnapshot(
   metric: EffortMetric,
   sent: GoalQuality,
   switchedFrom: GoalQuality | null,
+  accel: AccelSource = "gps",
 ): GoalPrioritySnapshot | null {
   if (!reads) return null;
   const slim = reads.map(({ quality, value, pctl, benchmark, poolSize }) => ({ quality, value, pctl, benchmark, poolSize }));
+  const src = accel === "test10" ? { accel } : {};
   if (switchedFrom && switchedFrom !== sent) {
-    const first = goalPriority(reads, switchedFrom, metric);
-    if (first.suggested === sent) return { v: 1, firstPick: switchedFrom, suggested: sent, outcome: "switched", metric, reads: slim };
+    const first = goalPriority(reads, switchedFrom, metric, accel);
+    if (first.suggested === sent) return { v: 1, firstPick: switchedFrom, suggested: sent, outcome: "switched", metric, ...src, reads: slim };
   }
-  const now = goalPriority(reads, sent, metric);
-  if (now.suggested) return { v: 1, firstPick: sent, suggested: now.suggested, outcome: "kept", metric, reads: slim };
+  const now = goalPriority(reads, sent, metric, accel);
+  if (now.suggested) return { v: 1, firstPick: sent, suggested: now.suggested, outcome: "kept", metric, ...src, reads: slim };
   return null;
 }
 
@@ -419,17 +479,17 @@ export function coachPriorityText(s: GoalPrioritySnapshot): { line: Bi; details:
     ? { en: `The player first picked ${Q_EN[s.firstPick]} (${pEn(cr)}) and switched.`, is: `Leikmaðurinn valdi fyrst ${Q_ACC[s.firstPick]} (${pIs(cr)}) og skipti.` }
     : { en: `The player kept ${Q_EN[s.firstPick]} (${pEn(cr)}).`, is: `Leikmaðurinn hélt ${Q_DAT[s.firstPick]} (${pIs(cr)}).` };
   const details: Bi[] = s.reads.map((r) => {
-    const name = measureName(r.quality, s.metric);
+    const name = measureName(r.quality, s.metric, s.accel);
     if (r.value == null) return { en: `${name.en}: no number`, is: `${name.is}: engin tala` };
-    const val = formatValue(r.quality, s.metric, r.value);
+    const val = formatValue(r.quality, s.metric, r.value, s.accel);
     if (r.pctl == null) return { en: `${name.en}: ${val.en} · no comparison group`, is: `${name.is}: ${val.is} · enginn samanburðarhópur` };
     const pool = ofPlayers(r.poolSize);
     const grp: Bi = r.benchmark === "position" ? { en: "in position", is: "í stöðu" } : { en: "on the team", is: "í liðinu" };
     return { en: `${name.en}: ${val.en} · ${ordinal(r.pctl)} percentile ${pool.en} ${grp.en}`, is: `${name.is}: ${val.is} · ${r.pctl}. hundraðsmark ${pool.is} ${grp.is}` };
   });
   details.push({
-    en: "Rules, not AI: suggested quality in the bottom third (30th percentile or lower), the pick in the top half (50th or higher), against the same position on the team (whole team when fewer than 4), goalkeepers only against goalkeepers. Acceleration and braking are Catapult's top band per 90 min of GPS time (or the 3rd-highest day in m/s² for teams without it). Stored when the player sent the request.",
-    is: "Reglur, ekki gervigreind: tillagan í neðsta þriðjungi (30. hundraðsmark eða neðar), valið í efri helmingnum (50. eða ofar), borið saman við sömu stöðu í liðinu (allt liðið ef færri en 4), markmenn aðeins á móti markmönnum. Hröðun og bremsun eru efsta þrep Catapult á 90 mín af GPS-tíma (eða 3. hæsti dagur í m/s² hjá liðum án þess). Vistað þegar leikmaðurinn sendi beiðnina.",
+    en: `Rules, not AI: suggested quality in the bottom third (30th percentile or lower), the pick in the top half (50th or higher), against the same position on the team (whole team when fewer than 4), goalkeepers only against goalkeepers. ${s.accel === "test10" ? "Acceleration is the 10 m sprint from the team's test day (the last 6 months; the team uses it when at least half the players have one). Braking is" : "Acceleration and braking are"} Catapult's top band per 90 min of GPS time (or the 3rd-highest day in m/s² for teams without it). Stored when the player sent the request.`,
+    is: `Reglur, ekki gervigreind: tillagan í neðsta þriðjungi (30. hundraðsmark eða neðar), valið í efri helmingnum (50. eða ofar), borið saman við sömu stöðu í liðinu (allt liðið ef færri en 4), markmenn aðeins á móti markmönnum. ${s.accel === "test10" ? "Hröðun er 10 m sprettur af prófdegi liðsins (síðustu 6 mánuði; liðið notar hann þegar minnst helmingur leikmanna á próf). Bremsun er" : "Hröðun og bremsun eru"} efsta þrep Catapult á 90 mín af GPS-tíma (eða 3. hæsti dagur í m/s² hjá liðum án þess). Vistað þegar leikmaðurinn sendi beiðnina.`,
   });
   return { line: { en: `${head.en} ${tail.en}`, is: `${head.is} ${tail.is}` }, details };
 }

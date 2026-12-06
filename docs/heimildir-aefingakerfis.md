@@ -13,11 +13,14 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Í viðmótinu má smella á stutta tilvísun til að sjá fulla heimild (eða ástæðuna fyrir því að hún er óstaðfest).
 - Kóðinn: `src/lib/micropulse/references/ruleRefs.ts`. Próf passar að hver tilvísun í kóðanum sé hér.
 
-Æfingakerfið: 203 heimildir staðfestar og 5 ekki. Aðrar heimildir: 57 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 283 staðfestar og 13 ekki.
+Æfingakerfið: 210 heimildir staðfestar og 5 ekki. Aðrar heimildir: 57 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 283 staðfestar og 13 ekki.
 
 ## Heimildir
 
+- Akenhead R, French D, Thompson KG, Hayes PR. The acceleration dependent validity and reliability of 10 Hz GPS. J Sci Med Sport 2014;17(5):562–566. Published ahead of print 2013. doi:10.1016/j.jsams.2013.08.005 PMID 24041579
 - Alcaraz PE, Carlos-Vivas J, Oponjuru BO, Martínez-Rodríguez A. The effectiveness of resisted sled training (RST) for sprint performance: a systematic review and meta-analysis. Sports Med 2018;48:2143–2165. doi:10.1007/s40279-018-0947-8
+- Altmann S, Ringhof S, Neumann R, Woll A, Rumpf MC. Validity and reliability of speed tests used in soccer: A systematic review. PLoS One 2019;14(8):e0220982. doi:10.1371/journal.pone.0220982 PMID 31412057
+- Altmann S, Ruf L, Backfisch M, Thron M, Woll A, Walter L, Kaul D, Bergdolt L, Härtel S. Assessing maximal sprinting speed in soccer - criterion validity of commonly used devices. Sci Med Footb 2026;10(1):126–131. Published ahead of print 2024. doi:10.1080/24733938.2024.2441321 PMID 39682027
 - Anderson L, Orme P, Di Michele R, Close GL, Milsom J, Morgans R, Drust B, Morton JP. Quantification of Seasonal-Long Physical Load in Soccer Players With Different Starting Status From the English Premier League: Implications for Maintaining Squad Physical Fitness. Int J Sports Physiol Perform 2016;11(8):1038–1046. doi:10.1123/ijspp.2015-0672 PMID 26915393
 - Anderson L, Orme P, Di Michele R, Close GL, Morgans R, Drust B, Morton JP. Quantification of training load during one-, two- and three-game week schedules in professional soccer players from the English Premier League: implications for carbohydrate periodisation. J Sports Sci 2016;34(13):1250–1259. doi:10.1080/02640414.2015.1106574 PMID 26536538
 - Appleby BB, Cormack SJ, Newton RU. Unilateral and Bilateral Lower-Body Resistance Training Does not Transfer Equally to Sprint and Change of Direction Performance. J Strength Cond Res 2020;34(1):54–64. doi:10.1519/JSC.0000000000003035 PMID 30844983
@@ -67,6 +70,9 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Duhig S, Shield AJ, Opar D, Gabbett TJ, Ferguson C, Williams M. Effect of high-speed running on hamstring strain injury risk. Br J Sports Med 2016;50(24):1536–1540. doi:10.1136/bjsports-2015-095679 PMID 27288515
 - Dupont G, Nedelec M, McCall A, McCormack D, Berthoin S, Wisløff U. Effect of 2 soccer matches in a week on physical performance and injury rate. Am J Sports Med 2010;38(9):1752–1758. doi:10.1177/0363546510361236
 - Dupuy O, Douzi W, Theurot D, Bosquet L, Dugué B. An Evidence-Based Approach for Choosing Post-exercise Recovery Techniques to Reduce Markers of Muscle Damage, Soreness, Fatigue, and Inflammation: A Systematic Review With Meta-Analysis. Front Physiol 2018;9:403. doi:10.3389/fphys.2018.00403 PMID 29755363
+- Oliva-Lozano JM, Fortes V, Krustrup P, Muyor JM. Acceleration and sprint profiles of professional male football players in relation to playing position. PLoS One 2020;15(8):e0236959. doi:10.1371/journal.pone.0236959 PMID 32760122
+- Roe G, Darrall-Jones J, Black C, Shaw W, Till K, Jones B. Validity of 10-HZ GPS and Timing Gates for Assessing Maximum Velocity in Professional Rugby Union Players. Int J Sports Physiol Perform 2017;12(6):836–839. doi:10.1123/ijspp.2016-0256 PMID 27736256
+- Thornton HR, Nelson AR, Delaney JA, Serpiello FR, Duthie GM. Interunit Reliability and Effect of Data-Processing Methods of Global Positioning Systems. Int J Sports Physiol Perform 2019;14(4):432–438. doi:10.1123/ijspp.2018-0273 PMID 30204529
 - van Dyk N, Behan FP, Whiteley R. Including the Nordic hamstring exercise in injury prevention programmes halves the rate of hamstring injuries: a systematic review and meta-analysis of 8459 athletes. Br J Sports Med 2019;53(21):1362–1370. doi:10.1136/bjsports-2018-100045 PMID 30808663
 - Edouard P, Mendiguchia J, Lahti J, Arnal PJ, Gimenez P, Jiménez-Reyes P, Brughelli M, Samozino P, Morin JB. Sprint Acceleration Mechanics in Fatigue Conditions: Compensatory Role of Gluteal Muscles in Horizontal Force Production and Potential Protection of Hamstring Muscles. Front Physiol 2018;9:1706. doi:10.3389/fphys.2018.01706 PMID 30555346
 - Elbadry N, Hamza A, Pietraszewski P, Alexe DI, Lupu G. Effect of the French Contrast Method on Explosive Strength and Kinematic Parameters of the Triple Jump Among Female College Athletes. J Hum Kinet 2019;69:225–230. doi:10.2478/hukin-2019-0047 PMID 31666904
@@ -213,6 +219,7 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Tufano JJ, Brown LE, Haff GG. Theoretical and Practical Aspects of Different Cluster Set Structures: A Systematic Review. J Strength Cond Res 2017;31(3):848–867. doi:10.1519/JSC.0000000000001581 PMID 27465625
 - Vanderka M, Bezák A, Longová K, Krčmár M, Walker S. Use of visual feedback during jump-squat training aids improvement in sport-specific tests in athletes. J Strength Cond Res 2020;34(8):2250–2257. doi:10.1519/JSC.0000000000002634
 - Vanrenterghem J, Nedergaard NJ, Robinson MA, Drust B. Training Load Monitoring in Team Sports: A Novel Framework Separating Physiological and Biomechanical Load-Adaptation Pathways. Sports Med 2017;47(11):2135–2142. doi:10.1007/s40279-017-0714-2 PMID 28283992
+- Varley MC, Jaspers A, Helsen WF, Malone JJ. Methodological Considerations When Quantifying High-Intensity Efforts in Team Sport Using Global Positioning System Technology. Int J Sports Physiol Perform 2017;12(8):1059–1068. doi:10.1123/ijspp.2016-0534 PMID 28051343
 - Vigneswaran A, Serner A, Farooq A, Kipps C, Mosler AB. Is limb asymmetry an intrinsic risk factor for time-loss groin injury in professional male soccer players? Phys Ther Sport 2025;71:53–60. doi:10.1016/j.ptsp.2024.11.008 PMID 39644706
 - Vretaros A. Microdosing of Strength Training in Basketball During Congested Game Weeks: A Practical-Methodological Approach. Academia Letters 2022;5409. doi:10.20935/AL5409
 - Wagle JP, Taber CB, Cunanan AJ, Bingham GE, Carroll KM, DeWeese BH, Sato K, Stone MH. Accentuated eccentric loading for training and performance: a review. Sports Med 2017;47(12):2473–2495. doi:10.1007/s40279-017-0755-6

@@ -101,7 +101,7 @@ export async function POST(req: Request) {
     // If the read fails, the request still goes through without it.
     const switchedFrom = isGoalQuality(body.switchedFrom) ? body.switchedFrom : null;
     const priority = await loadPlayerPriority(sb, teamId, playerId, new Date().toISOString().slice(0, 10))
-      .then((p) => (p ? prioritySnapshot(p.reads, p.metric, quality, switchedFrom) : null))
+      .then((p) => (p ? prioritySnapshot(p.reads, p.metric, quality, switchedFrom, p.accel) : null))
       .catch(() => null);
     // Read on the server, never from the body. Three send modes (2026-11-17): a player starts a goal only when they
     // take part under the team's mode (or the coach let them in); it then starts without approval.
