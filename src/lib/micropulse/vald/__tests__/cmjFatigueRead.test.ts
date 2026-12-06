@@ -22,6 +22,12 @@ describe("buildCmjFatigueRead", () => {
     expect(buildCmjFatigueRead(null, "2026-12-06").tone).toBe("none");
   });
 
+  it("reads an old jump the snapshot no longer sees as too old", () => {
+    const r = buildCmjFatigueRead({ neuromuscularFlag: null, latestCmjAt: null, cmj: null }, "2026-12-06", "2025-05-16");
+    expect(r.tone).toBe("stale");
+    expect(r.facts[0]).toBe("Last CMJ 2025-05-16 (19 months ago); the check needs one within 7 days.");
+  });
+
   it("reads an old jump as too old, whatever the snapshot said", () => {
     const r = buildCmjFatigueRead({ neuromuscularFlag: "red", latestCmjAt: "2025-05-16T10:00:00Z", cmj: cmj() }, "2026-12-06");
     expect(r.tone).toBe("stale");

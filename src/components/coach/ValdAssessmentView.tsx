@@ -289,10 +289,10 @@ export default function ValdAssessmentView({ playerId, onSwitchPlayer, initialPl
       ) : null}
 
       {/* Today's jump-fatigue read (CMJ: height, contraction time, RSI, CV-gated phases) — beside the colour, never it. */}
-      <CmjFatigueLine playerId={playerId} />
+      <CmjFatigueLine playerId={playerId} lastCmjDate={a.cmj?.testDate ?? null} />
 
       {/* Key reads — groin strength and sprints, each verdict → facts → details. Both self-hide without data. */}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 md:[&>*:only-child]:col-span-2">
         <GroinAdductorCard limbStrength={a.limbStrength} />
         <SmartSpeedCard playerId={playerId} pop={a.benchmarkPop} />
       </div>

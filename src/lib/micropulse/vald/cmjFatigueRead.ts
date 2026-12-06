@@ -49,9 +49,11 @@ const METRIC_NAME: Record<string, string> = {
 // Contraction time and RSI first — the two the coach asks about.
 const ORDER = ["timeToTakeoff", "rsiMod", "ftCtRatio", "jumpHeight"];
 
-export function buildCmjFatigueRead(snap: CmjSnapshotInput, today: string): CmjFatigueRead {
-  const latestDate = snap?.latestCmjAt ? snap.latestCmjAt.slice(0, 10) : null;
-  if (!snap || !latestDate) {
+/** `lastCmjDate`: the newest CMJ the page knows of (the snapshot only looks back over its baseline window, so an
+ *  old jump shows there as "missing" — it is still a jump, just too old to read). */
+export function buildCmjFatigueRead(snap: CmjSnapshotInput, today: string, lastCmjDate: string | null = null): CmjFatigueRead {
+  const latestDate = snap?.latestCmjAt ? snap.latestCmjAt.slice(0, 10) : lastCmjDate ? lastCmjDate.slice(0, 10) : null;
+  if (!latestDate) {
     return {
       tone: "none",
       verdict: "No jump test on record — no fatigue check yet",
@@ -66,7 +68,7 @@ export function buildCmjFatigueRead(snap: CmjSnapshotInput, today: string): CmjF
       tone: "stale",
       verdict: "No recent jump test — fatigue can't be read today",
       facts: [
-        `Last CMJ ${latestDate}, ${ageDays} days ago; the check needs one within ${VALD_FLAG_WINDOW_DAYS.cmjDays} days.`,
+        `Last CMJ ${latestDate} (${ageDays < 60 ? `${ageDays} days` : `${Math.round(ageDays / 30.44)} months`} ago); the check needs one within ${VALD_FLAG_WINDOW_DAYS.cmjDays} days.`,
         "A 30-second ForceDecks CMJ (e.g. on MD+1) compares jump height, contraction time and RSI with his own usual.",
       ],
       metrics: [],
@@ -74,6 +76,15 @@ export function buildCmjFatigueRead(snap: CmjSnapshotInput, today: string): CmjF
     };
   }
 
+  if (!snap?.latestCmjAt) {
+    return {
+      tone: "no_baseline",
+      verdict: "Jump tested, but the fatigue read isn't ready yet",
+      facts: [`Last CMJ ${latestDate}; the read appears after the next VALD sync.`],
+      metrics: [],
+      latestDate,
+    };
+  }
   const cmj = snap.cmj ?? {};
   const base = num(cmj.baseline);
   const latest = num(cmj.latest);

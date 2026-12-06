@@ -32,7 +32,7 @@ function localToday(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export default function CmjFatigueLine({ playerId }: { playerId: string }) {
+export default function CmjFatigueLine({ playerId, lastCmjDate = null }: { playerId: string; lastCmjDate?: string | null }) {
   const [snap, setSnap] = useState<{ for: string; row: CmjSnapshotInput } | null>(null);
   const [open, setOpen] = useState(false);
 
@@ -59,7 +59,7 @@ export default function CmjFatigueLine({ playerId }: { playerId: string }) {
   }, [playerId]);
 
   if (!snap || snap.for !== playerId) return null;
-  const read = buildCmjFatigueRead(snap.row, localToday());
+  const read = buildCmjFatigueRead(snap.row, localToday(), lastCmjDate);
   const tone = TONE[read.tone];
 
   return (
