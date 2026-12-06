@@ -1,18 +1,25 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+/**
+ * VALD Assessment — one page, no player list (2026-12-06, the coach's call: the list was an extra click). Opens on
+ * `?player=`, else the player last opened here, else the first on the roster; the dropdown at the top of the results
+ * switches player (`?player=` in the URL, so Back and shared links work). The results: ValdAssessmentView.
+ */
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabaseClient";
-import PagePurpose from "@/components/coach/PagePurpose";
 import ValdAssessmentView from "@/components/coach/ValdAssessmentView";
 
-type Player = { id: string; full_name: string; position: string | null };
+type Player = { id: string; full_name: string };
+const LAST_KEY = "vald-assessment:last-player";
 
-/**
- * VALD Assessment — one page (2026-12-06): the player list first; a click opens that player's results here
- * (`?player=`, so Back and shared links work), with a dropdown in the results header to switch player.
- */
+function readLast(): string | null {
+  try { return window.localStorage.getItem(LAST_KEY); } catch { return null; }
+}
+function writeLast(id: string) {
+  try { window.localStorage.setItem(LAST_KEY, id); } catch { /* private mode — fine */ }
+}
+
 export default function ForcePlateAssessmentPage() {
   return (
     <Suspense fallback={null}>
@@ -24,11 +31,9 @@ export default function ForcePlateAssessmentPage() {
 function ForcePlateAssessment() {
   const router = useRouter();
   const playerParam = useSearchParams().get("player");
-  const open = (id: string | null) => router.push(id ? `/coach/force-plate?player=${encodeURIComponent(id)}` : "/coach/force-plate");
   const [players, setPlayers] = useState<Player[]>([]);
-  const [q, setQ] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [rosterError, setRosterError] = useState<string | null>(null);
+  const [rosterLoaded, setRosterLoaded] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -36,78 +41,48 @@ function ForcePlateAssessment() {
       try {
         const sb = getSupabaseClient();
         const { data: { session } } = await sb.auth.getSession();
-        if (!session) { setError("Not signed in."); setLoading(false); return; }
+        if (!session) { if (alive) setRosterError("Not signed in."); return; }
         const { data: prof } = await sb.from("profiles").select("team_id").eq("id", session.user.id).maybeSingle();
         const teamId = (prof as { team_id?: string } | null)?.team_id ?? null;
-        if (!teamId) { setError("Not linked to a team."); setLoading(false); return; }
-        const { data: roster } = await sb.from("players").select("id, full_name, position").eq("team_id", teamId).eq("is_active", true).order("full_name");
+        if (!teamId) { if (alive) setRosterError("Not linked to a team."); return; }
+        const { data: roster } = await sb.from("players").select("id, full_name").eq("team_id", teamId).eq("is_active", true).order("full_name");
         if (alive) setPlayers((roster ?? []) as Player[]);
       } catch (e) {
-        if (alive) setError(e instanceof Error ? e.message : "Failed to load");
+        if (alive) setRosterError(e instanceof Error ? e.message : "Failed to load");
       } finally {
-        if (alive) setLoading(false);
+        if (alive) setRosterLoaded(true);
       }
     })();
     return () => { alive = false; };
   }, []);
 
-  const filtered = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return s ? players.filter((p) => p.full_name.toLowerCase().includes(s)) : players;
-  }, [players, q]);
+  // No player in the URL: open the last one viewed here (if still on the roster), else the first.
+  useEffect(() => {
+    if (playerParam || !rosterLoaded || !players.length) return;
+    const last = readLast();
+    const pick = last && players.some((p) => p.id === last) ? last : players[0].id;
+    router.replace(`/coach/force-plate?player=${encodeURIComponent(pick)}`);
+  }, [playerParam, rosterLoaded, players, router]);
 
-  if (playerParam) return <ValdAssessmentView key={playerParam} playerId={playerParam} onSwitchPlayer={open} onBack={() => open(null)} />;
+  useEffect(() => { if (playerParam) writeLast(playerParam); }, [playerParam]);
+
+  if (playerParam) {
+    return (
+      <ValdAssessmentView
+        key={playerParam}
+        playerId={playerParam}
+        initialPlayers={players}
+        onSwitchPlayer={(id) => router.push(`/coach/force-plate?player=${encodeURIComponent(id)}`)}
+      />
+    );
+  }
 
   return (
-    <div className="mx-auto w-full max-w-4xl p-4 md:p-6">
+    <div className="mx-auto w-full max-w-5xl p-4 text-sm md:p-6">
       <h1 className="text-xl font-bold tracking-tight text-zinc-900">VALD Assessment</h1>
-      <PagePurpose
-        en="turn a player's VALD tests — ForceDecks jump, NordBord hamstring, ForceFrame groin — into one readiness picture: verdict, why, then the numbers"
-        is="breyta VALD prófum leikmanns — ForceDecks stökk, NordBord hamstring, ForceFrame nára — í eina readiness-mynd: niðurstaða, af hverju, svo tölurnar"
-        tutorial="force-plate-assessment"
-      />
-      <p className="mt-1 text-sm text-zinc-500">Pick a player to open their VALD assessment — ForceDecks (jump), NordBord (hamstring) &amp; ForceFrame (groin), plus return-to-play when injured.</p>
-
-      {/* Reference: which objective tests to run for which injury (RTP). */}
-      <Link
-        href="/coach/force-plate/testing-guide"
-        className="mt-3 flex items-center justify-between rounded-xl border border-zinc-200 bg-white px-4 py-3 transition hover:border-violet-400 hover:bg-violet-50/40"
-      >
-        <span className="min-w-0">
-          <span className="text-sm font-medium text-zinc-900">Which tests for which injury? · Hvaða próf við hvaða meiðsli?</span>
-          <span className="mt-0.5 block text-xs text-zinc-500">RTP testing guide — VALD device batteries + criteria per injury, printable to PDF.</span>
-        </span>
-        <span className="ml-3 shrink-0 text-zinc-300" aria-hidden>→</span>
-      </Link>
-
-      <input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Search player…"
-        className="mt-4 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
-      />
-
-      {loading ? (
-        <div className="mt-4 text-sm text-zinc-500">Loading roster…</div>
-      ) : error ? (
-        <div className="mt-4 text-sm text-red-600">{error}</div>
-      ) : (
-        <div className="mt-3 divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white">
-          {filtered.length === 0 ? (
-            <div className="px-4 py-3 text-sm text-zinc-400">No players.</div>
-          ) : filtered.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => open(p.id)}
-              className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-zinc-50"
-            >
-              <span className="text-sm font-medium text-zinc-900">{p.full_name}</span>
-              <span className="text-xs text-zinc-400">{p.position ?? ""} →</span>
-            </button>
-          ))}
-        </div>
-      )}
+      <p className={`mt-2 ${rosterError ? "text-[#a83e28]" : "text-zinc-500"}`}>
+        {rosterError ?? (rosterLoaded && !players.length ? "No active players on this team yet." : "Loading…")}
+      </p>
     </div>
   );
 }

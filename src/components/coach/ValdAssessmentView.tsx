@@ -1,10 +1,13 @@
 "use client";
 
 /**
- * One player's VALD Assessment (verdict → why → numbers). Rendered by the single VALD Assessment page
- * (/coach/force-plate?player=…) under its player list; the header dropdown switches player in place (2026-12-06).
+ * One player's VALD Assessment, the whole /coach/force-plate page (2026-12-06): the player dropdown is the title (no
+ * separate list), then the verdict with its confidence → the plain why (benchmarks) → key reads (groin, sprints) →
+ * how he compares + what to train → recommendations → AI summary; raw tables, the injury test guide and coach inputs
+ * sit in folds below.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { buildRtpReportDocument, type RtpSprintInput } from "@/lib/micropulse/rtp/rtpReportDocument";
 import { buildPdfRenderModel } from "@/lib/micropulse/reporting/pdfModel";
@@ -28,7 +31,7 @@ const STATUS_STYLE: Record<RtpCriterion["status"], string> = {
   NO_DATA: "bg-zinc-100 text-zinc-500 border-zinc-200",
 };
 
-export default function ValdAssessmentView({ playerId, onSwitchPlayer, onBack }: { playerId: string; onSwitchPlayer: (id: string) => void; onBack: () => void }) {
+export default function ValdAssessmentView({ playerId, onSwitchPlayer, initialPlayers = [] }: { playerId: string; onSwitchPlayer: (id: string) => void; initialPlayers?: Array<{ id: string; full_name: string }> }) {
 
   const [assessment, setAssessment] = useState<RtpAssessment | null>(null);
   const [manualRegion, setManualRegion] = useState<string>(""); // override / fallback when no injury recorded
@@ -150,9 +153,44 @@ export default function ValdAssessmentView({ playerId, onSwitchPlayer, onBack }:
     downloadReportPdf(model, `RTP_${assessment.player.fullName.replace(/\s+/g, "_")}_${assessment.assessmentDate}.pdf`);
   }
 
-  if (loading) return <div className="mx-auto max-w-4xl p-6 text-sm text-zinc-500">Loading assessment…</div>;
-  if (error) return <div className="mx-auto max-w-4xl space-y-2 p-6 text-sm text-red-600"><button type="button" onClick={onBack} className="block text-[12px] font-medium text-[#2740e6] hover:underline">← All players</button>{error}</div>;
-  if (!assessment) return null;
+  const roster = players.length ? players : initialPlayers;
+  const current = roster.find((p) => p.id === playerId);
+
+  // Header: the player dropdown IS the page title (no separate player list), test guide + PDF on the right.
+  const header = (
+    <div className="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-200 pb-3">
+      <div className="min-w-0">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+          {assessment?.mode === "RTP" ? "Return-to-play assessment" : "VALD Assessment"}
+          {assessment?.player.position ? ` · ${assessment.player.position}` : ""}
+        </div>
+        <select
+          value={playerId}
+          onChange={(e) => onSwitchPlayer(e.target.value)}
+          aria-label="Player"
+          className="font-display mt-0.5 max-w-full cursor-pointer rounded-lg border border-zinc-300 bg-white py-1 pl-2.5 pr-8 text-xl font-bold text-zinc-900 focus:outline-none focus:ring-2 focus:ring-[#2740e6]"
+        >
+          {roster.length === 0 || !current ? <option value={playerId}>{assessment?.player.fullName ?? "Player"}</option> : null}
+          {roster.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+        </select>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href="/coach/force-plate/testing-guide" className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:border-[#2740e6] hover:text-[#2740e6]">
+          Test guide
+        </Link>
+        <button type="button" onClick={downloadPdf} disabled={!doc} className="rounded-lg bg-[#2740e6] px-3.5 py-1.5 text-sm font-semibold text-white disabled:opacity-50">Download PDF</button>
+      </div>
+    </div>
+  );
+
+  if (loading || error || !assessment) {
+    return (
+      <div className="mx-auto w-full max-w-5xl space-y-4 p-4 md:p-6">
+        {header}
+        <div className={`text-sm ${error ? "text-[#a83e28]" : "text-zinc-500"}`}>{error ?? (loading ? "Loading assessment…" : "No assessment.")}</div>
+      </div>
+    );
+  }
 
   const a = assessment;
   const decisionTone = a.rtt?.currentlyInjured || a.criteria.some((c) => c.status === "FLAG")
@@ -160,100 +198,102 @@ export default function ValdAssessmentView({ playerId, onSwitchPlayer, onBack }:
     : a.criteria.some((c) => c.status === "CAUTION")
       ? "bg-[#faf1de] text-[#7c5210] border-[#e9c983]"
       : "bg-[#eaf3ec] text-[#145233] border-[#b0d6bd]";
+  const injuryBodyPart = a.injury?.active ? a.injury.bodyPart : null;
+  const reco = recommendValdTests(manualRegion || injuryBodyPart);
+  const nb = a.limbStrength.find((l) => l.device === "nordbord");
+  const ff = a.limbStrength.find((l) => l.device === "forceframe");
+  const nbMean = nb && nb.leftN != null && nb.rightN != null ? (nb.leftN + nb.rightN) / 2 : null;
 
   return (
-    <div className="mx-auto w-full max-w-4xl p-4 md:p-6 space-y-4">
-      <button type="button" onClick={onBack} className="text-[12px] font-medium text-[#2740e6] hover:underline">← All players</button>
+    <div className="mx-auto w-full max-w-5xl space-y-4 p-4 md:p-6">
+      {header}
+      <PagePurpose
+        en="turn a player's VALD tests — ForceDecks jump, NordBord hamstring, ForceFrame groin, SmartSpeed sprints — into one picture: verdict, why, then the numbers"
+        is="breyta VALD prófum leikmanns — ForceDecks stökk, NordBord hamstring, ForceFrame nára, SmartSpeed sprettir — í eina mynd: niðurstaða, af hverju, svo tölurnar"
+        tutorial="force-plate-assessment"
+      />
 
-      {/* Header + switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-zinc-900">{a.mode === "RTP" ? "Return-to-Play Assessment" : "VALD Assessment"}</h1>
-          <PagePurpose
-            en="turn a player's VALD tests — ForceDecks jump, NordBord hamstring, ForceFrame groin — into one readiness picture: verdict, why, then the numbers"
-            is="breyta VALD prófum leikmanns — ForceDecks stökk, NordBord hamstring, ForceFrame nára — í eina readiness-mynd: niðurstaða, af hverju, svo tölurnar"
-            tutorial="force-plate-assessment"
-          />
-          <p className="text-sm text-zinc-500">{a.player.fullName}{a.player.position ? ` · ${a.player.position}` : ""} · VALD</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <select
-            value={playerId}
-            onChange={(e) => onSwitchPlayer(e.target.value)}
-            className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-sm"
-          >
-            {players.length === 0 ? <option value={playerId}>{a.player.fullName}</option> : players.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
-          </select>
-          <button type="button" onClick={downloadPdf} className="rounded-lg bg-[#2740e6] px-3.5 py-1.5 text-sm font-semibold text-white">Download PDF</button>
-        </div>
-      </div>
-
-      {/* Coverage banner (honesty) */}
-      <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[12.5px] text-amber-900">
-        <b>Partial battery.</b> Present: {a.coverage.present.join(", ") || "—"}. Pending ingestion: {a.coverage.pending.join(", ")}.
-      </div>
-
-      {/* Body mass — anthropometry for per-kg figures (coach entry preferred, VALD fallback). */}
-      {playerId ? <BodyMassWidget playerId={playerId} /> : null}
-
-      {/* Decision */}
-      <div className={`rounded-xl border px-4 py-3 ${decisionTone}`}>
+      {/* Layer 0 — the verdict, first and boldest, with its confidence (which tests it rests on). */}
+      <section className={`rounded-xl border px-4 py-4 ${decisionTone}`}>
         <div className="text-[11px] font-bold uppercase tracking-wide opacity-80">{a.mode === "RTP" ? "Return-to-play decision (rules)" : "Assessment summary (rules)"}</div>
-        <div className="mt-0.5 text-sm font-semibold">{a.decision}</div>
-        <div className="mt-1 text-xs opacity-80">{a.criteriaMet} of {a.criteriaTotal} measured criteria met{a.injury?.weeksPostInjury != null ? ` · ${a.injury.weeksPostInjury} weeks post-injury` : ""}{a.injury?.stage != null ? ` · RTP stage ${a.injury.stage}/5` : ""}</div>
-      </div>
-
-      {/* Recommended VALD tests for this injury (rule-based decision support) */}
-      {(() => {
-        const injuryBodyPart = a.injury?.active ? a.injury.bodyPart : null;
-        const reco = recommendValdTests(manualRegion || injuryBodyPart);
-        return (
-          <div className="rounded-xl border border-zinc-200 bg-white p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm font-semibold text-zinc-900">Recommended VALD tests <span className="text-[11px] font-normal text-zinc-400">· rules, cited — which tests to run for this injury</span></div>
-              <select value={manualRegion} onChange={(e) => setManualRegion(e.target.value)} className="rounded-lg border border-zinc-300 px-2 py-1 text-[12px]">
-                <option value="">{injuryBodyPart ? `From injury: ${injuryBodyPart}` : "Pick a region…"}</option>
-                {(Object.keys(REGION_LABEL) as RtpRegion[]).map((r) => <option key={r} value={r}>{REGION_LABEL[r].en}</option>)}
-              </select>
-            </div>
-            <div className="mt-1 text-[12px] text-zinc-500">
-              {reco.regionLabel.en}{a.injury?.bodySide && a.injury.bodySide !== "na" ? ` · ${a.injury.bodySide} side` : ""} — compare the injured limb to the healthy side (LSI) and to the player&apos;s pre-injury / squad norm.
-            </div>
-            <div className="mt-2.5 space-y-2">
-              {reco.tests.map((t) => (
-                <div key={t.key} className="flex items-start gap-2 text-[12.5px]">
-                  <span className="mt-0.5 w-[74px] shrink-0 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-center text-[9.5px] font-semibold text-zinc-600">{t.device}</span>
-                  <div className="min-w-0 flex-1">
-                    <span className="font-semibold text-zinc-800">{t.name.en}</span>
-                    <span className="text-zinc-500"> — {t.measures.en}</span>
-                    <div className="text-[11px] font-medium text-emerald-700">Target: {t.criterion.en}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="mt-2.5 border-t border-zinc-100 pt-2 text-[11px] leading-relaxed text-zinc-400">{reco.note.en} Cite: {reco.citations.join("; ")}.</div>
-          </div>
-        );
-      })()}
-
-      {/* Domain status */}
-      {a.domains.length ? (
-        <div className="rounded-xl border border-zinc-200 bg-white p-4">
-          <div className="text-sm font-semibold text-zinc-900">Domain status</div>
-          <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+        <p className="font-display mt-1 text-lg font-bold leading-snug">{a.decision}</p>
+        <p className="mt-1 text-xs opacity-80">
+          {a.criteriaMet} of {a.criteriaTotal} measured criteria met{a.injury?.weeksPostInjury != null ? ` · ${a.injury.weeksPostInjury} weeks post-injury` : ""}{a.injury?.stage != null ? ` · RTP stage ${a.injury.stage}/5` : ""}
+        </p>
+        {a.domains.length ? (
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
             {a.domains.map((d) => (
-              <div key={d.domain} className="flex items-center gap-2 text-[12.5px]">
-                <span className={`w-[68px] shrink-0 rounded-full border px-2 py-0.5 text-center text-[10px] font-bold ${STATUS_STYLE[d.status]}`}>{d.status}</span>
-                <span className="flex-1 text-zinc-700">{d.domain}</span>
-                <span className="truncate text-[11px] text-zinc-400">{d.keyFinding}</span>
+              <span key={d.domain} title={d.keyFinding} className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_STYLE[d.status]}`}>
+                {d.domain} · {d.status === "NO_DATA" ? "no data" : d.status.toLowerCase()}
+              </span>
+            ))}
+          </div>
+        ) : null}
+        <p className="mt-2.5 text-[11.5px] opacity-75">
+          Based on: {a.coverage.present.join(", ") || "—"}{a.coverage.pending.length ? ` · not measured yet: ${a.coverage.pending.join(", ")}` : ""}
+        </p>
+      </section>
+
+      {/* Layer 1 — the plain why: each benchmark with its target, visible without a click. */}
+      {a.criteria.length ? (
+        <section className="rounded-xl border border-zinc-200 bg-white p-4">
+          <div className="text-sm font-semibold text-zinc-900">Why — {a.mode === "RTP" ? "RTP criteria" : "benchmarks"} <span className="font-normal text-zinc-400">({a.criteriaMet}/{a.criteriaTotal} {a.mode === "RTP" ? "met" : "in target"})</span></div>
+          <div className="mt-2 divide-y divide-zinc-100">
+            {a.criteria.map((c) => (
+              <div key={c.key} className="flex items-center gap-2 py-1.5 text-[13px]">
+                <span className={`w-[68px] shrink-0 rounded-full border px-2 py-0.5 text-center text-[10px] font-bold ${STATUS_STYLE[c.status]}`}>{c.status === "NO_DATA" ? "NO DATA" : c.status}</span>
+                <span className="min-w-0 flex-1 text-zinc-700">{c.label} <span className="text-zinc-400">· target {c.target}</span></span>
+                <span className="font-semibold tabular-nums text-zinc-900">{c.current}</span>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       ) : null}
 
-      {/* AI executive summary (labelled) */}
-      <div className="rounded-xl border border-zinc-200 bg-white p-4">
+      {/* Key reads — groin strength and sprints, each verdict → facts → details. Both self-hide without data. */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <GroinAdductorCard limbStrength={a.limbStrength} />
+        <SmartSpeedCard playerId={playerId} pop={a.benchmarkPop} />
+      </div>
+
+      {/* How he compares vs his population (cited context, never the verdict) + what to train. */}
+      <ValdBenchmarkPanel
+        pop={a.benchmarkPop}
+        imtpRelForceNkg={a.imtp?.relPeakForceNkg}
+        imtpRelForce200Nkg={a.imtp?.relForce200Nkg}
+        imtpForce100N={a.imtp?.force100N}
+        imtpForce200N={a.imtp?.force200N}
+        imtpRfd0100Ns={a.imtp?.rfd100}
+        imtpRfd0200Ns={a.imtp?.rfd200}
+        imtpAsymPct={a.imtp?.asymmetryPct}
+        cmjJumpHeightCm={a.cmj?.jumpHeightCm}
+        cmjRsiMod={a.cmj?.rsiMod}
+        cmjRelPeakPowerWkg={a.cmj?.relPeakPowerWkg}
+        cmjAsymPct={a.cmj?.asymmetryPct}
+        djRsi={djRsiFromBattery(a.battery)}
+        cmrjRsi={cmrjRsiFromBattery(a.battery)}
+        beltSquatRelForceNkg={beltSquatRelForceFromBattery(a.battery)}
+        slHamstringLsi={slHamstringLsiFromBattery(a.battery)}
+        nordbordMeanN={nbMean}
+        groinAsymPct={ff?.asymmetryPct ?? null}
+      />
+      <ValdTrainingFocus plan={buildValdTrainingPlan(a, false)} is={false} />
+
+      {a.recommendations.length ? (
+        <section className="rounded-xl border border-zinc-200 bg-white p-4">
+          <div className="text-sm font-semibold text-zinc-900">Recommendations <span className="font-normal text-zinc-400">· from the rules above</span></div>
+          <ul className="mt-2 space-y-1.5">
+            {a.recommendations.map((r, i) => (
+              <li key={i} className="flex gap-2 text-[13px] leading-snug text-zinc-700">
+                <span className="text-[#2740e6]">•</span><span>{r}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {/* AI executive summary (labelled AI; rephrases the rule statuses, cites the facts it used). */}
+      <section className="rounded-xl border border-zinc-200 bg-white p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="text-sm font-semibold text-zinc-900">Executive summary</div>
           {!narrative ? (
@@ -273,155 +313,133 @@ export default function ValdAssessmentView({ playerId, onSwitchPlayer, onBack }:
             ) : null}
           </>
         ) : (
-          <p className="mt-2 text-[12.5px] text-zinc-400">Rules compute the statuses below. The AI summary only rephrases them — generate it when you want the prose.</p>
+          <p className="mt-2 text-[12.5px] text-zinc-400">Rules compute the statuses above. The AI summary only rephrases them — generate it when you want the prose.</p>
         )}
-      </div>
+      </section>
 
-      {/* Criteria checklist */}
-      {a.criteria.length ? (
-        <div className="rounded-xl border border-zinc-200 bg-white p-4">
-          <div className="text-sm font-semibold text-zinc-900">{a.mode === "RTP" ? "RTP criteria" : "Benchmarks"} ({a.criteriaMet}/{a.criteriaTotal} {a.mode === "RTP" ? "met" : "in target"})</div>
-          <div className="mt-2 space-y-1.5">
-            {a.criteria.map((c) => (
-              <div key={c.key} className="flex items-center gap-2 text-[13px]">
-                <span className={`w-[68px] shrink-0 rounded-full border px-2 py-0.5 text-center text-[10px] font-bold ${STATUS_STYLE[c.status]}`}>{c.status}</span>
-                <span className="flex-1 text-zinc-700">{c.label} <span className="text-zinc-400">· target {c.target}</span></span>
-                <span className="font-semibold text-zinc-900">{c.current}</span>
+      {/* Layer 2 — every raw number, behind one toggle. */}
+      <Fold title="All measurements" sub="IMTP, CMJ, every ForceDecks test, NordBord, ForceFrame, change of direction, sprint capacity">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {a.imtp ? (
+            <MetricCard title="Isometric Mid-Thigh Pull" rows={[
+              ["Peak force", a.imtp.peakForceN == null ? "—" : `${a.imtp.peakForceN} N`],
+              ["Rel. peak force", a.imtp.relPeakForceNkg == null ? "—" : `${a.imtp.relPeakForceNkg.toFixed(1)} N/kg`],
+              ["Net peak force", a.imtp.netPeakForceN == null ? "—" : `${a.imtp.netPeakForceN} N`],
+              ["Force @100ms", a.imtp.force100N == null ? "—" : `${a.imtp.force100N} N`],
+              ["Force @200ms", a.imtp.force200N == null ? "—" : `${a.imtp.force200N} N`],
+              ["Rel. force @200ms", a.imtp.relForce200Nkg == null ? "—" : `${a.imtp.relForce200Nkg.toFixed(1)} N/kg`],
+              ["RFD 0-100ms", a.imtp.rfd100 == null ? "—" : `${a.imtp.rfd100} N/s`],
+              ["RFD 0-200ms", a.imtp.rfd200 == null ? "—" : `${a.imtp.rfd200} N/s`],
+              ["Impulse @200ms", a.imtp.impulse200 == null ? "—" : `${a.imtp.impulse200} N·s`],
+              ["Left / Right", `${a.imtp.leftN ?? "—"} / ${a.imtp.rightN ?? "—"} N`],
+              ["Asymmetry", a.imtp.asymmetryPct == null ? "—" : `${a.imtp.asymmetryPct.toFixed(1)}%`],
+              ...(a.imtp.lsiPct != null ? [["LSI (inv/uninv)", `${a.imtp.lsiPct}%`] as [string, string]] : []),
+              ["Trials (mean)", `${a.imtp.trialCount}`],
+            ]} sub={a.imtp.testDate ?? undefined} />
+          ) : null}
+          {a.cmj ? (
+            <MetricCard title="Countermovement Jump" rows={[
+              ["Jump height", a.cmj.jumpHeightCm == null ? "—" : `${a.cmj.jumpHeightCm.toFixed(1)} cm`],
+              ["RSI-modified", a.cmj.rsiMod == null ? "—" : a.cmj.rsiMod.toFixed(2)],
+              ["Peak power", a.cmj.peakPowerW == null ? "—" : `${Math.round(a.cmj.peakPowerW)} W`],
+              ["Rel. peak power", a.cmj.relPeakPowerWkg == null ? "—" : `${a.cmj.relPeakPowerWkg.toFixed(1)} W/kg`],
+              ["Contraction time", a.cmj.contractionTimeMs == null ? "—" : `${Math.round(a.cmj.contractionTimeMs)} ms`],
+              ["Concentric peak velocity", a.cmj.concentricPeakVelocityMS == null ? "—" : `${a.cmj.concentricPeakVelocityMS.toFixed(2)} m/s`],
+              ["Concentric RFD", a.cmj.concentricRfdNS == null ? "—" : `${Math.round(a.cmj.concentricRfdNS)} N/s`],
+              ["Limb asymmetry", a.cmj.asymmetryPct == null ? "—" : `${a.cmj.asymmetryPct.toFixed(1)}%${a.cmj.asymmetrySide ? ` (${a.cmj.asymmetrySide})` : ""}`],
+              ["Trials (mean)", `${a.cmj.trialCount}`],
+            ]} sub={a.cmj.testDate ?? undefined} />
+          ) : null}
+          {a.battery.map((b) => (
+            <MetricCard key={b.testType} title={b.label} rows={[
+              [b.primaryLabel, b.primaryValue == null ? "—" : `${b.primaryValue}${b.primaryUnit ? " " + b.primaryUnit : ""}`],
+              ...(b.relForceNkg != null ? [["Rel. peak force", `${b.relForceNkg.toFixed(1)} N/kg`] as [string, string]] : []),
+              ["Left / Right", `${b.left ?? "—"} / ${b.right ?? "—"}`],
+              ["Asymmetry", b.asymmetryPct == null ? "—" : `${b.asymmetryPct.toFixed(1)}%`],
+              ...(b.stiffnessAsymPct != null ? [["Stiffness asym", `${b.stiffnessAsymPct.toFixed(1)}%`] as [string, string]] : []),
+              ...(b.lsiPct != null ? [["LSI (inv/uninv)", `${b.lsiPct}%`] as [string, string]] : []),
+            ]} sub={b.testDate ?? undefined} />
+          ))}
+          {a.limbStrength.map((l) => (
+            <LimbStrengthCard key={`${l.device}-${l.testType}-${l.direction ?? ""}`} test={l} />
+          ))}
+          {a.cod ? (
+            <MetricCard title="Change-of-Direction (14d)" rows={[
+              ["Left (high)", `${a.cod.highLeft}`],
+              ["Right (high)", `${a.cod.highRight}`],
+              ["Asymmetry", a.cod.asymPct == null ? "—" : `${a.cod.asymPct.toFixed(1)}%`],
+              ["Flag", a.cod.flag.toUpperCase()],
+              ["Sessions", `${a.cod.sessions}`],
+            ]} />
+          ) : null}
+        </div>
+        {/* Anaerobic sprint capacity (D′ reserve) — same CS/D′ read as the Conditioning card; in the PDF too. */}
+        {csSprint ? (
+          <div className="mt-4">
+            <DPrimeSprintCostBlock csKmh={csSprint.csKmh} dPrimeM={csSprint.dPrimeM} dPrimePercentile={csSprint.dPrimePercentile} mssKmh={csSprint.mssKmh} />
+          </div>
+        ) : null}
+      </Fold>
+
+      {/* Which VALD tests to run for an injury (rule-based decision support) — open when the player is injured. */}
+      <Fold title="Which VALD tests to run" sub={injuryBodyPart ? `For the current injury: ${injuryBodyPart}` : "Pick an injury region"} defaultOpen={!!injuryBodyPart}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[12px] text-zinc-500">
+            {reco.regionLabel.en}{a.injury?.bodySide && a.injury.bodySide !== "na" ? ` · ${a.injury.bodySide} side` : ""} — compare the injured limb to the healthy side (LSI) and to the player&apos;s pre-injury / squad norm.
+          </div>
+          <select value={manualRegion} onChange={(e) => setManualRegion(e.target.value)} className="rounded-lg border border-zinc-300 px-2 py-1 text-[12px]">
+            <option value="">{injuryBodyPart ? `From injury: ${injuryBodyPart}` : "Pick a region…"}</option>
+            {(Object.keys(REGION_LABEL) as RtpRegion[]).map((r) => <option key={r} value={r}>{REGION_LABEL[r].en}</option>)}
+          </select>
+        </div>
+        <div className="mt-2.5 space-y-2">
+          {reco.tests.map((t) => (
+            <div key={t.key} className="flex items-start gap-2 text-[12.5px]">
+              <span className="mt-0.5 w-[74px] shrink-0 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-center text-[9.5px] font-semibold text-zinc-600">{t.device}</span>
+              <div className="min-w-0 flex-1">
+                <span className="font-semibold text-zinc-800">{t.name.en}</span>
+                <span className="text-zinc-500"> — {t.measures.en}</span>
+                <div className="text-[11px] font-medium text-[#1c7a4a]">Target: {t.criterion.en}</div>
               </div>
-            ))}
+            </div>
+          ))}
+        </div>
+        <div className="mt-2.5 border-t border-zinc-100 pt-2 text-[11px] leading-relaxed text-zinc-400">{reco.note.en} Cite: {reco.citations.join("; ")}.</div>
+      </Fold>
+
+      {/* Coach inputs — body mass (for per-kg figures) and the video-assessed dynamic valgus. */}
+      <Fold title="Coach inputs" sub="Body mass · dynamic valgus (coach-assessed video)">
+        <div className="space-y-4">
+          <BodyMassWidget playerId={playerId} />
+          <div>
+            <div className="text-sm font-semibold text-zinc-900">Dynamic valgus <span className="font-normal text-zinc-400">· coach-assessed video (manual)</span></div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {(["none", "mild", "moderate", "severe"] as const).map((s) => (
+                <button key={s} type="button" onClick={() => setValgusSev(s)} className={`rounded-full border px-3 py-1 text-[12px] font-medium capitalize ${valgusSev === s ? "border-[#2740e6] bg-[#2740e6] text-white" : "border-zinc-300 bg-white text-zinc-600"}`}>{s}</button>
+              ))}
+              <input value={valgusNote} onChange={(e) => setValgusNote(e.target.value)} placeholder="Note (e.g. mild medial shift, right knee)" className="min-w-[220px] flex-1 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-sm" />
+              <button type="button" onClick={saveValgus} disabled={valgusSaving} className="rounded-lg bg-[#2740e6] px-3.5 py-1.5 text-sm font-semibold text-white disabled:opacity-50">{valgusSaving ? "Saving…" : "Save"}</button>
+            </div>
           </div>
         </div>
-      ) : null}
-
-      {/* Absolute hip-adductor strength — led here (the risk-relevant signal), above the raw
-          ForceFrame tables. Self-hides when there's no groin force data. */}
-      <GroinAdductorCard limbStrength={a.limbStrength} />
-
-      {/* Metric tables */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {a.imtp ? (
-          <MetricCard title="Isometric Mid-Thigh Pull" rows={[
-            ["Peak force", a.imtp.peakForceN == null ? "—" : `${a.imtp.peakForceN} N`],
-            ["Rel. peak force", a.imtp.relPeakForceNkg == null ? "—" : `${a.imtp.relPeakForceNkg.toFixed(1)} N/kg`],
-            ["Net peak force", a.imtp.netPeakForceN == null ? "—" : `${a.imtp.netPeakForceN} N`],
-            ["Force @100ms", a.imtp.force100N == null ? "—" : `${a.imtp.force100N} N`],
-            ["Force @200ms", a.imtp.force200N == null ? "—" : `${a.imtp.force200N} N`],
-            ["Rel. force @200ms", a.imtp.relForce200Nkg == null ? "—" : `${a.imtp.relForce200Nkg.toFixed(1)} N/kg`],
-            ["RFD 0-100ms", a.imtp.rfd100 == null ? "—" : `${a.imtp.rfd100} N/s`],
-            ["RFD 0-200ms", a.imtp.rfd200 == null ? "—" : `${a.imtp.rfd200} N/s`],
-            ["Impulse @200ms", a.imtp.impulse200 == null ? "—" : `${a.imtp.impulse200} N·s`],
-            ["Left / Right", `${a.imtp.leftN ?? "—"} / ${a.imtp.rightN ?? "—"} N`],
-            ["Asymmetry", a.imtp.asymmetryPct == null ? "—" : `${a.imtp.asymmetryPct.toFixed(1)}%`],
-            ...(a.imtp.lsiPct != null ? [["LSI (inv/uninv)", `${a.imtp.lsiPct}%`] as [string, string]] : []),
-            ["Trials (mean)", `${a.imtp.trialCount}`],
-          ]} sub={a.imtp.testDate ?? undefined} />
-        ) : null}
-        {a.cmj ? (
-          <MetricCard title="Countermovement Jump" rows={[
-            ["Jump height", a.cmj.jumpHeightCm == null ? "—" : `${a.cmj.jumpHeightCm.toFixed(1)} cm`],
-            ["RSI-modified", a.cmj.rsiMod == null ? "—" : a.cmj.rsiMod.toFixed(2)],
-            ["Peak power", a.cmj.peakPowerW == null ? "—" : `${Math.round(a.cmj.peakPowerW)} W`],
-            ["Rel. peak power", a.cmj.relPeakPowerWkg == null ? "—" : `${a.cmj.relPeakPowerWkg.toFixed(1)} W/kg`],
-            ["Contraction time", a.cmj.contractionTimeMs == null ? "—" : `${Math.round(a.cmj.contractionTimeMs)} ms`],
-            ["Concentric peak velocity", a.cmj.concentricPeakVelocityMS == null ? "—" : `${a.cmj.concentricPeakVelocityMS.toFixed(2)} m/s`],
-            ["Concentric RFD", a.cmj.concentricRfdNS == null ? "—" : `${Math.round(a.cmj.concentricRfdNS)} N/s`],
-            ["Limb asymmetry", a.cmj.asymmetryPct == null ? "—" : `${a.cmj.asymmetryPct.toFixed(1)}%${a.cmj.asymmetrySide ? ` (${a.cmj.asymmetrySide})` : ""}`],
-            ["Trials (mean)", `${a.cmj.trialCount}`],
-          ]} sub={a.cmj.testDate ?? undefined} />
-        ) : null}
-        {a.battery.map((b) => (
-          <MetricCard key={b.testType} title={b.label} rows={[
-            [b.primaryLabel, b.primaryValue == null ? "—" : `${b.primaryValue}${b.primaryUnit ? " " + b.primaryUnit : ""}`],
-            ...(b.relForceNkg != null ? [["Rel. peak force", `${b.relForceNkg.toFixed(1)} N/kg`] as [string, string]] : []),
-            ["Left / Right", `${b.left ?? "—"} / ${b.right ?? "—"}`],
-            ["Asymmetry", b.asymmetryPct == null ? "—" : `${b.asymmetryPct.toFixed(1)}%`],
-            ...(b.stiffnessAsymPct != null ? [["Stiffness asym", `${b.stiffnessAsymPct.toFixed(1)}%`] as [string, string]] : []),
-            ...(b.lsiPct != null ? [["LSI (inv/uninv)", `${b.lsiPct}%`] as [string, string]] : []),
-          ]} sub={b.testDate ?? undefined} />
-        ))}
-        {a.limbStrength.map((l) => (
-          <LimbStrengthCard key={`${l.device}-${l.testType}-${l.direction ?? ""}`} test={l} />
-        ))}
-        {a.cod ? (
-          <MetricCard title="Change-of-Direction (14d)" rows={[
-            ["Left (high)", `${a.cod.highLeft}`],
-            ["Right (high)", `${a.cod.highRight}`],
-            ["Asymmetry", a.cod.asymPct == null ? "—" : `${a.cod.asymPct.toFixed(1)}%`],
-            ["Flag", a.cod.flag.toUpperCase()],
-            ["Sessions", `${a.cod.sessions}`],
-          ]} />
-        ) : null}
-      </div>
-
-      {/* SmartSpeed sprints (timing gates) — latest vs own best; self-hides without SmartSpeed tests. */}
-      {playerId ? <SmartSpeedCard playerId={playerId} pop={a.benchmarkPop} /> : null}
-
-      {/* How he compares vs his population reference + how to improve.
-          Population context (cited), never the verdict — player-shareable. */}
-      {(() => {
-        const nb = a.limbStrength.find((l) => l.device === "nordbord");
-        const ff = a.limbStrength.find((l) => l.device === "forceframe");
-        const nbMean = nb && nb.leftN != null && nb.rightN != null ? (nb.leftN + nb.rightN) / 2 : null;
-        return (
-          <ValdBenchmarkPanel
-            pop={a.benchmarkPop}
-            imtpRelForceNkg={a.imtp?.relPeakForceNkg}
-            imtpRelForce200Nkg={a.imtp?.relForce200Nkg}
-            imtpForce100N={a.imtp?.force100N}
-            imtpForce200N={a.imtp?.force200N}
-            imtpRfd0100Ns={a.imtp?.rfd100}
-            imtpRfd0200Ns={a.imtp?.rfd200}
-            imtpAsymPct={a.imtp?.asymmetryPct}
-            cmjJumpHeightCm={a.cmj?.jumpHeightCm}
-            cmjRsiMod={a.cmj?.rsiMod}
-            cmjRelPeakPowerWkg={a.cmj?.relPeakPowerWkg}
-            cmjAsymPct={a.cmj?.asymmetryPct}
-            djRsi={djRsiFromBattery(a.battery)}
-            cmrjRsi={cmrjRsiFromBattery(a.battery)}
-            beltSquatRelForceNkg={beltSquatRelForceFromBattery(a.battery)}
-            slHamstringLsi={slHamstringLsiFromBattery(a.battery)}
-            nordbordMeanN={nbMean}
-            groinAsymPct={ff?.asymmetryPct ?? null}
-            className="mt-4"
-          />
-        );
-      })()}
-
-      {/* Rule-based training recommendation from the VALD benchmarks (IMTP + CMJ primary). */}
-      <ValdTrainingFocus plan={buildValdTrainingPlan(a, false)} is={false} className="mt-4" />
-
-      {/* Anaerobic sprint capacity (D′ reserve) — repeated-sprint readiness context for RTP. Same
-          CS/D′ read as the Conditioning card; only shows when the curve is pinned. In the PDF too. */}
-      {csSprint ? (
-        <DPrimeSprintCostBlock csKmh={csSprint.csKmh} dPrimeM={csSprint.dPrimeM} dPrimePercentile={csSprint.dPrimePercentile} mssKmh={csSprint.mssKmh} />
-      ) : null}
-
-      {/* Dynamic valgus — coach-assessed manual input (not computed) */}
-      <div className="rounded-xl border border-zinc-200 bg-white p-4">
-        <div className="text-sm font-semibold text-zinc-900">Dynamic valgus <span className="font-normal text-zinc-400">· coach-assessed video (manual)</span></div>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          {(["none", "mild", "moderate", "severe"] as const).map((s) => (
-            <button key={s} type="button" onClick={() => setValgusSev(s)} className={`rounded-full border px-3 py-1 text-[12px] font-medium capitalize ${valgusSev === s ? "border-[#2740e6] bg-[#2740e6] text-white" : "border-zinc-300 bg-white text-zinc-600"}`}>{s}</button>
-          ))}
-          <input value={valgusNote} onChange={(e) => setValgusNote(e.target.value)} placeholder="Note (e.g. mild medial shift, right knee)" className="min-w-[220px] flex-1 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-sm" />
-          <button type="button" onClick={saveValgus} disabled={valgusSaving} className="rounded-lg bg-[#2740e6] px-3.5 py-1.5 text-sm font-semibold text-white disabled:opacity-50">{valgusSaving ? "Saving…" : "Save"}</button>
-        </div>
-      </div>
-
-      {/* Recommendations (rule-derived) */}
-      {a.recommendations.length ? (
-        <div className="rounded-xl border border-zinc-200 bg-white p-4">
-          <div className="text-sm font-semibold text-zinc-900">Recommendations</div>
-          <ul className="mt-2 space-y-1.5">
-            {a.recommendations.map((r, i) => (
-              <li key={i} className="flex gap-2 text-[13px] leading-snug text-zinc-700">
-                <span className="text-[#2740e6]">•</span><span>{r}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      </Fold>
     </div>
+  );
+}
+
+/** A collapsed section (layer 2): title + one-line "what's inside", opens in place. */
+function Fold({ title, sub, defaultOpen = false, children }: { title: string; sub?: string; defaultOpen?: boolean; children: ReactNode }) {
+  return (
+    <details open={defaultOpen} className="group rounded-xl border border-zinc-200 bg-white">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold text-zinc-900">{title}</span>
+          {sub ? <span className="block text-[11.5px] text-zinc-500">{sub}</span> : null}
+        </span>
+        <span className="shrink-0 text-[12px] font-medium text-[#2740e6]"><span className="group-open:hidden">Show ▾</span><span className="hidden group-open:inline">Hide ▴</span></span>
+      </summary>
+      <div className="border-t border-zinc-100 px-4 py-4">{children}</div>
+    </details>
   );
 }
 
