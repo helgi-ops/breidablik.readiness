@@ -31,6 +31,7 @@
 
 import type { AppliedAdaptation, ExerciseCategory, MdContext, PlayerStrengthSnapshot, PrescribedExercise, SessionBlock } from "./types";
 import { DAY_RULES } from "./dayRules";
+import { zoneDecidesIntensity } from "@/lib/micropulse/vbtLoad/zoneToPct";
 import { isGymQuality, type GoalQuality, type GoalSessionSlot } from "@/lib/micropulse/goalPlan/types";
 import { EXERCISES_BY_ID } from "./exerciseLibrary";
 import { goalSeasonOf } from "./playerGoal";
@@ -259,7 +260,7 @@ export const GOAL_SPEED_ZONES: Partial<Record<GoalQuality, Record<GoalZoneDay, {
 };
 
 export const GOAL_SPEED_ZONE_EVIDENCE =
-  "The bar-speed zones are the coach's (UEFA B weekly plan, 2026-11-22), kept as written: Maximal strength 0.55–0.65 m/s on MD-4 and 0.80–0.90 on MD-3; Explosive power 0.80–0.90 m/s and loaded jumps 1.1–1.3 on MD-4, loaded jumps 1.2–1.4 on MD-3. The other goals' MD-4 zones were set with the coach on 2026-12-05, between those two and ordered by the speed zones of Mann 2015 (heavier and slower for force, lighter and faster for speed): Acceleration 0.65–0.75 m/s and loaded jumps 1.0–1.2; Strength + power 0.65–0.75 and 1.1–1.3; Jump 0.70–0.80 and 1.1–1.3; Top speed 0.75–0.85 and 1.2–1.4. On MD-3 every goal takes the coach's fast-day zones (0.80–0.90; loaded jumps 1.2–1.4). Braking has none (a slow one-leg lift, no bar to read). Which zone goes on which day is MicroPulse's rule, not from a study. The plan's % of max stays as the starting weight; with a device the speed decides the weight (Weakley 2021), and players differ by more than 10% at heavy weights (Thompson 2021). In professional footballers' squats 0.80 m/s was about 70% of max and 0.90 about 65% (Pareja-Blanco 2017, Smith machine), so a zone faster than the plan's % takes weight off. No study tested a target speed for loaded jumps or pulls; a pull takes the zone's lower end as a floor only.";
+  "The bar-speed zones are the coach's (UEFA B weekly plan, 2026-11-22), kept as written: Maximal strength 0.55–0.65 m/s on MD-4 and 0.80–0.90 on MD-3; Explosive power 0.80–0.90 m/s and loaded jumps 1.1–1.3 on MD-4, loaded jumps 1.2–1.4 on MD-3. The other goals' MD-4 zones were set with the coach on 2026-12-05, between those two and ordered by the speed zones of Mann 2015 (heavier and slower for force, lighter and faster for speed): Acceleration 0.65–0.75 m/s and loaded jumps 1.0–1.2; Strength + power 0.65–0.75 and 1.1–1.3; Jump 0.70–0.80 and 1.1–1.3; Top speed 0.75–0.85 and 1.2–1.4. On MD-3 every goal takes the coach's fast-day zones (0.80–0.90; loaded jumps 1.2–1.4). Braking has none (a slow one-leg lift, no bar to read). Which zone goes on which day is MicroPulse's rule, not from a study. The zone decides (the coach's rule, 2026-12-06): when the plan's % of max does not fit the zone, the % is replaced by the zone's load in that lift from its own load–velocity line — trap-bar deadlift %1RM = −68.648 × mean propulsive velocity + 118.79 (Gantois 2023), back squat %1RM = −12.87 × MV² − 46.31 × MV + 116.3 (Sánchez-Medina 2017, Smith machine), rounded to 5% — because a % of an old max drifts from the load meant, and the same % moves at different speeds in different lifts (Weakley 2021); a lift with no published line keeps the plan's % as the start. With a device the speed decides the weight, and players differ by more than 10% at heavy weights (Thompson 2021). In professional footballers' squats 0.80 m/s was about 70% of max and 0.90 about 65% (Pareja-Blanco 2017, Smith machine), so a zone faster than the plan's % takes weight off. No study tested a target speed for loaded jumps or pulls; a pull takes the zone's lower end as a floor only.";
 
 /** The zone day: today's match day when it is MD-4 or MD-3; otherwise (no match near, or another day) the plan
  *  session's own day — goal day 1 is the heavy day, goal day 2 the fast day. A pitch goal (one gym session) takes
@@ -370,10 +371,14 @@ function mergeLifts(a: MergeArgs): Merged {
     const capped = sets < target && !giveBack;
     const slot = a.slotOf(step.lift);
     // The goal's bar-speed zone for the day (brief §4a; every goal with a bar lift since 2026-12-05): shown with the
-    // plan's %, which stays the starting weight.
+    // plan's % when it fits the zone (else the zone's own %, below).
     const zDay = GOAL_SPEED_ZONES[a.quality] ? goalZoneDay(a.md, slot, !isGymQuality(a.quality)) : null;
     const zone = zDay ? goalLiftZone(a.quality, zDay, step.lift, lib.id) : null;
     const zText = zone ? speedZoneText(zone) : null;
+    // The zone decides the load (the coach's rule, 2026-12-06): a plan % that does not fit the zone in this lift is
+    // replaced by the % the zone stands for in the lift's own load–speed line (zoneToPct.ts).
+    const planLine = [step.lift.intensity, zText].filter(Boolean).join(" · ");
+    const zoneLoad = zone ? zoneDecidesIntensity(lib.id, planLine, zone) : null;
     const why = giveBack
       ? " · sets the goal day could not hold"
       : `${capped ? (heavy ? `, ${sets} sets: the day's ${heavy.dayReps} heavy reps` : `, the team's ${sets} sets`) : ""}`;
@@ -387,7 +392,7 @@ function mergeLifts(a: MergeArgs): Merged {
       dose: {
         sets,
         reps: (heavy?.reps ?? step.lift.reps).replace(/–/g, "-"),
-        intensity: [step.lift.intensity, zText].filter(Boolean).join(" · "),
+        intensity: zoneLoad?.intensity ?? planLine,
         // A plan line with no time (the Nordic: the partner's set is the rest) keeps the slot's rest. In a complex the
         // lift takes the slot's rest (30 s to the next exercise, or the rest between rounds), so the round still runs
         // as one and the session keeps its 20–25 min (2026-12-05).
@@ -416,8 +421,12 @@ function mergeLifts(a: MergeArgs): Merged {
       const floor = zone.max == null;
       zones.push({
         day: zDay,
-        en: `${lib.nameEN} ${floor ? `at least ${zText!.replace("≥ ", "")}` : zText}${step.lift.intensity ? ` (the plan's ${step.lift.intensity} is where to start)` : ""}`,
-        is: `${lib.nameIS || lib.nameEN} ${floor ? `minnst ${zIS.replace("≥ ", "")}` : zIS}${step.lift.intensity ? ` (${step.lift.intensity.replace("1RM", "af hámarki")} áætlunarinnar er byrjunarþyngdin)` : ""}`,
+        en: `${lib.nameEN} ${floor ? `at least ${zText!.replace("≥ ", "")}` : zText}${zoneLoad
+          ? ` (start at ${zoneLoad.to.replace("1RM", "of max")}, the zone's load in this lift by ${zoneLoad.ref}, in place of the plan's ${zoneLoad.from}: the zone decides)`
+          : step.lift.intensity ? ` (the plan's ${step.lift.intensity} is where to start)` : ""}`,
+        is: `${lib.nameIS || lib.nameEN} ${floor ? `minnst ${zIS.replace("≥ ", "")}` : zIS}${zoneLoad
+          ? ` (byrjaðu á ${zoneLoad.to.replace("1RM", "af hámarki")}, þyngd svæðisins í þessari lyftu eftir ${zoneLoad.ref}, í stað ${zoneLoad.from.replace("1RM", "af hámarki")} áætlunarinnar: svæðið ræður)`
+          : step.lift.intensity ? ` (${step.lift.intensity.replace("1RM", "af hámarki")} áætlunarinnar er byrjunarþyngdin)` : ""}`,
       });
     }
     // Under the day's heavy reps (2026-12-05): the week rule's line says the day's count, so say that the goal's smaller

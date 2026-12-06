@@ -132,6 +132,7 @@ Dagsreglurnar eru athugaðar síðast og skera aðeins niður.
 5. Hlaðnar endurtekningar.
 6. Fallhopp, snertingar og fallhæð.
 7. Ballískt svæði.
+7b. **Hraðasvæðið ræður þyngdinni** (regla þjálfarans, 6. des. 2026; skráist sem `DAY_RULE_ZONE`). Ef lyfta hefur hraðasvæði (sitt eigið eða dagsins) og % af hámarki sem passar ekki við það, kemur % svæðisins í þeirri lyftu í staðinn, lesið af hraða–þyngdarlínu lyftunnar og námundað að 5%: trap bar %1RM = −68,648 × MPV + 118,79 (Gantois 2023), hnébeygja %1RM = −12,87 × MV² − 46,31 × MV + 116,3 (Sánchez-Medina 2017, Smith-vél), Bulgarian split squat %1RM = −115,1 × MV + 127,6 (Liao 2023). Dæmi: trap bar 85% á MD-4 verður „0,55–0,8 m/s (≈ 65–80% 1RM)“; sprengikraftsmarkmið 80–85% við 0,80–0,90 m/s verður ≈ 55–65% í trap bar og ≈ 65–70% í hnébeygju. Af hverju: % af gömlu hámarki víkur frá þyngdinni sem átti að vera, og sama % fer á ólíkum hraða í ólíkum lyftum (Weakley 2021). Lyfta sem hefur enga birta línu (front squat o.fl.) heldur sínu %; hraðinn ræður samt á deginum. Sama regla gildir um lyftur 8 vikna markmiðsins.
 8. Tímarammi (microdose, alla daga).
 9. Tímalína: sýnir tíma, sker ekkert. Síðan 5. des. 2026 aðeins ef æfingin fer yfir 25 mín. microdose-rammann (mínútur dagsins í töflunni eru viðmið: matið telur 6 mín. upphitun, svo 10 mín. á MD-1 næst aldrei).
 
@@ -548,6 +549,7 @@ passar að hver tilvísun sé skráð, annaðhvort full eða á listanum yfir ó
 - Edouard P, Mendiguchia J, Lahti J, Arnal PJ, Gimenez P, Jiménez-Reyes P, Brughelli M, Samozino P, Morin JB. Sprint Acceleration Mechanics in Fatigue Conditions: Compensatory Role of Gluteal Muscles in Horizontal Force Production and Potential Protection of Hamstring Muscles. Front Physiol 2018;9:1706. doi:10.3389/fphys.2018.01706 PMID 30555346
 - Fessi MS, Zarrouk N, Di Salvo V, Filetti C, Barker AR, Moalla W. Effects of tapering on physical match activities in professional soccer players. J Sports Sci 2016;34(24):2189–2194. doi:10.1080/02640414.2016.1171891 PMID 27065344
 - Foster C. Monitoring training in athletes with reference to overtraining syndrome. Med Sci Sports Exerc 1998;30(7):1164–1168. doi:10.1097/00005768-199807000-00023 PMID 9662690
+- Gantois P, Fonseca FS, Nakamura FY, Fortes LS, Fernandez-Fernandez J, Batista GR. Analysis of velocity- and power-load relationships of the free-weight back-squat and hexagonal bar deadlift exercises. Biol Sport 2023;40(1):201–208. doi:10.5114/biolsport.2023.112966 PMID 36636177
 - Gathercole R, Sporer B, Stellingwerff T, Sleivert G. Alternative countermovement-jump analysis to quantify acute neuromuscular fatigue. Int J Sports Physiol Perform 2015;10(1):84–92. doi:10.1123/ijspp.2013-0413 PMID 24912201
 - Greig L, Stephens Hemingway BH, Aspe RR, Cooper K, Comfort P, Swinton PA. Autoregulation in Resistance Training: Addressing the Inconsistencies. Sports Med 2020;50(11):1873–1887. doi:10.1007/s40279-020-01330-8 PMID 32813181
 - Grgic J, Schoenfeld BJ, Davies TB, Lazinica B, Krieger JW, Pedisic Z. Effect of Resistance Training Frequency on Gains in Muscular Strength: A Systematic Review and Meta-Analysis. Sports Med 2018;48(5):1207–1220. doi:10.1007/s40279-018-0872-x PMID 29470825
@@ -578,9 +580,11 @@ passar að hver tilvísun sé skráð, annaðhvort full eða á listanum yfir ó
 - Rodríguez-Rosell D, Yáñez-García JM, Mora-Custodio R, Pareja-Blanco F, Ravelo-García AG, Ribas-Serna J, González-Badillo JJ. Velocity-based resistance training: impact of velocity loss in the set on neuromuscular performance and hormonal response. Appl Physiol Nutr Metab 2020;45(8):817–828. doi:10.1139/apnm-2019-0829 PMID 32017598
 - Rønnestad BR, Nymark BS, Raastad T. Effects of in-season strength maintenance training frequency in professional soccer players. J Strength Cond Res 2011;25(10):2653–2660. PMID 21873897
 - Ross SE, Guskiewicz KM, Yu B. Single-leg jump-landing stabilization times in subjects with functionally unstable ankles. J Athl Train 2005;40(4):298–304. PMID 16404451
+- Sánchez-Medina L, Pallarés JG, Pérez CE, Morán-Navarro R, González-Badillo JJ. Estimation of Relative Load From Bar Velocity in the Full Back Squat Exercise. Sports Med Int Open 2017;1(2):E80–E88. doi:10.1055/s-0043-102933 PMID 30539090
 - Sánchez-Sixto A, Harrison AJ, Floría P. Effects of plyometric vs. combined plyometric training on vertical jump biomechanics in female basketball players. J Hum Kinet 2021;77:25–35. doi:10.2478/hukin-2021-0009
 - Schaber M, Guiser Z, Brauer L, Jackson R, Banyasz J, Miletti R, Hassen-Miller A. The Neuromuscular Effects of the Copenhagen Adductor Exercise: A Systematic Review. Int J Sports Phys Ther 2021;16(5):1210–1221. doi:10.26603/001c.27975 PMID 34631242
 - Schoenfeld BJ, Contreras B, Krieger J, Grgic J, Delcastillo K, Belliard R, Alto A. Resistance Training Volume Enhances Muscle Hypertrophy but Not Strength in Trained Men. Med Sci Sports Exerc 2019;51(1):94–103. doi:10.1249/MSS.0000000000001764 PMID 30153194
+- Weakley J, Mann B, Banyard H, McLaren S, Scott T, Garcia-Ramos A. Velocity-based training: from theory to application. Strength Cond J 2021;43(2):31–49.
 - Zourdos MC, Klemp A, Dolan C, Quiles JM, Schau KA, Jo E, Helms E, Esgro B, Duncan S, Garcia Merino S, Blanco R. Novel resistance training-specific rating of perceived exertion scale measuring repetitions in reserve. J Strength Cond Res 2016;30(1):267–275.
 
 ### Óstaðfestar tilvísanir

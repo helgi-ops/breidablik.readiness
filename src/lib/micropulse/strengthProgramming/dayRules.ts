@@ -29,6 +29,7 @@
 import type { AppliedAdaptation, ExerciseCategory, MdContext, PrescribedExercise, SessionBlock, StrengthSession } from "./types";
 import { DAY_CATEGORY, EXERCISES_BY_ID, type DayCategory } from "./exerciseLibrary";
 import { PRIMER_ONLY_IDS } from "./palette";
+import { ZONE_PCT_EVIDENCE, zoneDecidesIntensity } from "@/lib/micropulse/vbtLoad/zoneToPct";
 
 /** A bar-speed bound as text: one decimal unless it needs two ("1.0", "1.3", "0.55"). */
 export const zoneNum = (n: number): string => n.toFixed(2).replace(/(\.\d)0$/, "$1");
@@ -551,6 +552,26 @@ export function enforceDayRules(session: StrengthSession | null): StrengthSessio
         evidence: `${DAY_RULES_SOURCE} The zone is the coach's, kept as written.`,
       });
     }
+  }
+
+  // 7b. The speed zone decides the load (the coach's rule, 2026-12-06): a lift with a bar-speed zone (its own, or the
+  //     day's for that lift) whose written % of max does not fit the zone gets the zone's % in that lift instead, from
+  //     the lift's own load–speed line (zoneToPct.ts). A coach's swap too: the coach picks the lift, the day sets the dose.
+  for (const s of spots((ex) => ex.dose.sets > 0 && /%/.test(ex.dose.intensity ?? ""))) {
+    const ex = s.ex;
+    const zone = ex.dose.speedZone ?? rule.liftZones?.find((l) => l.ids.includes(ex.exerciseId))?.zone ?? null;
+    const change = zoneDecidesIntensity(ex.exerciseId, ex.dose.intensity, zone);
+    if (!change) continue;
+    blocks[s.b].exercises[s.i] = { ...ex, dose: { ...ex.dose, intensity: change.intensity } };
+    const toIS = change.to.replace("1RM", "af hámarki");
+    out.push({
+      ruleId: DAY_RULE_ZONE,
+      triggerEN: `${md}: the speed zone decides the load`,
+      triggerIS: `${md}: hraðasvæðið ræður þyngdinni`,
+      actionEN: `${ex.nameEN}: start at ${change.to.replace("1RM", "of max")} (the zone's load in this lift by ${change.ref}) in place of ${change.from}; the bar speed sets the weight.`,
+      actionIS: `${ex.nameIS || ex.nameEN}: byrja á ${toIS} (þyngd svæðisins í þessari lyftu eftir ${change.ref}) í stað ${change.from.replace("1RM", "af hámarki")}; stangarhraðinn ræður þyngdinni.`,
+      evidence: ZONE_PCT_EVIDENCE,
+    });
   }
 
   let kept = blocks.map((b) => ({ ...b, exercises: b.exercises.filter((e) => e.dose.sets > 0) })).filter((b) => b.exercises.length > 0);

@@ -13,7 +13,7 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Í viðmótinu má smella á stutta tilvísun til að sjá fulla heimild (eða ástæðuna fyrir því að hún er óstaðfest).
 - Kóðinn: `src/lib/micropulse/references/ruleRefs.ts`. Próf passar að hver tilvísun í kóðanum sé hér.
 
-Æfingakerfið: 200 heimildir staðfestar og 5 ekki. Aðrar heimildir: 57 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 283 staðfestar og 13 ekki.
+Æfingakerfið: 202 heimildir staðfestar og 5 ekki. Aðrar heimildir: 57 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 283 staðfestar og 13 ekki.
 
 ## Heimildir
 
@@ -75,6 +75,7 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Flanagan EP, Comyns TM. The use of contact time and the reactive strength index to optimize fast stretch-shortening cycle training. Strength Cond J 2008;30(5):32–38. doi:10.1519/SSC.0b013e318187e25b
 - Foster C. Monitoring training in athletes with reference to overtraining syndrome. Med Sci Sports Exerc 1998;30(7):1164–1168. doi:10.1097/00005768-199807000-00023 PMID 9662690
 - Gabbett TJ. The training-injury prevention paradox: should athletes be training smarter and harder?. Br J Sports Med 2016;50(5):273–280. doi:10.1136/bjsports-2015-095788 PMID 26758673
+- Gantois P, Fonseca FS, Nakamura FY, Fortes LS, Fernandez-Fernandez J, Batista GR. Analysis of velocity- and power-load relationships of the free-weight back-squat and hexagonal bar deadlift exercises. Biol Sport 2023;40(1):201–208. doi:10.5114/biolsport.2023.112966 PMID 36636177
 - García-Ramos A, Barboza-González P, Ulloa-Díaz D, Rodriguez-Perea A, Martinez-Garcia D, Guede-Rojas F, Hinojosa-Riveros H, Chirosa-Ríos LJ, Cuevas-Aburto J, Janicijevic D, Weakley J. Reliability and validity of different methods of estimating the one-repetition maximum during the free-weight prone bench pull exercise. J Sports Sci 2019;37(19):2205–2212. doi:10.1080/02640414.2019.1626071 PMID 31164044
 - García-Valverde A, Manresa-Rocamora A, Hernández-Davó JL, Sabido R. Effect of weightlifting training on jumping ability, sprinting performance and squat strength: a systematic review and meta-analysis. Int J Sports Sci Coach 2022;17(4):917–939. doi:10.1177/17479541211061695
 - Gathercole R, Sporer B, Stellingwerff T, Sleivert G. Alternative countermovement-jump analysis to quantify acute neuromuscular fatigue. Int J Sports Physiol Perform 2015;10(1):84–92. doi:10.1123/ijspp.2013-0413 PMID 24912201
@@ -178,6 +179,7 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Ross SE, Guskiewicz KM, Yu B. Single-leg jump-landing stabilization times in subjects with functionally unstable ankles. J Athl Train 2005;40(4):298–304. PMID 16404451
 - Sáez-Sáez de Villarreal E, Kellis E, Kraemer WJ, Izquierdo M. Determining variables of plyometric training for improving vertical jump height performance: a meta-analysis. J Strength Cond Res 2009;23(2):495–506.
 - Sánchez-Medina L, González-Badillo JJ. Velocity loss as an indicator of neuromuscular fatigue during resistance training. Med Sci Sports Exerc 2011;43(9):1725–1734. doi:10.1249/MSS.0b013e318213f880 PMID 21311352
+- Sánchez-Medina L, Pallarés JG, Pérez CE, Morán-Navarro R, González-Badillo JJ. Estimation of Relative Load From Bar Velocity in the Full Back Squat Exercise. Sports Med Int Open 2017;1(2):E80–E88. doi:10.1055/s-0043-102933 PMID 30539090
 - Sánchez-Sixto A, Harrison AJ, Floría P. Effects of plyometric vs. combined plyometric training on vertical jump biomechanics in female basketball players. J Hum Kinet 2021;77:25–35. doi:10.2478/hukin-2021-0009
 - Schaber M, Guiser Z, Brauer L, Jackson R, Banyasz J, Miletti R, Hassen-Miller A. The Neuromuscular Effects of the Copenhagen Adductor Exercise: A Systematic Review. Int J Sports Phys Ther 2021;16(5):1210–1221. doi:10.26603/001c.27975 PMID 34631242
 - Schoenfeld BJ, Contreras B, Krieger J, Grgic J, Delcastillo K, Belliard R, Alto A. Resistance Training Volume Enhances Muscle Hypertrophy but Not Strength in Trained Men. Med Sci Sports Exerc 2019;51(1):94–103. doi:10.1249/MSS.0000000000001764 PMID 30153194

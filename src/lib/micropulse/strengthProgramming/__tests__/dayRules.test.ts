@@ -99,7 +99,7 @@ describe("the table", () => {
 describe("MD-4 — max strength + power", () => {
   it("allowed: heavy lift inside 12 reps, Nordic, a jump dose inside 20 contacts, upper body → unchanged", () => {
     const s = session("MD-4", [
-      blk("COMPOUND", [ex("ex_trap_bar_dl", { sets: 4, reps: "3", intensity: "85% 1RM", velocityLossCap: 15 })]),
+      blk("COMPOUND", [ex("ex_trap_bar_dl", { sets: 4, reps: "3", intensity: "75% 1RM", velocityLossCap: 15 })]),
       blk("POWER_PRIMER", [ex("ex_box_jump", { sets: 3, reps: "3" })]),
       blk("POSTERIOR", [ex("ex_nordic_curl", { sets: 4, reps: "5" })]),
       blk("ACCESSORY", [ex("ex_db_bench_press", { sets: 3, reps: "8" })]),
@@ -107,6 +107,19 @@ describe("MD-4 — max strength + power", () => {
     const out = enforceDayRules(s);
     expect(trims(out)).toEqual([]);
     expect(all(out)).toEqual(all(s));
+  });
+
+  // 2026-12-06, the coach's rule: the speed zone always decides. 85% of max in a trap-bar deadlift moves at about
+  // 0.48 m/s (Gantois 2023), below the day's 0.55–0.80 m/s, so the % goes to the zone's ≈ 65–80%.
+  it("the speed zone decides the load: trap bar 85% against MD-4's 0.55–0.80 m/s → ≈ 65–80%, logged", () => {
+    const out = enforceDayRules(session("MD-4", [blk("COMPOUND", [ex("ex_trap_bar_dl", { sets: 4, reps: "3", intensity: "85% 1RM / RPE 8" })])]));
+    expect(find(out, "ex_trap_bar_dl")!.dose.intensity).toBe("0.55–0.8 m/s (≈ 65–80% 1RM) / RPE 8");
+    const z = out!.appliedAdaptations.find((a) => a.ruleId === "DAY_RULE_ZONE")!;
+    expect(z.triggerIS).toBe("MD-4: hraðasvæðið ræður þyngdinni");
+    expect(z.actionEN).toContain("Gantois 2023");
+    // A lift with no published line for its zone keeps its %.
+    const fs = enforceDayRules(session("MD-4", [blk("COMPOUND", [ex("ex_front_squat", { sets: 3, reps: "3", intensity: "75% 1RM", speedZone: { min: 0.8, max: 0.9 } })])]));
+    expect(find(fs, "ex_front_squat")!.dose.intensity).toBe("75% 1RM");
   });
 
   it("trimmed: 5 × 3 heavy (15) → 4 × 3; a set at 20% speed loss → 15%; jumps over 20 contacts", () => {

@@ -105,11 +105,13 @@ describe("the plans", () => {
 });
 
 describe("in the strength session", () => {
-  it("Maximal strength on MD-4: the heavy lift at 0.55–0.65 m/s with the plan's % as the start; the pull and the one-leg lift go in", () => {
+  it("Maximal strength on MD-4: the heavy lift at 0.55–0.65 m/s, the zone deciding the %; the pull and the one-leg lift go in", () => {
     const s = buildStrengthSession(withGoalPlanGym(snap("MD-4"), gymOf("max_strength", "A")), [], { mode: "individualised" });
     const heavy = goalEx(s).find((e) => e.category === "COMPOUND_STRENGTH")!;
     expect(heavy.dose.speedZone).toEqual({ min: 0.55, max: 0.65 });
-    expect(heavy.dose.intensity).toBe("80–85% 1RM · 0.55–0.65 m/s");
+    // The zone decides (2026-12-06): 0.55–0.65 m/s in a trap-bar deadlift is ≈ 75–80% of max (Gantois 2023), not the
+    // plan's 80–85%; in a back squat 80–85% fits (Sánchez-Medina 2017) and stays.
+    expect(heavy.dose.intensity).toBe(heavy.exerciseId === "ex_trap_bar_dl" ? "≈ 75–80% 1RM · 0.55–0.65 m/s" : "80–85% 1RM · 0.55–0.65 m/s");
     expect(heavy.dose.cue).toContain("Bar speed");
     expect(byId(s, "ex_imtp_iso")?.dose.reps).toBe("3s");
     // The one-leg lift goes in; MD-4's 25-min budget (brief §6) may then take it out as a C exercise, logged.
@@ -117,7 +119,8 @@ describe("in the strength session", () => {
     expect(byId(s, "ex_bulgarian_ss") ?? byId(s, "ex_reverse_lunge") ?? s?.timeTrimmed?.find((t) => oneLeg.includes(t.exerciseId))).toBeDefined();
     const z = rule(s, "GOAL_PLAN_SPEED_ZONE")!;
     expect(z.triggerEN).toContain("MD-4");
-    expect(z.actionEN).toContain("is where to start");
+    expect(z.actionEN).toContain(heavy.exerciseId === "ex_trap_bar_dl" ? "the zone decides" : "is where to start");
+    expect(z.evidence).toContain("Gantois 2023");
     expect(z.actionIS).toContain("Stangarhraði");
     expect(z.evidence).toBe(GOAL_SPEED_ZONE_EVIDENCE);
     expect(z.evidence).toContain("Pareja-Blanco 2017");

@@ -170,8 +170,10 @@ describe("into the strength session", () => {
         expect(e.modificationReason).toMatch(/the goal's own dose/);
       }
       const heavy = goal.find((e) => e.category === "COMPOUND_STRENGTH")!;
-      // The plan's % stays the start; the goal's MD-4 bar-speed zone follows it (2026-12-05).
-      expect(heavy.dose.intensity).toBe(`${gym!.lifts[1].intensity} · 0.65–0.75 m/s`);
+      // The goal's MD-4 bar-speed zone follows the plan's % (2026-12-05); since 2026-12-06 the zone decides: the plan's
+      // 75–85% does not fit 0.65–0.75 m/s in a trap-bar deadlift, so the zone's own ≈ 65–75% (Gantois 2023) replaces it.
+      expect(gym!.lifts[1].intensity).toBe("75–85% 1RM");
+      expect(heavy.dose.intensity).toBe(heavy.exerciseId === "ex_trap_bar_dl" ? "≈ 65–75% 1RM · 0.65–0.75 m/s" : `${gym!.lifts[1].intensity} · 0.65–0.75 m/s`);
     }
   });
 
