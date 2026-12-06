@@ -237,7 +237,7 @@ function GoalRequestsBody() {
 
           {items && items.length > 0 ? (
             sel ? (
-              <div className="mx-auto max-w-4xl space-y-3">
+              <div className="space-y-3">
                 <button type="button" onClick={() => openRequest(null)} className="min-h-11 rounded-[10px] px-2 text-[14px] font-medium text-[#2740e6] hover:bg-[#2740e6]/5">
                   ← {T("All requests and plans", "Allar beiðnir og áætlanir")}
                 </button>
@@ -247,7 +247,7 @@ function GoalRequestsBody() {
               </div>
             ) : (
               // Grouped by status (2026-12-06): waiting → running → on hold → closed (folded).
-              <div className="mx-auto max-w-4xl space-y-5">
+              <div className="space-y-5">
                 {GOAL_LIST_GROUPS.map((g) => {
                   const list = items.filter((i) => goalListGroup(i.status) === g.key);
                   if (!list.length) return null;
