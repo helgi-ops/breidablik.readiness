@@ -18,6 +18,7 @@ import DPrimeSprintCostBlock from "@/components/coach/DPrimeSprintCostBlock";
 import ValdBenchmarkPanel from "@/components/coach/ValdBenchmarkPanel";
 import ValdTrainingFocus from "@/components/coach/ValdTrainingFocus";
 import SmartSpeedCard from "@/components/coach/SmartSpeedCard";
+import CmjFatigueLine from "@/components/coach/CmjFatigueLine";
 import { djRsiFromBattery, cmrjRsiFromBattery, slHamstringLsiFromBattery, beltSquatRelForceFromBattery, buildValdTrainingPlan } from "@/lib/micropulse/vald/valdSummary";
 import { buildGroinStrength, findGroinAdductorTest, GROIN_STRENGTH_CITATION } from "@/lib/micropulse/vald/groinStrength";
 import type { RtpAssessment, RtpCod, RtpCriterion, RtpLimbStrengthTest } from "@/lib/micropulse/rtp/types";
@@ -286,6 +287,9 @@ export default function ValdAssessmentView({ playerId, onSwitchPlayer, initialPl
           </div>
         </section>
       ) : null}
+
+      {/* Today's jump-fatigue read (CMJ: height, contraction time, RSI, CV-gated phases) — beside the colour, never it. */}
+      <CmjFatigueLine playerId={playerId} />
 
       {/* Key reads — groin strength and sprints, each verdict → facts → details. Both self-hide without data. */}
       <div className="grid gap-4 md:grid-cols-2">
