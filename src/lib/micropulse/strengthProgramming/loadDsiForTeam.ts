@@ -13,7 +13,7 @@ import { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { BATTERY_CODES, imtpAcceptedTrialRows, imtpRejectedTrials } from "@/lib/integrations/vald/battery";
 import { squadDsiThresholds, type DsiCoverageInput, type SquadDsiThresholds } from "./deriveDsi";
-import { suggestGoalFromDsi, type GoalSuggestion } from "./goalSuggestion";
+import { SUGGESTION_MAX_TEST_AGE_DAYS, suggestGoalFromDsi, type GoalSuggestion } from "./goalSuggestion";
 import { relForceTeamCutoff } from "./imtpTeamThirds";
 import { dsiFreshRatios } from "./dsiRule";
 
@@ -54,27 +54,31 @@ function latestTrialMean<R extends { microplayer_id?: string | null; raw_test_id
   return out;
 }
 
-/** CMJ + IMTP trial-mean peak forces for every active player on the team. */
-export async function loadDsiForTeam(sb: Sb, teamId: string): Promise<Map<string, DsiCoverageInput>> {
+/** CMJ + IMTP trial-mean peak forces for every active player on the team. `sinceIso` (YYYY-MM-DD): only tests from
+ *  that day on are read, so a player whose latest test is older gets none (for readers that drop old tests anyway). */
+export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: string } = {}): Promise<Map<string, DsiCoverageInput>> {
+  const since = opts.sinceIso;
+  // Only when asked: every other reader keeps the exact query it had.
+  const fromSince = <Q extends { gte: (c: string, v: string) => Q }>(q: Q): Q => (since ? q.gte("test_timestamp", since) : q);
   const { data: roster } = await sb.from("players").select("id").eq("team_id", teamId).neq("is_active", false);
   const ids = ((roster ?? []) as Array<{ id: string }>).map((r) => r.id);
   if (!ids.length) return new Map();
 
   const [cmjRows, imtpRows] = await Promise.all([
     fetchAllPages<Record<string, unknown>>((from, to) =>
-      sb.from("vald_forcedecks_results")
+      fromSince(sb.from("vald_forcedecks_results")
         .select("microplayer_id, raw_test_id, test_timestamp, peak_force_n, is_valid, test_type")
-        .in("microplayer_id", ids)
+        .in("microplayer_id", ids))
         .order("test_timestamp", { ascending: false })
         .order("id", { ascending: true }) // a unique tie-break: every trial of a test shares one timestamp, so without it pages overlap and drop trials
         .range(from, to) as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>,
     ).catch(() => [] as Record<string, unknown>[]),
     fetchAllPages<Record<string, unknown>>((from, to) =>
-      sb.from("vald_test_metrics")
+      fromSince(sb.from("vald_test_metrics")
         .select("microplayer_id, raw_test_id, test_timestamp, trial_number, metric_code, limb, value")
         .in("microplayer_id", ids)
         .eq("test_type", "IMTP")
-        .in("metric_code", [...BATTERY_CODES.imtpPeakForce, IMTP_N_PER_KG, ...IMTP_RFD_50, ...BATTERY_CODES.imtpRfd100, ...BATTERY_CODES.imtpRfd200, ...IMTP_RFD_250, ...BATTERY_CODES.imtpForce100, ...BATTERY_CODES.imtpForce200])
+        .in("metric_code", [...BATTERY_CODES.imtpPeakForce, IMTP_N_PER_KG, ...IMTP_RFD_50, ...BATTERY_CODES.imtpRfd100, ...BATTERY_CODES.imtpRfd200, ...IMTP_RFD_250, ...BATTERY_CODES.imtpForce100, ...BATTERY_CODES.imtpForce200]))
         .order("test_timestamp", { ascending: false })
         .order("id", { ascending: true }) // a unique tie-break: every trial of a test shares one timestamp, so without it pages overlap and drop trials
         .range(from, to) as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>,
@@ -153,15 +157,16 @@ const TEAM_MEMO_TTL_MS = 2 * 60 * 1000;
 type TeamMemo = { at: number; p: Promise<Map<string, DsiCoverageInput>> };
 const sharedTeamMemo = new Map<string, TeamMemo>();
 const perClientTeamMemo = new WeakMap<object, Map<string, TeamMemo>>();
-export async function loadDsiForTeamCached(sb: Sb, teamId: string): Promise<Map<string, DsiCoverageInput>> {
+export async function loadDsiForTeamCached(sb: Sb, teamId: string, opts: { sinceIso?: string } = {}): Promise<Map<string, DsiCoverageInput>> {
+  const key = opts.sinceIso ? `${teamId}|${opts.sinceIso}` : teamId;
   let store: Map<string, TeamMemo>;
   if (sb instanceof SupabaseClient) { if (sharedTeamMemo.size > 200) sharedTeamMemo.clear(); store = sharedTeamMemo; }
   else { store = perClientTeamMemo.get(sb as object) ?? new Map(); perClientTeamMemo.set(sb as object, store); }
-  const hit = store.get(teamId);
+  const hit = store.get(key);
   if (hit && Date.now() - hit.at < TEAM_MEMO_TTL_MS) return hit.p;
-  const p = loadDsiForTeam(sb, teamId);
-  store.set(teamId, { at: Date.now(), p });
-  p.catch(() => { if (store.get(teamId)?.p === p) store.delete(teamId); });
+  const p = loadDsiForTeam(sb, teamId, opts);
+  store.set(key, { at: Date.now(), p });
+  p.catch(() => { if (store.get(key)?.p === p) store.delete(key); });
   return p;
 }
 
@@ -183,7 +188,11 @@ export function squadThresholdsFromMap(map: Map<string, DsiCoverageInput>, today
 export async function loadDsiGoalSuggestions(sb: Sb, teamId: string, todayIso: string): Promise<Map<string, GoalSuggestion>> {
   const out = new Map<string, GoalSuggestion>();
   try {
-    const map = await loadDsiForTeam(sb, teamId);
+    // Speed (2026-12-06: this was the slow part of every goal-sheet open). Every reader below drops tests older than
+    // 365 days, so only the last 366 days are read (the whole test history was paged in before); the same answer. And
+    // the team read is shared for 2 minutes (loadDsiForTeamCached), so a squad opening the sheet reads it once.
+    const since = new Date(Date.parse(`${todayIso}T00:00:00Z`) - (SUGGESTION_MAX_TEST_AGE_DAYS + 1) * 86_400_000).toISOString().slice(0, 10);
+    const map = await loadDsiForTeamCached(sb, teamId, { sinceIso: since });
     const squad = squadThresholdsFromMap(map, todayIso);
     // The team's pull per kg (tests within 12 months), for the "strength test first" suggestion — the same cut-off the
     // session's max-strength emphasis uses (imtpTeamThirds), so the goal and the session agree.

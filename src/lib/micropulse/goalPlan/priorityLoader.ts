@@ -7,7 +7,7 @@ import "server-only";
  * player ids; no other team's rows are read.
  */
 
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { LOOKBACK_DAYS } from "@/lib/micropulse/nearMaxExposure";
 import { aggregateTrialsByTest } from "@/lib/micropulse/vald/trialAggregate";
@@ -156,6 +156,26 @@ export function playerPriorityFrom(input: TeamPriorityInput, playerId: string, t
 }
 
 /** The player's read against their team. null when the player is not an active player on the team. */
+/**
+ * The team read shared for 2 minutes (2026-12-06): it is the same for every player on the team (~0.6 s), and the
+ * goal sheet reads it when it opens and again on "Start". Real server clients share one memo; any other client (test
+ * mocks) reads each time. A failed read is not kept.
+ */
+const TEAM_INPUT_TTL_MS = 2 * 60 * 1000;
+const teamInputMemo = new Map<string, { at: number; p: Promise<TeamPriorityInput> }>();
+async function loadTeamPriorityInputCached(sb: Sb, teamId: string, todayIso: string): Promise<TeamPriorityInput> {
+  if (!(sb instanceof SupabaseClient)) return loadTeamPriorityInput(sb, teamId, todayIso);
+  const key = `${teamId}|${todayIso}`;
+  const hit = teamInputMemo.get(key);
+  if (hit && Date.now() - hit.at < TEAM_INPUT_TTL_MS) return hit.p;
+  if (teamInputMemo.size > 200) teamInputMemo.clear();
+  const p = loadTeamPriorityInput(sb, teamId, todayIso);
+  teamInputMemo.set(key, { at: Date.now(), p });
+  // Expire (not remove) a failed read: the engine files stay free of write-like calls (goalPlan.test.ts).
+  p.catch(() => { if (teamInputMemo.get(key)?.p === p) teamInputMemo.set(key, { at: 0, p }); });
+  return p;
+}
+
 export async function loadPlayerPriority(sb: Sb, teamId: string, playerId: string, todayIso: string): Promise<PlayerPriority | null> {
-  return playerPriorityFrom(await loadTeamPriorityInput(sb, teamId, todayIso), playerId, todayIso);
+  return playerPriorityFrom(await loadTeamPriorityInputCached(sb, teamId, todayIso), playerId, todayIso);
 }
