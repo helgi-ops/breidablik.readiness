@@ -35,10 +35,19 @@ describe("matchProgrammeLine", () => {
     expect(id("Hamstring MET — 2 × 5 sek samdráttur")).toBeNull();
   });
 
-  it("knows the adductor squeeze, and leaves the per-leg \"Adductor ISO\" lines alone", () => {
+  it("reads the coach's \"Adductor ISO\" as the squeeze, and \"Adductor ISO (Copenhagen)\" as the Copenhagen hold", () => {
     expect(id("Adductor Plate Squeeze — 3 × 10 sek")).toBe("ex_adductor_squeeze");
     expect(id("Adductor squeeze 10 sek × 3")).toBe("ex_adductor_squeeze");
-    expect(id("Adductor ISO — 2 × 10 sek / fót")).toBeNull();
+    expect(id("Adductor ISO — 2 × 10 sek / fót")).toBe("ex_adductor_squeeze");
+    expect(id("Adductor Iso 10 sec x 2")).toBe("ex_adductor_squeeze");
+    expect(id("ISO adductor (short): 2×5–10 sek (ef þörf)")).toBe("ex_adductor_squeeze");
+    expect(id("ISO adductor: 20–30 sek (ef þörf)")).toBe("ex_adductor_squeeze");
+    expect(id("ISO adductor / Copenhagen — 2 × 20–30 sek / fót")).toBeNull();
+    expect(id("Adductor MET — 2 × 5 sek samdráttur")).toBeNull();
+    const cph = "Adductor ISO (Copenhagen) 10 sek × 3/hlið";
+    const m = matchProgrammeLine(cph)!;
+    expect(m.exerciseId).toBe("ex_copenhagen_iso");
+    expect(cph.slice(m.start, m.end)).toBe("Adductor ISO (Copenhagen)");
     expect(programmeSwapOptions("ex_copenhagen_iso", new Set()).map((o) => o.id)).toEqual(["ex_adductor_squeeze"]);
     expect(programmeSwapOptions("ex_adductor_squeeze", new Set())).toEqual([]);
   });

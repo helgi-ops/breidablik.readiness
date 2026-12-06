@@ -56,6 +56,10 @@ const SHORT_NAMES: Record<string, string> = {
   "plate squeeze": "ex_adductor_squeeze",
   "adductor ball squeeze": "ex_adductor_squeeze",
   "ball squeeze": "ex_adductor_squeeze",
+  // The coach's "Adductor ISO" is the squeeze (confirmed 2026-12-06), also when written per leg.
+  "adductor iso": "ex_adductor_squeeze",
+  "iso adductor": "ex_adductor_squeeze",
+  "adductor isometric": "ex_adductor_squeeze",
   "trap bar dl": "ex_trap_bar_dl",
   "trapbar deadlift": "ex_trap_bar_dl",
   "trapbar dl": "ex_trap_bar_dl",
@@ -98,6 +102,12 @@ function idForName(name: string): string | null {
 const LABEL = /^\s*(?:[•\-–]|\d{1,2}[a-d]?[.)]?|[A-Da-d]\d?[.)]?)\s+/u;
 /** Where the exercise name ends: a dash/colon/dot separator, an "@", a bracket, or the first number. */
 const NAME_END = /\s+[—–-]\s|\s*[:·@(]|\s+\d|\s*×/u;
+/** A bracket right after the name that names another exercise: "Adductor ISO (Copenhagen)" is the Copenhagen hold,
+ *  not the squeeze. The bracket is then part of the name (a swap replaces both). */
+const BRACKET_REFINE: Record<string, Record<string, string>> = {
+  ex_adductor_squeeze: { copenhagen: "ex_copenhagen_iso" },
+};
+
 /** A line that offers a choice ("X / Y", "X eða Y", "X or Y") — the coach's own choice, no swap. */
 const CHOICE = /\s\/\s|\/|\s(?:eða|or|OR)\s/u;
 
@@ -112,6 +122,9 @@ export function matchProgrammeLine(line: unknown): ProgrammeLineMatch | null {
   if (!nameRaw || nameRaw.length > 48 || CHOICE.test(nameRaw)) return null;
   const id = idForName(nameRaw);
   if (!id) return null;
+  const bracket = rest.slice(nameRaw.length).match(/^\s*\(([^)]*)\)/u);
+  const refined = bracket ? BRACKET_REFINE[id]?.[norm(bracket[1])] : undefined;
+  if (refined && bracket) return { exerciseId: refined, start, end: start + nameRaw.length + bracket[0].length };
   return { exerciseId: id, start, end: start + nameRaw.length };
 }
 
