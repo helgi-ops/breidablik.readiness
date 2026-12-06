@@ -97,6 +97,23 @@ async function authed(path: string, init?: RequestInit) {
   return { res, j: j as Record<string, unknown> };
 }
 
+// The look from the Claude Design draft (2026-12-06): mono section labels, 44 px controls, design-token colours.
+const EYEBROW = "font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500";
+const BTN_PRIMARY = "min-h-11 rounded-[10px] bg-[#2740e6] px-5 text-[14px] font-semibold text-white hover:bg-[#1f34c4] disabled:opacity-50";
+const BTN_SECONDARY = "min-h-11 rounded-[10px] border border-slate-300 bg-white px-4 text-[14px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50";
+const BTN_DANGER = "min-h-11 rounded-[10px] border border-[#a83e28]/35 bg-white px-4 text-[14px] font-medium text-[#a83e28] hover:bg-[#a83e28]/5 disabled:opacity-50";
+const BTN_GHOST = "min-h-11 rounded-[10px] px-4 text-[14px] text-slate-600 hover:bg-slate-100";
+const FIELD = "mt-1 block min-h-11 rounded-[10px] border border-slate-300 bg-white px-3 text-[14px]";
+const TEXTAREA = "mt-1 block w-full rounded-[10px] border border-slate-300 bg-white px-3 py-2 text-[14px]";
+const SUMMARY = "cursor-pointer text-[13px] font-medium text-[#2740e6]";
+const CARD = "rounded-2xl bg-white shadow-card";
+const STATUS_DOT: Record<GoalPlanStatus, string> = {
+  requested: "bg-[#de9328]", approved: "bg-[#2740e6]", paused: "bg-slate-400",
+  declined: "bg-slate-300", cancelled: "bg-slate-300", completed: "bg-[#1c7a4a]",
+};
+const initials = (name: string | null) =>
+  (name ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
+
 const fmtDate = (iso: string | null, isEN: boolean) =>
   iso ? new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(isEN ? "en-GB" : "is-IS", { day: "numeric", month: "short" }) : "";
 
@@ -155,31 +172,36 @@ function GoalRequestsBody() {
   const autoOpen = items?.filter((i) => i.auto_started && (i.status === "approved" || i.status === "paused")).length ?? 0;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-6">
-      <div>
-        <h1 className="font-display text-xl font-semibold text-slate-900">{T("Player goal requests", "Markmiðsbeiðnir leikmanna")}</h1>
-        <p className="mt-0.5 text-[13px] text-slate-600">
+    <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 md:px-6 md:py-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0 space-y-1.5">
+        <p className={EYEBROW}>{T("Strength · 8-week goals", "Styrkur · 8 vikna markmið")}</p>
+        <h1 className="font-display text-[28px] font-extrabold tracking-tight text-slate-900 md:text-[32px]">{T("Player goal requests", "Markmiðsbeiðnir leikmanna")}</h1>
+        <p className="text-[15px] font-medium text-slate-900 md:text-[16px]">
           {err ? null : items == null ? T("Loading…", "Sæki…") : waiting
             ? T(`${waiting} waiting for your answer.`, `${waiting} bíða svars.`)
             : T("Nothing waiting for an answer.", "Ekkert bíður svars.")}
-          {!err && autoOpen ? (
-            <span className="ml-1">
-              {T(` ${autoOpen} started by the player's choice (no approval needed; you can stop it).`, ` ${autoOpen} fóru af stað að vali leikmanns (án samþykkis; þú getur stöðvað).`)}
-            </span>
-          ) : null}
           {!err && testsDue ? (
-            <span className="ml-1 font-medium text-[#de9328]">
+            <span className="ml-1 text-[#8a5a12]">
               {T(` ${testsDue} test${testsDue === 1 ? "" : "s"} to enter.`, ` ${testsDue} próf að skrá.`)}
             </span>
           ) : null}
         </p>
+        {!err && autoOpen ? (
+          <p className="text-[13px] text-slate-600">
+            <span>
+              {T(`${autoOpen} started by the player's choice (no approval needed; you can stop it).`, `${autoOpen} fóru af stað að vali leikmanns (án samþykkis; þú getur stöðvað).`)}
+            </span>
+          </p>
+        ) : null}
+      </div>
+      {!err && season ? <SeasonNote season={season} isEN={isEN} /> : null}
       </div>
       <PagePurpose
         en="answer players who asked to improve one quality: the rules build an 8-week add-on plan from the player's own data, and you approve it, choose another start (with a reason) or decline it. When player choices are on (below), the plan starts the next Monday without approval and you see it here and can stop it. It never changes the readiness colour or Today's session."
         is="svara leikmönnum sem báðu um að bæta einn þátt: reglurnar búa til 8 vikna viðbót út frá gögnum leikmannsins og þú samþykkir, velur annað upphaf (með ástæðu) eða hafnar. Þegar val leikmanna er á (hér fyrir neðan) byrjar áætlunin næsta mánudag án samþykkis; þú sérð hana hér og getur stöðvað hana. Breytir aldrei readiness-litnum eða æfingu dagsins."
       />
       {err ? <p className="text-[13px] text-[#a83e28]">{err}</p> : null}
-      {!err && season ? <SeasonNote season={season} isEN={isEN} /> : null}
 
       <div className="flex flex-wrap gap-1 border-b border-slate-200" role="tablist" aria-label={T("Goal requests tabs", "Flipar markmiðsbeiðna")}>
         {([
@@ -189,9 +211,9 @@ function GoalRequestsBody() {
           const on = tab === key;
           return (
             <button key={key} type="button" role="tab" aria-selected={on} onClick={() => pickTab(key)}
-              className={`-mb-px rounded-t-lg border-b-2 px-3 py-2 text-sm font-medium transition-colors ${on ? "border-[#2740e6] font-semibold text-[#2740e6]" : "border-transparent text-slate-600 hover:text-slate-900"}`}>
+              className={`-mb-px min-h-11 border-b-2 px-3.5 text-[14px] font-semibold transition-colors ${on ? "border-[#2740e6] text-[#2740e6]" : "border-transparent text-slate-500 hover:text-slate-900"}`}>
               {label}
-              {key === "requests" && waiting ? <span className="ml-1.5 rounded-full bg-[#de9328]/15 px-1.5 py-0.5 text-[11px] font-semibold text-[#8a5a12]">{waiting}</span> : null}
+              {key === "requests" && waiting ? <span className="ml-1.5 rounded-full bg-[#de9328] px-2 py-0.5 text-[12px] font-semibold text-white">{waiting}</span> : null}
             </button>
           );
         })}
@@ -200,43 +222,50 @@ function GoalRequestsBody() {
       {tab === "requests" ? (
         <>
           {items && items.length === 0 ? (
-            <p className="rounded-xl border border-slate-200 bg-white p-4 text-[13px] text-slate-600">
+            <p className={`${CARD} p-5 text-[14px] text-slate-600`}>
               {T("No requests yet. Players ask from Today → See more → My goal.", "Engar beiðnir enn. Leikmenn biðja um í Today → Skoða meira → Markmiðið mitt.")}
             </p>
           ) : null}
 
           {items && items.length > 0 ? (
-            <div className="grid gap-4 md:grid-cols-[260px_minmax(0,1fr)]">
+            <div className="grid items-start gap-5 md:grid-cols-[320px_minmax(0,1fr)]">
               {/* Grouped by status (2026-12-06): waiting → running → on hold → closed (folded). */}
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {GOAL_LIST_GROUPS.map((g) => {
                   const list = items.filter((i) => goalListGroup(i.status) === g.key);
                   if (!list.length) return null;
                   const rows = (
-                    <ul className="mt-1.5 space-y-1.5">
+                    <ul className={`mt-1.5 divide-y divide-slate-100 overflow-hidden ${CARD}`}>
                       {list.map((i) => (
                         <li key={i.id}>
-                          <button type="button" onClick={() => setSel(i.id)}
-                            className={`w-full rounded-lg border px-3 py-2 text-left ${sel === i.id ? "border-primary bg-primary/5" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
-                            <span className="block text-[13px] font-semibold text-slate-900">{i.player_name ?? T("Player", "Leikmaður")}</span>
-                            <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                              {L(QUALITY[i.quality])}
-                              {g.key === "closed" ? <span className={`rounded px-1.5 py-0.5 font-medium ${STATUS_STYLE[i.status]}`}>{L(STATUS_LABEL[i.status])}</span> : null}
-                              {i.auto_started ? <span className="rounded bg-primary/10 px-1.5 py-0.5 font-medium text-primary">{L(AUTO_STARTED_TAG)}</span> : null}
-                              {fmtDate(i.requested_at, isEN)}
-                            </span>
-                            {i.testDue ? (
-                              <span className="mt-1 inline-block rounded bg-[#de9328]/15 px-1.5 py-0.5 text-[11px] font-medium text-[#8a5a12]">
-                                {L(TEST_NEED_LABEL[i.testDue.need])}{i.testDue.need === "retest" ? ` · ${L(retestWhen(i.testDue.daysToEnd))}` : ""}
+                          <button type="button" onClick={() => setSel(i.id)} aria-current={sel === i.id ? "true" : undefined}
+                            className={`flex min-h-14 w-full items-center gap-3 px-3.5 py-3 text-left transition-colors ${sel === i.id ? "bg-[#2740e6]/[0.07] shadow-[inset_3px_0_0_#2740e6]" : "hover:bg-slate-50"}`}>
+                            <span aria-hidden="true" className={`h-2.5 w-2.5 flex-none rounded-full ${STATUS_DOT[i.status]}`} />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[14px] font-semibold text-slate-900">{i.player_name ?? T("Player", "Leikmaður")}</span>
+                              <span className="mt-0.5 block text-[12.5px] text-slate-500">
+                                {L(QUALITY[i.quality])} · {fmtDate(i.requested_at, isEN)}
+                                {g.key === "closed" ? <> · {L(STATUS_LABEL[i.status])}</> : null}
                               </span>
-                            ) : null}
+                            </span>
+                            <span className="flex flex-none flex-col items-end gap-1">
+                              {i.testDue ? (
+                                <span className="whitespace-nowrap rounded-full bg-[#de9328]/15 px-2 py-0.5 text-[11px] font-semibold text-[#8a5a12]">
+                                  {L(TEST_NEED_LABEL[i.testDue.need])}{i.testDue.need === "retest" ? ` · ${L(retestWhen(i.testDue.daysToEnd))}` : ""}
+                                </span>
+                              ) : null}
+                              {i.auto_started ? <span className="whitespace-nowrap rounded-full bg-[#2740e6]/10 px-2 py-0.5 text-[11px] font-semibold text-[#2740e6]">{L(AUTO_STARTED_TAG)}</span> : null}
+                            </span>
                           </button>
                         </li>
                       ))}
                     </ul>
                   );
                   const head = (
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{L(g.label)} · {list.length}</span>
+                    <span className="flex items-center justify-between px-1">
+                      <span className={EYEBROW}>{L(g.label)}</span>
+                      <span className="font-display text-[13px] font-bold text-slate-500">{list.length}</span>
+                    </span>
                   );
                   return g.key === "closed" ? (
                     <details key={g.key} open={list.some((i) => i.id === sel)}>
@@ -271,7 +300,7 @@ function SeasonNote({ season, isEN }: { season: GoalSeasonRead; isEN: boolean })
   if (season.season === "build") return null;
   if (season.season === "unknown") {
     return (
-      <p className="rounded-xl border border-[#de9328]/40 bg-[#de9328]/10 px-3 py-2 text-[12.5px] text-slate-800">
+      <p className="max-w-md rounded-2xl border border-[#de9328]/40 bg-[#de9328]/10 px-4 py-2.5 text-[13px] text-slate-800">
         {T("The season isn't set, so goal plans can't tell pre-season from the competitive season and run as before. ",
           "Tímabilið er ekki sett, svo markmiðsplön greina ekki undirbúningstímabil frá keppnistímabili og ganga eins og áður. ")}
         <a href="/coach/periodization-hub" className="font-semibold text-primary underline">{T("Set the season plan", "Settu tímabilsáætlunina")}</a>
@@ -281,14 +310,17 @@ function SeasonNote({ season, isEN }: { season: GoalSeasonRead; isEN: boolean })
   }
   // One sentence visible (2026-12-06: less text on the page); the rest behind "Show details", unchanged.
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[12.5px] text-slate-800">
-      <p>
+    <div className="max-w-md rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[13px] text-slate-700">
+      <p className="flex items-start gap-2">
+        <span aria-hidden="true" className="mt-1.5 h-2 w-2 flex-none rounded-full bg-[#de9328]" />
+        <span>
         {T("In season: goal plans are paused (maintenance period) and resume on their own at the next pre-season",
           "Keppnistímabil: markmiðsplön eru í bið (viðhaldstímabil) og halda sjálf áfram næsta undirbúningstímabil")}
         {season.nextPreseason ? ` (${fmtDate(season.nextPreseason, isEN)})` : ""}.
+        </span>
       </p>
       <details className="mt-0.5">
-        <summary className="cursor-pointer text-[11.5px] font-medium text-primary">{T("Show details", "Sýna nánar")}</summary>
+        <summary className={`${SUMMARY} pl-4 text-[12px]`}>{T("Show details", "Sýna nánar")}</summary>
         <p className="mt-1">
           {T("A plan you approve now starts on the Monday of the week it opens.", "Plan sem þú samþykkir núna hefst mánudag þeirrar viku sem það hefst í.")}
           {season.nextPreseason ? "" : T(" No saved season plan has the next pre-season yet: a new plan waits until one does.", " Engin vistuð tímabilsáætlun er með næsta undirbúningstímabil enn: nýtt plan bíður þar til hún er komin.")}
@@ -364,20 +396,25 @@ function ReviewPanel({ id, isEN, season, testDue = null, onChanged }: { id: stri
   };
 
   return (
-    <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-[16px] font-semibold text-slate-900">{data.playerName ?? T("Player", "Leikmaður")} · {L(QUALITY[row.quality])}</h2>
-        <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${STATUS_STYLE[row.status]}`}>{L(STATUS_LABEL[row.status])}</span>
-      </div>
-      <p className="text-[12px] text-slate-500">
+    <section className="space-y-5 rounded-[18px] bg-white p-5 shadow-card md:p-7">
+      <div className="flex items-start gap-3.5">
+        <span aria-hidden="true" className="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-[#2740e6]/10 font-display text-[16px] font-bold text-[#2740e6]">{initials(data.playerName)}</span>
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-display text-[20px] font-bold leading-tight text-slate-900 md:text-[22px]">{data.playerName ?? T("Player", "Leikmaður")} · {L(QUALITY[row.quality])}</h2>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_STYLE[row.status]}`}>{L(STATUS_LABEL[row.status])}</span>
+          </div>
+          <p className="text-[13px] text-slate-500">
         {data.events.some((e) => e.kind === "requested" && e.actor_role === "coach")
           ? T(`Started by the coach ${fmtDate(row.requested_at, true)}`, `Þjálfari setti af stað ${fmtDate(row.requested_at, false)}`)
           : T(`Asked ${fmtDate(row.requested_at, true)}`, `Beðið um ${fmtDate(row.requested_at, false)}`)}
         {row.start_date ? ` · ${T(`Weeks ${fmtDate(row.start_date, true)} – ${fmtDate(row.end_date, true)}`, `Vikur ${fmtDate(row.start_date, false)} – ${fmtDate(row.end_date, false)}`)}` : ""}
-      </p>
-      {row.player_note ? <p className="rounded-lg bg-slate-50 px-3 py-2 text-[12.5px] text-slate-700"><span className="font-semibold">{T("Player's note:", "Athugasemd leikmanns:")}</span> {row.player_note}</p> : null}
+          </p>
+        </div>
+      </div>
+      {row.player_note ? <blockquote className="rounded-xl bg-[#f7f5f0] px-4 py-3 text-[14px] text-slate-700"><span className={`${EYEBROW} mb-1 block`}>{T("Player's note:", "Athugasemd leikmanns:")}</span>“{row.player_note}”</blockquote> : null}
       {row.auto_started && (row.status === "approved" || row.status === "paused") ? (
-        <p className="rounded-lg bg-primary/5 px-3 py-2 text-[12.5px] text-slate-700">
+        <p className="rounded-xl bg-[#2740e6]/[0.06] px-4 py-3 text-[13px] text-slate-700">
           {T("Started by the player's choice, without approval: the same rules and safety checks as an approval with no changes (the rule's start, the team's level and swaps). You can stop it below with a reason.", "Fór af stað að vali leikmanns, án samþykkis: sömu reglur og öryggisathuganir og samþykki án breytinga (upphaf reglunnar, stig og skipti liðsins). Þú getur stöðvað hana hér fyrir neðan með ástæðu.")}
         </p>
       ) : null}
@@ -392,18 +429,18 @@ function ReviewPanel({ id, isEN, season, testDue = null, onChanged }: { id: stri
       <GoalPlanView key={`${plan.quality}-${plan.branch?.key ?? ""}`} plan={plan} isEN={isEN} />
 
       {row.status === "requested" && plan.status === "ok" ? (
-        <div className="space-y-3 border-t border-slate-100 pt-3" data-testid="goal-answer">
-          <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{T("Your answer", "Svar þitt")}</p>
+        <div className="space-y-3 border-t border-slate-200/70 pt-5" data-testid="goal-answer">
+          <p className={EYEBROW}>{T("Your answer", "Svar þitt")}</p>
           <div className="flex flex-wrap items-end gap-2">
-            <label className="block text-[12px] text-slate-700">
+            <label className="block text-[12.5px] text-slate-700">
               <span className="font-semibold">{T("First week starts (Monday)", "Fyrsta vika hefst (mánudagur)")}</span>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={FIELD} />
             </label>
             <button type="button" disabled={busy || (changed && !reasonOk)} onClick={() => decide("approve")}
-              className="rounded-lg bg-primary px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-50">{T("Approve", "Samþykkja")}</button>
+              className={BTN_PRIMARY}>{T("Approve", "Samþykkja")}</button>
             {declining ? null : (
               <button type="button" disabled={busy} onClick={() => setDeclining(true)}
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] font-medium text-slate-700 disabled:opacity-50">{T("Decline…", "Hafna…")}</button>
+                className={BTN_SECONDARY}>{T("Decline…", "Hafna…")}</button>
             )}
           </div>
           {inSeason ? (
@@ -416,35 +453,35 @@ function ReviewPanel({ id, isEN, season, testDue = null, onChanged }: { id: stri
             </p>
           ) : null}
           {changed || declining ? (
-            <label className="block text-[12px] text-slate-700">
+            <label className="block text-[12.5px] text-slate-700">
               <span className="font-semibold">{changed ? T("Why another start? (required, kept in the history)", "Af hverju annað upphaf? (skylda, vistað í sögunni)") : T("Reason (required to decline, kept in the history)", "Ástæða (skylda til að hafna, vistuð í sögunni)")}</span>
-              <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
+              <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} className={TEXTAREA} />
             </label>
           ) : null}
           {declining ? (
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={busy || !reasonOk} onClick={() => decide("decline")}
-                className="rounded-lg border border-[#a83e28]/40 px-3 py-1.5 text-[13px] font-medium text-[#a83e28] disabled:opacity-50">{T("Confirm decline", "Staðfesta höfnun")}</button>
-              <button type="button" disabled={busy} onClick={() => setDeclining(false)} className="rounded-lg px-3 py-1.5 text-[13px] text-slate-600 hover:bg-slate-100">{T("Cancel", "Hætta við")}</button>
+                className={BTN_DANGER}>{T("Confirm decline", "Staðfesta höfnun")}</button>
+              <button type="button" disabled={busy} onClick={() => setDeclining(false)} className={BTN_GHOST}>{T("Cancel", "Hætta við")}</button>
             </div>
           ) : null}
           {data.starts.length > 1 || (data.levels && data.levels.length > 0) || plan.youthLevel ? (
-            <details open={changed} className="rounded-lg border border-slate-200 px-3 py-2">
-              <summary className="cursor-pointer text-[12px] font-medium text-primary">{T("Change the start or level", "Breyta upphafi eða stigi")}</summary>
+            <details open={changed} className="rounded-xl border border-slate-200 px-4 py-3">
+              <summary className={SUMMARY}>{T("Change the start or level", "Breyta upphafi eða stigi")}</summary>
               <div className="mt-2 space-y-3">
                 {data.starts.length > 1 ? (
-                  <label className="block text-[12px] text-slate-700">
+                  <label className="block text-[12.5px] text-slate-700">
                     <span className="font-semibold">{T("Start", "Upphaf")}</span>
-                    <select value={chosen ?? ""} onChange={(e) => setStart(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]">
+                    <select value={chosen ?? ""} onChange={(e) => setStart(e.target.value)} className={`${FIELD} w-full`}>
                       {data.starts.map((st) => <option key={st.key} value={st.key}>{L(st.label)}{st.rule ? T(" (rule's suggestion)", " (tillaga reglunnar)") : ""}</option>)}
                     </select>
                     <span className="mt-0.5 block text-[11px] text-slate-500">{T("Only starts the safety rules allow for this player are listed.", "Aðeins upphöf sem öryggisreglurnar leyfa fyrir þennan leikmann eru í boði.")}</span>
                   </label>
                 ) : null}
                 {data.levels && data.levels.length > 0 ? (
-                  <label className="block text-[12px] text-slate-700">
+                  <label className="block text-[12.5px] text-slate-700">
                     <span className="font-semibold">{T("Level", "Stig")}</span>
-                    <select value={plan.level ?? DEFAULT_LEVEL} onChange={(e) => setLevel(e.target.value as TrainingLevel)} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]">
+                    <select value={plan.level ?? DEFAULT_LEVEL} onChange={(e) => setLevel(e.target.value as TrainingLevel)} className={`${FIELD} w-full`}>
                       {data.levels.map((lv) => (
                         <option key={lv} value={lv}>
                           {L(LEVEL_LABEL[lv])}{data.teamPref?.level === lv ? T(" (team's level)", " (stig liðsins)") : ""}
@@ -468,30 +505,35 @@ function ReviewPanel({ id, isEN, season, testDue = null, onChanged }: { id: stri
             </details>
           ) : null}
           <details>
-            <summary className="cursor-pointer text-[12px] font-medium text-primary">{T("Note to the player (optional)", "Skilaboð til leikmanns (valfrjálst)")}</summary>
-            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
+            <summary className={SUMMARY}>{T("Note to the player (optional)", "Skilaboð til leikmanns (valfrjálst)")}</summary>
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className={TEXTAREA} />
           </details>
           <p className="text-[11px] text-slate-500">{T("The player sees the answer on their request screen, and from the start date each day's session on Today. Nothing is sent (no push).", "Leikmaðurinn sér svarið á beiðnaskjánum og frá upphafsdegi æfingu hvers dags á Today. Ekkert er sent (engin tilkynning).")}</p>
         </div>
       ) : null}
 
       {row.status === "requested" && plan.status !== "ok" ? (
-        <div className="space-y-2 border-t border-slate-100 pt-3">
+        <div className="space-y-2 border-t border-slate-200/70 pt-5">
           <p className="text-[12px] text-slate-700">{T("No plan can be approved now. You can decline with a reason.", "Ekki er hægt að samþykkja áætlun núna. Þú getur hafnað með ástæðu.")}</p>
-          <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} placeholder={T("Reason", "Ástæða")} className="block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
-          <button type="button" disabled={busy || !reasonOk} onClick={() => decide("decline")} className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] font-medium text-slate-700 disabled:opacity-50">{T("Decline", "Hafna")}</button>
+          <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} placeholder={T("Reason", "Ástæða")} className={TEXTAREA} />
+          <button type="button" disabled={busy || !reasonOk} onClick={() => decide("decline")} className={BTN_SECONDARY}>{T("Decline", "Hafna")}</button>
         </div>
       ) : null}
 
       {row.status === "approved" && data.weekView ? (
-        <div className="space-y-1.5 border-t border-slate-100 pt-3">
-          <p className="text-[12px] font-semibold text-slate-800">
+        <div className="space-y-2.5 border-t border-slate-200/70 pt-5">
+          {data.weekView.week >= 1 ? (
+            <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-slate-200/70">
+              <div className="h-full rounded-full bg-[#2740e6]" style={{ width: `${Math.min(100, Math.round((Math.min(data.weekView.week, 8) / 8) * 100))}%` }} />
+            </div>
+          ) : null}
+          <p className="font-display text-[17px] font-bold text-slate-900">
             {data.weekView.week < 1
               ? T(`Starts ${fmtDate(row.start_date, true)}.`, `Hefst ${fmtDate(row.start_date, false)}.`)
               : T(`Week ${data.weekView.week} of 8 — where this week's sessions land`, `Vika ${data.weekView.week} af 8 — hvar æfingar vikunnar lenda`)}
           </p>
           {data.weekView.sessions.length ? (
-            <ul className="space-y-0.5 text-[12px] text-slate-700">
+            <ul className="space-y-1 text-[13.5px] text-slate-700">
               {data.weekView.sessions.map((s) => (
                 <li key={s.slot}>
                   <span className="font-semibold">{s.slot}</span> · {L(s.focus)} · {s.date
@@ -502,7 +544,7 @@ function ReviewPanel({ id, isEN, season, testDue = null, onChanged }: { id: stri
             </ul>
           ) : null}
           <details className="text-[11px] text-slate-500">
-            <summary className="cursor-pointer font-medium text-primary">{T("Show details", "Sýna nánar")}</summary>
+            <summary className={SUMMARY}>{T("Show details", "Sýna nánar")}</summary>
             <p className="mt-1">
             {T("Rules place the sessions: never on a match day, the day before or after, a rest or recovery day; at least 2 days apart. In pre-season and off-season the gym sessions go on the heavy days (MD-4, MD-3) inside the team strength session, never on MD-2. The player sees the lighter version on a yellow day and skips it on red.", "Reglur raða æfingunum: aldrei á leikdegi, deginum fyrir eða eftir, hvíldar- eða endurheimtardegi; minnst 2 dagar á milli. Á undirbúnings- og hvíldartímabili fara salaræfingar á þungu dagana (MD-4, MD-3) inn í styrktaræfingu liðsins, aldrei á MD-2. Leikmaðurinn sér léttari útgáfu á gulum degi og sleppir henni á rauðum.")}
             {data.weekView.weekKnown ? "" : T(" This week's training days are not set, so any day away from a match counts.", " Æfingadagar vikunnar eru ekki settir, svo allir dagar fjarri leik teljast með.")}
@@ -512,8 +554,8 @@ function ReviewPanel({ id, isEN, season, testDue = null, onChanged }: { id: stri
       ) : null}
 
       {row.status === "paused" ? (
-        <div className="space-y-3 border-t border-slate-100 pt-3">
-          <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{T("On hold", "Í bið")}</p>
+        <div className="space-y-3 border-t border-slate-200/70 pt-5">
+          <p className={EYEBROW}>{T("On hold", "Í bið")}</p>
           <p className="text-[12.5px] text-slate-800">
             {pausedForSeason
               ? T(`Paused in week ${pausedWeek}${row.paused_at ? ` on ${fmtDate(row.paused_at, true)}` : ""}: the competitive season started (maintenance period). It resumes on its own at the next pre-season${season?.nextPreseason ? ` (${fmtDate(season.nextPreseason, true)})` : ""}.${inSeason ? " To restart it now anyway, write a reason." : ""}`,
@@ -522,50 +564,50 @@ function ReviewPanel({ id, isEN, season, testDue = null, onChanged }: { id: stri
                 `Sett í bið í viku ${pausedWeek}${row.paused_at ? ` ${fmtDate(row.paused_at, false)}` : ""}: leikmaðurinn var skráður meiddur, í endurhæfingu eða í endurkomu. Aðeins þú setur hana aftur af stað.${inSeason ? " Á keppnistímabili þarf ástæðu til að setja hana af stað." : ""}`)}
           </p>
           <div className="flex flex-wrap gap-3">
-            <label className="block text-[12px] text-slate-700">
+            <label className="block text-[12.5px] text-slate-700">
               <span className="font-semibold">{T("Pick up at week", "Halda áfram í viku")}</span>
-              <select value={resumeWeek} onChange={(e) => setFromWeek(Number(e.target.value))} className="mt-1 block rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]">
+              <select value={resumeWeek} onChange={(e) => setFromWeek(Number(e.target.value))} className={FIELD}>
                 {Array.from({ length: pausedWeek }, (_, i) => i + 1).map((w) => (
                   <option key={w} value={w}>{w}{w === data.resumeDefault ? T(" (rule's suggestion)", " (tillaga reglunnar)") : ""}</option>
                 ))}
               </select>
             </label>
-            <label className="block text-[12px] text-slate-700">
+            <label className="block text-[12.5px] text-slate-700">
               <span className="font-semibold">{T("From Monday", "Frá mánudegi")}</span>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={FIELD} />
             </label>
           </div>
           <details className="text-[11px] text-slate-500">
-            <summary className="cursor-pointer font-medium text-primary">{T("Show details", "Sýna nánar")}</summary>
+            <summary className={SUMMARY}>{T("Show details", "Sýna nánar")}</summary>
             <p className="mt-1">{T("After a break of more than 21 days the rule restarts from week 1. Picking up later than the suggestion needs a reason.", "Eftir hlé lengra en 21 dagur byrjar reglan aftur í viku 1. Að halda áfram seinna en tillagan segir þarf ástæðu.")}</p>
           </details>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500}
             placeholder={inSeason ? T("Why restart in season? (required, kept in the history)", "Af hverju af stað á keppnistímabili? (skylda, vistað í sögunni)") : resumeNeedsReason ? T("Why pick up later than the suggestion? (required)", "Af hverju seinna en tillagan? (skylda)") : T("Reason (optional to restart, required to stop)", "Ástæða (valfrjáls til að halda áfram, skylda til að stöðva)")}
-            className="block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
+            className="block min-h-11 w-full rounded-[10px] border border-slate-300 bg-white px-3 text-[14px]" />
           <details>
-            <summary className="cursor-pointer text-[12px] font-medium text-primary">{T("Note to the player (optional)", "Skilaboð til leikmanns (valfrjálst)")}</summary>
-            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
+            <summary className={SUMMARY}>{T("Note to the player (optional)", "Skilaboð til leikmanns (valfrjálst)")}</summary>
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className={TEXTAREA} />
           </details>
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy || (resumeNeedsReason && !reasonOk)} onClick={() => decide("resume")} className="rounded-lg bg-primary px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-50">{T("Restart the plan", "Halda áætluninni áfram")}</button>
-            <button type="button" disabled={busy || !reasonOk} onClick={() => decide("stop")} className="rounded-lg border border-[#a83e28]/40 px-3 py-1.5 text-[13px] font-medium text-[#a83e28] disabled:opacity-50">{T("Stop the plan", "Stöðva áætlunina")}</button>
+            <button type="button" disabled={busy || (resumeNeedsReason && !reasonOk)} onClick={() => decide("resume")} className={BTN_PRIMARY}>{T("Restart the plan", "Halda áætluninni áfram")}</button>
+            <button type="button" disabled={busy || !reasonOk} onClick={() => decide("stop")} className={BTN_DANGER}>{T("Stop the plan", "Stöðva áætlunina")}</button>
           </div>
         </div>
       ) : null}
 
       {row.status === "approved" ? (
-        <div className="space-y-2 border-t border-slate-100 pt-3">
+        <div className="space-y-2 border-t border-slate-200/70 pt-5">
           {row.coach_note ? <p className="text-[12px] text-slate-600"><span className="font-semibold">{T("Your note to the player:", "Skilaboð þín til leikmanns:")}</span> {row.coach_note}</p> : null}
           {stopping ? (
             <>
-              <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} placeholder={T("Reason to stop the plan (required, kept in the history)", "Ástæða til að stöðva áætlunina (skylda, vistuð í sögunni)")} className="block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
+              <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} placeholder={T("Reason to stop the plan (required, kept in the history)", "Ástæða til að stöðva áætlunina (skylda, vistuð í sögunni)")} className={TEXTAREA} />
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={busy || !reasonOk} onClick={() => decide("stop")} className="rounded-lg border border-[#a83e28]/40 px-3 py-1.5 text-[13px] font-medium text-[#a83e28] disabled:opacity-50">{T("Confirm stop", "Staðfesta stöðvun")}</button>
-                <button type="button" disabled={busy} onClick={() => setStopping(false)} className="rounded-lg px-3 py-1.5 text-[13px] text-slate-600 hover:bg-slate-100">{T("Cancel", "Hætta við")}</button>
+                <button type="button" disabled={busy || !reasonOk} onClick={() => decide("stop")} className={BTN_DANGER}>{T("Confirm stop", "Staðfesta stöðvun")}</button>
+                <button type="button" disabled={busy} onClick={() => setStopping(false)} className={BTN_GHOST}>{T("Cancel", "Hætta við")}</button>
               </div>
             </>
           ) : (
-            <button type="button" disabled={busy} onClick={() => setStopping(true)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] font-medium text-slate-700 disabled:opacity-50">{T("Stop the plan…", "Stöðva áætlunina…")}</button>
+            <button type="button" disabled={busy} onClick={() => setStopping(true)} className={BTN_SECONDARY}>{T("Stop the plan…", "Stöðva áætlunina…")}</button>
           )}
         </div>
       ) : null}
@@ -575,8 +617,8 @@ function ReviewPanel({ id, isEN, season, testDue = null, onChanged }: { id: stri
       {data.progress ? <ProgressPanel id={id} data={data} progress={data.progress} isEN={isEN} testDue={!!testDue} onChanged={onChanged} /> : null}
 
       {data.events.length ? (
-        <details className="border-t border-slate-100 pt-2">
-          <summary className="cursor-pointer text-[12px] font-medium text-primary">{T("History", "Saga")}</summary>
+        <details className="border-t border-slate-200/70 pt-4">
+          <summary className="cursor-pointer text-[13px] font-medium text-slate-500">{T("History", "Saga")} ({data.events.length})</summary>
           <ul className="mt-1.5 space-y-1">
             {data.events.map((e) => (
               <li key={e.id} className="text-[11.5px] text-slate-600">
@@ -600,9 +642,9 @@ function PriorityNote({ events, isEN }: { events: GoalPlanEventRow[]; isEN: bool
   if (!isPrioritySnapshot(snap)) return null;
   const t = coachPriorityText(snap);
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2" data-testid="goal-priority-note">
-      <p className="text-[12.5px] text-slate-800">{L(t.line)}</p>
-      <button type="button" onClick={() => setOpen((o) => !o)} className="mt-1 text-[11.5px] font-medium text-primary">
+    <div className="rounded-xl bg-[#f7f5f0] px-4 py-3" data-testid="goal-priority-note">
+      <p className="text-[13.5px] text-slate-800">{L(t.line)}</p>
+      <button type="button" onClick={() => setOpen((o) => !o)} className="mt-1 text-[12.5px] font-medium text-[#2740e6]">
         {open ? (isEN ? "Hide details" : "Fela nánar") : (isEN ? "Show details" : "Sýna nánar")}
       </button>
       {open ? (
@@ -674,24 +716,24 @@ function ProgressPanel({ id, data, progress, isEN, testDue = false, onChanged }:
   };
 
   return (
-    <div className="space-y-2.5 border-t border-slate-100 pt-3">
+    <div className="space-y-3 border-t border-slate-200/70 pt-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{T("Progress and outcome", "Framvinda og niðurstaða")}</p>
-        <button type="button" disabled={busy} onClick={pdf} className="rounded-lg border border-slate-300 px-2.5 py-1 text-[12px] font-medium text-slate-700 disabled:opacity-50">{T("PDF", "PDF")}</button>
+        <p className={EYEBROW}>{T("Progress and outcome", "Framvinda og niðurstaða")}</p>
+        <button type="button" disabled={busy} onClick={pdf} className={BTN_SECONDARY}>{T("PDF", "PDF")}</button>
       </div>
       <div className="flex flex-wrap items-start gap-2">
-        <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${OUTCOME_STYLE[o.state]}`}>{outcomeLabel}</span>
-        <p className="min-w-0 flex-1 text-[13.5px] font-semibold leading-snug text-slate-900">{L(o.verdict)}</p>
+        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${OUTCOME_STYLE[o.state]}`}>{outcomeLabel}</span>
+        <p className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-slate-900">{L(o.verdict)}</p>
       </div>
-      <ul className="space-y-0.5 text-[12.5px] text-slate-700">
+      <ul className="space-y-1 text-[13.5px] text-slate-700">
         <li>{L(progress.adherence.line)}</li>
         {main ? <li>{T(`Clear change from ${MEASURE_DEF[main.measure].clearPct}%`, `Skýr breyting frá ${MEASURE_DEF[main.measure].clearPct}%`)} · {L(MEASURE_DEF[main.measure].clearBasis)}.</li> : <li>{L(plan.tests.what)}</li>}
       </ul>
 
       {progress.results.length ? (
-        <ul className="space-y-1 rounded-lg border border-slate-200 p-2">
+        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 px-3">
           {progress.results.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center gap-x-2 text-[12px] text-slate-700">
+            <li key={r.id} className="flex flex-wrap items-center gap-x-2 py-2 text-[13px] text-slate-700">
               <span className="font-semibold">{L(MEASURE_DEF[r.measure].label)}</span>
               <span className="text-slate-500">{L(PHASE_LABEL[r.phase])} · {fmtDate(r.test_date, isEN)}</span>
               <span className="font-display font-semibold">{r.value.toFixed(MEASURE_DEF[r.measure].decimals)} {MEASURE_DEF[r.measure].unit}</span>
@@ -706,30 +748,30 @@ function ProgressPanel({ id, data, progress, isEN, testDue = false, onChanged }:
 
       {canEnter ? (
         // Folded unless a start test or retest is due (2026-12-06: less on screen).
-        <details open={testDue} className="space-y-2 rounded-lg bg-slate-50 p-2.5">
-          <summary className="cursor-pointer text-[12px] font-semibold text-slate-800">
+        <details open={testDue} className={`space-y-2 rounded-xl p-4 ${testDue ? "bg-[#de9328]/10" : "bg-[#f7f5f0]"}`}>
+          <summary className="cursor-pointer text-[13px] font-semibold text-slate-800">
             {T("Enter a test result", "Skrá prófniðurstöðu")}
-            {testDue ? <span className="ml-1.5 rounded bg-[#de9328]/15 px-1.5 py-0.5 text-[11px] font-medium text-[#8a5a12]">{T("due", "á dagskrá")}</span> : null}
+            {testDue ? <span className="ml-1.5 rounded-full bg-[#de9328]/20 px-2 py-0.5 text-[11px] font-semibold text-[#8a5a12]">{T("due", "á dagskrá")}</span> : null}
           </summary>
           <div className="mt-2 space-y-2">
           <div className="flex flex-wrap gap-2">
             {measures.length > 1 ? (
-              <select value={measure} onChange={(e) => setMeasure(e.target.value as GoalMeasure)} className="rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]">
+              <select value={measure} onChange={(e) => setMeasure(e.target.value as GoalMeasure)} className="min-h-11 rounded-[10px] border border-slate-300 bg-white px-3 text-[14px]">
                 {measures.map((m) => <option key={m} value={m}>{L(MEASURE_DEF[m].label)}</option>)}
               </select>
             ) : <span className="self-center text-[12.5px] font-medium text-slate-700">{L(def.label)}</span>}
-            <select value={phase} onChange={(e) => setPhase(e.target.value as ResultPhase)} className="rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]">
+            <select value={phase} onChange={(e) => setPhase(e.target.value as ResultPhase)} className="min-h-11 rounded-[10px] border border-slate-300 bg-white px-3 text-[14px]">
               <option value="baseline">{L(PHASE_LABEL.baseline)}</option>
               <option value="retest">{L(PHASE_LABEL.retest)}</option>
             </select>
             <label className="flex items-center gap-1 text-[12px] text-slate-600">
-              <input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder={def.better === "lower" ? "1.85" : def.unit === "cm" ? "38.5" : "31.2"} className="w-20 rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
+              <input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder={def.better === "lower" ? "1.85" : def.unit === "cm" ? "38.5" : "31.2"} className="min-h-11 w-24 rounded-[10px] border border-slate-300 bg-white px-3 text-[14px]" />
               {def.unit}
             </label>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="min-h-11 rounded-[10px] border border-slate-300 bg-white px-3 text-[14px]" />
           </div>
-          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={280} placeholder={T("Note (optional): gates, video app, best of 3…", "Athugasemd (valfrjáls): tímahlið, myndbandsforrit, besti af 3…")} className="block w-full rounded-lg border border-slate-300 px-2 py-1.5 text-[13px]" />
-          <button type="button" disabled={busy || !value.trim()} onClick={add} className="rounded-lg bg-primary px-3 py-1.5 text-[13px] font-semibold text-white disabled:opacity-50">{T("Save result", "Vista niðurstöðu")}</button>
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={280} placeholder={T("Note (optional): gates, video app, best of 3…", "Athugasemd (valfrjáls): tímahlið, myndbandsforrit, besti af 3…")} className="block min-h-11 w-full rounded-[10px] border border-slate-300 bg-white px-3 text-[14px]" />
+          <button type="button" disabled={busy || !value.trim()} onClick={add} className={BTN_PRIMARY}>{T("Save result", "Vista niðurstöðu")}</button>
           <p className="text-[11px] text-slate-500">
             {T(`${def.better === "lower" ? "Lower is better" : "Higher is better"}. ${row.quality === "jump" ? "Jump height from VALD shows on its own; enter it here only when tested another way. " : ""}A later entry for the same test replaces the earlier one in the outcome; every entry is kept in the history.`,
               `${def.better === "lower" ? "Lægra er betra" : "Hærra er betra"}. ${row.quality === "jump" ? "Stökkhæð úr VALD birtist sjálfkrafa; skráðu hér aðeins ef prófað var öðruvísi. " : ""}Seinni skráning á sama próf kemur í stað þeirrar fyrri í niðurstöðunni; allar skráningar eru vistaðar í sögunni.`)}
@@ -739,7 +781,7 @@ function ProgressPanel({ id, data, progress, isEN, testDue = false, onChanged }:
       ) : null}
 
       <details className="text-[11.5px] text-slate-600">
-        <summary className="cursor-pointer font-medium text-primary">{T("Show details", "Sýna nánar")}</summary>
+        <summary className={SUMMARY}>{T("Show details", "Sýna nánar")}</summary>
         <ul className="mt-1.5 list-inside list-disc space-y-1">
           {o.measures.map((m) => <li key={m.measure}>{L(m.line)}</li>)}
           {progress.gps ? <li>{L(progress.gps.line)}</li> : null}

@@ -155,16 +155,16 @@ export default function PlayerExercisePicksPanel({ isEN }: { isEN: boolean }) {
   };
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4" data-testid="exercise-picks-panel">
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{T("Players' exercise picks & goals", "Æfingaval og markmið leikmanna")}</div>
+    <section className="rounded-[18px] bg-white p-5 shadow-card md:p-7" data-testid="exercise-picks-panel">
+      <div className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500">{T("Players' exercise picks & goals", "Æfingaval og markmið leikmanna")}</div>
       {err ? <p className="mt-1 text-[13px] text-[#a83e28]">{err}</p> : null}
       {!err && !s ? <p className="mt-1 text-[13px] text-slate-400">{T("Loading…", "Sæki…")}</p> : null}
 
       {s ? (
         <>
-          <p className="mt-1 text-[15px] font-semibold text-slate-900">{verdict(s)}</p>
+          <p className="mt-1.5 font-display text-[20px] font-bold leading-tight text-slate-900">{verdict(s)}</p>
           {skippers.length ? (
-            <p className="mt-1 text-[13px] text-slate-700" data-testid="picks-goal-skipped">
+            <p className="mt-2 text-[14px] text-slate-700" data-testid="picks-goal-skipped">
               {T(`Chose no 8-week goal for now (${skippers.length}): `, `Völdu ekkert 8 vikna markmið í bili (${skippers.length}): `)}
               {skippers.map((p) => `${p.name} (${skipDate(p.goalSkippedAt!)})`).join(", ")}
               {T(". The player can start one any time from My goal.", ". Leikmaður getur byrjað hvenær sem er undir Markmiðið mitt.")}
