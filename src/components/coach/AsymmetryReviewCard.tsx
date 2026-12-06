@@ -90,27 +90,37 @@ export default function AsymmetryReviewCard({ lang }: { lang: "IS" | "EN" }) {
   const side = (s: Item["weaker"]) => (s === "L" ? t("left weaker", "vinstri veikari") : s === "R" ? t("right weaker", "hægri veikari") : "");
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-      <h2 className="text-[15px] font-bold text-slate-900">{t("Left/right gap to review", "Munur vinstri/hægri til yfirferðar")}</h2>
-      <p className="mt-1 text-[13px] font-semibold text-slate-800">
+    <section className="rounded-2xl bg-white p-5 text-[#14181c] shadow-card sm:p-6">
+      <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#5d6168]">{t("Left / right", "Vinstri / hægri")}</span>
+      <h2 className="mt-1 font-display text-[20px] font-bold tracking-tight text-[#14181c]">{t("Left/right gap to review", "Munur vinstri/hægri til yfirferðar")}</h2>
+      <p className="mt-1.5 flex items-start gap-2.5 text-[14px] font-medium text-[#14181c]">
+        <span aria-hidden className={`mt-[6px] h-2 w-2 shrink-0 rounded-full ${waiting > 0 ? "bg-[#de9328]" : "bg-[#1c7a4a]"}`} />
+        <span>
         {waiting > 0
           ? t(
               `${waiting} player${waiting === 1 ? " has" : "s have"} a left/right gap of 10% or more. The lift stays two-leg until you confirm.`,
               `${waiting} ${waiting === 1 ? "leikmaður er" : "leikmenn eru"} með 10% mun eða meira á milli fóta. Lyftan helst á tveimur fótum þar til þú staðfestir.`,
             )
           : t("Every gap is reviewed. Decisions hold 28 days.", "Búið að fara yfir allan mun. Ákvarðanir gilda í 28 daga.")}
+        </span>
       </p>
-      <ul className="mt-3 divide-y divide-slate-100">
+      <ul className="mt-4 divide-y divide-[#ece9e1] overflow-hidden rounded-xl border border-[#ece9e1]">
         {items.map((it) => (
-          <li key={it.playerId} className="flex flex-wrap items-center gap-2 py-2">
+          <li key={it.playerId} className="flex flex-wrap items-center gap-3 px-3.5 py-3">
+            <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#e9ecfd] font-display text-[12px] font-bold text-[#2740e6]">
+              {it.name.trim().split(/\s+/).filter(Boolean).map((w, i, a) => (i === 0 || i === a.length - 1 ? w[0] : "")).join("").toUpperCase()}
+            </span>
             <div className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-semibold text-slate-900">{it.name}</span>
-              <span className="block text-[12px] text-slate-500">
-                {Math.round(it.pct)}% · {it.source === "VALD" ? t("strength test (VALD)", "styrkpróf (VALD)") : t("turns in training (GPS)", "snúningar á æfingu (GPS)")}
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="truncate text-[14px] font-semibold text-[#14181c]">{it.name}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${it.review ? "bg-[#f7f5f0] text-[#3c4047]" : "bg-[#fdf3e2] text-[#8a5a12]"}`}>{Math.round(it.pct)}%</span>
+              </span>
+              <span className="block text-[12px] text-[#5d6168]">
+                {it.source === "VALD" ? t("strength test (VALD)", "styrkpróf (VALD)") : t("turns in training (GPS)", "snúningar á æfingu (GPS)")}
                 {it.weaker ? ` · ${side(it.weaker)}` : ""}
               </span>
               {it.review && (
-                <span className="block text-[12px] text-slate-600">
+                <span className="mt-0.5 block text-[12px] text-[#3c4047]">
                   {it.review.decision === "swap"
                     ? t(`One leg at a time since ${it.review.decidedAt.slice(0, 10)}`, `Einn fótur í einu frá ${it.review.decidedAt.slice(0, 10)}`)
                     : t(`Kept two-leg on ${it.review.decidedAt.slice(0, 10)}`, `Haldið á tveimur fótum ${it.review.decidedAt.slice(0, 10)}`)}
@@ -121,12 +131,13 @@ export default function AsymmetryReviewCard({ lang }: { lang: "IS" | "EN" }) {
                 </span>
               )}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 disabled={busy === it.playerId || it.review?.decision === "swap"}
                 onClick={() => pick(it.playerId, "swap")}
-                className="rounded-md bg-primary px-3 py-1.5 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
+                aria-pressed={pending?.playerId === it.playerId && pending.decision === "swap"}
+                className="inline-flex h-10 items-center rounded-[10px] bg-[#2740e6] px-3.5 text-[13px] font-semibold text-white hover:bg-[#1f33c0] disabled:cursor-not-allowed disabled:bg-[#d9d5ca] disabled:text-[#5d6168]"
               >
                 {t("One leg at a time", "Einn fótur í einu")}
               </button>
@@ -134,13 +145,14 @@ export default function AsymmetryReviewCard({ lang }: { lang: "IS" | "EN" }) {
                 type="button"
                 disabled={busy === it.playerId || it.review?.decision === "keep"}
                 onClick={() => pick(it.playerId, "keep")}
-                className="rounded-md border border-slate-300 px-3 py-1.5 text-[12px] font-semibold text-slate-700 disabled:opacity-40"
+                aria-pressed={pending?.playerId === it.playerId && pending.decision === "keep"}
+                className="inline-flex h-10 items-center rounded-[10px] border border-[#d9d5ca] bg-white px-3.5 text-[13px] font-medium text-[#14181c] hover:bg-[#f7f5f0] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {t("Keep two-leg", "Halda tveimur fótum")}
               </button>
             </div>
             {pending?.playerId === it.playerId && (
-              <div className="w-full space-y-2 rounded border border-slate-200 bg-slate-50 p-2">
+              <div className="w-full space-y-2.5 rounded-xl bg-[#f7f5f0] p-3.5">
                 <CoachReasonPicker
                   kind={pending.decision === "swap" ? "asym_swap" : "asym_keep"}
                   lang={lang}
@@ -151,14 +163,14 @@ export default function AsymmetryReviewCard({ lang }: { lang: "IS" | "EN" }) {
                     : t("Why keep two-leg? (one tap)", "Af hverju halda tveimur fótum? (einn smellur)")}
                 />
                 <div className="flex justify-end gap-3">
-                  <button type="button" onClick={() => setPending(null)} className="text-[12px] text-slate-600 underline">
+                  <button type="button" onClick={() => setPending(null)} className="inline-flex h-10 items-center rounded-[10px] border border-[#d9d5ca] bg-white px-3.5 text-[13px] font-medium text-[#14181c] hover:bg-[#f7f5f0]">
                     {t("Cancel", "Hætta við")}
                   </button>
                   <button
                     type="button"
                     disabled={busy === it.playerId || !isReasonReady(reason)}
                     onClick={() => decide(it, pending.decision)}
-                    className="rounded-md bg-primary px-3 py-1.5 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
+                    className="inline-flex h-10 items-center rounded-[10px] bg-[#2740e6] px-4 text-[13px] font-semibold text-white hover:bg-[#1f33c0] disabled:cursor-not-allowed disabled:bg-[#d9d5ca] disabled:text-[#5d6168]"
                   >
                     {t("Save", "Vista")}
                   </button>
@@ -168,12 +180,12 @@ export default function AsymmetryReviewCard({ lang }: { lang: "IS" | "EN" }) {
           </li>
         ))}
       </ul>
-      {error && <p className="mt-2 text-[12px] text-red-700">{error}</p>}
-      <button type="button" onClick={() => setDetails((d) => !d)} className="mt-2 text-[12px] font-semibold text-primary">
-        {details ? t("Hide details", "Fela nánar") : t("Show details", "Sýna nánar")}
+      {error && <p className="mt-2 text-[13px] text-[#a83e28]">{error}</p>}
+      <button type="button" onClick={() => setDetails((d) => !d)} aria-expanded={details} className="mt-3 min-h-9 text-[13px] font-semibold text-[#2740e6] hover:underline">
+        {details ? t("Hide details", "Fela nánar") : t("Show details", "Sýna nánar")} {details ? "▴" : "▾"}
       </button>
       {details && (
-        <div className="mt-2 space-y-1 text-[12px] text-slate-600">
+        <div className="mt-2 space-y-2 rounded-xl bg-[#f7f5f0] px-3.5 py-3 text-[13px] leading-relaxed text-[#3c4047]">
           <p>{t(
             "A gap can come from many things: the kicking leg, an old injury, a poor test. So the session does not change until you or the physio have looked. \"One leg at a time\" swaps the main lift to its one-leg version and starts with the weaker side; it holds 28 days, then the player is up for review again if the gap is still there.",
             "Munur getur komið af mörgu: sparkfæti, gömlum meiðslum, lélegu prófi. Því breytist æfingin ekki fyrr en þú eða sjúkraþjálfari hafið skoðað. „Einn fótur í einu“ skiptir aðallyftunni í einfóta útgáfu og byrjar á veikari hliðinni; það gildir í 28 daga og leikmaðurinn kemur aftur til yfirferðar ef munurinn er enn til staðar.",

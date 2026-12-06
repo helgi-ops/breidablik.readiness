@@ -103,10 +103,10 @@ export default function NoMatchWeekCheck({
   return (
     <div className="mt-3 space-y-2" data-testid="no-match-week-check">
       {issues.map((iss) => (
-        <div key={iss.weekStart} className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-[12px] leading-snug text-amber-950">
+        <div key={iss.weekStart} className="rounded-xl bg-[#fdf3e2] px-3.5 py-3 text-[13px] leading-snug text-[#8a5a12]">
           <div className="font-semibold">{L(iss.headline)}</div>
           {iss.facts.length ? (
-            <ul className="mt-1 space-y-0.5 text-[11px] text-amber-900">
+            <ul className="mt-1 space-y-0.5 text-[12px]">
               {iss.facts.map((f, i) => <li key={i}>{L(f)}</li>)}
             </ul>
           ) : null}
@@ -116,32 +116,32 @@ export default function NoMatchWeekCheck({
                 type="button"
                 disabled={busy !== null}
                 onClick={() => void post(iss.weekStart, { weekStart: iss.weekStart, days: applySuggestions(effective.weeks?.[iss.weekStart], iss.suggestions) })}
-                className="rounded-md bg-indigo-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
+                className="inline-flex h-10 items-center rounded-[10px] bg-[#2740e6] px-3.5 text-[13px] font-semibold text-white hover:bg-[#1f33c0] disabled:opacity-50"
                 data-testid={`no-match-move-${iss.weekStart}`}
               >
                 {busy === iss.weekStart ? t("Saving…", "Vista…") : t("Move for this week only", "Færa aðeins þessa viku")}
               </button>
-              <span className="text-[11px] text-amber-900">{iss.suggestions.map((s) => L(suggestionLabel(s))).join(" · ")}</span>
+              <span className="text-[12px]">{iss.suggestions.map((s) => L(suggestionLabel(s))).join(" · ")}</span>
             </div>
           ) : (
-            <div className="mt-1 text-[11px] text-amber-900">{t("No free training day that week to move it to.", "Enginn laus æfingadagur þá viku til að færa á.")}</div>
+            <div className="mt-1 text-[12px]">{t("No free training day that week to move it to.", "Enginn laus æfingadagur þá viku til að færa á.")}</div>
           )}
         </div>
       ))}
       {moves.map((m) => (
-        <div key={m.weekStart} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-slate-200 bg-white p-2 text-[11px] text-slate-700">
+        <div key={m.weekStart} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-[#f7f5f0] px-3.5 py-2.5 text-[13px] text-[#3c4047]">
           <span>{L(m.line)}</span>
           <button
             type="button"
             disabled={busy !== null}
             onClick={() => void post(`undo-${m.weekStart}`, { weekStart: m.weekStart, clear: true })}
-            className="font-semibold text-indigo-700 hover:underline disabled:opacity-50"
+            className="min-h-9 font-semibold text-[#2740e6] hover:underline disabled:opacity-50"
           >
             {busy === `undo-${m.weekStart}` ? t("Saving…", "Vista…") : t("Undo", "Afturkalla")}
           </button>
         </div>
       ))}
-      <div className="text-[11px] text-slate-500">
+      <div className="text-[12px] text-[#5d6168]">
         {t(
           "A move changes that week only; the weekday plan for other weeks stays as it is.",
           "Færsla breytir aðeins þeirri viku; vikuplanið fyrir aðrar vikur helst óbreytt.",
@@ -149,13 +149,13 @@ export default function NoMatchWeekCheck({
         {showPlanLink ? (
           <>
             {" "}
-            <Link href="/coach/strength" className="font-semibold text-indigo-700 underline">
+            <Link href="/coach/strength" className="font-semibold text-[#2740e6] underline">
               {t("Weekday plan", "Vikuplan")}
             </Link>
           </>
         ) : null}
       </div>
-      {err ? <div className="text-[11px] text-red-700">{err}</div> : null}
+      {err ? <div className="text-[13px] text-[#a83e28]">{err}</div> : null}
     </div>
   );
 }

@@ -62,32 +62,32 @@ export default function NoMatchWeekEditor({
   const [todayIso] = useState(() => new Date().toISOString().slice(0, 10));
 
   return (
-    <div className="mt-4 rounded-md border border-slate-200 bg-slate-50 p-3" data-testid="no-match-week">
-      <div className="text-[11px] font-semibold text-slate-800">{t("Weeks without a match", "Vikur án leiks")}</div>
-      <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+    <div className="mt-5 rounded-xl border border-[#ece9e1] bg-white p-4 text-[#14181c]" data-testid="no-match-week">
+      <div className="font-display text-[16px] font-bold text-[#14181c]">{t("Weeks without a match", "Vikur án leiks")}</div>
+      <p className="mt-1 text-[13px] leading-relaxed text-[#3c4047]">
         {t(
           "With no match from 4 days back to 5 days ahead, say what each weekday is. The method comes from the rows above: a strength day uses MD-4, a power day MD-3, a light day MD-2. A day left unset is a light day.",
           "Þegar enginn leikur er frá 4 dögum aftur til 5 daga fram, segðu hvað hver vikudagur er. Aðferðin kemur úr línunum hér fyrir ofan: styrktardagur notar MD-4, sprengikraftsdagur MD-3, léttur dagur MD-2. Dagur sem er ekki stilltur er léttur dagur.",
         )}
       </p>
-      <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+      <p className="mt-1 text-[12px] leading-relaxed text-[#5d6168]">
         {t(
           "Used by Individualised and Individualised + goals, in sends and auto-send. Weeks with a match are unchanged, and a send day you pick by hand wins.",
           "Gildir fyrir Einstaklingsmiðað og Einstaklingsmiðað + markmið, í sendingu og sjálfvirkri sendingu. Vikur með leik eru óbreyttar og sendingardagur sem þú velur sjálfur ræður.",
         )}
       </p>
-      <div className="mt-2 space-y-1.5">
+      <div className="mt-3 divide-y divide-[#ece9e1] overflow-hidden rounded-xl border border-[#ece9e1]">
         {WEEKDAYS.map((d) => {
           const kind = value[d] ?? "";
           return (
-            <div key={d} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="w-24 shrink-0 text-[12px] font-semibold capitalize text-slate-700">{is ? WEEKDAY_LABEL[d].is : WEEKDAY_LABEL[d].en}</span>
+            <div key={d} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5">
+              <span className="w-24 shrink-0 text-[14px] font-semibold capitalize text-[#14181c]">{is ? WEEKDAY_LABEL[d].is : WEEKDAY_LABEL[d].en}</span>
               <select
                 value={kind}
                 onChange={(e) => setDay(d, e.target.value as NoMatchDayKind | "")}
                 aria-label={is ? WEEKDAY_LABEL[d].is : WEEKDAY_LABEL[d].en}
                 data-testid={`no-match-${d}`}
-                className="min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 py-1 text-[12px]"
+                className="h-10 min-w-0 flex-1 rounded-[10px] border border-[#d9d5ca] bg-white px-3 text-[14px] text-[#14181c] focus:outline-none focus:ring-2 focus:ring-[#2740e6]"
               >
                 <option value="">{setCount === 0
                   ? t(`Not set — default: ${L(NO_MATCH_DAY_LABEL[DEFAULT_NO_MATCH_WEEK[d]])}`, `Ekki stillt — sjálfgefið: ${L(NO_MATCH_DAY_LABEL[DEFAULT_NO_MATCH_WEEK[d]])}`)
@@ -99,14 +99,14 @@ export default function NoMatchWeekEditor({
                 ))}
               </select>
               {kind && kind !== "rest" ? (
-                <span className="w-full pl-26 text-[11px] text-slate-500 sm:w-auto sm:pl-0">{methodFor(kind)}</span>
+                <span className="rounded-full bg-[#f7f5f0] px-2.5 py-1 text-[12px] text-[#3c4047]">{methodFor(kind)}</span>
               ) : null}
             </div>
           );
         })}
       </div>
       {setCount === 0 ? (
-        <div className="mt-2 text-[11px] text-slate-500">{t(
+        <div className="mt-2.5 text-[13px] text-[#5d6168]">{t(
           "Nothing set: the default plan is used — Monday strength, Thursday power, other days light. Set one day and your plan is used instead.",
           "Ekkert stillt: sjálfgefna planið gildir — mánudagur styrkur, fimmtudagur sprengikraftur, aðrir dagar léttir. Stilltu einn dag og þitt plan gildir í staðinn.",
         )}</div>
