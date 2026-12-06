@@ -121,33 +121,49 @@ export function GoalPlanView({ plan: stored, isEN }: { plan: GoalPlan; isEN: boo
   const T = (en: string, is: string) => (isEN ? en : is);
   return (
         <div>
-          <p className="text-[14px] font-semibold leading-snug text-slate-900">{L(plan.verdict)}</p>
+          {/* Claude Design look (2026-12-06): verdict → 2–3 facts → three plain boxes → chips → details. Same data. */}
+          <p className="font-display text-[18px] font-semibold leading-snug text-slate-900">{L(plan.verdict)}</p>
           {plan.status === "ok" ? (
             <>
               <ul className="mt-2 space-y-1">
-                {plan.facts.map((f, i) => <li key={i} className="text-[12.5px] leading-snug text-slate-700">• {L(f)}</li>)}
+                {plan.facts.map((f, i) => <li key={i} className="text-[13.5px] leading-snug text-slate-700">• {L(f)}</li>)}
               </ul>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px]">
-                <span className={`rounded px-1.5 py-0.5 font-medium ${EV_STYLE[plan.evidence]}`}>{L(EVIDENCE[plan.evidence])}</span>
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">{L(CONF[plan.confidence.level])}</span>
-                <span className="text-slate-500">{isGymQuality(plan.quality)
-                  ? T(`${plan.sessionsPerWeek} goal days a week in the team strength session · 8 weeks`, `${plan.sessionsPerWeek} markmiðsdagar á viku í styrktaræfingu liðsins · 8 vikur`)
-                  : T(`${plan.sessionsPerWeek} short sessions a week · 8 weeks`, `${plan.sessionsPerWeek} stuttar æfingar á viku · 8 vikur`)}</span>
-                {plan.youthLevel ? <span className="rounded bg-[#de9328]/15 px-1.5 py-0.5 text-[#8a5a12]">{T("Easier level, coach at every session", "Léttara stig, þjálfari við hverja æfingu")}</span> : null}
-                {!plan.youthLevel && plan.level ? <span className="rounded bg-primary/10 px-1.5 py-0.5 font-medium text-primary">{T("Level", "Stig")}: {L(LEVEL_LABEL[plan.level])}</span> : null}
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+                <div className="rounded-xl bg-[#f7f5f0] p-3">
+                  <div className="text-[12px] text-slate-500">{T("Sessions", "Æfingar")}</div>
+                  <div className="mt-0.5 text-[14px] font-semibold leading-snug text-slate-900">{isGymQuality(plan.quality)
+                    ? T(`${plan.sessionsPerWeek} goal days a week in the team strength session · 8 weeks`, `${plan.sessionsPerWeek} markmiðsdagar á viku í styrktaræfingu liðsins · 8 vikur`)
+                    : T(`${plan.sessionsPerWeek} short sessions a week · 8 weeks`, `${plan.sessionsPerWeek} stuttar æfingar á viku · 8 vikur`)}</div>
+                </div>
+                {plan.branch ? (
+                  <div className="rounded-xl bg-[#f7f5f0] p-3">
+                    <div className="text-[12px] text-slate-500">{T("Starting point", "Upphaf")}</div>
+                    <div className="mt-0.5 text-[14px] font-semibold leading-snug text-slate-900">{L(plan.branch.label)}</div>
+                  </div>
+                ) : null}
+                <div className="rounded-xl bg-[#f7f5f0] p-3">
+                  <div className="text-[12px] text-slate-500">{T("Level", "Stig")}</div>
+                  <div className="mt-0.5 text-[14px] font-semibold leading-snug text-slate-900">
+                    {plan.youthLevel ? T("Easier level, coach at every session", "Léttara stig, þjálfari við hverja æfingu") : plan.level ? L(LEVEL_LABEL[plan.level]) : "–"}
+                  </div>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className={`rounded-full px-2 py-0.5 font-semibold ${EV_STYLE[plan.evidence]}`}>{L(EVIDENCE[plan.evidence])}</span>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600">{L(CONF[plan.confidence.level])}</span>
                 {swapCount(plan) > 0 ? (
-                  <span className="rounded bg-primary/10 px-1.5 py-0.5 text-primary">
+                  <span className="rounded-full bg-[#2740e6]/10 px-2 py-0.5 font-medium text-[#2740e6]">
                     {T(`${swapCount(plan)} exercise${swapCount(plan) === 1 ? "" : "s"} swapped by the coach`, `${swapCount(plan)} ${swapCount(plan) === 1 ? "æfingu" : "æfingum"} skipt af þjálfara`)}
                   </span>
                 ) : null}
               </div>
-              {plan.counterfactual ? <p className="mt-2 text-[11.5px] text-slate-500"><span className="font-semibold">{T("What would change it:", "Hvað myndi breyta því:")}</span> {L(plan.counterfactual)}</p> : null}
+              {plan.counterfactual ? <p className="mt-2.5 text-[12.5px] text-slate-600"><span className="font-semibold">{T("What would change it:", "Hvað myndi breyta því:")}</span> {L(plan.counterfactual)}</p> : null}
               {plan.confidence.missing.length ? (
-                <p className="mt-1 text-[11px] text-slate-500"><span className="font-semibold">{T("Missing data:", "Gögn sem vantar:")}</span> {plan.confidence.missing.map(L).join(" · ")}</p>
+                <p className="mt-1 text-[12px] text-slate-500"><span className="font-semibold">{T("Missing data:", "Gögn sem vantar:")}</span> {plan.confidence.missing.map(L).join(" · ")}</p>
               ) : null}
 
-              <button type="button" onClick={() => setOpen((v) => !v)} className="mt-3 text-[12px] font-medium text-primary hover:underline">
-                {open ? T("Hide details", "Fela nánar") : T("Show details", "Sýna nánar")}
+              <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="mt-3 min-h-11 text-[13px] font-medium text-[#2740e6] hover:underline">
+                {open ? T("Hide details", "Fela nánar") : T("Show details · week by week", "Sýna nánar · vika fyrir viku")}
               </button>
               {open ? <Details plan={plan} L={L} T={T} /> : null}
             </>

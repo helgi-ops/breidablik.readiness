@@ -141,6 +141,14 @@ function GoalRequestsBody() {
   const params = useSearchParams();
   const [picked, setPicked] = React.useState<"requests" | "choices" | null>(null);
   const tab = picked ?? (params.get("tab") === "choices" ? "choices" : "requests");
+  // One column (2026-12-06, the coach's call): the list, or one player's review with a way back. Kept in the URL (?id=).
+  const openRequest = (id: string | null) => {
+    setSel(id);
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("id", id); else url.searchParams.delete("id");
+    window.history.replaceState(null, "", url.toString());
+    window.scrollTo({ top: 0 });
+  };
   const pickTab = (t: "requests" | "choices") => {
     setPicked(t);
     const url = new URL(window.location.href);
@@ -159,7 +167,7 @@ function GoalRequestsBody() {
       setItems(list);
       setSeason((j.season ?? null) as GoalSeasonRead | null);
       const fromUrl = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") : null;
-      setSel((cur) => cur ?? (fromUrl && list.some((i) => i.id === fromUrl) ? fromUrl : list.find((i) => i.status === "requested")?.id ?? list[0]?.id ?? null));
+      setSel((cur) => cur ?? (fromUrl && list.some((i) => i.id === fromUrl) ? fromUrl : null));
     })();
     return () => { alive = false; };
     // T only switches the wording of an error; reloading on a language change is not needed.
@@ -228,9 +236,18 @@ function GoalRequestsBody() {
           ) : null}
 
           {items && items.length > 0 ? (
-            <div className="grid items-start gap-5 md:grid-cols-[320px_minmax(0,1fr)]">
-              {/* Grouped by status (2026-12-06): waiting → running → on hold → closed (folded). */}
-              <div className="space-y-4">
+            sel ? (
+              <div className="mx-auto max-w-4xl space-y-3">
+                <button type="button" onClick={() => openRequest(null)} className="min-h-11 rounded-[10px] px-2 text-[14px] font-medium text-[#2740e6] hover:bg-[#2740e6]/5">
+                  ← {T("All requests and plans", "Allar beiðnir og áætlanir")}
+                </button>
+                <ReviewPanel key={`${sel}-${reload}`} id={sel} isEN={isEN} season={season}
+                  testDue={items.find((i) => i.id === sel)?.testDue ?? null}
+                  onChanged={() => setReload((n) => n + 1)} />
+              </div>
+            ) : (
+              // Grouped by status (2026-12-06): waiting → running → on hold → closed (folded).
+              <div className="mx-auto max-w-4xl space-y-5">
                 {GOAL_LIST_GROUPS.map((g) => {
                   const list = items.filter((i) => goalListGroup(i.status) === g.key);
                   if (!list.length) return null;
@@ -238,8 +255,8 @@ function GoalRequestsBody() {
                     <ul className={`mt-1.5 divide-y divide-slate-100 overflow-hidden ${CARD}`}>
                       {list.map((i) => (
                         <li key={i.id}>
-                          <button type="button" onClick={() => setSel(i.id)} aria-current={sel === i.id ? "true" : undefined}
-                            className={`flex min-h-14 w-full items-center gap-3 px-3.5 py-3 text-left transition-colors ${sel === i.id ? "bg-[#2740e6]/[0.07] shadow-[inset_3px_0_0_#2740e6]" : "hover:bg-slate-50"}`}>
+                          <button type="button" onClick={() => openRequest(i.id)}
+                            className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50">
                             <span aria-hidden="true" className={`h-2.5 w-2.5 flex-none rounded-full ${STATUS_DOT[i.status]}`} />
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-[14px] font-semibold text-slate-900">{i.player_name ?? T("Player", "Leikmaður")}</span>
@@ -256,6 +273,7 @@ function GoalRequestsBody() {
                               ) : null}
                               {i.auto_started ? <span className="whitespace-nowrap rounded-full bg-[#2740e6]/10 px-2 py-0.5 text-[11px] font-semibold text-[#2740e6]">{L(AUTO_STARTED_TAG)}</span> : null}
                             </span>
+                            <span aria-hidden="true" className="flex-none text-[18px] text-slate-400">›</span>
                           </button>
                         </li>
                       ))}
@@ -268,7 +286,7 @@ function GoalRequestsBody() {
                     </span>
                   );
                   return g.key === "closed" ? (
-                    <details key={g.key} open={list.some((i) => i.id === sel)}>
+                    <details key={g.key}>
                       <summary className="cursor-pointer">{head}</summary>
                       {rows}
                     </details>
@@ -277,14 +295,7 @@ function GoalRequestsBody() {
                   );
                 })}
               </div>
-              <div className="min-w-0">
-                {sel ? (
-                  <ReviewPanel key={`${sel}-${reload}`} id={sel} isEN={isEN} season={season}
-                    testDue={items.find((i) => i.id === sel)?.testDue ?? null}
-                    onChanged={() => setReload((n) => n + 1)} />
-                ) : null}
-              </div>
-            </div>
+            )
           ) : null}
         </>
       ) : (
@@ -426,7 +437,10 @@ function ReviewPanel({ id, isEN, season, testDue = null, onChanged }: { id: stri
 
       <PriorityNote events={data.events} isEN={isEN} />
 
-      <GoalPlanView key={`${plan.quality}-${plan.branch?.key ?? ""}`} plan={plan} isEN={isEN} />
+      <div className="space-y-2">
+        <p className={EYEBROW}>{T("The plan", "Áætlunin")}</p>
+        <GoalPlanView key={`${plan.quality}-${plan.branch?.key ?? ""}`} plan={plan} isEN={isEN} />
+      </div>
 
       {row.status === "requested" && plan.status === "ok" ? (
         <div className="space-y-3 border-t border-slate-200/70 pt-5" data-testid="goal-answer">
