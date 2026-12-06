@@ -2729,6 +2729,7 @@ function ContrastMember({
   isIS,
   done,
   onToggleDone,
+  vbtLoad,
 }: {
   index: number;
   ex: ParsedExercise;
@@ -2739,6 +2740,7 @@ function ContrastMember({
   isIS: boolean;
   done?: boolean;
   onToggleDone?: () => void;
+  vbtLoad?: PlayerVbtLoadResponse | null;
 }) {
   const [swapName, setSwapName] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -2764,6 +2766,8 @@ function ContrastMember({
       )}
       <div className={cx("min-w-0 flex-1 transition-opacity", done && "opacity-50")}>
         <RecommendedExerciseBlockCard ex={reduceExercise(shownEx, adjust ?? null)} accent={accent} blockLabel={blockLabel} recommendationContext={recommendationContext} />
+        {/* Suggested weight from bar speed — only for the original lift (a swapped-in exercise has no speed model). */}
+        {!swapName && ex.liftId && vbtLoad ? <LoadSuggestLine ex={ex} data={vbtLoad} isIS={isIS} /> : null}
         {opts.length ? (
           <div className="mt-1.5">
             <button type="button" onClick={() => setOpen((v) => !v)} className="text-[11px] font-semibold text-[#2740e6]">
@@ -2801,6 +2805,7 @@ function SessionFocusScreen({
   swappable,
   onSwap,
   swapBusy,
+  vbtLoad,
 }: {
   blocks: SessionBlock[];
   t: (typeof PLAYER_COPY)["IS"];
@@ -2815,6 +2820,8 @@ function SessionFocusScreen({
   swappable?: SwappableItem[];
   onSwap?: (item: SwappableItem, alt: { id: string; name: string }) => void;
   swapBusy?: boolean;
+  /** Suggested weight from bar speed (same data as the Today rows) — shown under trap bar / BSS steps. */
+  vbtLoad?: PlayerVbtLoadResponse | null;
 }) {
   const isIS = t === PLAYER_COPY.IS;
 
@@ -3157,6 +3164,7 @@ function SessionFocusScreen({
                       isIS={isIS}
                       done={doneMembers.has(k)}
                       onToggleDone={() => toggleMember(k)}
+                      vbtLoad={vbtLoad}
                     />
                   ))}
                 </div>
@@ -3185,6 +3193,8 @@ function SessionFocusScreen({
                   blockLabel={block!.accent.label}
                   recommendationContext={recCtx}
                 />
+                {/* Suggested weight for today's speed zone (loadFromSpeed.ts) — same line as the Today row. */}
+                {baseEx.liftId && vbtLoad ? <LoadSuggestLine ex={baseEx} data={vbtLoad} isIS={isIS} /> : null}
 
                 {/* Mid-session swap — safe alternatives only, straight from the
                     coach's sent session. Lets the player switch right here (kit
@@ -3973,6 +3983,7 @@ function TodaySessionCard({ structure, opts }: { structure: unknown; opts: Today
           swappable={swappable}
           onSwap={(item, alt) => { void doSwap(item, alt); }}
           swapBusy={swapBusy}
+          vbtLoad={vbtLoad}
         />
       ) : null}
     </div>
