@@ -6,8 +6,9 @@
  *   1. Choose your 8-week goal (My goal).
  *   2. Choose your leg exercises — up to 3 two-leg and 3 one-leg; the 1st goes in the session, the others are swaps.
  *   3. Upper body and power (optional).
- * Everything else (sets, reps, load, readiness, screen, safety) is the coach's / the app's. Shown on Today until the
- * required steps are done, then never again (remembered on the device). "Later" hides it for 3 days. Reads two
+ * Everything else (sets, reps, load, readiness, screen, safety) is the coach's / the app's. Shown on Today while a
+ * required step is open; when all are done it is checked again once a day (a goal that ends or is cancelled brings it
+ * back). "Later" hides it for 3 days. Reads two
  * existing player endpoints, only when shown; nothing is written here.
  *
  * One guided flow (2026-12-05): "Start" / "Continue" opens PlayerSetupFlow at the first open step and leads the player
@@ -22,7 +23,11 @@ import {
   firstOpenStep, setupComplete, setupStatus, setupSteps, stepDone, type SetupStatus, type SetupStepKey,
 } from "@/lib/micropulse/strengthProgramming/playerSetupFlow";
 
-const DONE_KEY = "mp_setup_steps_done_v1";
+// "Done" is a time, not forever (2026-12-06): a player whose goal ended or was cancelled saw no card again, because
+// v1 hid it for good on the device. Now "done" only skips the check for a day; then the card reads the status again
+// and comes back if a step is open. v1 is no longer read.
+const DONE_KEY = "mp_setup_steps_done_v2";
+const DONE_RECHECK_MS = 24 * 60 * 60 * 1000;
 const SNOOZE_KEY = "mp_setup_steps_snooze_v1";
 const SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
 
@@ -47,7 +52,8 @@ export default function PlayerSetupSteps({
   const T = (en: string, isText: string) => (is ? isText : en);
   const [hidden] = React.useState(() => {
     if (typeof window === "undefined") return true;
-    if (storageGet(DONE_KEY) === "1") return true;
+    const doneAt = Number(storageGet(DONE_KEY) ?? 0);
+    if (Number.isFinite(doneAt) && Date.now() - doneAt < DONE_RECHECK_MS) return true;
     const snooze = Number(storageGet(SNOOZE_KEY) ?? 0);
     return Number.isFinite(snooze) && Date.now() < snooze;
   });
@@ -65,7 +71,7 @@ export default function PlayerSetupSteps({
       if (!alive || (!picks && !goal)) return;
       const next = setupStatus(picks, goal);
       setStatus(next);
-      if (setupSteps(next).length && setupComplete(next)) storageSet(DONE_KEY, "1");
+      if (setupSteps(next).length && setupComplete(next)) storageSet(DONE_KEY, String(Date.now()));
     })();
     return () => { alive = false; };
   }, [enabled, hidden, refreshKey]);
