@@ -166,7 +166,7 @@ function EmbeddedBenchmarks({ rows, pop, isEN, className }: { rows: EmbeddedRow[
             const read = r.read!;
             const steps = metricBandSteps(r.metric, pop) ?? [];
             return (
-              <div key={r.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2.5 sm:grid-cols-[minmax(0,1fr)_6rem_11rem]">
+              <div key={r.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2.5 sm:grid-cols-[minmax(0,1fr)_6rem_auto]">
                 <div className="min-w-0">
                   <div className="text-[13px] font-medium text-zinc-800">{t(r.label)}</div>
                   <div className="text-[11px] leading-snug text-zinc-400">{t(read.ref)} · {read.citation}</div>
@@ -178,7 +178,7 @@ function EmbeddedBenchmarks({ rows, pop, isEN, className }: { rows: EmbeddedRow[
                       <span key={s} className={`h-1.5 w-5 rounded-full ${s === read.band ? BAND_BAR[s] : "bg-zinc-200"}`} />
                     ))}
                   </div>
-                  <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${BAND_STYLE[read.band]}`}>
+                  <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${BAND_STYLE[read.band]}`}>
                     {t(read.bandLabel)}{read.indicative ? (isEN ? " (indic.)" : " (leiðb.)") : ""}
                   </span>
                 </div>
