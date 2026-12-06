@@ -22,6 +22,7 @@
 
 import * as React from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
+import { PICKS_URL, getSetupReply, primeSetupReply } from "./setupReplyCache";
 
 type Group = { slot: string; label: { en: string; is: string }; max: number; options: { id: string; nameEN: string; nameIS: string }[] };
 type Goal = { id: string; en: string; is: string; whatEN: string; whatIS: string };
@@ -85,8 +86,8 @@ export function useStrengthPicksEnabled(): Rows {
     let alive = true;
     const t = window.setTimeout(async () => {
       try {
-        const { res, j } = await call("GET");
-        if (!res.ok || !alive) return;
+        const { ok, j } = await getSetupReply(PICKS_URL);
+        if (!ok || !alive) return;
         const v: Rows = { picks: j.enabled === true, goal: j.goalRow === true };
         setRows(v);
         try { window.localStorage.setItem(CACHE_KEY, JSON.stringify({ v, at: Date.now() })); } catch { /* ignore */ }
@@ -114,10 +115,12 @@ export function ExercisePicksBody({ lang, slots, compact = false, onChange }: { 
   React.useEffect(() => {
     let alive = true;
     (async () => {
-      const { res, j } = await call("GET");
+      // Shared with the Today card and the flow (setupReplyCache): usually already read.
+      const r = await getSetupReply(PICKS_URL).catch(() => ({ ok: false, status: 0, j: {} as Record<string, unknown> }));
+      const j = r.j;
       if (!alive) return;
-      if (res.status === 402) { setState("locked"); return; }
-      if (!res.ok) { setState("error"); return; }
+      if (r.status === 402) { setState("locked"); return; }
+      if (!r.ok) { setState("error"); return; }
       setState(j as unknown as State);
       onChange?.(j);
     })();
@@ -132,6 +135,7 @@ export function ExercisePicksBody({ lang, slots, compact = false, onChange }: { 
     try {
       const { res, j } = await call("PUT", body);
       if (!res.ok) { setMsg(String((is ? j.error_is : null) ?? j.error ?? T("Could not save.", "Tókst ekki að vista."))); return; }
+      primeSetupReply(PICKS_URL, j);
       setState(j as unknown as State);
       onChange?.(j);
       setSaved(true);

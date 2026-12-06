@@ -14,22 +14,18 @@
  */
 
 import * as React from "react";
-import { getSupabaseClient } from "@/lib/supabaseClient";
 import type { Bi, GoalQuality } from "@/lib/micropulse/goalPlan/types";
 import {
   EXTRA_SLOTS, LEG_SLOTS, canGoNext, firstOpenStep, setupStatus, setupSteps, type SetupStepKey,
 } from "@/lib/micropulse/strengthProgramming/playerSetupFlow";
 import { GoalSheetBody, goalLabel } from "./PlayerGoalSheet";
 import { ExercisePicksBody } from "./PlayerExercisePicksSheet";
+import { GOAL_URL, PICKS_URL, getSetupJson } from "./setupReplyCache";
 
 type Reply = Record<string, unknown> | null;
 
-async function getJson(url: string): Promise<Reply> {
-  const tok = (await getSupabaseClient().auth.getSession()).data.session?.access_token ?? "";
-  const res = await fetch(url, { cache: "no-store", headers: { Authorization: `Bearer ${tok}` } });
-  if (!res.ok) return null;
-  return (await res.json().catch(() => null)) as Reply;
-}
+/** Shared with the Today card (setupReplyCache): the card has usually read both already, so the flow opens at once. */
+const getJson = (url: string): Promise<Reply> => getSetupJson(url);
 
 const fmtDate = (iso: string, is: boolean) =>
   new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString(is ? "is-IS" : "en-GB", { weekday: "short", day: "numeric", month: "short" });
@@ -51,14 +47,14 @@ export default function PlayerSetupFlow({ lang, startAt, onClose }: { lang?: "IS
   const [loaded, setLoaded] = React.useState<"loading" | "ready" | "error">("loading");
   const [step, setStep] = React.useState<SetupStepKey | null>(null);
 
-  const readGoal = React.useCallback(async () => setGoal(await getJson("/api/player/goal-plan").catch(() => null)), []);
+  const readGoal = React.useCallback(async () => setGoal(await getJson(GOAL_URL).catch(() => null)), []);
 
   React.useEffect(() => {
     let alive = true;
     (async () => {
       const [p, g] = await Promise.all([
-        getJson("/api/player/strength-picks").catch(() => null),
-        getJson("/api/player/goal-plan").catch(() => null),
+        getJson(PICKS_URL).catch(() => null),
+        getJson(GOAL_URL).catch(() => null),
       ]);
       if (!alive) return;
       if (!p && !g) { setLoaded("error"); return; }
@@ -78,10 +74,10 @@ export default function PlayerSetupFlow({ lang, startAt, onClose }: { lang?: "IS
   const next = at >= 0 && at < steps.length - 1 ? steps[at + 1] : null;
   const prev = at > 0 ? steps[at - 1] : null;
 
-  // The plan was started: read the goal again (status, start date), then go on to the exercises.
-  const onStarted = async () => {
-    await readGoal();
+  // The plan was started: go straight on to the exercises; the goal (status, start date) is read again meanwhile.
+  const onStarted = () => {
     if (next) setStep(next);
+    void readGoal();
   };
 
   return (

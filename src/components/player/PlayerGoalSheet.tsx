@@ -27,6 +27,7 @@
 
 import * as React from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
+import { GOAL_URL, dropSetupReply, getSetupReply } from "./setupReplyCache";
 import type { Bi, GoalQuality } from "@/lib/micropulse/goalPlan/types";
 import { PLAYER_NOTE_MAX } from "@/lib/micropulse/goalPlan/requests";
 import type { GoalHistoryItem } from "@/lib/micropulse/goalPlan/history";
@@ -211,13 +212,22 @@ export function GoalSheetBody({ lang, onStarted, inFlow = false }: { lang?: "IS"
   const [dobInput, setDobInput] = React.useState("");
   const [dobSkipped, setDobSkipped] = React.useState(false);
 
-  /** The suggestion read runs once, on the first pick. A failed read just shows nothing. */
+  /** The suggestion read: started in the background once the list shows (so the first pick does not wait), shared
+   *  with the first pick. A failed read just shows nothing (and the next pick may try again). */
+  const sugRead = React.useRef<ReturnType<typeof call> | null>(null);
+  const readSuggestion = () => {
+    if (!sugRead.current) {
+      sugRead.current = call("GET", undefined, "/api/player/goal-plan/suggestion");
+      sugRead.current.then((r) => { if (!r.res.ok) sugRead.current = null; }, () => { sugRead.current = null; });
+    }
+    return sugRead.current;
+  };
   const choose = async (q: GoalQuality) => {
     setPick(q); setSwitchedFrom(null); setKept(false);
     if (sugState !== "idle") return;
     setSugState("loading");
     try {
-      const { res, j } = await call("GET", undefined, "/api/player/goal-plan/suggestion");
+      const { res, j } = await readSuggestion();
       if (!res.ok) { setSugState("error"); return; }
       setSuggestions((j.byQuality ?? null) as Record<GoalQuality, Suggestion> | null);
       setSugState("ready");
@@ -245,10 +255,14 @@ export function GoalSheetBody({ lang, onStarted, inFlow = false }: { lang?: "IS"
     let alive = true;
     (async () => {
       try {
-        const { res, j } = await call("GET");
+        // The goal read is shared with the Today card and the flow (setupReplyCache). The date-of-birth read runs
+        // beside it, not after it (it is only used when the player can start a goal).
+        const dobRead = call("GET", undefined, "/api/player/date-of-birth").catch(() => null);
+        const r = await getSetupReply(GOAL_URL);
+        const j = r.j;
         if (!alive) return;
-        if (res.status === 402) { setState("locked"); return; }
-        if (!res.ok) { setState("error"); return; }
+        if (r.status === 402) { setState("locked"); return; }
+        if (!r.ok) { setState("error"); return; }
         setEligibility((j.eligibility ?? []) as Eligibility[]);
         setCurrent((j.current ?? null) as Current | null);
         setHistoryCount(Number(j.historyCount ?? 0) || 0);
@@ -257,7 +271,10 @@ export function GoalSheetBody({ lang, onStarted, inFlow = false }: { lang?: "IS"
         setState("ready");
         // Only a player who can start a goal is asked; a failed read asks nothing (the plan then uses what is on file).
         if (j.autoStart === true) {
-          const d = await call("GET", undefined, "/api/player/date-of-birth").catch(() => null);
+          const cur = j.current as Current | null;
+          const hasOpen = !!cur && (cur.status === "requested" || cur.status === "approved" || cur.status === "paused");
+          if (!hasOpen) void readSuggestion().catch(() => null);
+          const d = await dobRead;
           if (alive && d?.res.ok) setDobKnown(d.j.known === true);
         }
       } catch {
@@ -293,6 +310,7 @@ export function GoalSheetBody({ lang, onStarted, inFlow = false }: { lang?: "IS"
     const { res, j } = await call("POST", { quality: pick, note: note.trim() || undefined, switchedFrom: switchedFrom ?? undefined });
     setBusy(false);
     if (!res.ok) { setMsg(errText(j, T("Could not send. Try again.", "Tókst ekki að senda. Reyndu aftur."))); return; }
+    dropSetupReply(GOAL_URL);
     setPick(null); setNote(""); setSwitchedFrom(null); setKept(false); setReload((n) => n + 1);
     onStarted?.();
   };
@@ -302,6 +320,7 @@ export function GoalSheetBody({ lang, onStarted, inFlow = false }: { lang?: "IS"
     const { res, j } = await call("DELETE");
     setBusy(false);
     if (!res.ok) { setMsg(errText(j, T("Could not withdraw. Try again.", "Tókst ekki að draga til baka. Reyndu aftur."))); return; }
+    dropSetupReply(GOAL_URL);
     setReload((n) => n + 1);
   };
 

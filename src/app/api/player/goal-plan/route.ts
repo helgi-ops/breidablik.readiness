@@ -40,20 +40,24 @@ export async function GET(req: Request) {
   try {
     const sb = getSupabaseServer();
     const { playerId, teamId } = await requireGoalPlayer(sb, req);
-    const [eligibility, current, historyCount, autoStart, dsi] = await Promise.all([
+    const [eligibility, current, historyCount, autoStart, dsi, season] = await Promise.all([
       loadGoalEligibility(sb, teamId, playerId),
       playerCurrentGoalSynced(sb, playerId),
       playerGoalHistoryCount(sb, teamId, playerId).catch(() => 0),
       goalsWithoutApprovalFor(sb, teamId, playerId).catch(() => false),
       // Fail-safe: any error → no suggestion (loadDsiGoalSuggestions never throws).
       loadDsiGoalSuggestions(sb, teamId, today()),
+      // Read beside the others, not after them (2026-12-06: it added a round trip to every open); used only when a
+      // goal can start. Fail → null here, read again below.
+      readGoalSeason(sb, teamId, today(), { withNext: true }).catch(() => null),
     ]);
     const open = !!current && (current.status === "requested" || current.status === "approved" || current.status === "paused");
     const sug = autoStart && !open ? dsi.get(playerId) ?? null : null;
     // Only a goal the player can pick right now (not blocked by injury / return / age).
     const dsiSuggestion = sug && eligibility.some((e) => e.quality === sug.goal && !e.blocked) ? sug : null;
     // In season a new goal starts at the next pre-season (GOAL_PLAN_PAUSED_IN_SEASON); read only when one can start.
-    const gate = autoStart && !open ? startGate(await readGoalSeason(sb, teamId, today(), { withNext: true }), autoStartDate(today())) : null;
+    // A failed early read is tried once more here, as before (and fails the request the same way).
+    const gate = autoStart && !open ? startGate(season ?? (await readGoalSeason(sb, teamId, today(), { withNext: true })), autoStartDate(today())) : null;
     return NextResponse.json({
       ok: true,
       historyCount,

@@ -18,7 +18,7 @@
  */
 
 import * as React from "react";
-import { getSupabaseClient } from "@/lib/supabaseClient";
+import { getSetupJson } from "./setupReplyCache";
 import {
   firstOpenStep, setupComplete, setupStatus, setupSteps, stepDone, type SetupStatus, type SetupStepKey,
 } from "@/lib/micropulse/strengthProgramming/playerSetupFlow";
@@ -38,12 +38,8 @@ function storageSet(key: string, v: string) {
   try { window.localStorage.setItem(key, v); } catch { /* ignore */ }
 }
 
-async function getJson(url: string): Promise<Record<string, unknown> | null> {
-  const tok = (await getSupabaseClient().auth.getSession()).data.session?.access_token ?? "";
-  const res = await fetch(url, { cache: "no-store", headers: { Authorization: `Bearer ${tok}` } });
-  if (!res.ok) return null;
-  return (await res.json().catch(() => null)) as Record<string, unknown> | null;
-}
+/** Shared with the guided flow (setupReplyCache): what the card reads here, the flow opens with. */
+const getJson = (url: string) => getSetupJson(url);
 
 export default function PlayerSetupSteps({
   lang, enabled, refreshKey, onOpenFlow,
