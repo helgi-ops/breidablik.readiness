@@ -119,6 +119,8 @@ export default function CoachStrengthPage() {
   const [autoMd, setAutoMd] = useState<MdContext | null>(null);
   // A week without a match: what the coach's weekday plan says today is (null = a match is near, or unset).
   const [autoNoMatchDay, setAutoNoMatchDay] = useState<NoMatchDayKind | null>(null);
+  // The week plan (Micro) marks today OFF — no automatic send; a hand send still goes out and says so.
+  const [autoOffDay, setAutoOffDay] = useState(false);
   const [teamName, setTeamName] = useState<string>("");
   // Season-phase + in-season-mode context banner (ties the Micro-dose page to the Periodization Hub).
   type Bi = { en: string; is: string };
@@ -261,6 +263,7 @@ export default function CoachStrengthPage() {
         const json = await res.json();
         if (alive && json.autoMd) setAutoMd(json.autoMd as MdContext);
         if (alive) setAutoNoMatchDay((json.autoNoMatchDay ?? null) as NoMatchDayKind | null);
+        if (alive) setAutoOffDay(json.autoOffDay === true);
       } catch {
         // silent
       }
@@ -337,6 +340,8 @@ export default function CoachStrengthPage() {
   // the week_plans-derived MD. Shown honestly in the send UI (never pdfMdContext).
   const sendMdLabel = sendMdOverride === "AUTO" ? (autoMd ?? t("Auto", "Sjálfvalið")) : sendMdOverride;
   const sendMdMismatch = sendMdOverride !== "AUTO" && autoMd != null && sendMdOverride !== autoMd;
+  // Today is OFF in the week plan and the coach hasn't picked a day by hand.
+  const offToday = sendMdOverride === "AUTO" && autoOffDay;
 
   // Inside the Strength Training Intelligence hub the hub owns the page title — don't repeat it.
   const pathname = usePathname();
@@ -644,8 +649,10 @@ export default function CoachStrengthPage() {
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className={EYEBROW}>{t("Strength", "Styrkur")} · {t("Daily session", "Æfing dagsins")}</span>
             {!inHub && <h1 className="sr-only">{t("Daily session", "Æfing dagsins")}</h1>}
-            <div className="font-display text-[28px] font-extrabold tracking-tight text-[#14181c] md:text-[32px]">{todayLabel} · {sendMdLabel}</div>
-            <div className="text-[14px] text-[#3c4047]">{sendMdOverride === "AUTO" ? t("Auto — from this week's plan", "Sjálfvirkt úr vikuáætlun") : t("Manual day override", "Handvirk yfirskrift á degi")}</div>
+            <div className="font-display text-[28px] font-extrabold tracking-tight text-[#14181c] md:text-[32px]">{todayLabel} · {offToday ? t("Day off", "Frídagur") : sendMdLabel}</div>
+            <div className="text-[14px] text-[#3c4047]">{offToday
+              ? t("Day off in this week's plan — no automatic send today.", "Frídagur í vikuplaninu — engin sjálfvirk sending í dag.")
+              : sendMdOverride === "AUTO" ? t("Auto — from this week's plan", "Sjálfvirkt úr vikuáætlun") : t("Manual day override", "Handvirk yfirskrift á degi")}</div>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
           <CoachTutorialButton slug="strength-build" />
@@ -741,9 +748,17 @@ export default function CoachStrengthPage() {
         <p className="font-display text-[22px] font-bold tracking-tight text-[#14181c]">
           {sumLoading
             ? t("Building today's sessions…", "Sæki æfingar dagsins…")
-            : t(`Today (${sendMdLabel}): ${doseCounts.full} get the full session, ${doseCounts.light} a lighter one, ${doseCounts.skip} skip.`, `Í dag (${sendMdLabel}): ${doseCounts.full} fá fulla æfingu, ${doseCounts.light} létta og ${doseCounts.skip} sleppa.`)}
+            : offToday
+              ? t("Today is a day off in the week plan: no strength session goes out unless you send one.", "Í dag er frídagur í vikuplaninu: engin styrktaræfing fer út nema þú sendir hana.")
+              : t(`Today (${sendMdLabel}): ${doseCounts.full} get the full session, ${doseCounts.light} a lighter one, ${doseCounts.skip} skip.`, `Í dag (${sendMdLabel}): ${doseCounts.full} fá fulla æfingu, ${doseCounts.light} létta og ${doseCounts.skip} sleppa.`)}
           {bulkResult ? <span className="text-[#1c7a4a]"> {t(`Sent to ${bulkResult.sent}.`, `Sent á ${bulkResult.sent}.`)}</span> : null}
         </p>
+        {offToday && !sumLoading ? (
+          <p className="text-[14px] text-[#3c4047]">{t(
+            `If you send by hand (${sendMdLabel}): ${doseCounts.full} get the full session, ${doseCounts.light} a lighter one, ${doseCounts.skip} skip. Each session then says the day is off in the plan.`,
+            `Ef þú sendir handvirkt (${sendMdLabel}): ${doseCounts.full} fá fulla æfingu, ${doseCounts.light} létta og ${doseCounts.skip} sleppa. Hver æfing segir þá að dagurinn sé frídagur í planinu.`,
+          )}</p>
+        ) : null}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3" role="group" aria-label={t("Filter by dose", "Sía eftir skammti")}>
           {(["full", "light", "skip"] as const).map((k) => {
             const m = DOSE_META[k]; const on = doseFilter === k;

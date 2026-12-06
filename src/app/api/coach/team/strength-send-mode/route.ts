@@ -18,6 +18,7 @@ import { fetchMdContextInfo } from "@/lib/micropulse/playerContext/domains";
 import { noMatchDayFor, sanitizeNoMatchWeek } from "@/lib/micropulse/strengthProgramming/structures";
 import { isSendMode, normalizeSendMode } from "@/lib/micropulse/strengthProgramming/sendMode";
 import { logTeamModeChange } from "@/lib/micropulse/strengthProgramming/playerPicksStore";
+import { offDatesInWeekPlan } from "@/lib/micropulse/strengthProgramming/offDaySend";
 
 export const runtime = "nodejs";
 
@@ -53,7 +54,10 @@ export async function GET(req: NextRequest) {
     const { data: pal } = await supabase.from("team_strength_palette").select("no_match_week").eq("team_id", auth.teamId).maybeSingle();
     autoNoMatchDay = noMatchDayFor(todayIso, sanitizeNoMatchWeek((pal as { no_match_week?: unknown } | null)?.no_match_week));
   }
-  return NextResponse.json({ ok: true, mode: normalizeSendMode(row.strength_send_mode), autoSend: !!row.strength_auto_send, autoMd, autoNoMatchDay });
+  // The week plan (Micro) marks today OFF: the 09:00 automatic send skips it (offDaySend.ts), so the page says so
+  // instead of showing the MD fallback as if it were a strength day.
+  const autoOffDay = (await offDatesInWeekPlan(supabase, auth.teamId, [todayIso])).has(todayIso);
+  return NextResponse.json({ ok: true, mode: normalizeSendMode(row.strength_send_mode), autoSend: !!row.strength_auto_send, autoMd, autoNoMatchDay, autoOffDay });
 }
 
 export async function POST(req: NextRequest) {
