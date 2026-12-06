@@ -1,0 +1,133 @@
+"use client";
+
+/**
+ * Suggested weights from bar speed, coach view (2026-12-06): what each player's Today card suggests for the trap-bar
+ * deadlift (and any lift the session gives a speed zone), where the number comes from, and what his newest measured day
+ * changed. Verdict → plain facts → the per-player table behind "Show details". Read live from /api/coach/vbt-load
+ * (the same maths as the player's card, loadFromSpeed.ts). Never the readiness colour.
+ */
+import { useEffect, useMemo, useState } from "react";
+import { getSupabaseClient } from "@/lib/supabaseClient";
+import type { CoachVbtLoadResponse } from "@/app/api/coach/vbt-load/route";
+import { STALE_DAYS, VBT_LOAD_CITATION } from "@/lib/micropulse/vbtLoad/loadFromSpeed";
+
+const zt = (z: { min: number; max: number | null }) => (z.max == null ? `≥ ${z.min.toFixed(2)}` : `${z.min.toFixed(2)}–${z.max.toFixed(2)}`);
+
+export default function VbtLoadSuggestPanel({ lang }: { lang: "EN" | "IS" }) {
+  const isIS = lang === "IS";
+  const [data, setData] = useState<CoachVbtLoadResponse | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const tok = (await getSupabaseClient().auth.getSession()).data.session?.access_token ?? "";
+        const res = await fetch("/api/coach/vbt-load", { headers: { Authorization: `Bearer ${tok}` }, cache: "no-store" });
+        const j = (await res.json().catch(() => null)) as (CoachVbtLoadResponse & { error?: string }) | null;
+        if (!alive) return;
+        if (!res.ok || !j?.rows) setErr(j?.error ?? "Failed to load");
+        else setData(j);
+      } catch (e) {
+        if (alive) setErr(e instanceof Error ? e.message : "Failed to load");
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  const read = useMemo(() => {
+    if (!data) return null;
+    const withKg = data.rows.filter((r) => r.byDay.some((d) => d.suggestion));
+    const own = withKg.filter((r) => r.model?.method === "own_line").length;
+    const last = withKg.filter((r) => r.model?.method === "last_set").length;
+    const latest = data.rows.reduce<string | null>((a, r) => (r.model && (!a || r.model.latestDate > a) ? r.model.latestDate : a), null);
+    const ageDays = latest ? Math.round((Date.parse(`${data.date}T12:00:00Z`) - Date.parse(`${latest}T12:00:00Z`)) / 86_400_000) : null;
+    const changes = data.rows.flatMap((r) => r.byDay.filter((d) => d.md === "MD-4" && d.change).map((d) => ({ r, c: d.change! })));
+    const noZone = data.lifts.filter((l) => !data.rows.some((r) => r.liftId === l.id && r.byDay.length) && l.players > 0);
+    return { withKg, own, last, latest, ageDays, changes, noZone };
+  }, [data]);
+
+  if (err) return <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">{isIS ? "Ráðlagðar þyngdir: tókst ekki að sækja." : "Suggested weights: couldn't load."} ({err})</div>;
+  if (!data || !read) return <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-400">{isIS ? "Hleð ráðlögðum þyngdum…" : "Loading suggested weights…"}</div>;
+
+  const stale = read.ageDays != null && read.ageDays > STALE_DAYS;
+  const verdict = !read.withKg.length
+    ? (isIS ? "Engin ráðlögð þyngd enn — engin mæld sett með stangarhraða" : "No suggested weights yet — no sets with a measured bar speed")
+    : stale
+      ? (isIS ? `${read.withKg.length} leikmenn fá upphafsþyngd — mælingarnar eru gamlar` : `${read.withKg.length} players get a start weight — the measurements are old`)
+      : (isIS ? `${read.withKg.length} leikmenn fá ráðlagða þyngd úr eigin stangarhraða` : `${read.withKg.length} players get a suggested weight from their own bar speed`);
+  const facts: string[] = [];
+  if (read.withKg.length) facts.push(isIS
+    ? `Úr eigin þyngdar- og hraðalínu: ${read.own} · úr síðasta mælda setti (hraði á kg hjá hópnum): ${read.last}.`
+    : `From his own load–speed line: ${read.own} · from his last measured set (squad speed-per-kg): ${read.last}.`);
+  if (read.latest) facts.push(isIS
+    ? `Nýjasta mælda settið: ${read.latest}${stale ? " — talan færist sjálf þegar ný GymAware-sett koma inn." : "."}`
+    : `Newest measured set: ${read.latest}${stale ? " — the weights move by themselves when new GymAware sets come in." : "."}`);
+  if (read.changes.length) facts.push(isIS
+    ? `Breyttist eftir síðasta mælda dag: ${read.changes.slice(0, 3).map(({ r, c }) => `${r.name} ${c.prevKg}→${c.nowKg} kg`).join(", ")}${read.changes.length > 3 ? ` +${read.changes.length - 3}` : ""}.`
+    : `Changed after the newest measured day: ${read.changes.slice(0, 3).map(({ r, c }) => `${r.name} ${c.prevKg}→${c.nowKg} kg`).join(", ")}${read.changes.length > 3 ? ` +${read.changes.length - 3}` : ""}.`);
+  for (const l of read.noZone) facts.push(isIS
+    ? `${l.name}: ${l.players} leikmenn eiga mælingar, en dagsreglurnar gefa ekkert hraðasvæði — engin þyngd ráðlögð nema æfingin sjálf hafi svæði.`
+    : `${l.name}: ${l.players} players have sets, but the day rules give it no speed zone — no weight is suggested unless the session item has one.`);
+
+  const shown = data.rows.filter((r) => r.byDay.length);
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{isIS ? "Ráðlögð þyngd úr stangarhraða (reglur)" : "Suggested weight from bar speed (rules)"}</div>
+      <p className="font-display mt-0.5 text-[16px] font-bold leading-snug text-slate-900">{verdict}</p>
+      <ul className="mt-1 space-y-0.5 text-[12.5px] text-slate-600">{facts.map((f) => <li key={f}>{f}</li>)}</ul>
+
+      {shown.length ? (
+        <>
+          <button type="button" onClick={() => setOpen((o) => !o)} className="mt-2 text-[12px] font-medium text-[#2740e6]">
+            {open ? (isIS ? "Fela nánar ▴" : "Hide details ▴") : (isIS ? "Sýna nánar ▾" : "Show details ▾")}
+          </button>
+          {open ? (
+            <div className="mt-2 overflow-x-auto rounded-lg border border-slate-100">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    <th className="px-3 py-1.5 text-left">{isIS ? "Leikmaður" : "Player"}</th>
+                    <th className="px-3 py-1.5 text-left">{isIS ? "Út frá" : "From"}</th>
+                    <th className="px-3 py-1.5 text-left">{isIS ? "Síðast mælt" : "Last measured"}</th>
+                    {shown[0].byDay.map((d) => (
+                      <th key={d.md} className="px-3 py-1.5 text-right">{d.md}<span className="block font-normal normal-case tracking-normal">{zt(d.zone)} m/s</span></th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {shown.map((r) => (
+                    <tr key={`${r.liftId}:${r.playerId}`}>
+                      <td className="px-3 py-1.5 font-medium text-slate-700">{r.name}</td>
+                      <td className="px-3 py-1.5 text-slate-500">
+                        {r.model?.method === "own_line" ? (isIS ? `eigin lína (${r.model.loads} þyngdir)` : `own line (${r.model.loads} weights)`) : r.model ? (isIS ? "síðasta sett" : "last set") : "–"}
+                      </td>
+                      <td className="px-3 py-1.5 tabular-nums text-slate-500">
+                        {r.model ? `${r.model.anchor.loadKg} kg @ ${r.model.anchor.meanV.toFixed(2)} m/s · ${r.model.latestDate}` : "–"}
+                      </td>
+                      {r.byDay.map((d) => (
+                        <td key={d.md} className="px-3 py-1.5 text-right tabular-nums text-slate-800" title={d.change ? (isIS ? d.change.reason.is : d.change.reason.en) : undefined}>
+                          {d.suggestion ? `${d.suggestion.kg} kg` : "–"}
+                          {d.suggestion?.capped ? <span className="ml-1 text-[10px] text-slate-400">{d.suggestion.capped === "high" ? (isIS ? "þak" : "cap") : (isIS ? "gólf" : "floor")}</span> : null}
+                          {d.change ? <span className={`ml-1 text-[10px] font-semibold ${d.change.nowKg > d.change.prevKg ? "text-[#1c7a4a]" : "text-[#a83e28]"}`}>{d.change.nowKg > d.change.prevKg ? "↑" : "↓"}{Math.abs(d.change.nowKg - d.change.prevKg)}</span> : null}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      <p className="mt-2 text-[10.5px] leading-snug text-slate-400">
+        {isIS
+          ? "Þyngd lesin af eigin þyngdar- og hraðalínu leikmanns (3+ þyngdir, r² ≥ 0,5, 90 dagar), annars síðasta mælda setti fært eftir hraða á kg hjá hópnum. Miðjan á lokuðu svæði, 0,06 m/s inn fyrir opið; aldrei meira en 10% yfir þyngstu mældu þyngd (þak) né undir 80% af léttustu (gólf); 2,5 kg skref — reglur MicroPulse. Hraðinn á deginum ræður: meira en 0,06 m/s frá → breyta um 4–5%."
+          : "Weight read off the player's own load–speed line (3+ weights, r² ≥ 0.5, 90 days), else his last measured set moved by the squad's speed-per-kg. Middle of a closed zone, 0.06 m/s inside an open one; never more than 10% above his heaviest measured weight (cap) nor below 80% of his lightest (floor); 2.5 kg steps — MicroPulse's rules. The speed on the day decides: more than 0.06 m/s off → change 4–5%."}
+        <span className="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-slate-500">{VBT_LOAD_CITATION}</span>
+      </p>
+    </section>
+  );
+}

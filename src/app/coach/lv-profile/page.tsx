@@ -26,6 +26,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useLang } from "@/lib/lang";
 import LvProfilePanel from "@/components/trainer/LvProfilePanel";
+import VbtLoadSuggestPanel from "@/components/coach/VbtLoadSuggestPanel";
 
 type Player = { id: string; name: string };
 
@@ -86,6 +87,8 @@ export default function CoachLvProfilePage() {
             : "Log a ramp test (3–5 datapoints) to predict 1RM, V₀, and strength/velocity bias. Based on González-Badillo & Sánchez-Medina 2010 (bench press: bar speed tracks %1RM closely); caution from Banyard 2017: in the back squat this method did not predict 1RM accurately."}
         </p>
       </header>
+
+      <VbtLoadSuggestPanel lang={lang === "EN" ? "EN" : "IS"} />
 
       {error ? (
         <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>

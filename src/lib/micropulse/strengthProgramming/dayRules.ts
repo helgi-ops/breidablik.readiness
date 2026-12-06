@@ -90,6 +90,9 @@ export type DayRule = {
   bans: { heavyEccentric?: true; eccentric?: true; heavyLift?: true; goalWork?: true; heavyLegs?: true; everything?: true };
   /** Bar-speed zone set on a loaded squat jump (trap-bar jump squat) that has none (m/s). */
   ballisticZone?: { min: number; max: number | null };
+  /** The day's bar-speed zone for named lifts, as structured data (the same numbers as `intensity`): the suggested
+   *  weight from the player's own bar speed reads it (vbtLoad/loadFromSpeed.ts). */
+  liftZone?: { ids: string[]; zone: { min: number; max: number | null } };
   /** Where this row differs from the coach's table, and why (shown under "Show details"). */
   note?: Bi;
   /** The day the row stands in for (MD-5 / MD+3 / MD+4 use MD-4's row; OFF uses MD+2's). */
@@ -101,6 +104,7 @@ const MD4: DayRule = {
   purpose: { en: "Max strength + power", is: "Hámarksstyrkur + kraftur" },
   allowed: ["heavy", "plyo", "iso", "eccentric", "upper"],
   intensity: { en: "Trap bar 0.55–0.80 m/s · speed loss ≤ 15% · 2+ reps in reserve", is: "Trap bar 0,55–0,80 m/s · hraðatap ≤ 15% · 2+ endurtekningar í varasjóði" },
+  liftZone: { ids: ["ex_trap_bar_dl"], zone: { min: 0.55, max: 0.8 } },
   caps: { heavyRepsPerLift: 12, contacts: 20, minutes: 25, minutesAfter: 8, vlMax: 15 },
   notAllowed: [
     { en: "Sets to failure", is: "Sett að þroti" },
@@ -118,6 +122,7 @@ const MD3: DayRule = {
   purpose: { en: "Speed + power", is: "Hraði + kraftur" },
   allowed: ["fast", "ballistic", "plyo", "sprint"],
   intensity: { en: "Loaded ≥ 0.80 m/s · ballistic ≥ 1.1 m/s · speed loss ≤ 10%", is: "Hlaðið ≥ 0,80 m/s · ballistic ≥ 1,1 m/s · hraðatap ≤ 10%" },
+  liftZone: { ids: ["ex_trap_bar_dl"], zone: { min: 0.8, max: null } },
   caps: { loadedReps: 9, contacts: 30, dropJumpContacts: 9, dropHeightCm: 30, minutes: 15, vlMax: 10 },
   // A light loaded jump in a contrast round (≤ 40% of max) counts in the 30 contacts, not the 9 loaded reps (2026-11-23).
   notAllowed: [

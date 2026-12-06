@@ -30,7 +30,9 @@ import { SESSION_TYPES, type SessionType } from "@/lib/session-rpe/types";
 import { buildPerformanceIntelligenceDecision } from "@/lib/micropulse/performanceIntelligence";
 import { structureHowTo, structureLabel, structureVideo } from "@/lib/micropulse/structureHowTo";
 import { readVbtPlayerCard, type VbtPlayerCard } from "@/lib/micropulse/vbtMethods";
-import { restSecondsFromText, rxForTodayItem } from "@/lib/micropulse/strengthProgramming/todayLiftRx";
+import { libraryExerciseFor, restSecondsFromText, rxForTodayItem } from "@/lib/micropulse/strengthProgramming/todayLiftRx";
+import { dayZoneForLift, suggestLoad, VBT_LOAD_CITATION, VBT_LOAD_LIFTS } from "@/lib/micropulse/vbtLoad/loadFromSpeed";
+import type { PlayerVbtLoadResponse } from "@/app/api/player/vbt-load/route";
 import type { LiftRx } from "@/lib/micropulse/goalPlan/liftRx";
 import { LiftRxDetails } from "@/components/trainer/LiftRxTable";
 import { oneRowPerDate, oneRowPerPlayerDate } from "@/lib/micropulse/load/oneRowPerDate";
@@ -1076,6 +1078,9 @@ type ParsedExercise = {
   rx?: LiftRx;
   /** The session's own rest between sets ("90s", "2-3 min"), read from the RAW item — drives the rest timer. */
   restText?: string;
+  /** A lift the suggested weight from bar speed covers (vbtLoad/loadFromSpeed.ts) + the item's own speed zone. */
+  liftId?: string;
+  itemZone?: unknown;
 };
 
 type ExerciseRecommendationContext = Omit<ExerciseRecommendationInput, "originalExerciseName">;
@@ -2368,7 +2373,12 @@ function buildSessionBlocks(
       const rx = rxForTodayItem(raw, p, b);
       const r = raw && typeof raw === "object" ? raw.rest : undefined;
       const restText = typeof r === "string" || typeof r === "number" ? String(r) : undefined;
-      return rx || restText ? { ...p, ...(rx ? { rx } : {}), ...(restText ? { restText } : {}) } : p;
+      // Suggested weight from bar speed: only the lifts it covers (trap-bar deadlift, Bulgarian split squat).
+      const lib = p.isHeader ? null : raw && typeof raw === "object"
+        ? libraryExerciseFor(raw.exerciseId, String(raw.name ?? raw.title ?? splitExerciseLetter(p.name).rest))
+        : libraryExerciseFor(null, splitExerciseLetter(p.name).rest);
+      const lift = lib && VBT_LOAD_LIFTS[lib.id] ? { liftId: lib.id, itemZone: raw && typeof raw === "object" ? raw.speedZone : undefined } : null;
+      return rx || restText || lift ? { ...p, ...(rx ? { rx } : {}), ...(restText ? { restText } : {}), ...(lift ?? {}) } : p;
     });
     const segments = groupIntoSegments(parsed);
     // Carry the method's "how to perform" through to the player, keyed by the
@@ -3360,6 +3370,42 @@ function bannerFor(state: "GREEN" | "YELLOW" | "RED", isIS: boolean) {
 }
 
 /* ---- Today session card = key lifts + readiness banner + "Byrja æfingu" ---- */
+/** Suggested weight from the player's own bar speed (vbtLoad/loadFromSpeed.ts): the weight + the aim speed visible, the
+ *  rest (where the number comes from, how old, the adjust rule) behind "Why?". Nothing when the day has no speed zone
+ *  for this lift; a plain line when the zone is there but his speed in the lift was never measured. */
+function LoadSuggestLine({ ex, data, isIS }: { ex: ParsedExercise; data: PlayerVbtLoadResponse; isIS: boolean }) {
+  const [open, setOpen] = useState(false);
+  const liftId = ex.liftId!;
+  const zone = dayZoneForLift(data.md, liftId, ex.itemZone);
+  if (!zone) return null;
+  const s = suggestLoad(data.lifts[liftId]?.model ?? null, zone, data.date);
+  const L = (b: { en: string; is: string }) => (isIS ? b.is : b.en);
+  if (!s) {
+    return (
+      <div className="mt-1 text-[12px] text-zinc-500">
+        {isIS ? "Engin ráðlögð þyngd enn — stangarhraðinn þinn í þessari lyftu hefur ekki verið mældur." : "No suggested weight yet — your bar speed in this lift hasn't been measured."}
+      </div>
+    );
+  }
+  return (
+    <div className="mt-1.5 rounded-lg bg-[#2740e6]/5 px-2.5 py-1.5">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-display text-[14px] font-bold text-[#1f33b8]">{L(s.headline)}</span>
+        <button type="button" onClick={() => setOpen((o) => !o)} className="text-[11.5px] font-semibold text-[#2740e6] underline underline-offset-2">
+          {isIS ? (open ? "Fela" : "Af hverju?") : open ? "Hide" : "Why?"}
+        </button>
+      </div>
+      <div className="text-[12px] text-zinc-600">{L(s.facts[0])}</div>
+      {open ? (
+        <div className="mt-1 space-y-0.5 text-[11.5px] leading-snug text-zinc-600">
+          {s.facts.slice(1).map((f) => <div key={f.en}>{L(f)}</div>)}
+          <div className="text-[10.5px] text-zinc-400">{VBT_LOAD_CITATION}</div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function TodaySessionCard({ structure, opts }: { structure: unknown; opts: TodaySessionOpts }) {
   const [focusOpen, setFocusOpen] = useState(false);
   const [whyOpen, setWhyOpen] = useState(false);
@@ -3424,6 +3470,22 @@ function TodaySessionCard({ structure, opts }: { structure: unknown; opts: Today
     () => buildSessionBlocks(shownStructure, adjust, opts.themeColor ?? null, opts.preserveOrder ?? false),
     [shownStructure, adjust, opts.themeColor, opts.preserveOrder]
   );
+  // Suggested weight from the player's own bar speed — fetched only when the session has a lift it covers.
+  const hasVbtLift = useMemo(() => blocks.some((b) => b.segments.some((sg) => (sg.kind === "exercise" ? [sg.ex] : sg.options).some((e) => !!e.liftId))), [blocks]);
+  const [vbtLoad, setVbtLoad] = useState<PlayerVbtLoadResponse | null>(null);
+  useEffect(() => {
+    if (!hasVbtLift) return;
+    let alive = true;
+    (async () => {
+      try {
+        const tok = (await getSupabaseClient().auth.getSession()).data.session?.access_token ?? "";
+        const res = await fetch("/api/player/vbt-load", { headers: { Authorization: `Bearer ${tok}` }, cache: "no-store" });
+        const j = (await res.json().catch(() => null)) as PlayerVbtLoadResponse | null;
+        if (alive && res.ok && j?.lifts) setVbtLoad(j);
+      } catch { /* optional line — never break the card */ }
+    })();
+    return () => { alive = false; };
+  }, [hasVbtLift]);
   // Player exercise swap — from the exercise's curated safe alternatives. A coach-sent session persists via
   // /api/player/exercise-swap and mutates the local structure; the team programme (Standard mode) stores the swap
   // only and shows it at read time.
@@ -3688,6 +3750,7 @@ function TodaySessionCard({ structure, opts }: { structure: unknown; opts: Today
                 <div className="min-w-0 flex-1">
                   <div className="text-[15px] font-semibold leading-snug text-zinc-900">{rest}</div>
                   {desc ? <div className="mt-0.5 text-xs text-zinc-500">{desc}</div> : null}
+                  {ex.liftId && vbtLoad ? <LoadSuggestLine ex={ex} data={vbtLoad} isIS={isIS} /> : null}
                   {ex.rx ? <LiftRxDetails rx={[ex.rx]} lang={isIS ? "IS" : "EN"} player bare /> : null}
                   {videoUrl ? (
                     <button
