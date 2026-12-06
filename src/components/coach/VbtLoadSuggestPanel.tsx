@@ -39,13 +39,18 @@ export default function VbtLoadSuggestPanel({ lang }: { lang: "EN" | "IS" }) {
   const read = useMemo(() => {
     if (!data) return null;
     const withKg = data.rows.filter((r) => r.byDay.some((d) => d.suggestion));
-    const own = withKg.filter((r) => r.model?.method === "own_line").length;
-    const last = withKg.filter((r) => r.model?.method === "last_set").length;
+    const players = new Set(withKg.map((r) => r.playerId)).size;
+    // Per lift: how many get a weight, and from what.
+    const perLift = data.lifts.map((l) => {
+      const rs = withKg.filter((r) => r.liftId === l.id);
+      return { name: l.name, n: rs.length, own: rs.filter((r) => r.model?.method === "own_line").length, last: rs.filter((r) => r.model?.method === "last_set").length };
+    }).filter((x) => x.n > 0);
+    const liftName = new Map(data.lifts.map((l) => [l.id, l.name]));
     const latest = data.rows.reduce<string | null>((a, r) => (r.model && (!a || r.model.latestDate > a) ? r.model.latestDate : a), null);
     const ageDays = latest ? Math.round((Date.parse(`${data.date}T12:00:00Z`) - Date.parse(`${latest}T12:00:00Z`)) / 86_400_000) : null;
-    const changes = data.rows.flatMap((r) => r.byDay.filter((d) => d.md === "MD-4" && d.change).map((d) => ({ r, c: d.change! })));
+    const changes = data.rows.flatMap((r) => r.byDay.filter((d) => d.md === "MD-4" && d.change).map((d) => ({ r, c: d.change!, lift: liftName.get(r.liftId) ?? r.liftId })));
     const noZone = data.lifts.filter((l) => !data.rows.some((r) => r.liftId === l.id && r.byDay.length) && l.players > 0);
-    return { withKg, own, last, latest, ageDays, changes, noZone };
+    return { withKg, players, perLift, latest, ageDays, changes, noZone };
   }, [data]);
 
   if (err) return <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">{isIS ? "Ráðlagðar þyngdir: tókst ekki að sækja." : "Suggested weights: couldn't load."} ({err})</div>;
@@ -55,18 +60,18 @@ export default function VbtLoadSuggestPanel({ lang }: { lang: "EN" | "IS" }) {
   const verdict = !read.withKg.length
     ? (isIS ? "Engin ráðlögð þyngd enn — engin mæld sett með stangarhraða" : "No suggested weights yet — no sets with a measured bar speed")
     : stale
-      ? (isIS ? `${read.withKg.length} leikmenn fá upphafsþyngd — mælingarnar eru gamlar` : `${read.withKg.length} players get a start weight — the measurements are old`)
-      : (isIS ? `${read.withKg.length} leikmenn fá ráðlagða þyngd úr eigin stangarhraða` : `${read.withKg.length} players get a suggested weight from their own bar speed`);
+      ? (isIS ? `${read.players} leikmenn fá upphafsþyngd — mælingarnar eru gamlar` : `${read.players} players get a start weight — the measurements are old`)
+      : (isIS ? `${read.players} leikmenn fá ráðlagða þyngd úr eigin stangarhraða` : `${read.players} players get a suggested weight from their own bar speed`);
   const facts: string[] = [];
-  if (read.withKg.length) facts.push(isIS
-    ? `Úr eigin þyngdar- og hraðalínu: ${read.own} · úr síðasta mælda setti (hraði á kg hjá hópnum): ${read.last}.`
-    : `From his own load–speed line: ${read.own} · from his last measured set (squad speed-per-kg): ${read.last}.`);
+  if (read.perLift.length) facts.push(read.perLift.map((x) => isIS
+    ? `${x.name}: ${x.n} (eigin lína ${x.own} · síðasta sett ${x.last})`
+    : `${x.name}: ${x.n} (own load–speed line ${x.own} · last measured set ${x.last})`).join(" · ") + ".");
   if (read.latest) facts.push(isIS
     ? `Nýjasta mælda settið: ${read.latest}${stale ? " — talan færist sjálf þegar ný GymAware-sett koma inn." : "."}`
     : `Newest measured set: ${read.latest}${stale ? " — the weights move by themselves when new GymAware sets come in." : "."}`);
   if (read.changes.length) facts.push(isIS
-    ? `Breyttist eftir síðasta mælda dag: ${read.changes.slice(0, 3).map(({ r, c }) => `${r.name} ${c.prevKg}→${c.nowKg} kg`).join(", ")}${read.changes.length > 3 ? ` +${read.changes.length - 3}` : ""}.`
-    : `Changed after the newest measured day: ${read.changes.slice(0, 3).map(({ r, c }) => `${r.name} ${c.prevKg}→${c.nowKg} kg`).join(", ")}${read.changes.length > 3 ? ` +${read.changes.length - 3}` : ""}.`);
+    ? `Breyttist eftir síðasta mælda dag: ${read.changes.slice(0, 3).map(({ r, c, lift }) => `${r.name} (${lift}) ${c.prevKg}→${c.nowKg} kg`).join(", ")}${read.changes.length > 3 ? ` +${read.changes.length - 3}` : ""}.`
+    : `Changed after the newest measured day: ${read.changes.slice(0, 3).map(({ r, c, lift }) => `${r.name} (${lift}) ${c.prevKg}→${c.nowKg} kg`).join(", ")}${read.changes.length > 3 ? ` +${read.changes.length - 3}` : ""}.`);
   for (const l of read.noZone) facts.push(isIS
     ? `${l.name}: ${l.players} leikmenn eiga mælingar, en dagsreglurnar gefa ekkert hraðasvæði — engin þyngd ráðlögð nema æfingin sjálf hafi svæði.`
     : `${l.name}: ${l.players} players have sets, but the day rules give it no speed zone — no weight is suggested unless the session item has one.`);
@@ -84,39 +89,54 @@ export default function VbtLoadSuggestPanel({ lang }: { lang: "EN" | "IS" }) {
             {open ? (isIS ? "Fela nánar ▴" : "Hide details ▴") : (isIS ? "Sýna nánar ▾" : "Show details ▾")}
           </button>
           {open ? (
-            <div className="mt-2 overflow-x-auto rounded-lg border border-slate-100">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                    <th className="px-3 py-1.5 text-left">{isIS ? "Leikmaður" : "Player"}</th>
-                    <th className="px-3 py-1.5 text-left">{isIS ? "Út frá" : "From"}</th>
-                    <th className="px-3 py-1.5 text-left">{isIS ? "Síðast mælt" : "Last measured"}</th>
-                    {shown[0].byDay.map((d) => (
-                      <th key={d.md} className="px-3 py-1.5 text-right">{d.md}<span className="block font-normal normal-case tracking-normal">{zt(d.zone)} m/s</span></th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {shown.map((r) => (
-                    <tr key={`${r.liftId}:${r.playerId}`}>
-                      <td className="px-3 py-1.5 font-medium text-slate-700">{r.name}</td>
-                      <td className="px-3 py-1.5 text-slate-500">
-                        {r.model?.method === "own_line" ? (isIS ? `eigin lína (${r.model.loads} þyngdir)` : `own line (${r.model.loads} weights)`) : r.model ? (isIS ? "síðasta sett" : "last set") : "–"}
-                      </td>
-                      <td className="px-3 py-1.5 tabular-nums text-slate-500">
-                        {r.model ? `${r.model.anchor.loadKg} kg @ ${r.model.anchor.meanV.toFixed(2)} m/s · ${r.model.latestDate}` : "–"}
-                      </td>
-                      {r.byDay.map((d) => (
-                        <td key={d.md} className="px-3 py-1.5 text-right tabular-nums text-slate-800" title={d.change ? (isIS ? d.change.reason.is : d.change.reason.en) : undefined}>
-                          {d.suggestion ? `${d.suggestion.kg} kg` : "–"}
-                          {d.suggestion?.capped ? <span className="ml-1 text-[10px] text-slate-400">{d.suggestion.capped === "high" ? (isIS ? "þak" : "cap") : (isIS ? "gólf" : "floor")}</span> : null}
-                          {d.change ? <span className={`ml-1 text-[10px] font-semibold ${d.change.nowKg > d.change.prevKg ? "text-[#1c7a4a]" : "text-[#a83e28]"}`}>{d.change.nowKg > d.change.prevKg ? "↑" : "↓"}{Math.abs(d.change.nowKg - d.change.prevKg)}</span> : null}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="mt-2 space-y-3">
+              {data.lifts.map((l) => {
+                const rows = shown.filter((r) => r.liftId === l.id);
+                if (!rows.length) return null;
+                const days = rows[0].byDay;
+                return (
+                  <div key={l.id}>
+                    <div className="mb-1 text-[11px] font-semibold text-slate-700">{l.name}</div>
+                    <div className="overflow-x-auto rounded-lg border border-slate-100">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-100 bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                            <th className="px-3 py-1.5 text-left">{isIS ? "Leikmaður" : "Player"}</th>
+                            <th className="px-3 py-1.5 text-left">{isIS ? "Út frá" : "From"}</th>
+                            <th className="px-3 py-1.5 text-left">{isIS ? "Síðast mælt" : "Last measured"}</th>
+                            {days.map((d) => (
+                              <th key={d.md} className="px-3 py-1.5 text-right">{d.md}<span className="block font-normal normal-case tracking-normal">{zt(d.zone)} m/s</span></th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-50">
+                          {rows.map((r) => (
+                            <tr key={`${r.liftId}:${r.playerId}`}>
+                              <td className="px-3 py-1.5 font-medium text-slate-700">{r.name}</td>
+                              <td className="px-3 py-1.5 text-slate-500">
+                                {r.model?.method === "own_line" ? (isIS ? `eigin lína (${r.model.loads} þyngdir)` : `own line (${r.model.loads} weights)`) : r.model ? (isIS ? "síðasta sett" : "last set") : "–"}
+                              </td>
+                              <td className="px-3 py-1.5 tabular-nums text-slate-500">
+                                {r.model ? `${r.model.anchor.loadKg} kg @ ${r.model.anchor.meanV.toFixed(2)} m/s · ${r.model.latestDate}` : "–"}
+                              </td>
+                              {days.map((h) => {
+                                const d = r.byDay.find((x) => x.md === h.md);
+                                return (
+                                  <td key={h.md} className="px-3 py-1.5 text-right tabular-nums text-slate-800" title={d?.change ? (isIS ? d.change.reason.is : d.change.reason.en) : undefined}>
+                                    {d?.suggestion ? `${d.suggestion.kg} kg` : "–"}
+                                    {d?.suggestion?.capped ? <span className="ml-1 text-[10px] text-slate-400">{d.suggestion.capped === "high" ? (isIS ? "þak" : "cap") : (isIS ? "gólf" : "floor")}</span> : null}
+                                    {d?.change ? <span className={`ml-1 text-[10px] font-semibold ${d.change.nowKg > d.change.prevKg ? "text-[#1c7a4a]" : "text-[#a83e28]"}`}>{d.change.nowKg > d.change.prevKg ? "↑" : "↓"}{Math.abs(d.change.nowKg - d.change.prevKg)}</span> : null}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ) : null}
         </>
