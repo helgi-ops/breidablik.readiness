@@ -21,6 +21,8 @@
  */
 import type { Bi } from "@/lib/micropulse/load/peakPeriod";
 import { DAY_RULES } from "@/lib/micropulse/strengthProgramming/dayRules";
+import { QUALITY_LABEL } from "@/lib/micropulse/goalPlan/common";
+import type { GoalQuality } from "@/lib/micropulse/goalPlan/types";
 import type { MdContext } from "@/lib/micropulse/strengthProgramming/types";
 import { VBT_LOAD_STEP_PCT, VBT_TOLERANCE_MS } from "@/lib/micropulse/vbtMethods";
 
@@ -94,6 +96,19 @@ export function dayZoneForLift(md: string | null | undefined, exerciseId: string
   return rule?.liftZones?.find((z) => z.ids.includes(exerciseId))?.zone ?? null;
 }
 
+/** A goal quality from a session item's `goalPlan.quality`, or null. */
+export function goalQualityOf(x: unknown): GoalQuality | null {
+  return typeof x === "string" && x in QUALITY_LABEL ? (x as GoalQuality) : null;
+}
+
+/** The zone for a session item and where it comes from: the item's own zone (the goal's when the item is part of his
+ *  8-week goal plan — goalPlanGym writes the goal's zone on its lifts), else the day rule's. */
+export function zoneForItem(md: string | null | undefined, exerciseId: string, itemZone?: unknown, itemGoal?: unknown): { zone: SpeedZone | null; goal: GoalQuality | null } {
+  const own = dayZoneForLift(null, exerciseId, itemZone);
+  if (own) return { zone: own, goal: goalQualityOf(itemGoal) };
+  return { zone: dayZoneForLift(md, exerciseId), goal: null };
+}
+
 function fit(sets: SpeedSet[]): { slope: number; intercept: number; r2: number } | null {
   const n = sets.length;
   if (n < 2) return null;
@@ -161,7 +176,7 @@ function agoText(d: number): Bi {
 }
 
 /** The suggested weight for a zone, or null (no model, or the line gives no sensible weight). */
-export function suggestLoad(model: LoadSpeedModel | null, zone: SpeedZone | null, today: string): LoadSuggestion | null {
+export function suggestLoad(model: LoadSpeedModel | null, zone: SpeedZone | null, today: string, goal?: GoalQuality | null): LoadSuggestion | null {
   if (!model || !zone) return null;
   const aimV = aimSpeed(zone);
   const raw = model.method === "own_line" && model.intercept != null
@@ -178,7 +193,9 @@ export function suggestLoad(model: LoadSpeedModel | null, zone: SpeedZone | null
   const ago = agoText(ageDays);
 
   const facts: Bi[] = [
-    { en: `Aim about ${f2(aimV)} m/s — today's zone ${zoneText(zone)}.`, is: `Miðaðu við um ${isN(f2(aimV))} m/s — svæði dagsins ${isN(zoneText(zone))}.` },
+    goal
+      ? { en: `Aim about ${f2(aimV)} m/s — your goal's zone (${QUALITY_LABEL[goal].en}) ${zoneText(zone)}.`, is: `Miðaðu við um ${isN(f2(aimV))} m/s — svæði markmiðsins þíns (${QUALITY_LABEL[goal].is}) ${isN(zoneText(zone))}.` }
+      : { en: `Aim about ${f2(aimV)} m/s — today's zone ${zoneText(zone)}.`, is: `Miðaðu við um ${isN(f2(aimV))} m/s — svæði dagsins ${isN(zoneText(zone))}.` },
     model.method === "own_line"
       ? {
           en: `From your own load–speed line: ${model.sets} sets at ${model.loads} weights (${dateText(model.latestDate)}); last ${a.loadKg} kg moved ${f2(a.meanV)} m/s.`,

@@ -31,7 +31,7 @@ import { buildPerformanceIntelligenceDecision } from "@/lib/micropulse/performan
 import { structureHowTo, structureLabel, structureVideo } from "@/lib/micropulse/structureHowTo";
 import { readVbtPlayerCard, type VbtPlayerCard } from "@/lib/micropulse/vbtMethods";
 import { libraryExerciseFor, restSecondsFromText, rxForTodayItem } from "@/lib/micropulse/strengthProgramming/todayLiftRx";
-import { dayZoneForLift, suggestLoad, VBT_LOAD_CITATION, VBT_LOAD_LIFTS } from "@/lib/micropulse/vbtLoad/loadFromSpeed";
+import { dayZoneForLift, suggestLoad, VBT_LOAD_CITATION, VBT_LOAD_LIFTS, zoneForItem } from "@/lib/micropulse/vbtLoad/loadFromSpeed";
 import type { PlayerVbtLoadResponse } from "@/app/api/player/vbt-load/route";
 import type { LiftRx } from "@/lib/micropulse/goalPlan/liftRx";
 import { LiftRxDetails } from "@/components/trainer/LiftRxTable";
@@ -1081,6 +1081,8 @@ type ParsedExercise = {
   /** A lift the suggested weight from bar speed covers (vbtLoad/loadFromSpeed.ts) + the item's own speed zone. */
   liftId?: string;
   itemZone?: unknown;
+  /** The goal quality when the item is part of his 8-week goal plan (its zone is then the goal's). */
+  itemZoneGoal?: unknown;
 };
 
 type ExerciseRecommendationContext = Omit<ExerciseRecommendationInput, "originalExerciseName">;
@@ -2377,7 +2379,10 @@ function buildSessionBlocks(
       const lib = p.isHeader ? null : raw && typeof raw === "object"
         ? libraryExerciseFor(raw.exerciseId, String(raw.name ?? raw.title ?? splitExerciseLetter(p.name).rest))
         : libraryExerciseFor(null, splitExerciseLetter(p.name).rest);
-      const lift = lib && VBT_LOAD_LIFTS[lib.id] ? { liftId: lib.id, itemZone: raw && typeof raw === "object" ? raw.speedZone : undefined } : null;
+      const rawObj = raw && typeof raw === "object" ? raw : null;
+      const lift = lib && VBT_LOAD_LIFTS[lib.id]
+        ? { liftId: lib.id, itemZone: rawObj?.speedZone, itemZoneGoal: (rawObj?.goalPlan as { quality?: unknown } | undefined)?.quality }
+        : null;
       return rx || restText || lift ? { ...p, ...(rx ? { rx } : {}), ...(restText ? { restText } : {}), ...(lift ?? {}) } : p;
     });
     const segments = groupIntoSegments(parsed);
@@ -3438,9 +3443,9 @@ function bannerFor(state: "GREEN" | "YELLOW" | "RED", isIS: boolean) {
 function LoadSuggestLine({ ex, data, isIS }: { ex: ParsedExercise; data: PlayerVbtLoadResponse; isIS: boolean }) {
   const [open, setOpen] = useState(false);
   const liftId = ex.liftId!;
-  const zone = dayZoneForLift(data.md, liftId, ex.itemZone);
+  const { zone, goal } = zoneForItem(data.md, liftId, ex.itemZone, ex.itemZoneGoal);
   if (!zone) return null;
-  const s = suggestLoad(data.lifts[liftId]?.model ?? null, zone, data.date);
+  const s = suggestLoad(data.lifts[liftId]?.model ?? null, zone, data.date, goal);
   const L = (b: { en: string; is: string }) => (isIS ? b.is : b.en);
   if (!s) {
     return (

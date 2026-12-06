@@ -5,7 +5,12 @@
  * "Byrja æfingu" log carry the library id as `exercise_id` (ex_trap_bar_dl / ex_bulgarian_ss), older rows only the name.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { liftIdForSourceName, VBT_LOAD_LIFTS, type LiftedSet, type SpeedSet } from "./loadFromSpeed";
+import { liftIdForSourceName, VBT_LOAD_LIFTS, type LiftedSet, type SpeedSet, type SpeedZone } from "./loadFromSpeed";
+import { PLAN_WEEKS } from "@/lib/micropulse/goalPlan/common";
+import { goalWeekLifts } from "@/lib/micropulse/goalPlan/gymForSession";
+import { planWeekOn } from "@/lib/micropulse/goalPlan/today";
+import type { GoalPlan, GoalQuality } from "@/lib/micropulse/goalPlan/types";
+import { GOAL_SPEED_ZONES, goalLiftZone, type GoalZoneDay } from "@/lib/micropulse/strengthProgramming/goalPlanGym";
 
 const PAGE = 1000;
 const n = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
@@ -17,6 +22,34 @@ async function pageAll<T>(q: (from: number, to: number) => PromiseLike<{ data: T
     if (error) throw new Error(error.message);
     out.push(...(data ?? []));
     if (!data || data.length < PAGE) break;
+  }
+  return out;
+}
+
+/** A running 8-week goal plan's bar-speed zones for the VBT lifts: per lift and day (MD-4 heavy, MD-3 fast), the zone
+ *  goalPlanGym writes on the goal's lift that day (`goalLiftZone` over this plan week's lifts). Absent = the day rule's. */
+export type GoalLiftZones = { quality: GoalQuality; zones: Record<string, Partial<Record<GoalZoneDay, SpeedZone>>> };
+
+/** The team players' running goal plans (status approved, inside its 8 weeks) → their zones for the VBT lifts. */
+export async function loadGoalLiftZones(sb: SupabaseClient, teamId: string, playerIds: string[], today: string): Promise<Map<string, GoalLiftZones>> {
+  const out = new Map<string, GoalLiftZones>();
+  if (!playerIds.length) return out;
+  const { data, error } = await sb.from("player_goal_plans").select("player_id, quality, plan, start_date")
+    .eq("team_id", teamId).eq("status", "approved").in("player_id", playerIds);
+  if (error) throw new Error(error.message);
+  for (const r of (data ?? []) as { player_id: string; quality: GoalQuality; plan: GoalPlan | null; start_date: string | null }[]) {
+    if (!r.plan || r.plan.status !== "ok" || !r.start_date || !GOAL_SPEED_ZONES[r.quality]) continue;
+    const week = planWeekOn(r.start_date, today);
+    if (week < 1 || week > PLAN_WEEKS) continue;
+    const lifts = goalWeekLifts(r.plan, week);
+    const zones: GoalLiftZones["zones"] = {};
+    for (const liftId of Object.keys(VBT_LOAD_LIFTS)) {
+      for (const day of ["MD-4", "MD-3"] as const) {
+        const z = lifts.map((l) => goalLiftZone(r.quality, day, l, liftId)).find((x) => x) ?? null;
+        if (z) zones[liftId] = { ...(zones[liftId] ?? {}), [day]: z };
+      }
+    }
+    out.set(r.player_id, { quality: r.quality, zones });
   }
   return out;
 }

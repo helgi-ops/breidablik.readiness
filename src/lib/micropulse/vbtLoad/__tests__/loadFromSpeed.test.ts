@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  aimSpeed, buildLoadSpeedModel, dayZoneForLift, lastLifted, liftIdForSourceName, loadChangeFromNewestDay, squadSlope, suggestLoad, type SpeedSet,
+  aimSpeed, buildLoadSpeedModel, dayZoneForLift, lastLifted, zoneForItem, liftIdForSourceName, loadChangeFromNewestDay, squadSlope, suggestLoad, type SpeedSet,
 } from "../loadFromSpeed";
 
 // v = 1.30 − 0.005·kg (a clean line): 100 kg → 0.80, 120 → 0.70, 140 → 0.60.
@@ -52,6 +52,16 @@ describe("loadFromSpeed", () => {
     expect(buildLoadSpeedModel([{ playerId: "d", date: "2026-04-07", loadKg: 100, meanV: 0.9 }], null)).toBeNull();
     expect(squadSlope(line("a", "2026-04-01", [100, 140]))).toBeNull();
     expect(suggestLoad(null, { min: 0.55, max: 0.8 }, "2026-12-06")).toBeNull();
+  });
+
+  it("names the goal when the zone is the goal plan's", () => {
+    const m = buildLoadSpeedModel(line("a", "2026-12-03", [100, 120, 140]), null);
+    const it1 = zoneForItem("MD-4", "ex_trap_bar_dl", { min: 0.8, max: 0.9 }, "explosive");
+    expect(it1).toEqual({ zone: { min: 0.8, max: 0.9 }, goal: "explosive" });
+    expect(suggestLoad(m, it1.zone, "2026-12-07", it1.goal)!.facts[0].is).toBe("Miðaðu við um 0,85 m/s — svæði markmiðsins þíns (Sprengikraftur) 0,80–0,90 m/s.");
+    // No item zone → the day rule's, never labelled as the goal's.
+    expect(zoneForItem("MD-4", "ex_trap_bar_dl", undefined, "explosive")).toEqual({ zone: { min: 0.55, max: 0.8 }, goal: null });
+    expect(suggestLoad(m, { min: 0.55, max: 0.8 }, "2026-12-07")!.facts[0].en).toBe("Aim about 0.68 m/s — today's zone 0.55–0.80 m/s.");
   });
 
   it("last time = heaviest weight on his newest day before today", () => {

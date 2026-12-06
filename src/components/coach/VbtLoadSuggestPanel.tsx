@@ -10,6 +10,8 @@ import { useEffect, useMemo, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import type { CoachVbtLoadResponse } from "@/app/api/coach/vbt-load/route";
 import { STALE_DAYS, VBT_LOAD_CITATION } from "@/lib/micropulse/vbtLoad/loadFromSpeed";
+import { QUALITY_LABEL } from "@/lib/micropulse/goalPlan/common";
+import type { GoalQuality } from "@/lib/micropulse/goalPlan/types";
 
 const zt = (z: { min: number; max: number | null }) => (z.max == null ? `≥ ${z.min.toFixed(2)}` : `${z.min.toFixed(2)}–${z.max.toFixed(2)}`);
 
@@ -50,7 +52,12 @@ export default function VbtLoadSuggestPanel({ lang }: { lang: "EN" | "IS" }) {
     const ageDays = latest ? Math.round((Date.parse(`${data.date}T12:00:00Z`) - Date.parse(`${latest}T12:00:00Z`)) / 86_400_000) : null;
     const changes = data.rows.flatMap((r) => r.byDay.filter((d) => d.md === "MD-4" && d.change).map((d) => ({ r, c: d.change!, lift: liftName.get(r.liftId) ?? r.liftId })));
     const noZone = data.lifts.filter((l) => !data.rows.some((r) => r.liftId === l.id && r.byDay.length) && l.players > 0);
-    return { withKg, players, perLift, latest, ageDays, changes, noZone };
+    // Players whose 8-week goal plan sets the zone on at least one day (counted once, by goal).
+    const goalOf = new Map<string, GoalQuality>();
+    for (const r of data.rows) { const g = r.byDay.find((d) => d.goal)?.goal; if (g) goalOf.set(r.playerId, g); }
+    const byGoal = new Map<GoalQuality, number>();
+    for (const g of goalOf.values()) byGoal.set(g, (byGoal.get(g) ?? 0) + 1);
+    return { withKg, players, perLift, latest, ageDays, changes, noZone, goalPlayers: goalOf.size, byGoal: [...byGoal.entries()] };
   }, [data]);
 
   if (err) return <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">{isIS ? "Ráðlagðar þyngdir: tókst ekki að sækja." : "Suggested weights: couldn't load."} ({err})</div>;
@@ -72,6 +79,9 @@ export default function VbtLoadSuggestPanel({ lang }: { lang: "EN" | "IS" }) {
   if (read.changes.length) facts.push(isIS
     ? `Breyttist eftir síðasta mælda dag: ${read.changes.slice(0, 3).map(({ r, c, lift }) => `${r.name} (${lift}) ${c.prevKg}→${c.nowKg} kg`).join(", ")}${read.changes.length > 3 ? ` +${read.changes.length - 3}` : ""}.`
     : `Changed after the newest measured day: ${read.changes.slice(0, 3).map(({ r, c, lift }) => `${r.name} (${lift}) ${c.prevKg}→${c.nowKg} kg`).join(", ")}${read.changes.length > 3 ? ` +${read.changes.length - 3}` : ""}.`);
+  if (read.goalPlayers) facts.push(isIS
+    ? `${read.goalPlayers} ${read.goalPlayers === 1 ? "leikmaður fylgir" : "leikmenn fylgja"} hraðasvæði síns 8 vikna markmiðs (${read.byGoal.map(([g, n]) => `${QUALITY_LABEL[g].is} ${n}`).join(", ")}) — sama tala og á Today hjá þeim.`
+    : `${read.goalPlayers} ${read.goalPlayers === 1 ? "player follows" : "players follow"} the speed zone of their 8-week goal (${read.byGoal.map(([g, n]) => `${QUALITY_LABEL[g].en} ${n}`).join(", ")}) — the same number as on their Today.`);
   for (const l of read.noZone) facts.push(isIS
     ? `${l.name}: ${l.players} leikmenn eiga mælingar, en dagsreglurnar gefa ekkert hraðasvæði — engin þyngd ráðlögð nema æfingin sjálf hafi svæði.`
     : `${l.name}: ${l.players} players have sets, but the day rules give it no speed zone — no weight is suggested unless the session item has one.`);
@@ -112,7 +122,14 @@ export default function VbtLoadSuggestPanel({ lang }: { lang: "EN" | "IS" }) {
                         <tbody className="divide-y divide-slate-50">
                           {rows.map((r) => (
                             <tr key={`${r.liftId}:${r.playerId}`}>
-                              <td className="px-3 py-1.5 font-medium text-slate-700">{r.name}</td>
+                              <td className="px-3 py-1.5 font-medium text-slate-700">
+                                {r.name}
+                                {r.byDay.some((d) => d.goal) ? (
+                                  <span className="ml-1.5 rounded-full bg-[#2740e6]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#2740e6]" title={isIS ? "8 vikna markmið — hraðasvæði markmiðsins" : "8-week goal — the goal's speed zone"}>
+                                    {QUALITY_LABEL[r.byDay.find((d) => d.goal)!.goal!][isIS ? "is" : "en"]}
+                                  </span>
+                                ) : null}
+                              </td>
                               <td className="px-3 py-1.5 text-slate-500">
                                 {r.model?.method === "own_line" ? (isIS ? `eigin lína (${r.model.loads} þyngdir)` : `own line (${r.model.loads} weights)`) : r.model ? (isIS ? "síðasta sett" : "last set") : "–"}
                               </td>
@@ -126,6 +143,7 @@ export default function VbtLoadSuggestPanel({ lang }: { lang: "EN" | "IS" }) {
                                     {d?.suggestion ? `${d.suggestion.kg} kg` : "–"}
                                     {d?.suggestion?.capped ? <span className="ml-1 text-[10px] text-slate-400">{d.suggestion.capped === "high" ? (isIS ? "þak" : "cap") : (isIS ? "gólf" : "floor")}</span> : null}
                                     {d?.change ? <span className={`ml-1 text-[10px] font-semibold ${d.change.nowKg > d.change.prevKg ? "text-[#1c7a4a]" : "text-[#a83e28]"}`}>{d.change.nowKg > d.change.prevKg ? "↑" : "↓"}{Math.abs(d.change.nowKg - d.change.prevKg)}</span> : null}
+                                    {d?.goal ? <span className="block text-[10px] font-medium text-[#2740e6]">{isIS ? "markmið" : "goal"} {zt(d.zone)}</span> : null}
                                   </td>
                                 );
                               })}
@@ -144,8 +162,8 @@ export default function VbtLoadSuggestPanel({ lang }: { lang: "EN" | "IS" }) {
 
       <p className="mt-2 text-[10.5px] leading-snug text-slate-400">
         {isIS
-          ? "Þyngd lesin af eigin þyngdar- og hraðalínu leikmanns (3+ þyngdir, r² ≥ 0,5, 90 dagar), annars síðasta mælda setti fært eftir hraða á kg hjá hópnum. Miðjan á lokuðu svæði, 0,06 m/s inn fyrir opið; aldrei meira en 10% yfir þyngstu mældu þyngd (þak) né undir 80% af léttustu (gólf); 2,5 kg skref — reglur MicroPulse. Hraðinn á deginum ræður: meira en 0,06 m/s frá → breyta um 4–5%."
-          : "Weight read off the player's own load–speed line (3+ weights, r² ≥ 0.5, 90 days), else his last measured set moved by the squad's speed-per-kg. Middle of a closed zone, 0.06 m/s inside an open one; never more than 10% above his heaviest measured weight (cap) nor below 80% of his lightest (floor); 2.5 kg steps — MicroPulse's rules. The speed on the day decides: more than 0.06 m/s off → change 4–5%."}
+          ? "Þyngd lesin af eigin þyngdar- og hraðalínu leikmanns (3+ þyngdir, r² ≥ 0,5, 90 dagar), annars síðasta mælda setti fært eftir hraða á kg hjá hópnum. Miðjan á lokuðu svæði, 0,06 m/s inn fyrir opið; aldrei meira en 10% yfir þyngstu mældu þyngd (þak) né undir 80% af léttustu (gólf); 2,5 kg skref — reglur MicroPulse. Hraðinn á deginum ræður: meira en 0,06 m/s frá → breyta um 4–5%. Leikmaður á 8 vikna markmiðsplani fær hraðasvæði markmiðsins þá daga sem þunga lyfta markmiðsins er þessi lyfta (svæði þjálfarans, raðað eftir Mann 2015); dálkhausinn sýnir svæði dagsreglunnar."
+          : "Weight read off the player's own load–speed line (3+ weights, r² ≥ 0.5, 90 days), else his last measured set moved by the squad's speed-per-kg. Middle of a closed zone, 0.06 m/s inside an open one; never more than 10% above his heaviest measured weight (cap) nor below 80% of his lightest (floor); 2.5 kg steps — MicroPulse's rules. The speed on the day decides: more than 0.06 m/s off → change 4–5%. A player on an 8-week goal plan gets his goal's zone on the days his goal's heavy lift is this lift (the coach's goal zones, ordered by Mann 2015); the column header shows the day rule's."}
         <span className="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-slate-500">{VBT_LOAD_CITATION}</span>
       </p>
     </section>

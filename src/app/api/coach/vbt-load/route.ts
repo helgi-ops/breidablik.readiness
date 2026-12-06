@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { requireCoachAccessForTeam } from "@/lib/session-rpe/server";
 import { getDateKeyInTimezone, getOperationalTimezone } from "@/lib/notifications/schedule";
-import { loadTeamSpeedSets } from "@/lib/micropulse/vbtLoad/server";
+import { loadGoalLiftZones, loadTeamSpeedSets } from "@/lib/micropulse/vbtLoad/server";
+import type { GoalQuality } from "@/lib/micropulse/goalPlan/types";
 import {
   buildLoadSpeedModel, dayZoneForLift, loadChangeFromNewestDay, squadSlope, suggestLoad, VBT_LOAD_LIFTS,
   type LoadChange, type LoadSpeedModel, type LoadSuggestion, type SpeedZone,
@@ -15,8 +16,11 @@ export type CoachVbtLoadRow = {
   name: string;
   liftId: string;
   model: LoadSpeedModel | null;
-  /** Per day-rule zone (MD-4 heavy, MD-3 fast), when the lift has one. */
-  byDay: { md: "MD-4" | "MD-3"; zone: SpeedZone; suggestion: LoadSuggestion | null; change: LoadChange | null }[];
+  /** His running 8-week goal plan, when it has bar-speed zones. */
+  goal: GoalQuality | null;
+  /** Per day (MD-4 heavy, MD-3 fast): the goal's zone when his goal lift takes this lift that day (`goal` set), else
+   *  the day rule's — the same zone his Today card uses. */
+  byDay: { md: "MD-4" | "MD-3"; zone: SpeedZone; goal: GoalQuality | null; suggestion: LoadSuggestion | null; change: LoadChange | null }[];
 };
 export type CoachVbtLoadResponse = { date: string; lifts: { id: string; name: string; squadSlope: number | null; players: number }[]; rows: CoachVbtLoadRow[] };
 
@@ -37,7 +41,8 @@ export async function GET(req: Request) {
     const { data: roster, error } = await sb.from("players").select("id, full_name").eq("team_id", teamId).eq("is_active", true);
     if (error) throw new Error(error.message);
     const players = (roster ?? []) as { id: string; full_name: string | null }[];
-    const sets = await loadTeamSpeedSets(sb, players.map((p) => p.id));
+    const ids = players.map((p) => p.id);
+    const [sets, goals] = await Promise.all([loadTeamSpeedSets(sb, ids), loadGoalLiftZones(sb, teamId, ids, date)]);
 
     const lifts: CoachVbtLoadResponse["lifts"] = [];
     const rows: CoachVbtLoadRow[] = [];
@@ -49,13 +54,16 @@ export async function GET(req: Request) {
         const own = all.filter((s) => s.playerId === p.id);
         if (!own.length) continue;
         const model = buildLoadSpeedModel(own, k);
+        const g = goals.get(p.id) ?? null;
         const byDay: CoachVbtLoadRow["byDay"] = [];
         for (const md of ["MD-4", "MD-3"] as const) {
-          const zone = dayZoneForLift(md, liftId);
+          const goalZone = g?.zones[liftId]?.[md] ?? null;
+          const zone = goalZone ?? dayZoneForLift(md, liftId);
           if (!zone) continue;
-          byDay.push({ md, zone, suggestion: suggestLoad(model, zone, date), change: loadChangeFromNewestDay(own, k, zone, date) });
+          const goal = goalZone ? g!.quality : null;
+          byDay.push({ md, zone, goal, suggestion: suggestLoad(model, zone, date, goal), change: loadChangeFromNewestDay(own, k, zone, date) });
         }
-        rows.push({ playerId: p.id, name: p.full_name ?? "—", liftId, model, byDay });
+        rows.push({ playerId: p.id, name: p.full_name ?? "—", liftId, model, goal: g && Object.keys(g.zones).length ? g.quality : null, byDay });
       }
     }
     rows.sort((a, b) => a.liftId.localeCompare(b.liftId) || a.name.localeCompare(b.name));
