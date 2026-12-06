@@ -8,6 +8,7 @@ import { CMJ_BASELINE_RULE, selectCmjBaseline, strengthRetestList, VALD_FLAG_WIN
 import { isHipForceFrameTest } from "@/lib/micropulse/vald/groinStrength";
 import { HIP_ABDUCTION, HIP_ADDUCTION, isAbductionOnlyRow } from "@/lib/micropulse/vald/hipPaddles";
 import { useLang } from "@/lib/lang";
+import { buildSquadCmjRead, type SquadCmjRead } from "@/lib/micropulse/vald/squadCmjRead";
 
 type Props = {
   teamId: string | null;
@@ -26,6 +27,7 @@ type ValdSnapshotRow = {
   cmjBaseline: number | null;  // median jump height of the recent tests it may flag against
   returnMessage: { en: string; is: string } | null; // first test after a gap: plain comparison, no flag
   phase: PhaseSummary | null;  // CV-gated force-time phase read
+  cmj: Record<string, unknown> | null; // explanation.cmj — worded by squadCmjRead / cmjFatigueRead
 };
 
 /** Clock time (HH:MM:SS) of a jump from its ISO timestamp; "–" if unparseable. */
@@ -184,21 +186,6 @@ const DELTA_TONE_CLASS: Record<MetricDelta["tone"], string> = {
   flat: "text-slate-400",
 };
 
-const PHASE_METRIC_LABEL: Record<string, string> = {
-  timeToTakeoff: "Contraction time",
-  peakForce: "Peak force",
-  concentricImpulse: "Concentric impulse",
-  eccentricDuration: "Eccentric duration",
-  concentricDuration: "Concentric duration",
-  peakPower: "Peak power",
-  meanRFD: "RFD",
-  fvAuc: "Force–velocity area",
-  meanEccConPower: "Mean power",
-  jumpHeight: "Jump height",
-  rsiMod: "RSI-modified",
-};
-const PHASE_STATUS_LABEL: Record<string, string> = { real: "Real", "worth-watching": "Watch", noise: "Noise" };
-const PHASE_STATUS_CLASS: Record<string, string> = { real: "text-rose-600", "worth-watching": "text-amber-600", noise: "text-slate-400" };
 
 type ActivePlayer = {
   id: string;
@@ -255,6 +242,7 @@ export default function ValdAlertsPanel({ teamId, date }: Props) {
   const [syncing, setSyncing]           = useState(false);
   const [syncMsg, setSyncMsg]           = useState<string | null>(null);
   const [expandedCmj, setExpandedCmj]   = useState<string | null>(null);
+  const [lastSquadJump, setLastSquadJump] = useState<string | null>(null);
 
   async function fetchData() {
     if (!teamId) { setLoading(false); return; }
@@ -270,7 +258,7 @@ export default function ValdAlertsPanel({ teamId, date }: Props) {
     // they've just beaten their own jump-height record. Same table the player's
     // celebratory card + push read from.
     const pbWindowStart = (() => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 21); return d.toISOString(); })();
-    const [snapshotRes, mdRes, playersRes, cmjRes, baselineRes, nordbordRes, forceframeRes, pbRes] = await Promise.all([
+    const [snapshotRes, mdRes, playersRes, cmjRes, baselineRes, nordbordRes, forceframeRes, pbRes, lastJumpRes] = await Promise.all([
       supabase
         .from("vald_daily_player_snapshot")
         .select("microplayer_id, neuromuscular_flag, hamstring_flag, groin_flag, cmj_freshness_status, latest_cmj_at, cmj_score, explanation, players!inner(full_name)")
@@ -340,7 +328,19 @@ export default function ValdAlertsPanel({ teamId, date }: Props) {
         .eq("team_id", teamId)
         .gte("achieved_at", pbWindowStart)
         .order("achieved_at", { ascending: false }),
+      // The squad's newest CMJ on or before the date — said when nobody jumped inside the window.
+      supabase
+        .from("vald_forcedecks_results")
+        .select("test_timestamp")
+        .eq("team_id", teamId)
+        .eq("test_type", "CMJ")
+        .lte("test_timestamp", `${date}T23:59:59`)
+        .not("microplayer_id", "is", null)
+        .order("test_timestamp", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
     ]);
+    setLastSquadJump(((lastJumpRes.data as { test_timestamp?: string } | null)?.test_timestamp ?? "").slice(0, 10) || null);
 
     // Personal bests (all disciplines) in the window. `cmjPbs` (most-recent CMJ
     // PB per player) drives the inline 🏆 badge on the CMJ table; `recentPbs`
@@ -377,6 +377,7 @@ export default function ValdAlertsPanel({ teamId, date }: Props) {
         cmjBaseline,
         returnMessage: returnRead?.message?.en && returnRead.message.is ? { en: returnRead.message.en, is: returnRead.message.is } : null,
         phase: parsePhaseSummary(cmjExpl),
+        cmj: cmjExpl,
       };
     });
 
@@ -575,7 +576,8 @@ export default function ValdAlertsPanel({ teamId, date }: Props) {
   const redNeuromuscular = snapshots.filter((s) => s.neuromuscularFlag === "red");
   const hamstringConcern = snapshots.filter((s) => s.hamstringFlag === "red" || s.hamstringFlag === "yellow");
   const groinConcern     = snapshots.filter((s) => s.groinFlag === "red" || s.groinFlag === "yellow");
-  const hasInjuryAlerts  = redNeuromuscular.length > 0 || hamstringConcern.length > 0 || groinConcern.length > 0;
+  const hasInjuryAlerts  = hamstringConcern.length > 0 || groinConcern.length > 0;
+  void redNeuromuscular; // shown in the squad verdict above, not repeated in the strength alerts
 
   const noValdData = !loading && snapshots.length === 0 && missingCount === activePlayers.length && urgentCount === 0;
   const nameByPlayerId = new Map(activePlayers.map((p) => [p.id, p.name]));
@@ -594,47 +596,25 @@ export default function ValdAlertsPanel({ teamId, date }: Props) {
   );
   const hasRetest = hamstringRetest.length > 0 || groinRetest.length > 0;
 
+  // ── Squad fatigue read (verdict → facts → one row per recent jump) ──────
+  const squadRead: SquadCmjRead = buildSquadCmjRead(
+    activePlayers.map((p) => {
+      const sn = snapshotMap.get(p.id);
+      return { id: p.id, name: p.name, snap: sn ? { neuromuscularFlag: sn.neuromuscularFlag, latestCmjAt: sn.latestCmjAt, cmj: sn.cmj } : null };
+    }),
+    date,
+    lastSquadJump,
+  );
+
   return (
     <div className="space-y-4">
 
-      {/* ── Recent personal bests (all disciplines) ─────────────────────────
-          Celebratory strip so the coach sees who just beat their own record —
-          covers CMJ, Nordic and IMTP (the last two have no per-player table
-          here). Same data the player's push + in-app card read from. */}
-      {!loading && recentPbs.length > 0 && (
-        <div className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-emerald-50 px-4 py-3 shadow-sm">
-          <div className="mb-2 flex items-center gap-1.5">
-            <span className="text-sm" aria-hidden>🏆</span>
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">Recent personal bests</span>
-            <span className="text-[10px] text-amber-700/70">· last 21 days</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {recentPbs.map((pb, i) => {
-              const label = PB_METRIC_LABEL[pb.metric] ?? pb.metric;
-              const v = pb.value.toFixed(pb.unit === "cm" ? 1 : 0).replace(/\.0$/, "");
-              const imp = pb.improvement != null ? ` +${pb.improvement.toFixed(pb.unit === "cm" ? 1 : 0).replace(/\.0$/, "")}` : "";
-              return (
-                <span
-                  key={`${pb.playerId}-${pb.metric}-${i}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-white/70 px-2.5 py-1 text-[12px]"
-                  title={`${pb.achievedAt.slice(0, 10)} · the player is notified in-app`}
-                >
-                  <span className="font-semibold text-emerald-900">{nameByPlayerId.get(pb.playerId) ?? "Player"}</span>
-                  <span className="text-emerald-700/70">{label}</span>
-                  <span className="font-bold tabular-nums text-emerald-900">{v} {pb.unit}{imp ? <span className="text-emerald-600">{imp}</span> : null}</span>
-                </span>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* ── CMJ Testing card ────────────────────────────────────────────── */}
+      {/* ── Neuromuscular fatigue (CMJ) — squad verdict → facts → each recent jump; today's trials; who to test ── */}
       <div className="rounded-xl border border-slate-100 bg-white shadow-sm">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold text-slate-800">CMJ Testing</h3>
+            <h3 className="text-sm font-semibold text-slate-800">Neuromuscular fatigue (CMJ)</h3>
             {isProtocolDay && mdDay && (
               <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">{mdDay}</span>
             )}
@@ -687,6 +667,8 @@ export default function ValdAlertsPanel({ teamId, date }: Props) {
             </div>
           )}
 
+          {!loading && teamId && !noValdData && <SquadFatigueRead read={squadRead} />}
+
           {/* CMJ Results — today's best jump per player from ForceDecks.
               Each metric is shown vs the player's own 42-day baseline.
               Force-time metrics (RSI-mod, contraction time, peak force) are
@@ -713,15 +695,15 @@ export default function ValdAlertsPanel({ teamId, date }: Props) {
               <div>
                 <div className="flex items-center gap-1.5 mb-2">
                   <span className="w-2 h-2 rounded-full flex-shrink-0 bg-emerald-500" />
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">CMJ Niðurstöður í dag</span>
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Today&apos;s jumps · mean of trials, click for every trial</span>
                   <span className="ml-1 rounded-full bg-emerald-50 text-emerald-700 px-1.5 py-px text-[10px] font-bold">{cmjResults.length}</span>
                 </div>
                 <div className="overflow-x-auto rounded-lg border border-slate-100">
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-slate-100 bg-slate-50">
-                        <th className="px-3 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-400">Leikmaður</th>
-                        <th className="px-3 py-1.5 text-right text-[10px] font-semibold uppercase tracking-wide text-slate-400">Stökk</th>
+                        <th className="px-3 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-400">Player</th>
+                        <th className="px-3 py-1.5 text-right text-[10px] font-semibold uppercase tracking-wide text-slate-400">Jump</th>
                         <th className="px-3 py-1.5 text-right text-[10px] font-semibold uppercase tracking-wide text-slate-400">RSI-mod ⭐</th>
                         <th className="px-3 py-1.5 text-right text-[10px] font-semibold uppercase tracking-wide text-slate-400">Contraction ⭐</th>
                         <th className="px-3 py-1.5 text-right text-[10px] font-semibold uppercase tracking-wide text-slate-400">Peak force ⭐</th>
@@ -842,7 +824,7 @@ export default function ValdAlertsPanel({ teamId, date }: Props) {
                                   return (
                                     <div className="mt-2.5">
                                       <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                                        All jumps today · Öll stökk í dag ({r.trials.length})
+                                        All jumps today ({r.trials.length})
                                         <span className="ml-1 font-normal normal-case text-slate-400">— the row above is the mean of these (Claudino 2017)</span>
                                       </div>
                                       <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
@@ -922,7 +904,6 @@ export default function ValdAlertsPanel({ teamId, date }: Props) {
                     snapshot.ts). Headline = worst `real` per player; numbers + CV +
                     citation behind the toggle. Honest empty state when phase columns
                     aren't populated. */}
-                <PhaseRead snapshots={snapshots} />
               </div>
             );
           })()}
@@ -946,6 +927,9 @@ export default function ValdAlertsPanel({ teamId, date }: Props) {
           )}
 
           {/* Priority groups: neuromuscular / protocol / stale */}
+          {!loading && PRIORITY_GROUPS.some((r) => grouped.get(r)?.length) ? (
+            <div className="border-t border-slate-100 pt-3 text-[11px] font-bold uppercase tracking-wide text-slate-500">Who to jump-test today</div>
+          ) : null}
           {!loading && PRIORITY_GROUPS.map((reason) => {
             const entries = grouped.get(reason);
             if (!entries?.length) return null;
@@ -991,6 +975,55 @@ export default function ValdAlertsPanel({ teamId, date }: Props) {
         </div>
       </div>
 
+      {/* ── Recent personal bests (all disciplines) ─────────────────────────
+          Celebratory strip so the coach sees who just beat their own record —
+          covers CMJ, Nordic and IMTP (the last two have no per-player table
+          here). Same data the player's push + in-app card read from. */}
+      {!loading && recentPbs.length > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-emerald-50 px-4 py-3 shadow-sm">
+          <div className="mb-2 flex items-center gap-1.5">
+            <span className="text-sm" aria-hidden>🏆</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">Recent personal bests</span>
+            <span className="text-[10px] text-amber-700/70">· last 21 days</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {recentPbs.map((pb, i) => {
+              const label = PB_METRIC_LABEL[pb.metric] ?? pb.metric;
+              const v = pb.value.toFixed(pb.unit === "cm" ? 1 : 0).replace(/\.0$/, "");
+              const imp = pb.improvement != null ? ` +${pb.improvement.toFixed(pb.unit === "cm" ? 1 : 0).replace(/\.0$/, "")}` : "";
+              return (
+                <span
+                  key={`${pb.playerId}-${pb.metric}-${i}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-white/70 px-2.5 py-1 text-[12px]"
+                  title={`${pb.achievedAt.slice(0, 10)} · the player is notified in-app`}
+                >
+                  <span className="font-semibold text-emerald-900">{nameByPlayerId.get(pb.playerId) ?? "Player"}</span>
+                  <span className="text-emerald-700/70">{label}</span>
+                  <span className="font-bold tabular-nums text-emerald-900">{v} {pb.unit}{imp ? <span className="text-emerald-600">{imp}</span> : null}</span>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ── Hamstring & groin strength (NordBord · ForceFrame) — less frequent tests, folded below the fatigue read ── */}
+      {!loading ? (
+        <details open={hamstringConcern.length > 0 || groinConcern.length > 0} className="group rounded-xl border border-slate-100 bg-white shadow-sm">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-slate-800">Hamstring &amp; groin strength <span className="font-normal text-slate-400">· NordBord · ForceFrame</span></span>
+              <span className="block text-[11.5px] text-slate-500">
+                {hasInjuryAlerts
+                  ? `${hamstringConcern.length + groinConcern.length} current left/right alert${hamstringConcern.length + groinConcern.length === 1 ? "" : "s"}`
+                  : hasRetest
+                    ? `No current alerts · ${hamstringRetest.length + groinRetest.length} old test${hamstringRetest.length + groinRetest.length === 1 ? "" : "s"} need a retest`
+                    : "No current alerts"} · latest test per player
+              </span>
+            </span>
+            <span className="shrink-0 text-[12px] font-medium text-[#2740e6]"><span className="group-open:hidden">Show ▾</span><span className="hidden group-open:inline">Hide ▴</span></span>
+          </summary>
+          <div className="space-y-4 border-t border-slate-100 p-3">
       {/* ── NordBord & ForceFrame card — latest strength test per player ──── */}
       {!loading && (nordbordRows.length > 0 || forceframeRows.length > 0) && (
         <div className="rounded-xl border border-slate-100 bg-white shadow-sm">
@@ -1044,12 +1077,6 @@ export default function ValdAlertsPanel({ teamId, date }: Props) {
           {!loading && hasInjuryAlerts && (
             <>
               <InjuryAlertRow
-                color="text-red-700"
-                dot="bg-red-500"
-                title="Neuromuscular red"
-                names={redNeuromuscular.map((s) => s.playerName)}
-              />
-              <InjuryAlertRow
                 color="text-amber-700"
                 dot="bg-amber-400"
                 title="Hamstring L/R gap ≥10%"
@@ -1092,6 +1119,9 @@ export default function ValdAlertsPanel({ teamId, date }: Props) {
         </div>
       </div>
 
+          </div>
+        </details>
+      ) : null}
     </div>
   );
 }
@@ -1245,110 +1275,6 @@ function MetricCell({ value, delta, bold }: { value: string; delta: MetricDelta 
  * (2) per-metric numbers, CV gate and citation behind "Show phase details" — the
  * S&C surface. The gate itself is computed once, server-side, in snapshot.ts.
  */
-function PhaseRead({ snapshots }: { snapshots: ValdSnapshotRow[] }) {
-  const withPhase = snapshots.filter((s) => s.phase != null);
-  if (withPhase.length === 0) return null; // pre-rebuild snapshots carry no phase block
-
-  const anyAvailable = withPhase.some((s) => s.phase!.available);
-  if (!anyAvailable) {
-    // Honest empty state — same discipline as the RSI banner. Never a fabricated read.
-    return (
-      <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-snug text-slate-500">
-        <strong>Force-time phase read not available yet.</strong>{" "}
-        Contraction time, phase durations, impulse and RFD aren&apos;t in the synced VALD result set yet, so no phase read is
-        shown or fabricated. Fills in automatically once the full per-trial result set syncs.
-        <span className="text-slate-400"> (Fasamælingar ekki tiltækar enn — fyllast sjálfkrafa þegar full niðurstaða kemur.)</span>
-      </div>
-    );
-  }
-
-  const flagged = withPhase.filter((s) => s.phase!.worstRealMetric);
-  const detailPlayers = withPhase.filter((s) => s.phase!.available);
-
-  return (
-    <div className="mt-2 space-y-2">
-      {flagged.length > 0 ? (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2">
-          <div className="flex items-center gap-1.5 mb-1">
-            <span className="w-2 h-2 rounded-full bg-rose-500 flex-shrink-0" />
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">Force-time change (beyond noise)</span>
-            <span className="ml-1 rounded-full bg-rose-100 px-1.5 py-px text-[10px] font-bold text-rose-700">{flagged.length}</span>
-          </div>
-          <ul className="space-y-1">
-            {flagged.map((s) => (
-              <li key={s.playerId} className="text-[11px] leading-snug text-rose-900">
-                <span className="font-semibold">{s.playerName}:</span> {s.phase!.messageEn}
-                <span className="block text-rose-700/80">{s.phase!.messageIs}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <div className="rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2 flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0" />
-          <span className="text-[11px] text-emerald-700 font-medium">
-            CMJ force-time phases within normal limits · innan eðlilegra marka (no change beyond measurement noise).
-          </span>
-        </div>
-      )}
-
-      <details className="group">
-        <summary className="flex cursor-pointer select-none list-none items-center gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Show phase details</span>
-          <svg className="ml-auto w-3 h-3 text-slate-300 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-          </svg>
-        </summary>
-        <div className="mt-2 space-y-2">
-          {detailPlayers.map((s) => {
-            const metrics = s.phase!.metrics.filter((m) => m.status !== "insufficient");
-            if (metrics.length === 0) return null;
-            return (
-              <div key={s.playerId} className="rounded-lg border border-slate-100 bg-white px-3 py-2">
-                <div className="text-[11px] font-semibold text-slate-700 mb-1">{s.playerName}</div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-[10px]">
-                    <thead>
-                      <tr className="text-slate-400">
-                        <th className="text-left font-semibold py-0.5">Metric</th>
-                        <th className="text-right font-semibold py-0.5">Δ vs usual</th>
-                        <th className="text-right font-semibold py-0.5">Noise gate</th>
-                        <th className="text-right font-semibold py-0.5">Read</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {metrics.map((m) => (
-                        <tr key={m.metric} className="border-t border-slate-50">
-                          <td className="py-0.5 text-slate-600">{PHASE_METRIC_LABEL[m.metric] ?? m.metric}</td>
-                          <td className="py-0.5 text-right tabular-nums text-slate-600">
-                            {m.deltaPct != null ? `${m.deltaPct >= 0 ? "+" : ""}${m.deltaPct.toFixed(1)}%` : "–"}
-                          </td>
-                          <td className="py-0.5 text-right tabular-nums text-slate-400">
-                            {m.thresholdPct != null ? `${m.thresholdPct.toFixed(1)}%` : "–"}
-                            {m.cvPct != null ? ` · CV ${m.cvPct.toFixed(1)}` : ""}
-                          </td>
-                          <td className={`py-0.5 text-right font-semibold ${PHASE_STATUS_CLASS[m.status] ?? "text-slate-400"}`}>
-                            {PHASE_STATUS_LABEL[m.status] ?? m.status}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            );
-          })}
-          <p className="text-[10px] leading-snug text-slate-400">
-            A change only flags when it clears the metric&apos;s own measurement noise — the literature CV (Gathercole 2015),
-            widened by the player&apos;s own CV, ×1.5. Noisy metrics (RFD) need a bigger move than reliable ones (jump height),
-            so a one-off wobble can&apos;t masquerade as fatigue (the ×1.5 is MicroPulse&apos;s floor). Marques &amp; Buchheit 2026; Claudino 2017.
-          </p>
-        </div>
-      </details>
-    </div>
-  );
-}
-
 function InjuryAlertRow({ title, names, color, dot }: { title: string; names: string[]; color: string; dot: string }) {
   if (!names.length) return null;
   return (
@@ -1358,6 +1284,118 @@ function InjuryAlertRow({ title, names, color, dot }: { title: string; names: st
         <span className={`text-xs font-semibold ${color}`}>{title}: </span>
         <span className="text-xs text-slate-600">{names.join(", ")}</span>
       </div>
+    </div>
+  );
+}
+
+const SQUAD_TONE: Record<SquadCmjRead["tone"], { box: string; text: string }> = {
+  down: { box: "border-[#e6b6a6] bg-[#fbf3f0]", text: "text-[#72291c]" },
+  watch: { box: "border-[#e9c983] bg-[#fdf8ee]", text: "text-[#7c5210]" },
+  ok: { box: "border-[#b0d6bd] bg-[#f1f8f3]", text: "text-[#145233]" },
+  none: { box: "border-slate-200 bg-slate-50", text: "text-slate-700" },
+};
+const ROW_DOT: Record<string, string> = { down: "bg-[#a83e28]", watch: "bg-[#de9328]", ok: "bg-[#1c7a4a]", no_baseline: "bg-slate-300" };
+const SQUAD_STATUS_LABEL: Record<string, string> = { real: "Real change", "worth-watching": "Watch", noise: "Within noise", insufficient: "Too few tests" };
+const SQUAD_STATUS_CLASS: Record<string, string> = { real: "text-[#a83e28] font-semibold", "worth-watching": "text-[#b06a12] font-semibold", noise: "text-slate-500", insufficient: "text-slate-400" };
+const fmtPct = (v: number | null) => (v == null ? "–" : `${v > 0 ? "+" : ""}${v.toFixed(1)}%`);
+
+/** Layer 0 + 1 + the per-player rows: the squad verdict, 2–3 plain facts, then each player who jumped inside the CMJ
+ *  window (worst first) with jump / contraction time / RSI vs his usual; a row opens to the CV-gated phase table. */
+function SquadFatigueRead({ read }: { read: SquadCmjRead }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const tone = SQUAD_TONE[read.tone];
+  return (
+    <div className="space-y-3">
+      <div className={`rounded-lg border px-3.5 py-3 ${tone.box}`}>
+        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Squad read (rules)</div>
+        <p className={`font-display mt-0.5 text-[16px] font-bold leading-snug ${tone.text}`}>{read.verdict}</p>
+        <ul className="mt-1 space-y-0.5 text-[12.5px] text-slate-600">
+          {read.facts.map((f) => <li key={f}>{f}</li>)}
+        </ul>
+      </div>
+
+      {read.rows.length ? (
+        <div className="overflow-x-auto rounded-lg border border-slate-100">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-slate-100 bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                <th className="px-3 py-1.5 text-left">Player</th>
+                <th className="px-3 py-1.5 text-left">Last jump</th>
+                <th className="px-3 py-1.5 text-right">Jump height</th>
+                <th className="px-3 py-1.5 text-right">Contraction time</th>
+                <th className="px-3 py-1.5 text-right">RSI-mod</th>
+                <th className="px-3 py-1.5 text-left">Read</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {read.rows.map((r) => {
+                const isOpen = open === r.id;
+                const ctBad = r.ctStatus === "real" && (r.ctPct ?? 0) > 0;
+                return (
+                  <Fragment key={r.id}>
+                    <tr className="cursor-pointer hover:bg-slate-50/60" onClick={() => setOpen(isOpen ? null : r.id)}>
+                      <td className="px-3 py-2 font-medium text-slate-700">
+                        <span className="inline-flex items-center gap-2">
+                          <span className={`h-2 w-2 shrink-0 rounded-full ${ROW_DOT[r.read.tone] ?? "bg-slate-300"}`} aria-hidden />
+                          {r.name}
+                          <span className="text-[9px] text-[#2740e6]">{isOpen ? "▴" : "▾"}</span>
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-slate-500">{r.read.latestDate ?? "–"}</td>
+                      <td className={`px-3 py-2 text-right tabular-nums ${r.read.tone === "down" ? "font-semibold text-[#a83e28]" : r.read.tone === "watch" ? "font-semibold text-[#b06a12]" : "text-slate-700"}`}>{fmtPct(r.jumpPct)}</td>
+                      <td className={`px-3 py-2 text-right tabular-nums ${ctBad ? "font-semibold text-[#a83e28]" : "text-slate-700"}`}>{fmtPct(r.ctPct)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtPct(r.rsiPct)}</td>
+                      <td className="px-3 py-2 text-slate-600">{r.read.tone === "no_baseline" ? "Not comparable yet" : r.realChange ? `${r.realChange} moved beyond noise` : r.read.tone === "ok" ? "In his usual range" : "Below his usual"}</td>
+                    </tr>
+                    {isOpen ? (
+                      <tr className="bg-slate-50/50">
+                        <td colSpan={6} className="px-3 py-2.5">
+                          <p className="text-[12px] font-semibold text-slate-800">{r.read.verdict}</p>
+                          <ul className="mt-0.5 space-y-0.5 text-[11.5px] text-slate-600">
+                            {r.read.facts.map((f) => <li key={f}>{f}</li>)}
+                          </ul>
+                          {r.read.metrics.length ? (
+                            <div className="mt-2 overflow-x-auto rounded-md border border-slate-200 bg-white">
+                              <table className="w-full text-[11px]">
+                                <thead>
+                                  <tr className="border-b border-slate-100 text-[10px] uppercase tracking-wide text-slate-400">
+                                    <th className="px-2 py-1 text-left font-semibold">Jump measure</th>
+                                    <th className="px-2 py-1 text-right font-semibold">vs his usual</th>
+                                    <th className="px-2 py-1 text-right font-semibold">Needs to move</th>
+                                    <th className="px-2 py-1 text-right font-semibold">Read</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {r.read.metrics.map((m) => (
+                                    <tr key={m.key} className="border-t border-slate-50">
+                                      <td className="px-2 py-1 text-slate-600">{m.label}</td>
+                                      <td className="px-2 py-1 text-right tabular-nums text-slate-600">{fmtPct(m.deltaPct)}</td>
+                                      <td className="px-2 py-1 text-right tabular-nums text-slate-400">{m.thresholdPct == null ? "–" : `±${m.thresholdPct.toFixed(1)}%`}</td>
+                                      <td className={`px-2 py-1 text-right ${SQUAD_STATUS_CLASS[m.status] ?? "text-slate-500"}`}>{SQUAD_STATUS_LABEL[m.status] ?? m.status}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          ) : null}
+                          <Link href={`/coach/force-plate?player=${encodeURIComponent(r.id)}`} className="mt-2 inline-block text-[11px] font-medium text-[#2740e6]">Open his VALD Assessment →</Link>
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
+      <p className="text-[10px] leading-snug text-slate-400">
+        Each player against his own recent jumps (mean of the session&apos;s trials, Claudino 2017). Contraction time and RSI react to
+        fatigue that jump height can hide (Marques &amp; Buchheit 2026), but they are noisier, so a measure only counts when it moves
+        more than its own measurement noise (Gathercole 2015); FT:CT after Cormack, Newton &amp; McGuigan 2008. A signal beside the
+        readiness colour — never the colour.
+      </p>
     </div>
   );
 }
