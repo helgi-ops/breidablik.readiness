@@ -211,6 +211,18 @@ export function suggestLoad(model: LoadSpeedModel | null, zone: SpeedZone | null
   };
 }
 
+/** A set's weight and day, speed or not (GymAware, or the player's own log). */
+export type LiftedSet = { date: string; loadKg: number };
+
+/** What he lifted last time: the heaviest weight on his newest day BEFORE today (today's sets are in the log box). */
+export function lastLifted(sets: LiftedSet[], today: string): { date: string; kg: number } | null {
+  let date: string | null = null;
+  for (const s of sets) if (s.date < today && s.loadKg > 0 && (!date || s.date > date)) date = s.date;
+  if (!date) return null;
+  const kg = Math.max(...sets.filter((s) => s.date === date && s.loadKg > 0).map((s) => s.loadKg));
+  return { date, kg };
+}
+
 export type LoadChange = { prevKg: number; nowKg: number; date: string; reason: Bi };
 
 /** What his newest day changed: the suggestion from his sets before that day vs with it (same zone). Null when there

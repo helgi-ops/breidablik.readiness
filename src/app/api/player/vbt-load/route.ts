@@ -2,12 +2,17 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { getPlayerTeamId, requireAuthedPlayerId } from "@/lib/session-rpe/server";
 import { getDateKeyInTimezone, getOperationalTimezone } from "@/lib/notifications/schedule";
-import { loadTeamSpeedSets } from "@/lib/micropulse/vbtLoad/server";
-import { buildLoadSpeedModel, dayZoneForLift, squadSlope, suggestLoad, VBT_LOAD_LIFTS, type LoadSpeedModel, type LoadSuggestion } from "@/lib/micropulse/vbtLoad/loadFromSpeed";
+import { loadOwnLoggedSets, loadTeamSpeedSets } from "@/lib/micropulse/vbtLoad/server";
+import { buildLoadSpeedModel, dayZoneForLift, lastLifted, squadSlope, suggestLoad, VBT_LOAD_LIFTS, type LoadSpeedModel, type LoadSuggestion } from "@/lib/micropulse/vbtLoad/loadFromSpeed";
 
 export const runtime = "nodejs";
 
-export type PlayerVbtLoadLift = { model: LoadSpeedModel | null; dayZoneSuggestion: LoadSuggestion | null };
+export type PlayerVbtLoadLift = {
+  model: LoadSpeedModel | null;
+  dayZoneSuggestion: LoadSuggestion | null;
+  /** Heaviest weight on his newest day before today (GymAware or his own log, speed or not). */
+  lastLifted: { date: string; kg: number } | null;
+};
 export type PlayerVbtLoadResponse = { date: string; md: string | null; lifts: Record<string, PlayerVbtLoadLift> };
 
 /**
@@ -32,8 +37,9 @@ export async function GET(req: Request) {
     }
     // The MD day the shown session was built for: a coach-sent session's own day wins (session-delivery-model.md),
     // else the periodised microdose's day.
-    const [sets, ovRes, finRes] = await Promise.all([
+    const [sets, logged, ovRes, finRes] = await Promise.all([
       loadTeamSpeedSets(sb, ids),
+      loadOwnLoggedSets(sb, playerId),
       sb.from("player_today_strength_override").select("md_context").eq("player_id", playerId).eq("entry_date", date).maybeSingle(),
       sb.from("v_player_today_microdose_final").select("md_day").eq("player_id", playerId).eq("entry_date", date).maybeSingle(),
     ]);
@@ -41,8 +47,13 @@ export async function GET(req: Request) {
     const lifts: Record<string, PlayerVbtLoadLift> = {};
     for (const id of Object.keys(VBT_LOAD_LIFTS)) {
       const all = sets.get(id) ?? [];
-      const model = buildLoadSpeedModel(all.filter((s) => s.playerId === playerId), squadSlope(all));
-      lifts[id] = { model, dayZoneSuggestion: suggestLoad(model, dayZoneForLift(md, id), date) };
+      const own = all.filter((s) => s.playerId === playerId);
+      const model = buildLoadSpeedModel(own, squadSlope(all));
+      lifts[id] = {
+        model,
+        dayZoneSuggestion: suggestLoad(model, dayZoneForLift(md, id), date),
+        lastLifted: lastLifted([...own, ...(logged.get(id) ?? [])], date),
+      };
     }
     return NextResponse.json({ date, md, lifts } satisfies PlayerVbtLoadResponse);
   } catch (err) {

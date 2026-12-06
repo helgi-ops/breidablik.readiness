@@ -2860,7 +2860,7 @@ function SessionFocusScreen({
   // VBT_LOAD_LIFTS): there the kg is prefilled with the suggested weight and an optional m/s box feeds the next
   // suggestion (vbtLoad/server.ts reads these rows by exercise_id). Descriptive — never readiness.
   const todayIso = new Date().toISOString().slice(0, 10);
-  const [logMeta, setLogMeta] = useState<{ hasVbt: boolean; working: Record<string, WorkingEntry> } | null>(null);
+  const [logMeta, setLogMeta] = useState<{ hasVbt: boolean; working: Record<string, WorkingEntry>; last: Record<string, { date: string; kg: number }> } | null>(null);
   const [nextIdx, setNextIdx] = useState<Record<string, number>>({});
   const [logW, setLogW] = useState("");
   const [logR, setLogR] = useState("");
@@ -2874,11 +2874,18 @@ function SessionFocusScreen({
       const res = await fetch("/api/player/strength-log?days=90", { headers: { Authorization: `Bearer ${tok}` }, cache: "no-store" });
       const j = await res.json().catch(() => null);
       if (!alive || !j?.ok) return;
-      setLogMeta({ hasVbt: !!j.hasVbt, working: (j.working ?? {}) as Record<string, WorkingEntry> });
       const counts: Record<string, number> = {};
-      for (const s of (j.sets ?? []) as Array<{ session_date: string; exercise_id: string; set_index: number }>) {
+      // "Last time" per exercise: heaviest working set on his newest logged day before today.
+      const last: Record<string, { date: string; kg: number }> = {};
+      for (const s of (j.sets ?? []) as Array<{ session_date: string; exercise_id: string; set_index: number; weight_kg: number | null; is_warmup: boolean | null }>) {
         if (s.session_date === todayIso) counts[s.exercise_id] = Math.max(counts[s.exercise_id] ?? -1, s.set_index);
+        else if (s.session_date < todayIso && !s.is_warmup && s.weight_kg != null && s.weight_kg > 0) {
+          const p = last[s.exercise_id];
+          if (!p || s.session_date > p.date) last[s.exercise_id] = { date: s.session_date, kg: s.weight_kg };
+          else if (s.session_date === p.date && s.weight_kg > p.kg) p.kg = s.weight_kg;
+        }
       }
+      setLogMeta({ hasVbt: !!j.hasVbt, working: (j.working ?? {}) as Record<string, WorkingEntry>, last });
       setNextIdx(Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, v + 1])));
     })();
     return () => { alive = false; };
@@ -2934,6 +2941,8 @@ function SessionFocusScreen({
     setLogW(w); setLogR(repsNum); setLogRpe(rpeM ? rpeM[1] : ""); setLogV("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clampedIdx, loggable]);
+  // What he lifted last time in this lift (GymAware + his log for the bar-speed lifts, else his log) — shown beside kg.
+  const lastKg = (vbtLiftId ? vbtLoad?.lifts[vbtLiftId]?.lastLifted : null) ?? (logExId ? logMeta?.last[logExId] : null) ?? null;
   // The suggestion can land after the step opened: fill the kg box then (during render, once per new number),
   // unless the player already typed one.
   const [kgFilledFor, setKgFilledFor] = useState<number | null>(null);
@@ -3273,7 +3282,15 @@ function SessionFocusScreen({
                     <div className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{isIS ? "Skrá sett" : "Log set"}</div>
                     <div className="mt-2 flex flex-wrap items-end gap-2">
                       <label className="text-[11px] text-zinc-500">kg
-                        <input value={logW} onChange={(e) => setLogW(e.target.value)} inputMode="decimal" className="mt-0.5 block w-16 rounded border border-zinc-300 px-2 py-1 text-[13px] tabular-nums" />
+                        <span className="mt-0.5 flex items-center gap-1.5">
+                          <input value={logW} onChange={(e) => setLogW(e.target.value)} inputMode="decimal" className="block w-16 rounded border border-zinc-300 px-2 py-1 text-[13px] tabular-nums" />
+                          {lastKg ? (
+                            <span className="whitespace-nowrap text-[11px] text-zinc-500" title={lastKg.date}>
+                              {isIS ? "síðast" : "last"} <b className="font-semibold tabular-nums text-zinc-700">{lastKg.kg} kg</b>{" "}
+                              <span className="text-zinc-400">{new Date(`${lastKg.date}T12:00:00Z`).toLocaleDateString(isIS ? "is-IS" : "en-GB", { day: "numeric", month: "short" })}</span>
+                            </span>
+                          ) : null}
+                        </span>
                       </label>
                       <label className="text-[11px] text-zinc-500">{isIS ? "endurt." : "reps"}
                         <input value={logR} onChange={(e) => setLogR(e.target.value)} inputMode="numeric" className="mt-0.5 block w-16 rounded border border-zinc-300 px-2 py-1 text-[13px] tabular-nums" />

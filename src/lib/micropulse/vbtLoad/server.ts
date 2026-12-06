@@ -5,7 +5,7 @@
  * "Byrja æfingu" log carry the library id as `exercise_id` (ex_trap_bar_dl / ex_bulgarian_ss), older rows only the name.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { liftIdForSourceName, VBT_LOAD_LIFTS, type SpeedSet } from "./loadFromSpeed";
+import { liftIdForSourceName, VBT_LOAD_LIFTS, type LiftedSet, type SpeedSet } from "./loadFromSpeed";
 
 const PAGE = 1000;
 const n = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
@@ -17,6 +17,28 @@ async function pageAll<T>(q: (from: number, to: number) => PromiseLike<{ data: T
     if (error) throw new Error(error.message);
     out.push(...(data ?? []));
     if (!data || data.length < PAGE) break;
+  }
+  return out;
+}
+
+/** One player's own logged working sets per lift — weight only, with or without a speed (for "last time"). */
+export async function loadOwnLoggedSets(sb: SupabaseClient, playerId: string): Promise<Map<string, LiftedSet[]>> {
+  const out = new Map<string, LiftedSet[]>();
+  const names = Object.values(VBT_LOAD_LIFTS).flatMap((l) => l.sourceNames);
+  const liftIds = Object.keys(VBT_LOAD_LIFTS);
+  type R = { session_date: string; exercise_id: string | null; exercise_name: string | null; weight_kg: unknown; is_warmup: boolean | null };
+  const sel = "session_date, exercise_id, exercise_name, weight_kg, is_warmup";
+  const [byName, byId] = await Promise.all([
+    pageAll<R>((a, b) => sb.from("player_strength_set_log").select(sel).eq("player_id", playerId).in("exercise_name", names)
+      .not("weight_kg", "is", null).order("session_date", { ascending: true }).order("id", { ascending: true }).range(a, b)),
+    pageAll<R>((a, b) => sb.from("player_strength_set_log").select(sel).eq("player_id", playerId).in("exercise_id", liftIds)
+      .not("weight_kg", "is", null).order("session_date", { ascending: true }).order("id", { ascending: true }).range(a, b)),
+  ]);
+  for (const r of [...byName.filter((x) => !liftIds.includes(x.exercise_id ?? "")), ...byId]) {
+    if (r.is_warmup) continue;
+    const kg = n(r.weight_kg);
+    const id = r.exercise_id && liftIds.includes(r.exercise_id) ? r.exercise_id : liftIdForSourceName(r.exercise_name);
+    if (id && kg != null) out.set(id, [...(out.get(id) ?? []), { date: String(r.session_date).slice(0, 10), loadKg: kg }]);
   }
   return out;
 }

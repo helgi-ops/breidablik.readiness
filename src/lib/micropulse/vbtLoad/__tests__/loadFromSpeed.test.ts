@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  aimSpeed, buildLoadSpeedModel, dayZoneForLift, liftIdForSourceName, loadChangeFromNewestDay, squadSlope, suggestLoad, type SpeedSet,
+  aimSpeed, buildLoadSpeedModel, dayZoneForLift, lastLifted, liftIdForSourceName, loadChangeFromNewestDay, squadSlope, suggestLoad, type SpeedSet,
 } from "../loadFromSpeed";
 
 // v = 1.30 − 0.005·kg (a clean line): 100 kg → 0.80, 120 → 0.70, 140 → 0.60.
@@ -52,6 +52,17 @@ describe("loadFromSpeed", () => {
     expect(buildLoadSpeedModel([{ playerId: "d", date: "2026-04-07", loadKg: 100, meanV: 0.9 }], null)).toBeNull();
     expect(squadSlope(line("a", "2026-04-01", [100, 140]))).toBeNull();
     expect(suggestLoad(null, { min: 0.55, max: 0.8 }, "2026-12-06")).toBeNull();
+  });
+
+  it("last time = heaviest weight on his newest day before today", () => {
+    const sets = [
+      { date: "2026-04-01", loadKg: 130 },
+      { date: "2026-04-07", loadKg: 100 }, { date: "2026-04-07", loadKg: 120 },
+      { date: "2026-12-06", loadKg: 140 }, // today — not 'last time'
+    ];
+    expect(lastLifted(sets, "2026-12-06")).toEqual({ date: "2026-04-07", kg: 120 });
+    expect(lastLifted([{ date: "2026-12-06", loadKg: 140 }], "2026-12-06")).toBeNull();
+    expect(lastLifted([], "2026-12-06")).toBeNull();
   });
 
   it("moves the weight up when the same weight moves faster, and says why", () => {
