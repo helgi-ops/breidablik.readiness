@@ -98,6 +98,23 @@ export function parsePeriodCode(name: string | null | undefined): { code: string
   return { code: `${letter}${m[2]}`, bout: b ? Number(b[1]) : null };
 }
 
+/**
+ * A set written as the drill's name plus a number: "SSG 11v11 3" → { base: "SSG 11v11", set: 3 }. Only a whole
+ * number 1–99 after a space at the very end counts, and the base must hold a letter, so "11v11" or "4v4" alone is
+ * not a set. The base still has to equal the drill's name exactly (normalised) for the period to tie to it.
+ */
+export function parseNamedSet(name: string | null | undefined): { base: string; set: number } | null {
+  const m = String(name ?? "").trim().match(/^(.*\S)\s+(\d{1,2})$/);
+  if (!m || !/[A-Za-zÀ-ÿ]/.test(m[1])) return null;
+  const set = Number(m[2]);
+  return set >= 1 ? { base: m[1], set } : null;
+}
+
+/** The set number in a period name: a code bout ("S04 … L2") or a named set ("SSG 11v11 3"). */
+export function periodBoutNo(name: string | null | undefined): number | null {
+  return parsePeriodCode(name)?.bout ?? parseNamedSet(name)?.set ?? null;
+}
+
 /** The next free number for a letter: S01, S02 … (two digits, three once 99 is used). */
 export function nextFreeCode(existing: Array<string | null | undefined>, letter: CategoryCode): string {
   let max = 0;
@@ -345,7 +362,7 @@ export function setsSummary(
   plannedSets: number,
 ): SetsSummary | null {
   const coachSets = spec?.sets != null || spec?.set_minutes != null;
-  const split = actual?.matched_by === "code" && (actual.bouts ?? 0) >= 1;
+  const split = (actual?.matched_by === "code" || actual?.matched_by === "name") && (actual?.bouts ?? 0) >= 1;
   if (!coachSets && !split && spec?.rest_between_sets_s == null) return null;
   const readSets = split ? (actual!.bouts as number) : null;
   const perSet = split && !coachSets ? (actual!.bout_minutes ?? []).filter((m): m is number => m != null) : [];

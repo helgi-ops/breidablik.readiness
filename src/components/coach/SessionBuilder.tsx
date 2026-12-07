@@ -819,6 +819,9 @@ export default function SessionBuilder({ teamId, teamSport = null }: { teamId: s
   const sendUnion = useMemo(() => unionOfGroups(sendGroups), [sendGroups]);
   const sendRecipientCount = sendUnion.length > 0 ? sendUnion.length : sendRoster.length;
 
+  // The week day the builder is set up for (Week plan → "Use this day"); saved with the session.
+  const [selectedWeekDate, setSelectedWeekDate] = useState<string | null>(null);
+
   async function handleSaveSession() {
     if (items.length === 0) return;
     setSavingSession(true);
@@ -829,6 +832,9 @@ export default function SessionBuilder({ teamId, teamSport = null }: { teamId: s
         team_id: teamId,
         session_name: sessionName,
         md_day: mdDay,
+        // The week day the session was built for, so the Catapult sync can find it and tie each drill's
+        // actual load (drillActuals matches saved sessions by session_date). No day picked → no date.
+        session_date: selectedWeekDate,
         target_pl: targetPL ? parseFloat(targetPL) : null,
         items: items.map((i) => ({ drill_id: i.drill.id, drill_name: i.drill.drill_name, sets: i.sets })),
         totals: {
@@ -1306,7 +1312,6 @@ export default function SessionBuilder({ teamId, teamSport = null }: { teamId: s
   const [weekPlan, setWeekPlan] = useState<WeekPlanDay[]>([]);
   // Week rules (brief §5): the planned week's in-season check (never three training days in a row) + the coach's keep.
   const [weekRule, setWeekRule] = useState<{ check: ThreeInARowCheck; kept: WeekRuleKeep | null; weekStart: string } | null>(null);
-  const [selectedWeekDate, setSelectedWeekDate] = useState<string | null>(null);
   // Which week the strip shows: 0 = this week, +1 = next week, … so a coach can page
   // ahead and plan future sessions (the week-plan route already takes a ?date anchor).
   const [weekOffset, setWeekOffset] = useState(0);

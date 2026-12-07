@@ -317,3 +317,62 @@ describe("drill codes (catalogue 2027)", () => {
   });
 });
 
+describe("sets named after the drill (\"SSG 11v11 3\" = set 3)", () => {
+  // 7 Dec 2026 shape: warm-up by name, two drills cut into numbered sets, two periods for drills not in the plan.
+  const rowsRaw = [
+    row("Warm Up", "A", 60, 900),
+    row("3 Short,  1 long game", "A", 50, 600),
+    row("ARB finishing 1", "A", 20, 200),
+    ...[1, 2].map((n) => row(`Build-up center ${n}`, "A", 25 + n, 300)),
+    ...[3, 1, 2].map((n) => row(`SSG 11V11 ${n}`, "A", 40 + n, 500)),
+  ];
+  const groups = aggregatePeriodsPerPlayer(csvRowsToPeriodRows(rowsRaw));
+  const items: SessionItem[] = [
+    { drill_id: "d-warm", drill_name: "Warm up", sets: 1 },
+    { drill_id: "d-p01", drill_name: "Build Up Center", sets: 2 },
+    { drill_id: "d-m01", drill_name: "SSG 11v11", sets: 3 },
+  ];
+
+  it("sums the numbered sets onto the drill, in set order", () => {
+    const { items: out, setMatches } = matchPeriodsToItems(items, groups);
+    expect(out[0].actual?.matched_by).toBe("name");
+    const bu = out[1].actual as DrillActual;
+    expect(bu).toMatchObject({ matched_by: "name", bouts: 2, player_load: 53, distance_m: 600 });
+    expect(bu.drill_code).toBeUndefined();
+    const ssg = out[2].actual as DrillActual;
+    expect(ssg).toMatchObject({ matched_by: "name", bouts: 3, player_load: 126, period_name: "SSG 11V11 1" });
+    expect(setMatches.get("ssg 11v11 3")).toMatchObject({ drillId: "d-m01", matchedBy: "name", boutNo: 3 });
+    expect(setMatches.get("build up center 2")).toMatchObject({ drillId: "d-p01", boutNo: 2 });
+    expect(setMatches.size).toBe(5);
+  });
+
+  it("a day cut into named sets is never paired by order: other periods stay unmatched", () => {
+    const { items: out, unmatchedPeriods } = matchPeriodsToItems(
+      [...items, { drill_id: "d-x", drill_name: "Finishing", sets: 1 }],
+      groups,
+    );
+    expect(out[3].actual).toBeNull();
+    expect(unmatchedPeriods.map((g) => g.periodName).sort()).toEqual(["3 Short,  1 long game", "ARB finishing 1"]);
+  });
+
+  it("only the exact drill name counts as the base: \"11V11\" does not take \"SSG 11V11 n\"", () => {
+    const { items: out } = matchPeriodsToItems([{ drill_id: "d-m01", drill_name: "11V11", sets: 1 }], groups);
+    expect(out[0].actual).toBeNull();
+  });
+
+  it("an exact name still wins over a numbered set", () => {
+    const g2 = aggregatePeriodsPerPlayer(csvRowsToPeriodRows([row("Rondo 2", "A", 10, 100), row("Rondo", "A", 20, 200)]));
+    const { items: out } = matchPeriodsToItems([{ drill_id: "d1", drill_name: "Rondo 2", sets: 1 }], g2);
+    expect(out[0].actual).toMatchObject({ matched_by: "name", player_load: 10 });
+    expect(out[0].actual?.bouts).toBeUndefined();
+  });
+
+  it("collapses named sets for the player view and drops the set number from the name", () => {
+    const out = collapseBouts([
+      { drill_id: "d-m01", bout_no: 1, period_name: "SSG 11V11 1", period_order: 4, player_load: 40 },
+      { drill_id: "d-m01", bout_no: 2, period_name: "SSG 11V11 2", period_order: 6, player_load: 42 },
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ bouts: 2, period_name: "SSG 11V11", player_load: 82, period_order: 4 });
+  });
+});

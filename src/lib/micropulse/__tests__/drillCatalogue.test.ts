@@ -11,7 +11,9 @@ import {
   codeFitsCategory,
   deriveCategoryCode,
   nextFreeCode,
+  parseNamedSet,
   parsePeriodCode,
+  periodBoutNo,
   playersFromFormat,
   sizeClass,
 } from "../drillCatalogue";
@@ -175,5 +177,29 @@ describe("sets as run (setsSummary)", () => {
     expect(sanitizeActualSpec({ sets: "4", set_minutes: "3.5", rest_between_sets_s: "90" })).toEqual({ sets: 4, set_minutes: 3.5, rest_between_sets_s: 90 });
     expect(sanitizeActualSpec({ sets: 0, set_minutes: 0.2, rest_between_sets_s: 2000 })).toBeNull();
     expect(sanitizeActualSpec({ sets: 2.5 })).toBeNull();
+  });
+});
+
+describe("parseNamedSet / periodBoutNo", () => {
+  it("reads the drill name plus a set number", () => {
+    expect(parseNamedSet("SSG 11v11 3")).toEqual({ base: "SSG 11v11", set: 3 });
+    expect(parseNamedSet("Build-up center 12")).toEqual({ base: "Build-up center", set: 12 });
+  });
+  it("is not a set: no trailing number, no letter in the base, 0, or three digits", () => {
+    expect(parseNamedSet("SSG 11v11")).toBeNull();
+    expect(parseNamedSet("4v4")).toBeNull();
+    expect(parseNamedSet("10 2")).toBeNull();
+    expect(parseNamedSet("Rondo 0")).toBeNull();
+    expect(parseNamedSet("Run 400")).toBeNull();
+    expect(parseNamedSet("3 Short,  1 long game")).toBeNull();
+  });
+  it("periodBoutNo: a code bout first, then a named set", () => {
+    expect(periodBoutNo("S04 4v4+2 L2")).toBe(2);
+    expect(periodBoutNo("SSG 11v11 5")).toBe(5);
+    expect(periodBoutNo("Warm Up")).toBeNull();
+  });
+  it("setsSummary reads named sets like coded ones", () => {
+    const s = setsSummary({ matched_by: "name", bouts: 3, bout_minutes: [6, 6, 6], duration_min: 18 }, null, null, 3);
+    expect(s).not.toBeNull();
   });
 });
