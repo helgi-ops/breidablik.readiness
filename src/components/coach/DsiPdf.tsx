@@ -1,0 +1,160 @@
+/**
+ * PDF of the Jump vs strength (DSI) page — a team sheet for the staff room.
+ *
+ * Layered read, same words as the screen (dsiText.ts): <Verdict> (rule-based) → <FactRow> (the three groups + no read)
+ * → the names per group and today's exceptions → what is missing. Page 2: <AiBox> only when the coach asked for the AI
+ * explanation on screen (always labelled, never split) → one row per player → the method. Last page: the raw tests and
+ * the evidence.
+ * The thirds are a training emphasis, never a readiness colour, so no traffic-light tone anywhere.
+ *
+ * Styling: shared MicroPulse PDF kit (src/components/pdf/brand.tsx).
+ */
+
+import { Document, View } from "@react-pdf/renderer";
+import type { DsiOverview, DsiPlayerStatus } from "@/lib/micropulse/strengthProgramming/dsiOverview";
+import {
+  DSI_GROUPS, DSI_MISSING, DSI_NO_READ, DSI_SCOPE_LINE, dsiConfidence, dsiCounterfactual, dsiDoesWhat, dsiExceptionWord,
+  dsiExceptions, dsiFmt, dsiMethodText, dsiVerdict, firstName, type DsiLang,
+} from "@/lib/micropulse/strengthProgramming/dsiText";
+import { DSI_TIER_STYLE } from "@/components/coach/dsiTierStyle";
+import {
+  AiBox, Body, BrandPage, Bullets, Cols, FactRow, Provenance, Section, Table, Verdict, fileSafe, renderPdfBlob, saveBlob, type Col,
+} from "@/components/pdf/brand";
+
+export function DsiDoc({ o, teamName, lang, ai }: { o: DsiOverview; teamName: string | null; lang: DsiLang; ai?: string | null }) {
+  const { T, L, dm, n2, n1, nN } = dsiFmt(lang);
+  const conf = dsiConfidence(o, lang);
+  const read = o.players.filter((p) => p.tier);
+  const missing = o.players.filter((p) => !p.tier);
+  const title = T("Jump vs strength (DSI)", "Stökk vs styrkur (DSI)");
+
+  const groupLines = DSI_GROUPS.map((g) => {
+    const ex = dsiExceptions(o, g.tier);
+    const ps = read.filter((p) => p.tier === g.tier && !ex.includes(p));
+    const names = ps.length ? ps.map((p) => firstName(p.name)).join(", ") : T("nobody", "enginn");
+    const exLine = ex.length ? ` ${T("In this third but today:", "Í þessum þriðjungi en í dag:")} ${ex.map((p) => `${firstName(p.name)} (${dsiExceptionWord(p, o, lang)})`).join(", ")}.` : "";
+    return `${L(g.title)} (${ps.length}) - ${names}.${exLine}`;
+  });
+  const heavierAnyway = missing.filter((p) => p.heavyLift === "heavier_strength_first");
+  const noReadLine = `${L(DSI_NO_READ.title)} (${missing.length}) - ${missing.length ? missing.map((p) => firstName(p.name)).join(", ") : T("nobody", "enginn")}.`
+    + (heavierAnyway.length ? ` ${L(DSI_NO_READ.heavierAnyway)}${heavierAnyway.map((p) => firstName(p.name)).join(", ")}.` : "");
+
+  const teamCols: Col[] = [
+    { label: T("Player", "Leikmaður"), flex: 2 },
+    { label: "DSI", flex: 0.7, align: "right", strong: true },
+    { label: T("Jump / pull", "Stökk / tog"), flex: 0.9, align: "right" },
+    { label: T("Third", "Þriðjungur"), flex: 1.8 },
+    { label: T("Heavy lift", "Þunga lyftan"), flex: 4 },
+    { label: T("Unchanged at", "Óbreytt við"), flex: 1.4 },
+    { label: T("Tests", "Próf"), flex: 1.3 },
+  ];
+  const teamRows = read.map((p) => [
+    p.name,
+    n2(p.ratio),
+    `${Math.round(p.ratio! * 100)}%`,
+    L(DSI_TIER_STYLE[p.tier!].word),
+    // Exceptions in their short form, so every row stays on one line.
+    p.heavyLift === "kept_fast_rfd" || p.heavyLift === "heavier_strength_first"
+      ? (() => { const w = dsiExceptionWord(p, o, lang); return w.charAt(0).toUpperCase() + w.slice(1); })()
+      : dsiDoesWhat(p, o, lang),
+    (dsiCounterfactual(p, o, lang) ?? "").replace(/ → .*$/, "").replace(/^(At|Við) /, "") || "-",
+    `${dm(p.cmjTestDate)} · ${dm(p.imtpTestDate)}`,
+  ]);
+
+  const testCols: Col[] = [
+    { label: T("Player", "Leikmaður"), flex: 2 },
+    { label: T("Jump peak force", "Hámarkskraftur stökk"), flex: 1.3, align: "right" },
+    { label: T("Jump test", "Stökkpróf"), flex: 1.2, align: "right" },
+    { label: T("Pull peak force", "Hámarkskraftur tog"), flex: 1.3, align: "right" },
+    { label: T("Pull per kg", "Tog á kg"), flex: 1, align: "right" },
+    { label: T("Strength test", "Styrkpróf"), flex: 1.6, align: "right" },
+    { label: T("Early force 0-0.1 s", "Snemmkraftur 0-0,1 s"), flex: 1.4, align: "right" },
+    { label: "DSI", flex: 0.7, align: "right", strong: true },
+  ];
+  const trials = (n: number | null) => (n ? ` · ${n} ${T("tr.", "tilr.")}` : "");
+  const testRows = o.players.map((p) => [
+    p.name,
+    p.cmjPeakForceN != null ? `${nN(p.cmjPeakForceN)} N` : "-",
+    `${dm(p.cmjTestDate)}${trials(p.cmjTrials)}`,
+    p.imtpPeakForceN != null ? `${nN(p.imtpPeakForceN)} N` : "-",
+    p.imtpRelNkg != null ? `${n1(p.imtpRelNkg)} N/kg` : "-",
+    `${dm(p.imtpTestDate)}${trials(p.imtpTrials)}${p.imtpTrialsLeftOut > 0 ? ` · ${p.imtpTrialsLeftOut} ${T("left out", "sleppt")}` : ""}`,
+    p.imtpRfd100Ns != null ? `${nN(p.imtpRfd100Ns)} N/s` : "-",
+    n2(p.ratio),
+  ]);
+  const [method1, method2] = dsiMethodText(o, lang);
+  const today = dm(o.today);
+
+  return (
+    <Document title={`${title}${teamName ? ` · ${teamName}` : ""}`} author="MicroPulse">
+      <BrandPage
+        doc={title}
+        context={teamName ?? undefined}
+        title={title}
+        kicker={T("Strength Training", "Styrktarþjálfun")}
+        subtitle={`${teamName ? `${teamName} · ` : ""}${today}`}
+        orientation="landscape"
+        note={T("Training emphasis from the jump and strength tests - never the readiness colour.", "Áhersla í þjálfun út frá stökk- og styrkprófum - aldrei readiness-liturinn.")}
+      >
+        <Verdict
+          label={T("Rules compute - not AI", "Reglur reikna - ekki AI")}
+          headline={dsiVerdict(o, lang)}
+          body={L(DSI_SCOPE_LINE)}
+          confidence={`${T("Confidence", "Vissa")}: ${conf.level} · ${conf.line}`}
+        />
+        <FactRow facts={[
+          ...DSI_GROUPS.map((g) => ({ value: String(read.filter((p) => p.tier === g.tier && !dsiExceptions(o, g.tier).includes(p)).length), label: L(g.title), sub: L(g.body) })),
+          { value: String(missing.length), label: L(DSI_NO_READ.title), sub: L(DSI_NO_READ.body) },
+        ]} />
+        <Bullets items={[...groupLines, noReadLine]} split />
+
+        {missing.length > 0 ? (
+          <Section title={T("What is missing", "Hvað vantar")} mt={6}>
+            <Cols gap={14}>
+              {[missing.slice(0, Math.ceil(missing.length / 2)), missing.slice(Math.ceil(missing.length / 2))].map((half, i) => (
+                <Bullets key={i} items={half.map((p) => `${p.name} - ${L(DSI_MISSING[p.status as Exclude<DsiPlayerStatus, "read">])}`)} split size={8.25} />
+              ))}
+            </Cols>
+          </Section>
+        ) : null}
+
+        {ai ? (
+          <View break wrap={false}>
+            <AiBox
+              label={T("AI explanation - reads the numbers, decides nothing", "AI útskýring - les tölurnar, ákveður ekkert")}
+              body={ai}
+              cites={T("Written from the same numbers the rule reads (ratios, thirds, what the heavy lift does). Rules decide.", "Skrifað úr sömu tölum og reglan les (hlutföll, þriðjungar, hvað þunga lyftan gerir). Reglur ráða.")}
+            />
+          </View>
+        ) : null}
+
+        {read.length > 0 ? (
+          <Section
+            title={T("The team, low to high", "Liðið, frá lægsta til hæsta")}
+            hint={o.cutoffs ? T(`Thirds at ${n2(o.cutoffs.lower)} and ${n2(o.cutoffs.upper)}. "Jump / pull" = force in the jump as a share of the force in the pull. Tests = jump · strength.`, `Þriðjungar við ${n2(o.cutoffs.lower)} og ${n2(o.cutoffs.upper)}. „Stökk / tog“ = kraftur í stökki sem hlutfall af krafti í togi. Próf = stökk · styrkur.`) : undefined}
+            break={!ai}
+            mt={ai ? 2 : 4}
+          >
+            <Table cols={teamCols} rows={teamRows} size={8} dense />
+          </Section>
+        ) : null}
+
+        <Section title={T("How it is worked out", "Hvernig þetta er reiknað")}>
+          <Body size={8.25}>{method1}</Body>
+          <Body size={8.25} mt={4}>{method2}</Body>
+        </Section>
+
+        <Section title={T("The tests", "Prófin")} hint={T("Peak forces are the mean of the latest test's trials. Failed pulls (under 70 % of the best) are left out.", "Hámarkskraftur er meðaltal tilrauna í nýjasta prófi. Misheppnuðum togum (undir 70 % af besta) er sleppt.")} break>
+          <Table cols={testCols} rows={testRows} size={7.75} dense />
+          <Provenance>{`${T("Evidence", "Heimildir")}: ${o.evidence}`}</Provenance>
+        </Section>
+      </BrandPage>
+    </Document>
+  );
+}
+
+export async function downloadDsiPdf(o: DsiOverview, teamName: string | null, lang: DsiLang, ai?: string | null) {
+  const blob = await renderPdfBlob(() => <DsiDoc o={o} teamName={teamName} lang={lang} ai={ai} />);
+  const name = `${teamName ?? "team"} ${lang === "IS" ? "stokk vs styrkur" : "jump vs strength"} ${o.today}`;
+  saveBlob(blob, `${fileSafe(name).toLowerCase()}.pdf`);
+}

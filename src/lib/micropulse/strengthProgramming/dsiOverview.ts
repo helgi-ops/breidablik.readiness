@@ -27,6 +27,8 @@ export type DsiOverviewPlayer = {
   position: string | null;
   status: DsiPlayerStatus;
   ratio: number | null;
+  /** The same ratio to 3 decimals — shown only when 2 decimals would tie with a third's edge. */
+  ratioFine: number | null;
   tier: DsiSessionTier | null;
   cmjPeakForceN: number | null;
   imtpPeakForceN: number | null;
@@ -67,6 +69,8 @@ export type DsiOverview = {
   minSquad: number;
   maxTestAgeDays: number;
   cutoffs: { lower: number; upper: number } | null;
+  /** The same edges to 3 decimals (for the rare tie with a player's 2-decimal ratio). */
+  cutoffsFine: { lower: number; upper: number } | null;
   counts: Record<DsiSessionTier, number> & { missing: number };
   /** Players by what the session does to the heavy lift (exceptions included). */
   effects: { lighter: number; heavier: number; unchanged: number };
@@ -87,6 +91,7 @@ export type DsiOverview = {
 };
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const age = (d: string, today: string) => (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`)) / 86_400_000;
 
 const TIER_ORDER: Record<DsiSessionTier, number> = { ballistic: 0, concurrent: 1, max_strength: 2 };
@@ -114,7 +119,8 @@ export function buildDsiOverview(
       : !hasImtp ? "no_imtp"
       : !hasCmj ? "no_cmj"
       : "old_test";
-    const ratio = f ? r2(f.ratio) : hasCmj && hasImtp ? r2(v.cmjPeakForceN! / v.imtpPeakForceN!) : null;
+    const rawRatio = f ? f.ratio : hasCmj && hasImtp ? v.cmjPeakForceN! / v.imtpPeakForceN! : null;
+    const ratio = rawRatio == null ? null : r2(rawRatio);
     const tier = f && cut ? dsiTierFor(f.ratio, cut) : null;
     if (tier) counts[tier] += 1; else counts.missing += 1;
     const middleFrom = tier === "ballistic" && cut ? r2(cut.lower) : tier === "max_strength" && cut ? r2(cut.upper) : null;
@@ -132,6 +138,7 @@ export function buildDsiOverview(
       position: p.position ?? null,
       status,
       ratio,
+      ratioFine: rawRatio == null ? null : r3(rawRatio),
       tier,
       cmjPeakForceN: hasCmj ? Math.round(v.cmjPeakForceN!) : null,
       imtpPeakForceN: hasImtp ? Math.round(v.imtpPeakForceN!) : null,
@@ -170,6 +177,7 @@ export function buildDsiOverview(
     minSquad: DSI_MIN_SQUAD,
     maxTestAgeDays: DSI_MAX_TEST_AGE_DAYS,
     cutoffs: cut ? { lower: r2(cut.lower), upper: r2(cut.upper) } : null,
+    cutoffsFine: cut ? { lower: r3(cut.lower), upper: r3(cut.upper) } : null,
     counts,
     effects,
     latestImtpDate,

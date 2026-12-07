@@ -2,7 +2,7 @@
 
 /**
  * One player's "why" on the Jump vs strength (DSI) page: the jump's force against the pull's force on one scale, then
- * the rule's own words (dsiText.dsiPlayerWhy) — where he sits, what the heavy lift does, what would change it, and the
+ * the rule's own words (dsiText.dsiPlayerWhy) — where they sit, what the heavy lift does, what would change it, and the
  * two tests behind it. Rule-written, not AI.
  */
 
@@ -15,7 +15,7 @@ export default function DsiPlayerWhy({ p, o, lang }: { p: DsiOverviewPlayer; o: 
   if (!w || !p.tier) return null;
   const { T, nN } = dsiFmt(lang);
   const bar = (label: string, value: number | null, pct: number, cls: string) => (
-    <div className="grid grid-cols-[minmax(84px,110px)_minmax(0,1fr)_auto] items-center gap-2 text-[12px]">
+    <div className="grid items-center gap-2 text-[12px]" style={{ gridTemplateColumns: "minmax(84px,110px) minmax(0,1fr) auto" }}>
       <span className="text-slate-600">{label}</span>
       <span className="h-3 rounded bg-slate-100"><span className={`block h-3 rounded ${cls}`} style={{ width: `${Math.max(2, Math.min(100, pct))}%` }} /></span>
       <span className="tabular-nums text-slate-700">{nN(value)} N</span>

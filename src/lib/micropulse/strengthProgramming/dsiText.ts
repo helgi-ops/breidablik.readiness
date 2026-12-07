@@ -23,6 +23,7 @@ export function dsiFmt(lang: DsiLang) {
     L: (b: Bi) => (IS ? b.is : b.en),
     dm: (iso: string | null) => { if (!iso) return "—"; const [, m, d] = iso.split("-").map(Number); return IS ? `${d}.${m}.` : `${d} ${MON[m - 1]}`; },
     n2: (x: number | null | undefined) => (x == null ? "—" : IS ? x.toFixed(2).replace(".", ",") : x.toFixed(2)),
+    n3: (x: number | null | undefined) => (x == null ? "—" : IS ? x.toFixed(3).replace(".", ",") : x.toFixed(3)),
     n1: (x: number | null | undefined) => (x == null ? "—" : IS ? x.toFixed(1).replace(".", ",") : x.toFixed(1)),
     nN: (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString(IS ? "is-IS" : "en-GB")),
   };
@@ -93,13 +94,29 @@ export function dsiDoesWhat(p: DsiOverviewPlayer, o: DsiOverview, lang: DsiLang)
   return T("Unchanged", "Óbreytt");
 }
 
+/** A third's edge as printed next to one player: 2 decimals, or 3 when 2 would look the same as the player's ratio
+ *  (0.81 "over 0.81" reads as a contradiction; 0.812 over 0.808 does not). */
+export function dsiEdge(p: DsiOverviewPlayer, o: DsiOverview, which: "lower" | "upper", lang: DsiLang): string {
+  const { n2, n3 } = dsiFmt(lang);
+  const edge = o.cutoffs?.[which] ?? null;
+  const fine = o.cutoffsFine?.[which] ?? null;
+  return edge != null && fine != null && p.ratio != null && n2(edge) === n2(p.ratio) ? n3(fine) : n2(edge);
+}
+/** The player's ratio as printed beside an edge: 3 decimals when it ties with either edge at 2. */
+export function dsiRatioBesideEdges(p: DsiOverviewPlayer, o: DsiOverview, lang: DsiLang): string {
+  const { n2, n3 } = dsiFmt(lang);
+  const tie = p.ratio != null && o.cutoffs != null && (n2(o.cutoffs.lower) === n2(p.ratio) || n2(o.cutoffs.upper) === n2(p.ratio));
+  return tie && p.ratioFine != null ? n3(p.ratioFine) : n2(p.ratio);
+}
+
 /** Counterfactual: the ratio at which this player's heavy lift would be left unchanged (outer thirds only). */
-export function dsiCounterfactual(p: DsiOverviewPlayer, lang: DsiLang): string | null {
-  const { T, n2 } = dsiFmt(lang);
+export function dsiCounterfactual(p: DsiOverviewPlayer, o: DsiOverview, lang: DsiLang): string | null {
+  const { T } = dsiFmt(lang);
   if (p.middleFrom == null || p.heavyLift === "kept_fast_rfd" || p.heavyLift === "heavier_strength_first") return null;
+  const at = dsiEdge(p, o, p.tier === "ballistic" ? "lower" : "upper", lang);
   return p.tier === "ballistic"
-    ? T(`At ${n2(p.middleFrom)} or above → unchanged`, `Við ${n2(p.middleFrom)} eða hærra → óbreytt`)
-    : T(`At ${n2(p.middleFrom)} or below → unchanged`, `Við ${n2(p.middleFrom)} eða lægra → óbreytt`);
+    ? T(`At ${at} or above → unchanged`, `Við ${at} eða hærra → óbreytt`)
+    : T(`At ${at} or below → unchanged`, `Við ${at} eða lægra → óbreytt`);
 }
 
 /** Players in this DSI third whose heavy lift does something else today (strength first / fast RFD). */
@@ -148,7 +165,9 @@ export function dsiPlayerWhy(p: DsiOverviewPlayer, o: DsiOverview, lang: DsiLang
   if (!p.tier || p.ratio == null || !o.cutoffs) return null;
   const { T, n2, nN, dm } = dsiFmt(lang);
   const sharePct = Math.round(p.ratio * 100);
-  const lo = n2(o.cutoffs.lower), hi = n2(o.cutoffs.upper);
+  const lo = dsiEdge(p, o, "lower", lang), hi = dsiEdge(p, o, "upper", lang);
+  const mine = dsiRatioBesideEdges(p, o, lang);
+  const yours = mine !== n2(p.ratio) ? T(` Ratio: ${mine}.`, ` Hlutfall: ${mine}.`) : "";
 
   const place = p.tier === "ballistic"
     ? T(`Lower third of the team (under ${lo}): strong, slower to use it.`, `Neðsti þriðjungur liðsins (undir ${lo}): sterkur, hægari að nýta það.`)
@@ -156,7 +175,7 @@ export function dsiPlayerWhy(p: DsiOverviewPlayer, o: DsiOverview, lang: DsiLang
       ? T(`Upper third of the team (over ${hi}): already uses the strength fast.`, `Efsti þriðjungur liðsins (yfir ${hi}): nýtir styrkinn þegar hratt.`)
       : T(`Middle third of the team (${lo}–${hi}): jump and strength in step.`, `Miðjuþriðjungur liðsins (${lo}–${hi}): stökk og styrkur í takt.`);
   const lift = T(`Heavy lift: ${dsiDoesWhat(p, o, "EN")}.`, `Þunga lyftan: ${dsiDoesWhat(p, o, "IS")}.`);
-  const cf = dsiCounterfactual(p, lang);
+  const cf = dsiCounterfactual(p, o, lang);
   const change = cf
     ? `${cf}.`
     : p.tier === "concurrent" && p.heavyLift === "unchanged"
@@ -175,7 +194,7 @@ export function dsiPlayerWhy(p: DsiOverviewPlayer, o: DsiOverview, lang: DsiLang
   return {
     sharePct,
     headline: T(`Force in the jump is ${sharePct}% of the force in the pull.`, `Kraftur í stökkinu er ${sharePct}% af kraftinum í toginu.`),
-    lines: [place, lift, ...(change ? [change] : [])],
+    lines: [place + yours, lift, ...(change ? [change] : [])],
     tests,
     confidence: {
       level: high ? "high" : "moderate",
@@ -213,7 +232,7 @@ export type DsiAiFacts = {
   thirds: { lowerEdge: number; upperEdge: number } | null;
   heavyDayChange: { lowerThirdPointsLighter: number; upperThirdPointsHeavier: number; upperThirdTopPercent: number; upperThirdOnlySetsOfRepsOrFewer: number };
   playersPerThird: { lower: number; middle: number; upper: number; noRead: number };
-  heavyLiftToday: { lighter: number; heavier: number; unchanged: number };
+  heavyLiftToday: { lighter: number; heavier: number; unchangedWithARead: number; unchangedNoRead: number };
   latestStrengthTest: string | null;
   players: Array<{ name: string; ratio: number; jumpPercentOfPull: number; third: string; today: string; jumpTest: string | null; strengthTest: string | null }>;
   noRead: Array<{ name: string; why: string }>;
@@ -244,7 +263,12 @@ export function dsiAiFacts(o: DsiOverview): DsiAiFacts {
     thirds: o.cutoffs ? { lowerEdge: o.cutoffs.lower, upperEdge: o.cutoffs.upper } : null,
     heavyDayChange: { lowerThirdPointsLighter: Math.abs(o.shifts.ballistic), upperThirdPointsHeavier: o.shifts.maxStrength, upperThirdTopPercent: o.shifts.maxStrengthTop, upperThirdOnlySetsOfRepsOrFewer: 4 },
     playersPerThird: { lower: o.counts.ballistic, middle: o.counts.concurrent, upper: o.counts.max_strength, noRead: o.counts.missing },
-    heavyLiftToday: o.effects,
+    heavyLiftToday: {
+      lighter: o.effects.lighter,
+      heavier: o.effects.heavier,
+      unchangedWithARead: o.players.filter((p) => p.tier && (p.heavyLift === "unchanged" || p.heavyLift === "kept_fast_rfd")).length,
+      unchangedNoRead: o.players.filter((p) => !p.tier && p.heavyLift !== "heavier_strength_first").length,
+    },
     latestStrengthTest: o.latestImtpDate,
     players: o.players.filter((p) => p.tier && p.ratio != null).map((p) => ({
       name: names.get(p.playerId)!,

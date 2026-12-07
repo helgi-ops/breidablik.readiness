@@ -42,6 +42,7 @@ export const AI_WRITE_PATHS = [
   "/api/coach/best-matches/ai-summary",
   "/api/coach/clinical-reports/:id/extract",
   "/api/coach/custom-templates/analyze",
+  "/api/coach/dsi/explain",
   "/api/coach/drill-library/link-read",
   "/api/coach/drill-library/video-read",
   "/api/coach/goalkeeper-analysis",

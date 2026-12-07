@@ -38,22 +38,27 @@ export default function DsiPage() {
   const rfdLine = (p: DsiOverviewPlayer) => p.imtpRfd100Ns == null ? null
     : T(`Force rise 0–0.1 s (RFD): ${nN(p.imtpRfd100Ns)} N/s`, `Kraftaukning 0–0,1 s (RFD): ${nN(p.imtpRfd100Ns)} N/s`);
 
-  const [state, setState] = React.useState<{ o: DsiOverview | null; err: string | null } | null>(null);
+  const [state, setState] = React.useState<{ o: DsiOverview | null; teamName: string | null; err: string | null } | null>(null);
+  const [ai, setAi] = React.useState<{ sig: string; text: string } | null>(null);
+  const [aiBusy, setAiBusy] = React.useState(false);
+  const [aiErr, setAiErr] = React.useState<string | null>(null);
+  const [pdfBusy, setPdfBusy] = React.useState(false);
+  const [pdfErr, setPdfErr] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState<string | null>(null);
   const [why, setWhy] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
     (async () => {
-      let o: DsiOverview | null = null; let err: string | null = null;
+      let o: DsiOverview | null = null; let teamName: string | null = null; let err: string | null = null;
       try {
         const sb = getSupabaseClient();
         const { data: { session } } = await sb.auth.getSession();
         const res = await fetch("/api/coach/dsi", { headers: { Authorization: `Bearer ${session?.access_token ?? ""}` } });
         const j = await res.json();
-        if (!res.ok) err = j.error ?? "Failed"; else o = j.overview as DsiOverview;
+        if (!res.ok) err = j.error ?? "Failed"; else { o = j.overview as DsiOverview; teamName = (j.teamName as string | null) ?? null; }
       } catch (e) { err = e instanceof Error ? e.message : "Network error"; }
-      if (!cancelled) setState({ o, err });
+      if (!cancelled) setState({ o, teamName, err });
     })();
     return () => { cancelled = true; };
   }, []);
@@ -71,6 +76,39 @@ export default function DsiPage() {
   const o = state.o;
   if (!o) return null;
 
+  // The AI text belongs to one language and one read: a new language or new tests hide it until asked again.
+  const aiSig = `${lang}|${o.today}|${o.squadN}|${o.effects.lighter}|${o.effects.heavier}|${o.cutoffs?.lower ?? ""}|${o.cutoffs?.upper ?? ""}`;
+  const aiNow = ai && ai.sig === aiSig ? ai.text : null;
+  const explain = async () => {
+    setAiBusy(true); setAiErr(null);
+    try {
+      const { data: { session } } = await getSupabaseClient().auth.getSession();
+      const res = await fetch("/api/coach/dsi/explain", {
+        method: "POST",
+        headers: { "content-type": "application/json", Authorization: `Bearer ${session?.access_token ?? ""}` },
+        body: JSON.stringify({ lang }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.summary) throw new Error(j.error ?? T("Could not write the explanation.", "Tókst ekki að skrifa útskýringuna."));
+      setAi({ sig: aiSig, text: String(j.summary) });
+    } catch (e) {
+      setAiErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAiBusy(false);
+    }
+  };
+  const pdf = async () => {
+    setPdfBusy(true); setPdfErr(null);
+    try {
+      const { downloadDsiPdf } = await import("@/components/coach/DsiPdf");
+      await downloadDsiPdf(o, state.teamName, lang, aiNow);
+    } catch (e) {
+      setPdfErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPdfBusy(false);
+    }
+  };
+
   const read = o.players.filter((p) => p.tier);
   const missing = o.players.filter((p) => !p.tier);
   const byTier = (t: DsiSessionTier) => read.filter((p) => p.tier === t);
@@ -87,7 +125,7 @@ export default function DsiPage() {
   const pos = (x: number) => `${((x - lo) / Math.max(0.01, hi - lo)) * 100}%`;
 
   const doesWhat = (p: DsiOverviewPlayer) => dsiDoesWhat(p, o, lang);
-  const counterfactual = (p: DsiOverviewPlayer) => dsiCounterfactual(p, lang);
+  const counterfactual = (p: DsiOverviewPlayer) => dsiCounterfactual(p, o, lang);
   const exceptions = (t: DsiSessionTier) => dsiExceptions(o, t);
   const exceptionWord = (p: DsiOverviewPlayer) => dsiExceptionWord(p, o, lang);
   const factCard = (t: DsiSessionTier, title: string, body: string) => {
@@ -168,6 +206,13 @@ export default function DsiPage() {
           <div className="min-w-0 flex-[999_1_520px] space-y-3 p-6">
             <h3 id="dsi-verdict" className="font-display text-2xl font-bold leading-snug tracking-tight text-slate-900">{verdict}</h3>
             <p className="text-sm text-slate-500">{L(DSI_SCOPE_LINE)}</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400" title={T("Fixed rules on the jump and strength tests — no AI", "Fastar reglur á stökk- og styrkprófunum — ekkert AI")}>{T("Rules compute — not AI", "Reglur reikna, ekki AI")}</span>
+              <button type="button" onClick={() => void pdf()} disabled={pdfBusy} className="rounded-lg border border-slate-300 px-3 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+                {pdfBusy ? T("Making PDF…", "Bý til PDF…") : T("Download PDF", "Sækja PDF")}
+              </button>
+              {pdfErr && <span className="text-[12px] text-red-700">{pdfErr}</span>}
+            </div>
           </div>
           <div className="flex flex-[1_1_240px] flex-col gap-2 border-t border-slate-100 bg-slate-50/60 p-6 text-[13px] sm:border-l sm:border-t-0">
             <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">{T("Confidence", "Vissa")}</div>
@@ -188,6 +233,30 @@ export default function DsiPage() {
           {missingHeavier.length > 0 && <div className="text-[12px] text-slate-500">{L(DSI_NO_READ.heavierAnyway)}{missingHeavier.map((p) => first(p.name)).join(" · ")}</div>}
         </div>
       </div>
+
+      {/* AI explanation of the team — labelled AI, written from the rule's facts only (dsiAiFacts). */}
+      <section aria-labelledby="dsi-ai" className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-5">
+        <div className="flex items-center justify-between gap-2">
+          <h3 id="dsi-ai" className="flex items-center gap-1.5 text-sm font-semibold text-indigo-900"><span aria-hidden="true">✨</span>{T("AI explanation", "AI útskýring")}</h3>
+          {!aiNow && (
+            <button type="button" onClick={() => void explain()} disabled={aiBusy} className="shrink-0 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+              {aiBusy ? T("Writing…", "Skrifa…") : T("Explain", "Útskýra")}
+            </button>
+          )}
+        </div>
+        {aiErr && <p className="mt-2 text-xs text-red-600">{aiErr}</p>}
+        {aiNow ? (
+          <>
+            <p className="mt-2 whitespace-pre-line text-[14px] leading-relaxed text-slate-800">{aiNow}</p>
+            <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
+              <span className="inline-flex items-center rounded-full bg-indigo-100 px-1.5 py-0.5 font-semibold uppercase tracking-wide text-indigo-700">AI</span>
+              {T("Written from the same numbers the rule reads. AI explains — rules decide.", "Skrifað úr sömu tölum og reglan les. AI útskýrir — reglur ráða.")}
+            </div>
+          </>
+        ) : !aiBusy && !aiErr ? (
+          <p className="mt-1 text-xs text-indigo-700/80">{T("A short read of the team in plain words: who stands out, today's exceptions and which tests are missing.", "Stutt yfirlit um liðið á mannamáli: hverjir skera sig úr, undantekningar dagsins og hvaða próf vantar.")}</p>
+        ) : null}
+      </section>
 
       {/* (1) Ladder: every read player on one axis, with the thirds */}
       {o.active && read.length > 0 && (

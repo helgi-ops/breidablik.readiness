@@ -47,8 +47,8 @@ describe("dsiDoesWhat — all five heavy-lift effects", () => {
     expect(dsiDoesWhat(as("unchanged"), o, "IS")).toBe("Óbreytt");
   });
   it("no counterfactual for the exceptions", () => {
-    expect(dsiCounterfactual(as("heavier_strength_first"), "EN")).toBeNull();
-    expect(dsiCounterfactual(by("a"), "EN")).toBe(`At ${o.cutoffs!.lower.toFixed(2)} or above → unchanged`);
+    expect(dsiCounterfactual(as("heavier_strength_first"), o, "EN")).toBeNull();
+    expect(dsiCounterfactual(by("a"), o, "EN")).toBe(`At ${o.cutoffs!.lower.toFixed(2)} or above → unchanged`);
   });
 });
 
@@ -88,6 +88,9 @@ describe("AI facts and the number guard", () => {
     expect(s).not.toMatch(/3000|2900|"Player A"/);
     expect(f.players[0]).toMatchObject({ name: "Player A.", third: "lower third" });
   });
+  it("splits 'unchanged' into players with a read and players without one", () => {
+    expect(f.heavyLiftToday).toEqual({ lighter: o.effects.lighter, heavier: o.effects.heavier, unchangedWithARead: 2, unchangedNoRead: 3 });
+  });
   it("tells two players with the same first name apart", () => {
     expect(new Set(f.players.map((p) => p.name)).size).toBe(f.players.length);
   });
@@ -96,5 +99,15 @@ describe("AI facts and the number guard", () => {
     expect(dsiAiNumbersOk(`Player A. er með 0,60 og tog frá 4. des.; 12 mánaða regla.`, f)).toBe(true);
     expect(dsiAiNumbersOk(`Player A. should add 7 kg.`, f)).toBe(false);
     expect(dsiAiNumbersOk(`DSI of 0.55.`, f)).toBe(false);
+  });
+});
+
+describe("a ratio that ties with an edge at 2 decimals", () => {
+  it("prints both to 3 decimals so 0.81 is never 'over 0.81'", () => {
+    const p = { ...by("f"), tier: "max_strength" as const, ratio: 0.81, ratioFine: 0.812, middleFrom: 0.81 };
+    const oo = { ...o, cutoffs: { lower: 0.77, upper: 0.81 }, cutoffsFine: { lower: 0.768, upper: 0.808 } };
+    const w = dsiPlayerWhy(p, oo, "EN")!;
+    expect(w.lines[0]).toBe("Upper third of the team (over 0.808): already uses the strength fast. Ratio: 0.812.");
+    expect(dsiCounterfactual(p, oo, "IS")).toBe("Við 0,808 eða lægra → óbreytt");
   });
 });
