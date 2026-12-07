@@ -69,6 +69,7 @@ export const FREE_BLOCKED_READ_PATHS = [
   "/api/coach/goal-plans/requests",
   "/api/coach/goal-plans/requests/:id",
   "/api/coach/goal-plans/start",
+  "/api/coach/goal-plans/suggestions",
   "/api/coach/team/quality-plan-prefs",
   "/api/player/strength-picks",
   "/api/coach/team/player-strength-picks",

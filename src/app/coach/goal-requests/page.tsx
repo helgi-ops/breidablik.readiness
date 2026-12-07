@@ -23,6 +23,9 @@ export const dynamic = "force-dynamic";
  * Lota 7: if MicroPulse suggested another quality when the player asked (a clear weakness in their position while
  * the pick was not), the review shows that suggestion and whether the player switched or kept their pick, as stored
  * when the request was sent.
+ *
+ * System suggestions (2026-12-07, tab ?tab=suggestions): the 8-week goal the jump and pull tests suggest for every
+ * player, explained in full (GoalSuggestionsPanel), with the plan preview and the coach's start.
  */
 
 import * as React from "react";
@@ -31,6 +34,7 @@ import { useLang } from "@/lib/lang";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import PagePurpose from "@/components/coach/PagePurpose";
 import PlayerExercisePicksPanel from "@/components/coach/PlayerExercisePicksPanel";
+import GoalSuggestionsPanel from "@/components/coach/GoalSuggestionsPanel";
 import { GoalPlanView } from "@/components/coach/GoalPlanPreviewCard";
 import type { Bi, GoalPlan, GoalQuality } from "@/lib/micropulse/goalPlan/types";
 import {
@@ -117,6 +121,8 @@ const initials = (name: string | null) =>
 const fmtDate = (iso: string | null, isEN: boolean) =>
   iso ? new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(isEN ? "en-GB" : "is-IS", { day: "numeric", month: "short" }) : "";
 
+type Tab = "requests" | "choices" | "suggestions";
+
 export default function GoalRequestsPage() {
   // useSearchParams (the ?tab= deep link) needs a Suspense boundary, as on the Strength hub.
   return (
@@ -137,10 +143,12 @@ function GoalRequestsBody() {
   const [err, setErr] = React.useState<string | null>(null);
   const [sel, setSel] = React.useState<string | null>(null);
   const [reload, setReload] = React.useState(0);
-  // Two tabs (2026-12-06): the requests and plans, and the players' choices table. Kept in the URL (?tab=choices).
+  // Tabs (2026-12-06): the requests and plans, and the players' choices table; System suggestions added 2026-12-07.
+  // Kept in the URL (?tab=choices / ?tab=suggestions).
   const params = useSearchParams();
-  const [picked, setPicked] = React.useState<"requests" | "choices" | null>(null);
-  const tab = picked ?? (params.get("tab") === "choices" ? "choices" : "requests");
+  const [picked, setPicked] = React.useState<Tab | null>(null);
+  const fromUrl = params.get("tab");
+  const tab: Tab = picked ?? (fromUrl === "choices" || fromUrl === "suggestions" ? fromUrl : "requests");
   // One column (2026-12-06, the coach's call): the list, or one player's review with a way back. Kept in the URL (?id=).
   const openRequest = (id: string | null) => {
     setSel(id);
@@ -149,10 +157,10 @@ function GoalRequestsBody() {
     window.history.replaceState(null, "", url.toString());
     window.scrollTo({ top: 0 });
   };
-  const pickTab = (t: "requests" | "choices") => {
+  const pickTab = (t: Tab) => {
     setPicked(t);
     const url = new URL(window.location.href);
-    if (t === "choices") url.searchParams.set("tab", t); else url.searchParams.delete("tab");
+    if (t !== "requests") url.searchParams.set("tab", t); else url.searchParams.delete("tab");
     window.history.replaceState(null, "", url.toString());
   };
 
@@ -215,6 +223,7 @@ function GoalRequestsBody() {
         {([
           ["requests", T("Requests and plans", "Beiðnir og áætlanir")],
           ["choices", T("Players' choices", "Val leikmanna")],
+          ["suggestions", T("System suggestions", "Tillögur kerfisins")],
         ] as const).map(([key, label]) => {
           const on = tab === key;
           return (
@@ -298,6 +307,8 @@ function GoalRequestsBody() {
             )
           ) : null}
         </>
+      ) : tab === "suggestions" ? (
+        <GoalSuggestionsPanel isEN={isEN} />
       ) : (
         <PlayerExercisePicksPanel isEN={isEN} />
       )}
