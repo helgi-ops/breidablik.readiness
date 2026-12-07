@@ -25,6 +25,7 @@ export const OTHER_CITATION_SOURCES = [
   "src/lib/micropulse/load/fitnessTrend.ts",
   "src/lib/micropulse/load/fitnessTestBenchmarks.ts",
   "src/lib/micropulse/playerAnalysis/developmentLevers.ts",
+  "src/lib/micropulse/playerProfile",
 ] as const;
 
 /**

@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import { buildPlayerProfile, buildProfileCard, profileDate, type ProfileMetricInput } from "../buildPlayerProfile";
+import { cmjMetrics, enduranceMetrics, limbMetrics, sprintMetrics, topSpeedMetric } from "../adapters";
+
+const TODAY = "2026-12-07";
+
+const sprint = (rows: Array<[string, number, string?]>, type = "sprint_10m") =>
+  rows.map(([test_date, result_value, source]) => ({ test_date, test_type: type, result_value, source: source ?? "vald_smartspeed" }));
+
+describe("buildProfileCard", () => {
+  it("first test is a starting point, with low confidence", () => {
+    const [m] = sprintMetrics(sprint([["2026-12-07", 1.72]]), "male_football");
+    const c = buildProfileCard(m, TODAY)!;
+    expect(c.name).toBe("10 m sprint");
+    expect(c.value).toBe("1.72 s");
+    expect(c.verdict).toBe("First test: this is your starting point.");
+    expect(c.confidence).toBe("1 test: a starting point, not yet a trend.");
+    expect(c.how).toBe("Timing gates (VALD SmartSpeed)");
+    // published group, worded as faster / slower than, with its citation
+    expect(c.facts).toContain("0.02 s faster than the reference (≈1.74 s): 87 Polish first-league professionals (Oleksy 2024).");
+    expect(c.why?.matters).toMatch(/\(.+\)$/); // research line carries its study
+  });
+
+  it("new best names the previous best; a change over 3% on gates is real", () => {
+    const [m] = sprintMetrics(sprint([["2026-08-12", 1.82], ["2026-12-07", 1.74]]), "male_football");
+    const c = buildProfileCard(m, TODAY)!;
+    expect(c.newBest).toBe(true);
+    expect(c.verdict).toBe("New best. Your previous best was 1.82 s (12 Aug 2026).");
+    expect(c.facts[0]).toBe("0.08 s faster since your last test (12 Aug 2026): more than the usual difference between two tests.");
+    expect(c.notes.join(" ")).toMatch(/Altmann 2019/);
+  });
+
+  it("worse than best says by how much, and a small change is within test noise", () => {
+    const [m] = sprintMetrics(sprint([["2026-08-12", 1.70], ["2026-12-07", 1.72]]), "male_football");
+    const c = buildProfileCard(m, TODAY)!;
+    expect(c.verdict).toBe("0.02 s slower than your best (1.70 s, 12 Aug 2026).");
+    expect(c.facts[0]).toMatch(/within the usual difference/);
+  });
+
+  it("marks an old result and never compares with teammates", () => {
+    const [m] = cmjMetrics([{ date: "2026-03-01", jumpHeightCm: 41.2, rsiMod: 0.52, relPeakPowerWkg: 55 }], "male_football");
+    const c = buildProfileCard(m, TODAY)!;
+    expect(c.old).toBe(true);
+    expect(JSON.stringify(c)).not.toMatch(/team|squad|percentile|position group/i);
+  });
+
+  it("no reference when the population has none: the value stands alone", () => {
+    const [m] = sprintMetrics(sprint([["2026-12-07", 1.9]]), "male_basketball");
+    expect(buildProfileCard(m, TODAY)!.facts).toEqual([]);
+  });
+
+  it("best of the day counts, and hand-entered times say so", () => {
+    const [m] = sprintMetrics(sprint([["2026-12-07", 1.80, "manual"], ["2026-12-07", 1.76, "manual"]]), "male_football");
+    const c = buildProfileCard(m, TODAY)!;
+    expect(c.value).toBe("1.76 s");
+    expect(c.tests).toBe(1);
+    expect(c.how).toBe("Entered by your coach");
+  });
+});
+
+describe("adapters", () => {
+  it("top speed is the 3rd-fastest GPS day and is not 'the latest test'", () => {
+    const days = Array.from({ length: 12 }, (_, i) => ({ date: `2026-11-${String(10 + i).padStart(2, "0")}`, kmh: 28 + i * 0.2 }));
+    const top = topSpeedMetric(days, TODAY, null)!;
+    const c = buildProfileCard(top, TODAY)!;
+    expect(c.value).toBe("29.8 km/h");
+    expect(c.verdict).toBe("Your top speed: 29.8 km/h, your 3rd-fastest day in the last 12 months.");
+    const p = buildPlayerProfile([top, ...sprintMetrics(sprint([["2026-10-01", 1.75]]), "male_football")], TODAY, { gpsCardKeys: ["top_speed"] });
+    expect(p.verdict).toBe("1 test result on record. Latest: 10 m sprint 1.75 s on 1 Oct 2026, your first one.");
+  });
+
+  it("Nordic shows the weaker side and the 10–15% rule of thumb", () => {
+    const [m] = limbMetrics([{ date: "2026-11-01", leftN: 300, rightN: 400 }], [], "male_football");
+    const c = buildProfileCard(m, TODAY)!;
+    expect(c.value).toBe("350 N");
+    expect(c.facts[0]).toBe("Left 300 N, right 400 N: your left side is 25% weaker. Gaps under 10–15% are common; that line is a rule of thumb, not a proven cut-off (Parkinson 2021).");
+  });
+
+  it("endurance: a time trial reads in minutes, lower is better, MicroPulse's mark is named", () => {
+    const rows = [
+      { test_date: "2026-09-01", test_type: "mas_tt_1200", result_value: 290, source: "manual", mas_kmh: 15.4 },
+      { test_date: "2026-12-01", test_type: "mas_tt_1200", result_value: 280, source: "manual", mas_kmh: 15.9 },
+    ];
+    const [m] = enduranceMetrics(rows);
+    const c = buildProfileCard(m, TODAY)!;
+    expect(c.value).toBe("4:40 min");
+    expect(c.newBest).toBe(true);
+    expect(c.notes.join(" ")).toMatch(/working mark, not a published one/);
+    expect(c.facts.some((f) => f.startsWith("Your aerobic speed from this test: 15.9 km/h"))).toBe(true);
+  });
+});
+
+describe("buildPlayerProfile", () => {
+  it("no data: says so plainly and lists what is missing", () => {
+    const p = buildPlayerProfile([], TODAY);
+    expect(p.present).toBe(false);
+    expect(p.verdict).toMatch(/^No test results yet/);
+    expect(p.missing).toContain("No sprint test yet.");
+  });
+
+  it("sections in order, new bests and old results at the top", () => {
+    const metrics: ProfileMetricInput[] = [
+      ...cmjMetrics([{ date: "2026-02-01", jumpHeightCm: 40, rsiMod: null, relPeakPowerWkg: null }], "male_football"),
+      ...sprintMetrics(sprint([["2026-08-12", 1.82], ["2026-12-07", 1.74]]), "male_football"),
+    ];
+    const p = buildPlayerProfile(metrics, TODAY);
+    expect(p.sections.map((s) => s.key)).toEqual(["speed", "jump"]);
+    expect(p.verdict).toBe("2 test results on record. Latest: 10 m sprint 1.74 s on 7 Dec 2026, a new best.");
+    expect(p.facts[0]).toBe("New best in the last 30 days: 10 m sprint.");
+    expect(p.facts[1]).toBe("Jump height was last tested on 1 Feb 2026, over 6 months ago. A retest would show where you are now.");
+    expect(p.confidence).toBe("Based on 3 test days since 1 Feb 2026.");
+    expect(p.missing).toEqual(["No strength test yet.", "No endurance test yet."]);
+  });
+
+  it("dates read like a person writes them", () => {
+    expect(profileDate("2026-12-07")).toBe("7 Dec 2026");
+  });
+});
