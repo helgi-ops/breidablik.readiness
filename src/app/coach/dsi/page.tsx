@@ -7,7 +7,8 @@
  * third in the team and what the daily session does with it on a heavy day. Same read as the session (dsiOverview →
  * dsiRule), so this page can never disagree with the heavy lift a player got. Layered read
  * (docs/explainability-first.md): verdict + confidence → three plain facts and the ladder → raw forces, dates and the
- * method behind "Behind the numbers". Rules only, no AI; descriptive — nothing here changes a session.
+ * method behind "Behind the numbers". Tap a player on the ladder for the plain "why" (DsiPlayerWhy). Every sentence comes
+ * from dsiText.ts, so the screen and the PDF word the rule the same way. Descriptive — nothing here changes a session.
  */
 
 export const dynamic = "force-dynamic";
@@ -19,35 +20,27 @@ import { useLang } from "@/lib/lang";
 import PagePurpose from "@/components/coach/PagePurpose";
 import { testAgeDays, type DsiOverview, type DsiOverviewPlayer, type DsiPlayerStatus } from "@/lib/micropulse/strengthProgramming/dsiOverview";
 import type { DsiSessionTier } from "@/lib/micropulse/strengthProgramming/dsiRule";
+import {
+  DSI_GROUPS, DSI_MISSING, DSI_NO_READ, DSI_SCOPE_LINE, dsiConfidence, dsiCounterfactual, dsiDoesWhat, dsiExceptionWord,
+  dsiExceptions, dsiFmt, dsiMethodText, dsiVerdict, firstName,
+} from "@/lib/micropulse/strengthProgramming/dsiText";
 import { DSI_TIER_STYLE } from "@/components/coach/dsiTierStyle";
-
-type Bi = { en: string; is: string };
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+import DsiPlayerWhy from "@/components/coach/DsiPlayerWhy";
 
 // Not a readiness colour: the thirds are a training emphasis, so they use the cobalt family, never green/amber/red.
 const TIER = DSI_TIER_STYLE;
-const MISSING: Record<Exclude<DsiPlayerStatus, "read">, Bi> = {
-  no_tests: { en: "No jump or strength test", is: "Ekkert stökk- eða styrkpróf" },
-  no_imtp: { en: "No strength test (IMTP)", is: "Ekkert styrkpróf (IMTP)" },
-  no_cmj: { en: "Jump test without peak force (CMJ)", is: "Stökkpróf án hámarkskrafts (CMJ)" },
-  old_test: { en: "A test is older than 12 months", is: "Próf eldra en 12 mánaða" },
-};
 
 export default function DsiPage() {
-  const [lang] = useLang();
-  const IS = lang === "IS";
-  const L = (b: Bi) => (IS ? b.is : b.en);
-  const T = (en: string, is: string) => (IS ? is : en);
-  const dm = (iso: string | null) => { if (!iso) return "—"; const [, m, d] = iso.split("-").map(Number); return IS ? `${d}.${m}.` : `${d} ${MON[m - 1]}`; };
-  const n2 = (x: number | null | undefined) => (x == null ? "—" : IS ? x.toFixed(2).replace(".", ",") : x.toFixed(2));
-  const first = (name: string) => name.split(" ")[0];
-  const nN = (x: number | null | undefined) => (x == null ? "—" : x.toLocaleString(IS ? "is-IS" : "en-GB"));
-  const n1 = (x: number | null | undefined) => (x == null ? "—" : IS ? x.toFixed(1).replace(".", ",") : x.toFixed(1));
+  const [langRaw] = useLang();
+  const lang = langRaw === "IS" ? "IS" : "EN";
+  const { L, T, dm, n2, nN, n1 } = dsiFmt(lang);
+  const first = firstName;
   const rfdLine = (p: DsiOverviewPlayer) => p.imtpRfd100Ns == null ? null
     : T(`Force rise 0–0.1 s (RFD): ${nN(p.imtpRfd100Ns)} N/s`, `Kraftaukning 0–0,1 s (RFD): ${nN(p.imtpRfd100Ns)} N/s`);
 
   const [state, setState] = React.useState<{ o: DsiOverview | null; err: string | null } | null>(null);
   const [open, setOpen] = React.useState<string | null>(null);
+  const [why, setWhy] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -81,20 +74,11 @@ export default function DsiPage() {
   const read = o.players.filter((p) => p.tier);
   const missing = o.players.filter((p) => !p.tier);
   const byTier = (t: DsiSessionTier) => read.filter((p) => p.tier === t);
-  const total = o.players.length;
   const rfdRows = o.players.filter((p) => p.imtpRfd100Ns != null && p.imtpRfd100Ns > 0).sort((a, b) => b.imtpRfd100Ns! - a.imtpRfd100Ns!);
   const rfdMax = Math.max(1, ...rfdRows.map((p) => p.imtpRfd100Ns!));
 
-  const verdict = o.active
-    ? T(
-        `${o.squadN} of ${total} players have a read. Heavy lift today: ${o.effects.lighter} lighter and fast, ${o.effects.heavier} heavier, the rest unchanged.`,
-        `${o.squadN} af ${total} leikmönnum eru með mælingu. Þunga lyftan í dag: ${o.effects.lighter} léttari og hröð, ${o.effects.heavier} þyngri, hinir óbreyttir.`,
-      )
-    : T(
-        `Not enough tests yet: ${o.squadN} of the ${o.minSquad} players needed have both tests from the last 12 months, so every session is unchanged.`,
-        `Ekki nógu mörg próf enn: ${o.squadN} af ${o.minSquad} leikmönnum sem þarf eru með bæði prófin síðustu 12 mánuði, svo allar æfingar eru óbreyttar.`,
-      );
-  const confLevel = !o.active ? T("Low", "Lág") : o.squadN >= 12 ? T("High", "Há") : T("Moderate", "Miðlungs");
+  const verdict = dsiVerdict(o, lang);
+  const conf = dsiConfidence(o, lang);
 
   // Ladder geometry: ratios on one axis, the two cut-offs as lines.
   const ratios = read.map((p) => p.ratio!);
@@ -102,27 +86,10 @@ export default function DsiPage() {
   const hi = Math.max(...ratios, o.cutoffs?.upper ?? -Infinity) + 0.03;
   const pos = (x: number) => `${((x - lo) / Math.max(0.01, hi - lo)) * 100}%`;
 
-  // What the session really does (same order as the session: pull per kg first, then DSI, then the fast-RFD exception).
-  const doesWhat = (p: DsiOverviewPlayer): string => {
-    if (p.heavyLift === "lighter") return T(`${Math.abs(o.shifts.ballistic)} points lighter, moved fast`, `${Math.abs(o.shifts.ballistic)} prósentustigum léttari, hreyfð hratt`);
-    if (p.heavyLift === "heavier") return T(`${o.shifts.maxStrength} points heavier (top ${o.shifts.maxStrengthTop}%)`, `${o.shifts.maxStrength} prósentustigum þyngri (mest ${o.shifts.maxStrengthTop}%)`);
-    if (p.heavyLift === "heavier_strength_first") return T(`${o.shifts.maxStrength} points heavier (top ${o.shifts.maxStrengthTop}%): pull per kg in the team's lowest third is read first`, `${o.shifts.maxStrength} prósentustigum þyngri (mest ${o.shifts.maxStrengthTop}%): tog á kg í neðsta þriðjungi liðsins er lesið fyrst`);
-    if (p.heavyLift === "kept_fast_rfd") return T(`Unchanged: early force (RFD 0–0.1 s) ${nN(p.fastRfd?.rfd100 ?? null)} N/s is in the team's upper third — a very strong pull, not a slow one`, `Óbreytt: snemmkraftur (RFD 0–0,1 s) ${nN(p.fastRfd?.rfd100 ?? null)} N/s er í efsta þriðjungi liðsins — mjög sterkt tog, ekki hægt`);
-    return T("Unchanged", "Óbreytt");
-  };
-  const counterfactual = (p: DsiOverviewPlayer): string | null => {
-    if (p.middleFrom == null || p.heavyLift === "kept_fast_rfd" || p.heavyLift === "heavier_strength_first") return null;
-    return p.tier === "ballistic"
-      ? T(`At ${n2(p.middleFrom)} or above → unchanged`, `Við ${n2(p.middleFrom)} eða hærra → óbreytt`)
-      : T(`At ${n2(p.middleFrom)} or below → unchanged`, `Við ${n2(p.middleFrom)} eða lægra → óbreytt`);
-  };
-
-  // Players in this DSI third whose heavy lift does something else today (strength first / fast RFD).
-  const exceptions = (t: DsiSessionTier) => byTier(t).filter((p) =>
-    p.heavyLift === "kept_fast_rfd" || (p.heavyLift === "heavier_strength_first" && t !== "max_strength"));
-  const exceptionWord = (p: DsiOverviewPlayer) => p.heavyLift === "kept_fast_rfd"
-    ? T("unchanged — fast early force", "óbreytt — hraður snemmkraftur")
-    : T(`${o.shifts.maxStrength} points heavier — strength first`, `${o.shifts.maxStrength} prósentustigum þyngri — styrkur fyrst`);
+  const doesWhat = (p: DsiOverviewPlayer) => dsiDoesWhat(p, o, lang);
+  const counterfactual = (p: DsiOverviewPlayer) => dsiCounterfactual(p, lang);
+  const exceptions = (t: DsiSessionTier) => dsiExceptions(o, t);
+  const exceptionWord = (p: DsiOverviewPlayer) => dsiExceptionWord(p, o, lang);
   const factCard = (t: DsiSessionTier, title: string, body: string) => {
     const ex = exceptions(t);
     const ps = byTier(t).filter((p) => !ex.includes(p));
@@ -186,14 +153,7 @@ export default function DsiPage() {
       id: "method", title: T("How it is worked out", "Hvernig þetta er reiknað"), hint: T("The rule, its limits and where it comes from", "Reglan, takmörk hennar og uppruni"),
       body: (
         <div className="space-y-3 text-sm text-slate-700">
-          <p>{T(
-            `DSI = jump (CMJ) peak force ÷ mid-thigh pull (IMTP) peak force, each the mean of the latest test's trials. A pull under 70 % of the best pull of the same test is a failed trial (false start, slipped grip) and is left out of every pull value — MicroPulse's rule; Comfort 2019 asks testers to repeat pulls until they are within 250 N of each other. Only players with both tests from the last ${o.maxTestAgeDays} days count, and the team needs at least ${o.minSquad} of them. The team is split in thirds at ${n2(o.cutoffs?.lower)} and ${n2(o.cutoffs?.upper)}.`,
-            `DSI = hámarkskraftur í stökki (CMJ) ÷ hámarkskraftur í togi á miðju læri (IMTP), hvort um sig meðaltal tilrauna í nýjasta prófi. Tog undir 70 % af besta togi sama prófs er misheppnuð tilraun (þjófstart, grip rann) og er sleppt úr öllum togtölum — regla MicroPulse; Comfort 2019 biður prófara að endurtaka tog þar til þau eru innan 250 N hvert frá öðru. Aðeins leikmenn með bæði próf frá síðustu ${o.maxTestAgeDays} dögum teljast með og liðið þarf a.m.k. ${o.minSquad}. Liðinu er skipt í þriðjunga við ${n2(o.cutoffs?.lower)} og ${n2(o.cutoffs?.upper)}.`,
-          )}</p>
-          <p>{T(
-            `On a heavy day only, and only the heavy two-leg lift: lower third ${Math.abs(o.shifts.ballistic)} points lighter with "move the bar fast"; upper third ${o.shifts.maxStrength} points heavier (top ${o.shifts.maxStrengthTop}%), only when a set is 4 reps or fewer. Two exceptions, read before the third: pull per kg in the team's lowest third → ${o.shifts.maxStrength} points heavier whatever the DSI (strength first); lower third but early force (RFD 0–0.1 s) in the team's upper third → unchanged (the low ratio comes from a very strong pull). Never a goal-plan lift, never close to a match, never a light or technique day. Sets, reps, readiness and every safety rule stay as they were.`,
-            `Aðeins á þungum degi og aðeins þunga tveggja fóta lyftan: neðsti þriðjungur ${Math.abs(o.shifts.ballistic)} prósentustigum léttari með „hreyfðu stöngina hratt“; efsti þriðjungur ${o.shifts.maxStrength} prósentustigum þyngri (mest ${o.shifts.maxStrengthTop}%), aðeins þegar sett er 4 endurtekningar eða færri. Tvær undantekningar, lesnar á undan þriðjungnum: tog á kg í neðsta þriðjungi liðsins → ${o.shifts.maxStrength} prósentustigum þyngri óháð DSI (styrkur fyrst); neðsti þriðjungur en snemmkraftur (RFD 0–0,1 s) í efsta þriðjungi liðsins → óbreytt (lága hlutfallið kemur af mjög sterku togi). Aldrei lyfta úr markmiðsplani, aldrei nálægt leik, aldrei léttur dagur eða tæknidagur. Sett, endurtekningar, dagsform og allar öryggisreglur haldast óbreytt.`,
-          )}</p>
+          {dsiMethodText(o, lang).map((t, i) => <p key={i}>{t}</p>)}
           <p className="rounded-lg bg-slate-50 p-3 text-[13px] text-slate-600"><span className="font-semibold text-slate-800">{T("Evidence", "Heimildir")}: </span>{o.evidence}</p>
         </div>
       ),
@@ -207,30 +167,25 @@ export default function DsiPage() {
         <div className="flex flex-wrap">
           <div className="min-w-0 flex-[999_1_520px] space-y-3 p-6">
             <h3 id="dsi-verdict" className="font-display text-2xl font-bold leading-snug tracking-tight text-slate-900">{verdict}</h3>
-            <p className="text-sm text-slate-500">{T("Changes only the heavy two-leg lift on heavy days. Same read as the daily session.", "Breytir aðeins þungu tveggja fóta lyftunni á þungum dögum. Sama lestur og æfing dagsins.")}</p>
+            <p className="text-sm text-slate-500">{L(DSI_SCOPE_LINE)}</p>
           </div>
           <div className="flex flex-[1_1_240px] flex-col gap-2 border-t border-slate-100 bg-slate-50/60 p-6 text-[13px] sm:border-l sm:border-t-0">
             <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">{T("Confidence", "Vissa")}</div>
-            <div className="font-display text-2xl font-extrabold text-slate-900">{confLevel}</div>
-            <p className="text-slate-600">{T(
-              `${o.squadN} of ${total} tested · latest strength test ${dm(o.latestImtpDate)} · thirds need ${o.minSquad}`,
-              `${o.squadN} af ${total} prófaðir · nýjasta styrkpróf ${dm(o.latestImtpDate)} · þriðjungar þurfa ${o.minSquad}`,
-            )}</p>
+            <div className="font-display text-2xl font-extrabold text-slate-900">{conf.level}</div>
+            <p className="text-slate-600">{conf.line}</p>
           </div>
         </div>
       </section>
 
       {/* (1) Facts */}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
-        {factCard("ballistic", T("Move the heavy lift faster", "Hreyfa þungu lyftuna hraðar"), T("Strong, slower to use it: lighter and fast", "Sterkir, hægari að nýta það: léttara og hratt"))}
-        {factCard("max_strength", T("Lift heavier", "Lyfta þyngra"), T("Already use their strength fast: more strength", "Nýta styrkinn þegar hratt: meiri styrkur"))}
-        {factCard("concurrent", T("Unchanged", "Óbreytt"), T("Middle third of the team", "Miðjuþriðjungur liðsins"))}
+        {DSI_GROUPS.map((g) => <React.Fragment key={g.tier}>{factCard(g.tier, L(g.title), L(g.body))}</React.Fragment>)}
         <div className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white p-4">
           <div className="font-display text-[32px] font-extrabold leading-none text-slate-900">{missing.length}</div>
-          <div className="font-semibold text-slate-900">{T("No read yet", "Engin mæling enn")}</div>
-          <div className="text-[13px] text-slate-500">{T("No DSI change until both tests are in", "Engin DSI-breyting þar til bæði prófin eru komin")}</div>
+          <div className="font-semibold text-slate-900">{L(DSI_NO_READ.title)}</div>
+          <div className="text-[13px] text-slate-500">{L(DSI_NO_READ.body)}</div>
           {missing.length > 0 && <div className="text-[13px] text-slate-700">{missing.map((p) => first(p.name)).join(" · ")}</div>}
-          {missingHeavier.length > 0 && <div className="text-[12px] text-slate-500">{T("Heavier anyway (pull per kg in the lowest third): ", "Samt þyngri (tog á kg í neðsta þriðjungi): ")}{missingHeavier.map((p) => first(p.name)).join(" · ")}</div>}
+          {missingHeavier.length > 0 && <div className="text-[12px] text-slate-500">{L(DSI_NO_READ.heavierAnyway)}{missingHeavier.map((p) => first(p.name)).join(" · ")}</div>}
         </div>
       </div>
 
@@ -239,12 +194,21 @@ export default function DsiPage() {
         <section aria-labelledby="dsi-ladder" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 id="dsi-ladder" className="font-display text-xl font-bold text-slate-900">{T("The team, low to high", "Liðið, frá lægsta til hæsta")}</h3>
-            <span className="text-xs text-slate-500">{T(`Lines = the thirds (${n2(o.cutoffs?.lower)} · ${n2(o.cutoffs?.upper)})`, `Línur = þriðjungarnir (${n2(o.cutoffs?.lower)} · ${n2(o.cutoffs?.upper)})`)}</span>
+            <span className="text-xs text-slate-500">{T(`Lines = the thirds (${n2(o.cutoffs?.lower)} · ${n2(o.cutoffs?.upper)}) · tap a player for why`, `Línur = þriðjungarnir (${n2(o.cutoffs?.lower)} · ${n2(o.cutoffs?.upper)}) · smelltu á leikmann til að sjá af hverju`)}</span>
           </div>
           <ul className="space-y-1.5">
-            {read.map((p) => (
-              <li key={p.playerId} className="grid grid-cols-[minmax(96px,150px)_minmax(0,1fr)_auto] items-center gap-3 text-[13px] sm:grid-cols-[minmax(120px,180px)_minmax(0,1fr)_52px_minmax(170px,240px)]">
-                <span className="truncate font-semibold text-slate-900" title={p.name}>{p.name}</span>
+            {read.map((p) => {
+              const isOpen = why === p.playerId;
+              return (
+              <li key={p.playerId} className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setWhy(isOpen ? null : p.playerId)}
+                aria-expanded={isOpen}
+                aria-controls={`dsi-why-${p.playerId}`}
+                className="grid w-full grid-cols-[minmax(96px,150px)_minmax(0,1fr)_auto] items-center gap-3 rounded-lg text-left text-[13px] hover:bg-slate-50/80 sm:grid-cols-[minmax(120px,180px)_minmax(0,1fr)_52px_minmax(170px,240px)]"
+              >
+                <span className="flex min-w-0 items-center gap-1"><ChevronDown className={`h-3.5 w-3.5 shrink-0 text-[#2740e6] transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" /><span className="truncate font-semibold text-slate-900" title={p.name}>{p.name}</span></span>
                 <span className="relative h-6 rounded bg-slate-50">
                   {o.cutoffs && <span aria-hidden="true" className="absolute inset-y-0 border-l border-dashed border-slate-300" style={{ left: pos(o.cutoffs.lower) }} />}
                   {o.cutoffs && <span aria-hidden="true" className="absolute inset-y-0 border-l border-dashed border-slate-300" style={{ left: pos(o.cutoffs.upper) }} />}
@@ -257,8 +221,11 @@ export default function DsiPage() {
                   {counterfactual(p) && <span className="text-[12px] text-slate-400">{counterfactual(p)}</span>}
                   {rfdLine(p) && <span className="text-[12px] text-slate-500">{rfdLine(p)}</span>}
                 </span>
+              </button>
+              {isOpen && <div id={`dsi-why-${p.playerId}`}><DsiPlayerWhy p={p} o={o} lang={lang} /></div>}
               </li>
-            ))}
+              );
+            })}
           </ul>
         </section>
       )}
@@ -346,7 +313,7 @@ export default function DsiPage() {
             {missing.map((p) => (
               <li key={p.playerId} className="flex justify-between gap-3 border-b border-slate-100 py-1.5">
                 <span className="font-semibold text-slate-900">{p.name}</span>
-                <span className="text-right text-slate-600">{L(MISSING[p.status as Exclude<DsiPlayerStatus, "read">])}</span>
+                <span className="text-right text-slate-600">{L(DSI_MISSING[p.status as Exclude<DsiPlayerStatus, "read">])}</span>
               </li>
             ))}
           </ul>
