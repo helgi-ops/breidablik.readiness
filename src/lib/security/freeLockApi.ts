@@ -54,7 +54,6 @@ export const FREE_BLOCKED_SYNC_PATHS = [
   "/api/integrations/vald/resync",
   "/api/integrations/gymaware/sync",
   "/api/integrations/polar/sync",
-  "/api/integrations/whoop/sync",
   "/api/integrations-live/sync/trigger",
   "/api/team/schedule/sync-sheet",
   "/api/player/vbt/sync",

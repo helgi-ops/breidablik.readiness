@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Old WHOOP-only integrations page. It read `athlete_integrations` (via /api/integrations/whoop/status), a table that
+ * Old WHOOP-only integrations page. It read `athlete_integrations` (via the old /api/integrations/whoop/status, removed), a table that
  * does not exist in the database, so it always said "Not connected" even when a player's WHOOP synced every morning.
  * Live connections are in `wearable_connections` (the /api/wearables/* stack).
  *
