@@ -18,9 +18,10 @@ import { buildIntervalSession, HIIT_FORMATS, type HiitFormatId, type MasConfiden
 const FORMAT_ORDER: HiitFormatId[] = ["long", "short", "threshold", "rsa", "recovery"];
 const CONF_TONE: Record<string, string> = { high: "bg-emerald-100 text-emerald-700", moderate: "bg-amber-100 text-amber-800", low: "bg-slate-100 text-slate-500" };
 
-export default function PlayerIntervalSessionCard() {
-  const [lang] = useLang();
-  const is = lang === "IS";
+/** `lang` fixes the language (My profile is English only, 2026-12-07); without it the card follows the app setting. */
+export default function PlayerIntervalSessionCard({ lang: fixedLang }: { lang?: "IS" | "EN" } = {}) {
+  const [appLang] = useLang();
+  const is = (fixedLang ?? appLang) === "IS";
   const [mas, setMas] = React.useState<{ kmh: number; confidence: MasConfidence } | null | undefined>(undefined);
   const [format, setFormat] = React.useState<HiitFormatId>("long");
 

@@ -52,7 +52,7 @@ export default function PlayerProfilePage() {
   return (
     <div className="space-y-3">
       <ProfileView profile={profile} />
-      <ClientErrorBoundary><PlayerIntervalSessionCard /></ClientErrorBoundary>
+      <ClientErrorBoundary><PlayerIntervalSessionCard lang="EN" /></ClientErrorBoundary>
     </div>
   );
 }
