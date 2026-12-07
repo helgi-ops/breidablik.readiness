@@ -184,11 +184,11 @@ export default function IntegrationCenterPage() {
       <div className="rounded-xl border bg-white p-3 text-xs text-gray-700">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="text-sm font-semibold text-gray-900">WHOOP OAuth integration</div>
-            <div className="text-[11px] text-gray-600">Manage secure WHOOP connect/sync/disconnect flow in settings.</div>
+            <div className="text-sm font-semibold text-gray-900">Wearables (WHOOP, Polar, Garmin…)</div>
+            <div className="text-[11px] text-gray-600">Who on the team has a watch connected and whether the data is arriving. Players connect their own in the app.</div>
           </div>
-          <Link href="/settings/integrations" className="rounded border bg-white px-2.5 py-1 text-[11px] font-medium hover:bg-gray-50">
-            Open integrations settings
+          <Link href="/coach/integrations/wearables" className="rounded border bg-white px-2.5 py-1 text-[11px] font-medium hover:bg-gray-50">
+            Open wearables
           </Link>
         </div>
       </div>
