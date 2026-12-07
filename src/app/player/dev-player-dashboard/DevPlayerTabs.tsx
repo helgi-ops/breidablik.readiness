@@ -16,12 +16,12 @@ type Props = {
   isBasketball?: boolean;
 };
 
-const TABS_BASE: Array<{ key: DevPlayerTab; labelKey: "today" | "rpe" | "dashboard" | "history" | "vald"; fullLabelIS: string; fullLabelEN: string; minTier: MinTier; basketballOnly?: boolean }> = [
+const TABS_BASE: Array<{ key: DevPlayerTab; labelKey: "today" | "rpe" | "dashboard" | "history" | "profile"; fullLabelIS: string; fullLabelEN: string; minTier: MinTier; basketballOnly?: boolean }> = [
   { key: "today",     labelKey: "today",     fullLabelIS: "Í dag",                   fullLabelEN: "Today",                   minTier: "free"  },
   { key: "rpe",       labelKey: "rpe",       fullLabelIS: "RPE skráning",             fullLabelEN: "Post Session RPE",         minTier: "pro"   },
   { key: "dashboard", labelKey: "dashboard", fullLabelIS: "Yfirlit",                  fullLabelEN: "Dashboard",                minTier: "pro"   },
   { key: "risk",      labelKey: "today",     fullLabelIS: "Áhætta",                   fullLabelEN: "Risk",                     minTier: "pro"   },
-  { key: "vald",      labelKey: "vald",      fullLabelIS: "Taugavöðvaprófun",         fullLabelEN: "Neuromuscular Testing",    minTier: "elite" },
+  { key: "profile",   labelKey: "profile",   fullLabelIS: "My profile",               fullLabelEN: "My profile",               minTier: "free"  },
   { key: "strength",  labelKey: "today",     fullLabelIS: "Styrkur / VBT",            fullLabelEN: "Strength / VBT",           minTier: "pro"   },
   { key: "gamereport", labelKey: "history",  fullLabelIS: "Leikjaskýrsla",            fullLabelEN: "Game report",              minTier: "free"  },
   { key: "stats",     labelKey: "history",   fullLabelIS: "Tölfræði",                 fullLabelEN: "Stats",                    minTier: "free"  },

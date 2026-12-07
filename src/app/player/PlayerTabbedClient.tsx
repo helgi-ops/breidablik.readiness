@@ -21,7 +21,6 @@ import DevPlayerTabs from "./dev-player-dashboard/DevPlayerTabs";
 // (real conditional unmount below), so lazy-loading keeps their JS out of the
 // Today first-load bundle the browser must parse before the dashboard appears.
 const DevPlayerRiskTab = dynamic(() => import("./dev-player-dashboard/DevPlayerRiskTab"), { ssr: false });
-const DevPlayerVALDTab = dynamic(() => import("./dev-player-dashboard/DevPlayerVALDTab"), { ssr: false });
 const DevPlayerHistoryTab = dynamic(() => import("./dev-player-dashboard/DevPlayerHistoryTab"), { ssr: false });
 const DevPlayerStrengthTab = dynamic(() => import("./dev-player-dashboard/DevPlayerStrengthTab"), { ssr: false });
 import PWANotificationPrompt from "./dev-player-dashboard/PWANotificationPrompt";
@@ -29,8 +28,8 @@ import { enablePushReminders } from "@/lib/push/registerPushToken";
 import PlayerPrivacyConsentPrompt from "@/components/player/PlayerPrivacyConsentPrompt";
 const PlayerAccessPanel = dynamic(() => import("./PlayerAccessPanel"), { ssr: false });
 const PlayerBodyCompositionCard = dynamic(() => import("@/components/player/PlayerBodyCompositionCard"), { ssr: false });
-const PlayerFitnessTrendCard = dynamic(() => import("@/components/player/PlayerFitnessTrendCard"), { ssr: false });
-const PlayerIntervalSessionCard = dynamic(() => import("@/components/player/PlayerIntervalSessionCard"), { ssr: false });
+// My profile (2026-12-07): every test result, explained in English. Replaced the Elite-only VALD tab.
+const PlayerProfilePage = dynamic(() => import("@/components/player/PlayerProfilePage"), { ssr: false });
 const PlayerStrengthLogCard = dynamic(() => import("@/components/player/PlayerStrengthLogCard"), { ssr: false });
 const PlayerWorkingLoadsCard = dynamic(() => import("@/components/player/PlayerWorkingLoadsCard"), { ssr: false });
 import {
@@ -740,6 +739,7 @@ function TodayMorePortal({ activeTab, lang, onOpen, isBasketball }: { activeTab:
   // Game and Overview are not here: both sit in the bottom nav (Match / Dashboard), the coach's call 2026-12-06.
   const items: { key: DevPlayerTab; title: string; sub: string; Icon: typeof IconReport }[] = [
     { key: "stats", title: is ? "Tölfræði" : "Stats", sub: isBasketball ? (is ? "Tölfræðin þín — stig, fráköst, stoð" : "Your stats — points, rebounds, assists") : (is ? "Tölfræðin þín — tímabilið" : "Your stats — the season"), Icon: IconBarChart },
+    { key: "profile", title: "My profile", sub: "All your test results and what they mean", Icon: IconZap },
     { key: "movement", title: is ? "Hreyfing" : "Movement", sub: isBasketball ? (is ? "Hreyfing — PlayerLoad, stökk, ákefð (Titan)" : "Movement — PlayerLoad, jumps, intensity (Titan)") : (is ? "Match movement — spretta, hröðun, vegalengd" : "Match movement — sprint, accel, distance"), Icon: IconActivity },
   ];
 
@@ -2105,7 +2105,8 @@ const PWA_SECONDARY_TABS = [
   { key: "chat"     as DevPlayerTab, tabKey: "chat"     as const, Icon: IconChat,     minTier: "free"  as const, href: null as string | null },
   { key: "history"  as DevPlayerTab, tabKey: "history"  as const, Icon: IconClock,    minTier: "free"  as const, href: null as string | null },
   { key: "strength" as DevPlayerTab, tabKey: "strength" as const, Icon: IconDumbbell, minTier: "pro"   as const, href: null as string | null },
-  { key: "vald"     as DevPlayerTab, tabKey: "vald"     as const, Icon: IconZap,      minTier: "elite" as const, href: null as string | null },
+  // No secondary tab is Elite-only since My profile replaced the VALD tab; the type keeps "elite" for the badge.
+  { key: "profile"  as DevPlayerTab, tabKey: "profile"  as const, Icon: IconZap,      minTier: "free"  as "free" | "pro" | "elite", href: null as string | null },
   { key: "privacy"  as DevPlayerTab, tabKey: "privacy"  as const, Icon: IconShield,   minTier: "free"  as const, href: null as string | null },
 ];
 
@@ -2411,7 +2412,7 @@ export default function DevPlayerClient() {
   // If on a locked tab, redirect to today
   useEffect(() => {
     const proOnlyTabs = new Set<DevPlayerTab>(["dashboard", "risk", "rpe", "strength", ...(freeLocked ? FREE_LOCKED_PLAYER_TABS : [])]);
-    const eliteOnlyTabs = new Set<DevPlayerTab>(["vald"]);
+    const eliteOnlyTabs = new Set<DevPlayerTab>([]);
     const tabLocked =
       (!isAtLeastPro && proOnlyTabs.has(activeTab)) ||
       (!isElite && eliteOnlyTabs.has(activeTab));
@@ -2511,14 +2512,14 @@ export default function DevPlayerClient() {
       const showDashboard = activeTab === "dashboard";
       const showRisk = activeTab === "risk";
       const showRpe = activeTab === "rpe";
-      const showVald = activeTab === "vald";
+      const showProfile = activeTab === "profile";
       const showStrength = activeTab === "strength";
       const showChat = activeTab === "chat";
       const showPrivacy = activeTab === "privacy";
       const showGameReport = activeTab === "gamereport";
       const showMovement = activeTab === "movement";
       const showStats = activeTab === "stats";
-      const expandContent = showHistory || showDashboard || showRisk || showRpe || showVald || showStrength || showChat || showPrivacy || showGameReport || showMovement || showStats;
+      const expandContent = showHistory || showDashboard || showRisk || showRpe || showProfile || showStrength || showChat || showPrivacy || showGameReport || showMovement || showStats;
 
       decisionCard.style.display = showToday ? "" : "none";
       if (metricsCard) metricsCard.style.display = showDashboard ? "" : "none";
@@ -2701,7 +2702,6 @@ export default function DevPlayerClient() {
   function setTab(tab: DevPlayerTab) {
     // Block navigation to locked tabs
     if (!isAtLeastPro && (tab === "dashboard" || tab === "risk" || tab === "rpe")) return;
-    if (!isElite && tab === "vald") return;
     if (!isAtLeastPro && tab === "strength") return;
     const params = new URLSearchParams(searchParams?.toString() ?? "");
     if (tab === "today") params.delete("tab");
@@ -2751,12 +2751,12 @@ export default function DevPlayerClient() {
           display: none !important;
         }
 
-        .dev-player-tabbed-shell[data-player-active-tab="vald"] [data-player-card="decision"],
-        .dev-player-tabbed-shell[data-player-active-tab="vald"] [data-player-card="metrics"],
-        .dev-player-tabbed-shell[data-player-active-tab="vald"] [data-player-card="risk"],
-        .dev-player-tabbed-shell[data-player-active-tab="vald"] [data-player-card="rpe"],
-        .dev-player-tabbed-shell[data-player-active-tab="vald"] [data-player-card="reminders"],
-        .dev-player-tabbed-shell[data-player-active-tab="vald"] [data-player-card="vald"] {
+        .dev-player-tabbed-shell[data-player-active-tab="profile"] [data-player-card="decision"],
+        .dev-player-tabbed-shell[data-player-active-tab="profile"] [data-player-card="metrics"],
+        .dev-player-tabbed-shell[data-player-active-tab="profile"] [data-player-card="risk"],
+        .dev-player-tabbed-shell[data-player-active-tab="profile"] [data-player-card="rpe"],
+        .dev-player-tabbed-shell[data-player-active-tab="profile"] [data-player-card="reminders"],
+        .dev-player-tabbed-shell[data-player-active-tab="profile"] [data-player-card="vald"] {
           display: none !important;
         }
 
@@ -2870,14 +2870,8 @@ export default function DevPlayerClient() {
             <div className="mt-3">
               {activeTab === "history" && <DevPlayerHistoryTab />}
               {activeTab === "risk" && <DevPlayerRiskTab viewModel={riskViewModel} />}
-              {activeTab === "vald" && (
-                <div className="space-y-3">
-                  <DevPlayerVALDTab />
-                  {/* Fitness-test retest trend — read-only; self-hides until a coach records a test. */}
-                  <PlayerFitnessTrendCard />
-                  {/* Conditioning session from his MAS — view-only; self-hides until a MAS test exists. */}
-                  <PlayerIntervalSessionCard />
-                </div>
+              {activeTab === "profile" && (
+                <ClientErrorBoundary><PlayerProfilePage /></ClientErrorBoundary>
               )}
               {activeTab === "strength" && (
                 <div className="space-y-3">

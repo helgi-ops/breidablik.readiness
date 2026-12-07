@@ -1,4 +1,4 @@
-export type DevPlayerTab = "today" | "history" | "dashboard" | "risk" | "rpe" | "vald" | "strength" | "gamereport" | "movement" | "stats" | "scouting" | "chat" | "privacy";
+export type DevPlayerTab = "today" | "history" | "dashboard" | "risk" | "rpe" | "profile" | "strength" | "gamereport" | "movement" | "stats" | "scouting" | "chat" | "privacy";
 
 export type DevPlayerRiskViewModel = {
   statusLabel: string;
@@ -15,7 +15,8 @@ export function normalizeDevPlayerTab(value: string | null | undefined): DevPlay
   if (v === "dashboard") return "dashboard";
   if (v === "risk") return "risk";
   if (v === "rpe") return "rpe";
-  if (v === "vald") return "vald";
+  // "vald" = the old VALD tab, replaced by My profile on 2026-12-07 (old links still open it).
+  if (v === "profile" || v === "vald") return "profile";
   if (v === "strength") return "strength";
   if (v === "gamereport") return "gamereport";
   if (v === "movement") return "movement";
