@@ -66,6 +66,13 @@ export default function ActivationClient({ menu, videos, tv }: Props) {
     </header>
   );
 
+  // TV: each row of three cards gets height in proportion to its longest list (header + research ≈ 2.5 lines),
+  // so the 8-exercise Glutes card is not squeezed into the same height as the 3-exercise rows.
+  const tvRows = Array.from({ length: Math.ceil(menu.regions.length / 3) }, (_, row) => {
+    const longest = Math.max(...menu.regions.slice(row * 3, row * 3 + 3).map((r) => r.exercises.length));
+    return `minmax(0, ${longest + 2.5}fr)`;
+  }).join(" ");
+
   return (
     <main className={`${SURFACE} ${tv ? "h-screen overflow-hidden p-[1.2vw]" : "min-h-screen p-4 sm:p-6"}`}>
       <div className={tv ? "flex h-full flex-col gap-[0.8vw]" : "mx-auto max-w-6xl space-y-4"}>
@@ -77,7 +84,10 @@ export default function ActivationClient({ menu, videos, tv }: Props) {
           </ul>
         ) : null}
 
-        <div className={tv ? "grid min-h-0 flex-1 grid-cols-3 grid-rows-3 gap-[0.7vw]" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-3"}>
+        <div
+          className={tv ? "grid min-h-0 flex-1 grid-cols-3 gap-[0.7vw]" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-3"}
+          style={tv ? { gridTemplateRows: tvRows } : undefined}
+        >
           {menu.regions.map((r, i) => (
             <section key={r.id} className={`flex flex-col rounded-2xl border border-slate-200 bg-white ${tv ? "min-h-0 px-[0.9vw] py-[0.6vw]" : "p-4"}`}>
               <div className="flex items-baseline gap-2 border-b-2 border-[#14181c] pb-1">
