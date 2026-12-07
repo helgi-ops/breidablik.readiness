@@ -112,6 +112,19 @@ describe("buildPlayerProfile", () => {
     expect(p.missing).toEqual(["No strength test yet.", "No endurance test yet."]);
   });
 
+  it("several old results are counted in one line", () => {
+    const same = buildPlayerProfile([
+      ...cmjMetrics([{ date: "2025-05-16", jumpHeightCm: 54.7, rsiMod: null, relPeakPowerWkg: null }], "male_football"),
+      ...limbMetrics([{ date: "2025-05-16", leftN: 446, rightN: 437 }], [], "male_football"),
+    ], TODAY);
+    expect(same.facts[0]).toBe("2 of your results are over 6 months old (last tested 16 May 2025). A retest would show where you are now.");
+    const mixed = buildPlayerProfile([
+      ...cmjMetrics([{ date: "2025-01-03", jumpHeightCm: 50, rsiMod: null, relPeakPowerWkg: null }], "male_football"),
+      ...limbMetrics([{ date: "2025-05-16", leftN: 446, rightN: 437 }], [], "male_football"),
+    ], TODAY);
+    expect(mixed.facts[0]).toBe("2 of your results are over 6 months old (the oldest from 3 Jan 2025). A retest would show where you are now.");
+  });
+
   it("dates read like a person writes them", () => {
     expect(profileDate("2026-12-07")).toBe("7 Dec 2026");
   });

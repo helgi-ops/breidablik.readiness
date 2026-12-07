@@ -244,9 +244,14 @@ export function buildPlayerProfile(metrics: ProfileMetricInput[], todayIso: stri
   const recentBests = tests.filter((c) => c.newBest && daysBetween(c.date, todayIso) <= PROFILE_RECENT_DAYS);
   if (recentBests.length) facts.push(`New best in the last ${PROFILE_RECENT_DAYS} days: ${recentBests.map((c) => c.name.toLowerCase()).join(", ")}.`);
   const oldCards = tests.filter((c) => c.old).sort((a, b) => a.date.localeCompare(b.date));
-  if (oldCards.length) {
+  if (oldCards.length === 1) {
     const o = oldCards[0];
     facts.push(`${o.name} was last tested on ${profileDate(o.date)}, over 6 months ago. A retest would show where you are now.`);
+  } else if (oldCards.length > 1) {
+    const first = oldCards[0].date;
+    const last = oldCards[oldCards.length - 1].date;
+    const when = first === last ? `last tested ${profileDate(first)}` : `the oldest from ${profileDate(first)}`;
+    facts.push(`${oldCards.length} of your results are over 6 months old (${when}). A retest would show where you are now.`);
   }
   facts.push("Each result is compared with your own earlier tests and, where one is published, a research group. Never with your teammates.");
 
