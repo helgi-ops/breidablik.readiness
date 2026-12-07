@@ -14,7 +14,7 @@ import { Document, View } from "@react-pdf/renderer";
 import type { DsiOverview, DsiPlayerStatus } from "@/lib/micropulse/strengthProgramming/dsiOverview";
 import {
   DSI_GROUPS, DSI_MISSING, DSI_NO_READ, DSI_SCOPE_LINE, dsiConfidence, dsiCounterfactual, dsiDoesWhat, dsiExceptionWord,
-  dsiExceptions, dsiFmt, dsiMethodText, dsiVerdict, firstName, type DsiLang,
+  dsiExceptions, dsiFmt, dsiMethodText, dsiShortNames, dsiVerdict, type DsiLang,
 } from "@/lib/micropulse/strengthProgramming/dsiText";
 import { DSI_TIER_STYLE } from "@/components/coach/dsiTierStyle";
 import {
@@ -22,7 +22,11 @@ import {
 } from "@/components/pdf/brand";
 
 export function DsiDoc({ o, teamName, lang, ai }: { o: DsiOverview; teamName: string | null; lang: DsiLang; ai?: string | null }) {
-  const { T, L, dm, n2, n1, nN } = dsiFmt(lang);
+  const { T, L, dm, n2, n1, nN } = dsiFmt(lang, o.today);
+  const short = dsiShortNames(o.players);
+  const firstName = (p: { playerId: string; name: string }) => short.get(p.playerId) ?? p.name;
+  // "Anton L." already ends the sentence: never print "Anton L..".
+  const endDot = (x: string) => (x.endsWith(".") ? x : `${x}.`);
   const conf = dsiConfidence(o, lang);
   const read = o.players.filter((p) => p.tier);
   const missing = o.players.filter((p) => !p.tier);
@@ -31,13 +35,13 @@ export function DsiDoc({ o, teamName, lang, ai }: { o: DsiOverview; teamName: st
   const groupLines = DSI_GROUPS.map((g) => {
     const ex = dsiExceptions(o, g.tier);
     const ps = read.filter((p) => p.tier === g.tier && !ex.includes(p));
-    const names = ps.length ? ps.map((p) => firstName(p.name)).join(", ") : T("nobody", "enginn");
-    const exLine = ex.length ? ` ${T("In this third but today:", "Í þessum þriðjungi en í dag:")} ${ex.map((p) => `${firstName(p.name)} (${dsiExceptionWord(p, o, lang)})`).join(", ")}.` : "";
-    return `${L(g.title)} (${ps.length}) - ${names}.${exLine}`;
+    const names = ps.length ? ps.map((p) => firstName(p)).join(", ") : T("nobody", "enginn");
+    const exLine = ex.length ? ` ${T("In this third but today:", "Í þessum þriðjungi en í dag:")} ${ex.map((p) => `${firstName(p)} (${dsiExceptionWord(p, o, lang)})`).join(", ")}.` : "";
+    return `${L(g.title)} (${ps.length}) - ${endDot(names)}${exLine}`;
   });
   const heavierAnyway = missing.filter((p) => p.heavyLift === "heavier_strength_first");
-  const noReadLine = `${L(DSI_NO_READ.title)} (${missing.length}) - ${missing.length ? missing.map((p) => firstName(p.name)).join(", ") : T("nobody", "enginn")}.`
-    + (heavierAnyway.length ? ` ${L(DSI_NO_READ.heavierAnyway)}${heavierAnyway.map((p) => firstName(p.name)).join(", ")}.` : "");
+  const noReadLine = `${L(DSI_NO_READ.title)} (${missing.length}) - ${endDot(missing.length ? missing.map((p) => firstName(p)).join(", ") : T("nobody", "enginn"))}`
+    + (heavierAnyway.length ? ` ${L(DSI_NO_READ.heavierAnyway)}${endDot(heavierAnyway.map((p) => firstName(p)).join(", "))}` : "");
 
   const teamCols: Col[] = [
     { label: T("Player", "Leikmaður"), flex: 2 },

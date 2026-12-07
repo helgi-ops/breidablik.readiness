@@ -22,7 +22,7 @@ import { testAgeDays, type DsiOverview, type DsiOverviewPlayer, type DsiPlayerSt
 import type { DsiSessionTier } from "@/lib/micropulse/strengthProgramming/dsiRule";
 import {
   DSI_GROUPS, DSI_MISSING, DSI_NO_READ, DSI_SCOPE_LINE, dsiConfidence, dsiCounterfactual, dsiDoesWhat, dsiExceptionWord,
-  dsiExceptions, dsiFmt, dsiMethodText, dsiVerdict, firstName,
+  dsiExceptions, dsiFmt, dsiMethodText, dsiShortNames, dsiVerdict,
 } from "@/lib/micropulse/strengthProgramming/dsiText";
 import { DSI_TIER_STYLE } from "@/components/coach/dsiTierStyle";
 import DsiPlayerWhy from "@/components/coach/DsiPlayerWhy";
@@ -33,8 +33,7 @@ const TIER = DSI_TIER_STYLE;
 export default function DsiPage() {
   const [langRaw] = useLang();
   const lang = langRaw === "IS" ? "IS" : "EN";
-  const { L, T, dm, n2, nN, n1 } = dsiFmt(lang);
-  const first = firstName;
+  const { L, T, n2, nN, n1 } = dsiFmt(lang);
   const rfdLine = (p: DsiOverviewPlayer) => p.imtpRfd100Ns == null ? null
     : T(`Force rise 0–0.1 s (RFD): ${nN(p.imtpRfd100Ns)} N/s`, `Kraftaukning 0–0,1 s (RFD): ${nN(p.imtpRfd100Ns)} N/s`);
 
@@ -75,6 +74,9 @@ export default function DsiPage() {
   if (state.err) return shell(<div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">{state.err}</div>);
   const o = state.o;
   if (!o) return null;
+  const { dm } = dsiFmt(lang, o.today);
+  const short = dsiShortNames(o.players);
+  const first = (p: DsiOverviewPlayer) => short.get(p.playerId) ?? p.name;
 
   // The AI text belongs to one language and one read: a new language or new tests hide it until asked again.
   const aiSig = `${lang}|${o.today}|${o.squadN}|${o.effects.lighter}|${o.effects.heavier}|${o.cutoffs?.lower ?? ""}|${o.cutoffs?.upper ?? ""}`;
@@ -136,8 +138,8 @@ export default function DsiPage() {
         <div className="flex items-center gap-2"><span aria-hidden="true" className={`h-3 w-3 rounded-full ${TIER[t].dot}`} /><span className="font-display text-[32px] font-extrabold leading-none text-slate-900">{ps.length}</span></div>
         <div className="font-semibold text-slate-900">{title}</div>
         <div className="text-[13px] text-slate-500">{body}</div>
-        {ps.length > 0 && <div className="text-[13px] text-slate-700">{ps.map((p) => first(p.name)).join(" · ")}</div>}
-        {ex.length > 0 && <div className="text-[12px] text-slate-500">{T("In this third but today: ", "Í þessum þriðjungi en í dag: ")}{ex.map((p) => `${first(p.name)} (${exceptionWord(p)})`).join(" · ")}</div>}
+        {ps.length > 0 && <div className="text-[13px] text-slate-700">{ps.map((p) => first(p)).join(" · ")}</div>}
+        {ex.length > 0 && <div className="text-[12px] text-slate-500">{T("In this third but today: ", "Í þessum þriðjungi en í dag: ")}{ex.map((p) => `${first(p)} (${exceptionWord(p)})`).join(" · ")}</div>}
       </div>
     );
   };
@@ -229,8 +231,8 @@ export default function DsiPage() {
           <div className="font-display text-[32px] font-extrabold leading-none text-slate-900">{missing.length}</div>
           <div className="font-semibold text-slate-900">{L(DSI_NO_READ.title)}</div>
           <div className="text-[13px] text-slate-500">{L(DSI_NO_READ.body)}</div>
-          {missing.length > 0 && <div className="text-[13px] text-slate-700">{missing.map((p) => first(p.name)).join(" · ")}</div>}
-          {missingHeavier.length > 0 && <div className="text-[12px] text-slate-500">{L(DSI_NO_READ.heavierAnyway)}{missingHeavier.map((p) => first(p.name)).join(" · ")}</div>}
+          {missing.length > 0 && <div className="text-[13px] text-slate-700">{missing.map((p) => first(p)).join(" · ")}</div>}
+          {missingHeavier.length > 0 && <div className="text-[12px] text-slate-500">{L(DSI_NO_READ.heavierAnyway)}{missingHeavier.map((p) => first(p)).join(" · ")}</div>}
         </div>
       </div>
 

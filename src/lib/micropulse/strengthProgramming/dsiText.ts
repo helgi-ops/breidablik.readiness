@@ -14,14 +14,21 @@ type Bi = { en: string; is: string };
 
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** Number and date formats shared by the page and the PDF. */
-export function dsiFmt(lang: DsiLang) {
+/** Number and date formats shared by the page and the PDF.
+ *  Pass `today` (ISO) so a date from another year carries its year ("2 Dec 2025") and never reads as recent. */
+export function dsiFmt(lang: DsiLang, today?: string | null) {
   const IS = lang === "IS";
+  const thisYear = today ? Number(today.slice(0, 4)) : null;
   return {
     IS,
     T: (en: string, is: string) => (IS ? is : en),
     L: (b: Bi) => (IS ? b.is : b.en),
-    dm: (iso: string | null) => { if (!iso) return "—"; const [, m, d] = iso.split("-").map(Number); return IS ? `${d}.${m}.` : `${d} ${MON[m - 1]}`; },
+    dm: (iso: string | null) => {
+      if (!iso) return "—";
+      const [y, m, d] = iso.split("-").map(Number);
+      const yr = thisYear != null && y !== thisYear ? y : null;
+      return IS ? `${d}.${m}.${yr ?? ""}` : `${d} ${MON[m - 1]}${yr ? ` ${yr}` : ""}`;
+    },
     n2: (x: number | null | undefined) => (x == null ? "—" : IS ? x.toFixed(2).replace(".", ",") : x.toFixed(2)),
     n3: (x: number | null | undefined) => (x == null ? "—" : IS ? x.toFixed(3).replace(".", ",") : x.toFixed(3)),
     n1: (x: number | null | undefined) => (x == null ? "—" : IS ? x.toFixed(1).replace(".", ",") : x.toFixed(1)),
@@ -30,6 +37,18 @@ export function dsiFmt(lang: DsiLang) {
 }
 
 export const firstName = (name: string) => name.split(" ")[0];
+
+/** Short names for lists: first name, plus the last name's initial when two players share a first name
+ *  ("Anton E." / "Anton L."), so a short list never names the same "Anton" twice. */
+export function dsiShortNames(players: Array<Pick<DsiOverviewPlayer, "playerId" | "name">>): Map<string, string> {
+  const count = new Map<string, number>();
+  for (const p of players) count.set(firstName(p.name), (count.get(firstName(p.name)) ?? 0) + 1);
+  return new Map(players.map((p) => {
+    const f = firstName(p.name);
+    const last = p.name.trim().split(/\s+/).slice(-1)[0];
+    return [p.playerId, (count.get(f) ?? 0) > 1 && last !== f ? `${f} ${last[0]}.` : f];
+  }));
+}
 
 export const DSI_MISSING: Record<Exclude<DsiPlayerStatus, "read">, Bi> = {
   no_tests: { en: "No jump or strength test", is: "Ekkert stökk- eða styrkpróf" },
@@ -67,7 +86,7 @@ export function dsiVerdict(o: DsiOverview, lang: DsiLang): string {
 
 /** How sure the read is: enough tests for the thirds and how many players carry them. */
 export function dsiConfidence(o: DsiOverview, lang: DsiLang): { level: string; line: string } {
-  const { T, dm } = dsiFmt(lang);
+  const { T, dm } = dsiFmt(lang, o.today);
   const total = o.players.length;
   return {
     level: !o.active ? T("Low", "Lág") : o.squadN >= 12 ? T("High", "Há") : T("Moderate", "Miðlungs"),
@@ -163,7 +182,7 @@ export type DsiPlayerWhy = {
 /** The plain "why" behind one read player's third. Null for players without a read. */
 export function dsiPlayerWhy(p: DsiOverviewPlayer, o: DsiOverview, lang: DsiLang): DsiPlayerWhy | null {
   if (!p.tier || p.ratio == null || !o.cutoffs) return null;
-  const { T, n2, nN, dm } = dsiFmt(lang);
+  const { T, n2, nN, dm } = dsiFmt(lang, o.today);
   const sharePct = Math.round(p.ratio * 100);
   const lo = dsiEdge(p, o, "lower", lang), hi = dsiEdge(p, o, "upper", lang);
   const mine = dsiRatioBesideEdges(p, o, lang);
@@ -238,21 +257,11 @@ export type DsiAiFacts = {
   noRead: Array<{ name: string; why: string }>;
 };
 
-/** Short names for the AI: first name, plus the last name's initial when two players share a first name. */
-function shortNames(players: DsiOverviewPlayer[]): Map<string, string> {
-  const count = new Map<string, number>();
-  for (const p of players) count.set(firstName(p.name), (count.get(firstName(p.name)) ?? 0) + 1);
-  return new Map(players.map((p) => {
-    const f = firstName(p.name);
-    const last = p.name.split(" ").slice(-1)[0];
-    return [p.playerId, (count.get(f) ?? 0) > 1 && last !== f ? `${f} ${last[0]}.` : f];
-  }));
-}
 
 /** The only numbers the AI sees: the rule's counts, edges and shifts, and each player's ratio, third and effect.
  *  No forces, no body weight, no readiness, no injuries. */
 export function dsiAiFacts(o: DsiOverview): DsiAiFacts {
-  const names = shortNames(o.players);
+  const names = dsiShortNames(o.players);
   return {
     date: o.today,
     ruleActive: o.active,

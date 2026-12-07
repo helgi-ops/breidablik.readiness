@@ -75,7 +75,7 @@ export default function GoalSuggestionsPanel({ isEN }: { isEN: boolean }) {
 
   const o = data.overview;
   const verdict = suggestionVerdict(rows, lang);
-  const { dm } = dsiFmt(lang);
+  const { dm } = dsiFmt(lang, data.today);
 
   return (
     <div className="space-y-4">

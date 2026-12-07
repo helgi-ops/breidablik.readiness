@@ -111,3 +111,21 @@ describe("a ratio that ties with an edge at 2 decimals", () => {
     expect(dsiCounterfactual(p, oo, "IS")).toBe("Við 0,808 eða lægra → óbreytt");
   });
 });
+
+describe("short names and dates with a year", () => {
+  it("two players with the same first name get the last name's initial", async () => {
+    const { dsiShortNames } = await import("../dsiText");
+    const m = dsiShortNames([
+      { playerId: "1", name: "Anton Ari Einarsson" }, { playerId: "2", name: "Anton Logi Lúðvíksson" }, { playerId: "3", name: "Aron Bjarki Jósepsson" },
+    ]);
+    expect([m.get("1"), m.get("2"), m.get("3")]).toEqual(["Anton E.", "Anton L.", "Aron"]);
+  });
+  it("a date from another year shows its year; this year's does not", async () => {
+    const { dsiFmt } = await import("../dsiText");
+    expect(dsiFmt("EN", "2026-12-07").dm("2025-12-02")).toBe("2 Dec 2025");
+    expect(dsiFmt("EN", "2026-12-07").dm("2026-12-02")).toBe("2 Dec");
+    expect(dsiFmt("IS", "2026-12-07").dm("2025-12-02")).toBe("2.12.2025");
+    expect(dsiFmt("IS", "2026-12-07").dm("2026-12-02")).toBe("2.12.");
+    expect(dsiFmt("EN").dm("2025-12-02")).toBe("2 Dec");
+  });
+});
