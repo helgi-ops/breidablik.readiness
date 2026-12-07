@@ -26,7 +26,7 @@ export const PROFILE_OLD_DAYS = 183;
 export const PROFILE_RECENT_DAYS = 30;
 
 /** The smallest change that counts as real, with where the mark comes from. */
-export type ChangeMark = { pct: number; abs?: number; source: string };
+export type ChangeMark = { pct: number; abs?: number; source: string; /** Who set the mark, for the coach's table: a paper or "MicroPulse". */ by?: string };
 
 export type ProfileMetricInput = {
   /** Key into TEST_COPY. */
@@ -74,6 +74,8 @@ export type ProfileCard = {
   old: boolean;
   /** New best on the latest test, more than one test. */
   newBest: boolean;
+  /** Latest vs the test before: better / same / worse (judged), changed (no mark), first. null for top speed. */
+  retest: RetestStatus | null;
   tests: number;
   history: { date: string; value: string }[];
   notes: string[];
@@ -105,7 +107,8 @@ function daysBetween(fromIso: string, toIso: string): number {
 
 const fmtNum = (v: number, decimals: number) => v.toFixed(decimals);
 
-function defaultFormat(m: ProfileMetricInput): (v: number) => string {
+/** The value as the player's card prints it (fixed decimals + unit, or the test's own format). */
+export function defaultFormat(m: ProfileMetricInput): (v: number) => string {
   return m.format ?? ((v) => `${fmtNum(v, m.decimals)}${m.unit ? (m.unit === "%" ? "%" : ` ${m.unit}`) : ""}`);
 }
 
@@ -118,6 +121,63 @@ function diffWords(diff: number, m: ProfileMetricInput, fmt: (v: number) => stri
 }
 
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
+
+/** Latest test against the one before it:
+ *  - better / worse: the change is bigger than the test's "real change" mark, in that direction;
+ *  - same: identical, or inside the mark;
+ *  - changed: the test has no published or MicroPulse mark, so the difference is shown and not judged;
+ *  - first: only one test so far.
+ *  The player's My profile and the coach's Retests page both read this, so they always agree. */
+export type RetestStatus = "better" | "same" | "worse" | "changed" | "first";
+export type RetestRead = {
+  status: RetestStatus;
+  latest: { date: string; value: number };
+  previous: { date: string; value: number } | null;
+  /** latest − previous, in the test's unit. */
+  diff: number | null;
+  /** |diff| as % of the previous value. */
+  pct: number | null;
+  days: number | null;
+  mark: ChangeMark | null;
+};
+
+/** One value per test day, newest first. */
+function profilePoints(m: ProfileMetricInput): { date: string; value: number }[] {
+  return m.history
+    .filter((h) => h.date && Number.isFinite(h.value))
+    .map((h) => ({ date: h.date.slice(0, 10), value: h.value }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** null when there is nothing to compare, or the metric is not a dated test (top speed from GPS). */
+export function compareWithLast(m: ProfileMetricInput): RetestRead | null {
+  if (m.valueOverride) return null;
+  const pts = profilePoints(m);
+  if (!pts.length) return null;
+  const latest = pts[0];
+  const mark = m.change ?? null;
+  if (pts.length === 1) return { status: "first", latest, previous: null, diff: null, pct: null, days: null, mark };
+  const previous = pts[1];
+  const diff = latest.value - previous.value;
+  const pct = previous.value !== 0 ? (Math.abs(diff) / Math.abs(previous.value)) * 100 : 0;
+  const days = daysBetween(previous.date, latest.date);
+  let status: RetestStatus;
+  if (diff === 0) status = "same";
+  else if (!mark) status = "changed";
+  else {
+    const real = pct > mark.pct && (mark.abs == null || Math.abs(diff) > mark.abs);
+    const improved = m.lowerIsBetter ? diff < 0 : diff > 0;
+    status = !real ? "same" : improved ? "better" : "worse";
+  }
+  return { status, latest, previous, diff, pct, days, mark };
+}
+
+/** The player's pill on a card: only for a judged change. */
+export const RETEST_PILL: Partial<Record<RetestStatus, string>> = {
+  better: "Better than last test",
+  same: "Same as last test",
+  worse: "Worse than last test",
+};
 
 function whyFor(q: GoalQuality | null): { why: ProfileWhy | null; citations: string[] } {
   if (!q) return { why: null, citations: [] };
@@ -142,10 +202,7 @@ function whyFor(q: GoalQuality | null): { why: ProfileWhy | null; citations: str
 export function buildProfileCard(m: ProfileMetricInput, todayIso: string): ProfileCard | null {
   const copy = TEST_COPY[m.copyKey];
   if (!copy) return null;
-  const pts = m.history
-    .filter((h) => h.date && Number.isFinite(h.value))
-    .map((h) => ({ date: h.date.slice(0, 10), value: h.value }))
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const pts = profilePoints(m);
   if (!pts.length) return null;
   const fmt = defaultFormat(m);
   const latest = m.valueOverride ?? pts[0];
@@ -163,18 +220,13 @@ export function buildProfileCard(m: ProfileMetricInput, todayIso: string): Profi
   else verdict = cap(`${diffWords(latest.value - best.value, m, fmt)} than your best (${fmt(best.value)}, ${profileDate(best.date)}).`);
 
   const facts: string[] = [];
-  if (!m.verdictOverride && prior.length) {
-    const prev = prior[0];
-    const diff = latest.value - prev.value;
-    const pct = prev.value !== 0 ? (Math.abs(diff) / Math.abs(prev.value)) * 100 : 0;
+  const retest = compareWithLast(m);
+  if (!m.verdictOverride && retest?.previous && retest.diff != null) {
+    const prev = retest.previous;
     const since = `since your last test (${profileDate(prev.date)})`;
-    if (diff === 0) facts.push(`Same as your last test (${profileDate(prev.date)}).`);
-    else if (m.change) {
-      const real = pct > m.change.pct && (m.change.abs == null || Math.abs(diff) > m.change.abs);
-      facts.push(cap(`${diffWords(diff, m, fmt)} ${since}: ${real ? "more than" : "within"} the usual difference between two tests.`));
-    } else {
-      facts.push(cap(`${diffWords(diff, m, fmt)} ${since}.`));
-    }
+    if (retest.diff === 0) facts.push(`Same as your last test (${profileDate(prev.date)}).`);
+    else if (retest.status === "changed") facts.push(cap(`${diffWords(retest.diff, m, fmt)} ${since}.`));
+    else facts.push(cap(`${diffWords(retest.diff, m, fmt)} ${since}: ${retest.status === "same" ? "within" : "more than"} the usual difference between two tests.`));
   }
   for (const f of m.extraFacts ?? []) facts.push(f);
   if (m.reference) facts.push(m.reference.citation ? `${m.reference.text} (${m.reference.citation}).` : `${m.reference.text}.`);
@@ -203,6 +255,7 @@ export function buildProfileCard(m: ProfileMetricInput, todayIso: string): Profi
     confidence,
     old,
     newBest,
+    retest: m.verdictOverride ? null : retest?.status ?? null,
     tests: n,
     history: pts.map((p) => ({ date: p.date, value: fmt(p.value) })),
     notes,

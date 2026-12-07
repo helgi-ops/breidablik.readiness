@@ -17,7 +17,14 @@ import * as React from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import ClientErrorBoundary from "@/components/util/ClientErrorBoundary";
 import PlayerIntervalSessionCard from "@/components/player/PlayerIntervalSessionCard";
-import { profileDate, type PlayerProfile, type ProfileCard } from "@/lib/micropulse/playerProfile/buildPlayerProfile";
+import { profileDate, RETEST_PILL, type PlayerProfile, type ProfileCard, type RetestStatus } from "@/lib/micropulse/playerProfile/buildPlayerProfile";
+
+// A test result, not a readiness colour: worse is amber (caution), never red, and the word is always shown.
+const RETEST_TONE: Partial<Record<RetestStatus, string>> = {
+  better: "bg-emerald-50 text-[#1c7a4a]",
+  same: "bg-zinc-100 text-zinc-600",
+  worse: "bg-amber-50 text-[#9a5f12]",
+};
 
 export default function PlayerProfilePage() {
   const [profile, setProfile] = React.useState<PlayerProfile | null>(null);
@@ -117,6 +124,9 @@ function ResultCard({ card }: { card: ProfileCard }) {
       <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
         <span className="font-display text-2xl font-bold tabular-nums text-zinc-900">{card.value}</span>
         <span className="text-[12px] text-zinc-500">{profileDate(card.date)} · {card.how}</span>
+        {card.retest && RETEST_PILL[card.retest] ? (
+          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${RETEST_TONE[card.retest]}`}>{RETEST_PILL[card.retest]}</span>
+        ) : null}
       </div>
 
       <p className="mt-2 text-[14px] font-semibold leading-snug text-zinc-900">{card.verdict}</p>

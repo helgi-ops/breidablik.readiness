@@ -44,6 +44,15 @@ const ASSESSMENTS: Assessment[] = [
     tag: { EN: "VALD · CMJ · sync", IS: "VALD · CMJ · sync" },
   },
   {
+    href: "/coach/retests",
+    title: { EN: "Retests", IS: "Endurpróf" },
+    blurb: {
+      EN: "When a player takes a test again: better, the same or worse than their last test, for every test and the whole team.",
+      IS: "Þegar leikmaður tekur próf aftur: betri, eins eða verri en í síðasta prófi, í hverju prófi fyrir allt liðið.",
+    },
+    tag: { EN: "VALD · sprints · endurance", IS: "VALD · sprettir · þol" },
+  },
+  {
     href: "/coach/force-plate",
     title: { EN: "VALD Assessment", IS: "VALD-mat" },
     blurb: {

@@ -35,6 +35,7 @@ function bestPerDay<R extends { date: string; value: number }>(rows: R[], lowerI
 
 const GATE_CHANGE: ChangeMark = {
   pct: 3,
+  by: "Altmann 2019",
   source: "sprint times on timing gates usually vary by under 3% between two tests of the same player (Altmann 2019, a review of speed tests in football). A bigger change is more than test noise.",
 };
 
@@ -128,6 +129,7 @@ export function enduranceMetrics(rows: FitnessRow[]): ProfileMetricInput[] {
       history: days.map((d) => ({ date: d.date, value: d.value })),
       change: {
         pct: swc,
+        by: "MicroPulse",
         source: `MicroPulse's mark for this kind of test: ${swc}% (${swc === SWC_FIELD_PCT ? "Yo-Yo and beep tests vary more between tries" : "running-speed tests"}). It is a working mark, not a published one.`,
       },
       reference: band
@@ -208,9 +210,9 @@ function valdNote(metric: string, value: number, pop: PopKey): string[] {
   return [`The research bands: ${r.ref.en} (${r.citation}).`];
 }
 
-const PB_JUMP: ChangeMark = { pct: 1, abs: 0.5, source: "MicroPulse counts a jump as a real change when it moves more than 0.5 cm and 1%, the same margin it uses for a personal best." };
-const PB_PULL: ChangeMark = { pct: 3, source: "MicroPulse counts a pull as a real change when it moves more than 3%, the same margin it uses for a personal best." };
-const PB_NORDIC: ChangeMark = { pct: 3, abs: 15, source: "MicroPulse counts a Nordic test as a real change when it moves more than 15 N and 3%, the same margin it uses for a personal best." };
+const PB_JUMP: ChangeMark = { pct: 1, abs: 0.5, by: "MicroPulse", source: "MicroPulse counts a jump as a real change when it moves more than 0.5 cm and 1%, the same margin it uses for a personal best." };
+const PB_PULL: ChangeMark = { pct: 3, by: "MicroPulse", source: "MicroPulse counts a pull as a real change when it moves more than 3%, the same margin it uses for a personal best." };
+const PB_NORDIC: ChangeMark = { pct: 3, abs: 15, by: "MicroPulse", source: "MicroPulse counts a Nordic test as a real change when it moves more than 15 N and 3%, the same margin it uses for a personal best." };
 
 function perDay<T extends { date: string }>(tests: T[], value: (t: T) => number | null): { date: string; value: number }[] {
   const rows = tests.map((t) => ({ date: t.date.slice(0, 10), value: value(t) })).filter((r): r is { date: string; value: number } => fin(r.value) && r.value > 0);
