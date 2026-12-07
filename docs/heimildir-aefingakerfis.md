@@ -13,7 +13,7 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Í viðmótinu má smella á stutta tilvísun til að sjá fulla heimild (eða ástæðuna fyrir því að hún er óstaðfest).
 - Kóðinn: `src/lib/micropulse/references/ruleRefs.ts`. Próf passar að hver tilvísun í kóðanum sé hér.
 
-Æfingakerfið: 210 heimildir staðfestar og 5 ekki. Aðrar heimildir: 57 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 283 staðfestar og 13 ekki.
+Æfingakerfið: 210 heimildir staðfestar og 5 ekki. Aðrar heimildir: 59 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 283 staðfestar og 13 ekki.
 
 ## Heimildir
 
@@ -255,6 +255,7 @@ eru þegar taldar upp hér að ofan eru ekki endurteknar.
 - Brownstein CG, Dent JP, Parker P, Hicks KM, Howatson G, Goodall S, Thomas K. Etiology and Recovery of Neuromuscular Fatigue following Competitive Soccer Match-Play. Front Physiol 2017;8:831. doi:10.3389/fphys.2017.00831 PMID 29118716
 - Buchheit M, Rabbani A. The 30-15 Intermittent Fitness Test versus the Yo-Yo Intermittent Recovery Test Level 1: relationship and sensitivity to training. Int J Sports Physiol Perform 2014;9(3):522–524. doi:10.1123/ijspp.2012-0335 PMID 23475226
 - Burgess KE, Connick MJ, Graham-Smith P, Pearson SJ. Plyometric vs. isometric training influences on tendon properties and muscle output. J Strength Cond Res 2007;21(3):986–989. doi:10.1519/R-20235.1 PMID 17685695
+- Carroll KM, Wagle JP, Sole CJ, Stone MH. Intrasession and Intersession Reliability of Countermovement Jump Testing in Division-I Volleyball Athletes. J Strength Cond Res 2019;33(11):2932–2935. doi:10.1519/JSC.0000000000003353 PMID 31469764
 - Comfort P, Allen M, Graham-Smith P. Comparisons of peak ground reaction force and rate of force development during variations of the power clean. J Strength Cond Res 2011;25(5):1235–1239. doi:10.1519/JSC.0b013e3181d6dc0d PMID 21522071
 - Comfort P, Dos'Santos T, Beckham GK, Stone MH, Guppy SN, Haff GG. Standardization and methodological considerations for the isometric midthigh pull. Strength Cond J 2019;41(2):57–79. doi:10.1519/SSC.0000000000000433
 - Cook JL, Purdam C. Is compressive load a factor in the development of tendinopathy? Br J Sports Med 2012;46(3):163–168. doi:10.1136/bjsports-2011-090414 PMID 22113234
@@ -293,6 +294,7 @@ eru þegar taldar upp hér að ofan eru ekki endurteknar.
 - Read PJ, McAuliffe S, Bishop C, Oliver JL, Graham-Smith P, Farooq MA. Asymmetry Thresholds for Common Screening Tests and Their Effects on Jump Performance in Professional Soccer Players. J Athl Train 2021;56(1):46–53. doi:10.4085/1062-6050-0013.20 PMID 33264407
 - Rio E, Kidgell D, Purdam C, Gaida J, Moseley GL, Pearce AJ, Cook J. Isometric exercise induces analgesia and reduces inhibition in patellar tendinopathy. Br J Sports Med 2015;49(19):1277–1283. doi:10.1136/bjsports-2014-094386 PMID 25979840
 - Di Salvo V, Baron R, Tschan H, Calderon Montero FJ, Bachl N, Pigozzi F. Performance characteristics according to playing position in elite soccer. Int J Sports Med 2007;28(3):222–227. doi:10.1055/s-2006-924294 PMID 17024626
+- Ryan S, Kempton T, Pacecca E, Coutts AJ. Measurement Properties of an Adductor Strength-Assessment System in Professional Australian Footballers. Int J Sports Physiol Perform 2019;14(2):256–259. doi:10.1123/ijspp.2018-0264 PMID 29952674
 - Schoenfeld BJ, Grgic J, Van Every DW, Plotkin DL. Loading Recommendations for Muscle Strength, Hypertrophy, and Local Endurance: A Re-Examination of the Repetition Continuum. Sports (Basel) 2021;9(2). doi:10.3390/sports9020032 PMID 33671664
 - Seraphin A, Edson C, Price C, Jones B, Jagielo A, Mullner J. Normative Performance Test Metrics in Professional Female Club Soccer. J Sports Med Allied Health Sci 2025;10(3). doi:10.25035/jsmahs.10.03.01
 - Silbernagel KG, Crossley KM. A Proposed Return-to-Sport Program for Patients With Midportion Achilles Tendinopathy: Rationale and Implementation. J Orthop Sports Phys Ther 2015;45(11):876–886. doi:10.2519/jospt.2015.5885 PMID 26390272

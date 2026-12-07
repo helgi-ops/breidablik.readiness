@@ -212,6 +212,10 @@ function valdNote(metric: string, value: number, pop: PopKey): string[] {
 
 const PB_JUMP: ChangeMark = { pct: 1, abs: 0.5, by: "MicroPulse", source: "MicroPulse counts a jump as a real change when it moves more than 0.5 cm and 1%, the same margin it uses for a personal best." };
 const PB_PULL: ChangeMark = { pct: 3, by: "MicroPulse", source: "MicroPulse counts a pull as a real change when it moves more than 3%, the same margin it uses for a personal best." };
+// Published marks (2026-12-07, coach asked for a mark on these two). Both are the test's typical between-test variation
+// (CV); a change bigger than that is counted as real, as Ryan 2019 states for the squeeze.
+const RSI_CHANGE: ChangeMark = { pct: 5.4, by: "Carroll 2019", source: "jump quickness from a force-plate jump usually varies by about 5.4% between two test days of the same player (Carroll 2019: 11 college volleyball players, tested twice a week for 14 weeks). A bigger change is more than test noise." };
+const GROIN_CHANGE: ChangeMark = { pct: 6.3, by: "Ryan 2019", source: "a groin squeeze on a fixed frame usually varies by about 6.3% between tests, and the study counts a bigger change as real (Ryan 2019: professional Australian footballers, lying on the back with knees at 60°)." };
 const PB_NORDIC: ChangeMark = { pct: 3, abs: 15, by: "MicroPulse", source: "MicroPulse counts a Nordic test as a real change when it moves more than 15 N and 3%, the same margin it uses for a personal best." };
 
 function perDay<T extends { date: string }>(tests: T[], value: (t: T) => number | null): { date: string; value: number }[] {
@@ -237,7 +241,7 @@ export function cmjMetrics(tests: CmjTest[], pop: PopKey): ProfileMetricInput[] 
     const l = latestOf(rsi);
     out.push({
       copyKey: "cmj_rsi", key: "cmj_rsi", how: HOW_MEASURED.forceplates, unit: "", decimals: 2, lowerIsBetter: false,
-      history: rsi, reference: valdReference("cmjRsiMod", l.value, pop),
+      history: rsi, change: RSI_CHANGE, reference: valdReference("cmjRsiMod", l.value, pop),
       notes: ["Jump height in metres divided by the time from the start of the dip to take-off, in seconds.", ...valdNote("cmjRsiMod", l.value, pop)],
     });
   }
@@ -296,7 +300,7 @@ export function limbMetrics(nordic: LimbTest[], groin: LimbTest[], pop: PopKey):
     const gap = t ? sideGap(t.leftN, t.rightN) : null;
     out.push({
       copyKey: "groin", key: "groin", how: HOW_MEASURED.forceframe, unit: "N", decimals: 0, lowerIsBetter: false,
-      history: gr, extraFacts: gap ? [gap] : [],
+      history: gr, change: GROIN_CHANGE, extraFacts: gap ? [gap] : [],
       notes: ["The number is the mean of your left and right leg's squeeze. A gap between the legs in this test was not linked to groin injury (Vigneswaran 2025)."],
     });
   }
