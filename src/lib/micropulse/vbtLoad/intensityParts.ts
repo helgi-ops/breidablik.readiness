@@ -10,10 +10,10 @@ export type IntensityPart = { kind: "speed" | "pct" | "text"; text: string };
 
 const NUM = String.raw`\d+(?:[.,]\d+)?`;
 const RANGE = String.raw`${NUM}(?:\s*[–-]\s*${NUM})?`;
-/** "0.55–0.8 m/s", "≥ 0.8 m/s", "1,0–1,3 m/s". */
-const SPEED = String.raw`(?:[≥≤]\s?)?${RANGE}\s*m\/s`;
+/** "0.55–0.8 m/s", "≥ 0.8 m/s", "1,0–1,3 m/s"; also the PDF kit's plain forms (">= 0.8 m/s", "~ 65-80% 1RM"). */
+const SPEED = String.raw`(?:(?:[≥≤]|[<>]=)\s?)?${RANGE}\s*m\/s`;
 /** "≈ 55–65% 1RM", "(≈ 65–80% 1RM)", "80% of max", "70–80% af hámarki". Never "≤ 10%" (speed loss) or "100% MVC". */
-const PCT = String.raw`\(?(?:[≈≤≥~]\s?)?${RANGE}\s*%\s*(?:of\s+)?(?:1\s*RM|max|af hámarki)\)?`;
+const PCT = String.raw`\(?(?:(?:[≈≤≥~]|[<>]=)\s?)?${RANGE}\s*%\s*(?:of\s+)?(?:1\s*RM|max|af hámarki)\)?`;
 const EITHER = new RegExp(`(?<speed>${SPEED})|(?<pct>${PCT})`, "gi");
 
 export function intensityParts(text: string | null | undefined): IntensityPart[] {
@@ -30,10 +30,15 @@ export function intensityParts(text: string | null | undefined): IntensityPart[]
   if (at < src.length) parts.push({ kind: "text", text: src.slice(at) });
   // No bar speed in the text → the % is the main intensity: leave it as plain text.
   if (!parts.some((p) => p.kind === "speed")) return [{ kind: "text", text: src }];
-  // "≈ 75–80% 1RM · 0.55–0.65 m/s" → speed first, the % after it. Only when the text opens with exactly that pair;
-  // any other wording keeps its order.
-  if (parts.length >= 3 && parts[0].kind === "pct" && parts[2].kind === "speed" && /^\s*[·/,]\s*$/.test(parts[1].text)) {
-    return [parts[2], { kind: "text", text: " " }, parts[0], ...parts.slice(3)];
+  // "≈ 75–80% 1RM · 0.55–0.65 m/s" → speed first, the % after it. Only where the two stand side by side with just a
+  // separator between them; any other wording keeps its order.
+  const out: IntensityPart[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const a = parts[i], sep = parts[i + 1], b = parts[i + 2];
+    if (a.kind === "pct" && sep?.kind === "text" && b?.kind === "speed" && /^\s*[·/,]\s*$/.test(sep.text)) {
+      out.push(b, { kind: "text", text: " " }, a);
+      i += 2;
+    } else out.push(a);
   }
-  return parts;
+  return out;
 }

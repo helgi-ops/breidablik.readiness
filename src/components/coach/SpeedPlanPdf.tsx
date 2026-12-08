@@ -22,7 +22,7 @@ import {
 import { LEVEL_BASIS } from "@/lib/micropulse/goalPlan/levels";
 import { LiftRxSection } from "@/components/coach/LiftRxPdf";
 import { SWAP_NOTE, SWAPPED_BY_COACH, hasSwaps, swapMark } from "@/lib/micropulse/goalPlan/swaps";
-import { BrandPage, Bullets, C, Provenance, Section, Table, Verdict, clean, fb, fh, fileSafe, renderPdfBlob, saveBlob, TONE } from "@/components/pdf/brand";
+import { BrandPage, Bullets, C, Provenance, Section, Table, Verdict, clean, fb, fh, fileSafe, intensityCell, renderPdfBlob, saveBlob, TONE } from "@/components/pdf/brand";
 
 type Lang = "EN" | "IS";
 
@@ -87,7 +87,7 @@ export function SpeedPlanDoc({ plan, lang, leveled = false, forPlayer = null }: 
                       ""
                     ),
                     whatCell(b),
-                    L(b.dose),
+                    intensityCell(L(b.dose)),
                   ]),
                 )}
                 rowTone={(i) => {
@@ -115,7 +115,7 @@ export function SpeedPlanDoc({ plan, lang, leveled = false, forPlayer = null }: 
             rows={methods.map((m) => [
               L(m.label),
               <Text key="e" style={[fb(600), { fontSize: 8, color: m.evidence === "none" ? C.mute : undefined }]}>{L(SPEED_EVIDENCE_LABEL[m.evidence])}</Text>,
-              L(m.dose),
+              intensityCell(L(m.dose)),
             ])}
           />
         </Section>

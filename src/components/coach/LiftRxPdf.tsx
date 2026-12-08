@@ -21,7 +21,7 @@ import {
 } from "@/lib/micropulse/goalPlan/liftRx";
 import type { Bi } from "@/lib/micropulse/goalPlan/types";
 import { VERIFIED_LABEL } from "@/lib/micropulse/speedMethods";
-import { C, Provenance, Section, Table, clean, fh } from "@/components/pdf/brand";
+import { C, Provenance, Section, Table, clean, fh, intensityCell } from "@/components/pdf/brand";
 
 type Lang = "EN" | "IS";
 type PlanWithRx = { weeks: { sessions: { blocks: { rx?: LiftRx[] }[] }[] }[] };
@@ -53,7 +53,7 @@ export function LiftRxSection({ plan, lang, hint }: { plan: PlanWithRx; lang: La
               { label: IS ? "Uppruni" : "Source", flex: 1 },
             ]}
             rows={[
-              ...RX_ROW_ORDER.filter((k) => k !== "order" && k !== "frequency" && r.rows[k]).map((k) => [L(RX_ROW_LABEL[k]), L(r.rows[k]!.text), src(r.rows[k]!)]),
+              ...RX_ROW_ORDER.filter((k) => k !== "order" && k !== "frequency" && r.rows[k]).map((k) => [L(RX_ROW_LABEL[k]), k === "load" ? intensityCell(L(r.rows[k]!.text)) : L(r.rows[k]!.text), src(r.rows[k]!)]),
               ...r.barSpeed.map((x) => [`${L(RX_BAR_TITLE)}: ${L(RX_BAR_LABEL[x.key]).toLowerCase()}`, L(x.line.text), src(x.line)]),
             ]}
           />

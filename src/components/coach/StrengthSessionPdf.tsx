@@ -17,7 +17,7 @@
 
 import { Document, Text, View } from "@react-pdf/renderer";
 import type { StrengthSession } from "@/lib/micropulse/strengthProgramming/types";
-import { BrandPage, Body, C, Card, Chip, FactRow, Label, Provenance, Section, Table, Verdict, clean, fb, fh } from "@/components/pdf/brand";
+import { BrandPage, Body, C, Card, Chip, FactRow, IntensityRuns, Label, Provenance, Section, Table, Verdict, clean, fb, fh } from "@/components/pdf/brand";
 
 export type StrengthSessionPdfData = {
   teamName: string;
@@ -91,7 +91,7 @@ function PlayerPage({ data, playerName, session, error }: { data: StrengthSessio
                       <Text style={[fb(600), { fontSize: 9.5, flex: 1 }]}>{tx(ex.nameEN)}</Text>
                       {ex.modificationReason || ex.isAdaptiveAddition ? <Chip text={ex.modificationReason ? "Adapted" : "Added"} tone="amber" /> : null}
                     </View>
-                    <Text style={[fh(600), { fontSize: 9, marginTop: 1.5 }]}>{tx(doseLine(ex))}</Text>
+                    <IntensityRuns text={doseLine(ex).replace(/→/g, "->")} size={9} font={fh(600)} mt={1.5} />
                     {ex.dose.cue ? <Text style={[fb(400), { fontSize: 8, color: C.mute, marginTop: 1.5 }]}>{`Cue: ${tx(ex.dose.cue)}`}</Text> : null}
                     {ex.modificationReason ? <Text style={[fb(600), { fontSize: 8, color: C.amberText, marginTop: 1.5 }]}>{tx(ex.modificationReason)}</Text> : null}
                     {ex.isAdaptiveAddition && !ex.modificationReason ? <Text style={[fb(600), { fontSize: 8, color: C.amberText, marginTop: 1.5 }]}>Added by adaptation engine</Text> : null}

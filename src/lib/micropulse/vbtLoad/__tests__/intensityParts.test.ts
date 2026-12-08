@@ -31,6 +31,15 @@ describe("intensityParts", () => {
     expect(kinds("Bodyweight")).toEqual(["text:Bodyweight"]);
     expect(intensityParts(null)).toEqual([]);
   });
+  it("the pair is swapped wherever it stands, and the rest of the line keeps its place", () => {
+    expect(kinds("3 × 4 · ≈ 75–80% 1RM · 0.55–0.65 m/s · rest 3 min")).toEqual(["text:3 × 4 · ", "speed:0.55–0.65 m/s", "text: ", "pct:≈ 75–80% 1RM", "text: · rest 3 min"]);
+    expect(kinds("A 3 × 4 @ ≈ 75–80% 1RM · 0.55–0.65 m/s, B 5 × 5 @ 30–45% 1RM · 1.1–1.3 m/s added").filter((k) => !k.startsWith("text")))
+      .toEqual(["speed:0.55–0.65 m/s", "pct:≈ 75–80% 1RM", "speed:1.1–1.3 m/s", "pct:30–45% 1RM"]);
+  });
+  it("the PDF kit's plain characters read the same", () => {
+    expect(kinds(">= 0.8 m/s (<= 65% 1RM)")).toEqual(["speed:>= 0.8 m/s", "text: ", "pct:(<= 65% 1RM)"]);
+    expect(kinds("~ 55-65% 1RM · 0.8-0.9 m/s")).toEqual(["speed:0.8-0.9 m/s", "text: ", "pct:~ 55-65% 1RM"]);
+  });
   it("keeps every character when the order is kept", () => {
     for (const t of ["4 × 3 @ 0.7 - 0.75 m/s", "Legs fast: 1.0–1.3 m/s (40–55% 1RM) · speed loss ≤ 10% · upper body 2 reps in reserve"]) expect(joined(t)).toBe(t);
   });

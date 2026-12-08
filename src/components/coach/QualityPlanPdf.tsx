@@ -15,7 +15,7 @@ import type { Bi } from "@/lib/micropulse/goalPlan/types";
 import { SWAP_NOTE, SWAPPED_BY_COACH, hasSwaps, swapMark } from "@/lib/micropulse/goalPlan/swaps";
 import { VERIFIED_LABEL } from "@/lib/micropulse/speedMethods";
 import { LiftRxSection } from "@/components/coach/LiftRxPdf";
-import { BrandPage, Bullets, C, Provenance, Section, Table, Verdict, clean, fb, fh, fileSafe, renderPdfBlob, saveBlob } from "@/components/pdf/brand";
+import { BrandPage, Bullets, C, Provenance, Section, Table, Verdict, clean, fb, fh, fileSafe, intensityCell, renderPdfBlob, saveBlob } from "@/components/pdf/brand";
 
 type Lang = "EN" | "IS";
 
@@ -87,7 +87,7 @@ export function QualityPlanDoc({ plan, lang, forPlayer = null }: { plan: Quality
                       ""
                     ),
                     whatCell(b),
-                    L(b.dose),
+                    intensityCell(L(b.dose)),
                   ]),
                 )}
                 rowTone={(i) => (w.sessions.flatMap((s) => s.blocks)[i]?.test ? "cobalt" : null)}
@@ -112,7 +112,7 @@ export function QualityPlanDoc({ plan, lang, forPlayer = null }: { plan: Quality
             rows={methods.map((m) => [
               L(m.label),
               <Text key="b" style={[fb(600), { fontSize: 8, color: m.basis === "trial" ? undefined : C.mute }]}>{L(BASIS_LABEL[m.basis])}</Text>,
-              L(m.dose),
+              intensityCell(L(m.dose)),
             ])}
           />
         </Section>

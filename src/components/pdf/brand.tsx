@@ -22,6 +22,7 @@
 import React from "react";
 import { Font, Page, Text, View, pdf } from "@react-pdf/renderer";
 import type { DocumentProps } from "@react-pdf/renderer";
+import { intensityParts } from "@/lib/micropulse/vbtLoad/intensityParts";
 
 // ── Tokens ───────────────────────────────────────────────────────────────────
 export const C = {
@@ -360,6 +361,31 @@ export function Table({ cols, rows, size = 8.5, rowTone, dense = false }: { cols
       })}
     </View>
   );
+}
+
+/**
+ * A dose text with the bar speed (m/s) bold and the % of max small and grey beside it: the player lifts by the speed,
+ * the % is a side note (coach's call, 2026-12-08; same split as the app's IntensityText). Text with no bar speed
+ * prints as plain text. For gym doses only: a running text ("9 m/s, 95% of max speed") would be read the same way.
+ */
+export function IntensityRuns({ text, size = 8.5, font = fb(400), color = C.ink, mt = 0 }: { text: string | null | undefined; size?: number; font?: FontStyle; color?: string; mt?: number }) {
+  // clean() trims the end: keep the space between two runs.
+  const run = (t: string) => clean(t) + (/\s$/.test(t) ? " " : "");
+  return (
+    <Text style={S({ ...font, fontSize: size, color, marginTop: mt })}>
+      {intensityParts(text).map((p, i) =>
+        p.kind === "speed" ? <Text key={i} style={S({ ...fh(700), fontSize: size * 1.08, color: C.ink })}>{run(p.text)}</Text>
+        : p.kind === "pct" ? <Text key={i} style={S({ ...fb(400), fontSize: size * 0.82, color: C.mute })}>{run(p.text)}</Text>
+        : run(p.text),
+      )}
+    </Text>
+  );
+}
+
+/** A <Table> cell for a gym dose: the plain string when it has no bar speed (prints exactly as before), else the
+ *  speed-first runs. */
+export function intensityCell(text: string, size = 8.5): React.ReactNode {
+  return intensityParts(text).some((p) => p.kind === "speed") ? <IntensityRuns key="dose" text={text} size={size} /> : text;
 }
 
 /** Horizontal bar (value / max) with an optional band marker [lo, hi]. */

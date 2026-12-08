@@ -17,7 +17,7 @@ import { LiftRxSection } from "@/components/coach/LiftRxPdf";
 import { goalPlanWithRx } from "@/lib/micropulse/goalPlan/liftRx";
 import { eventLabel, STATUS_LABEL, type GoalPlanEventRow, type GoalPlanStatus } from "@/lib/micropulse/goalPlan/requests";
 import { MEASURE_DEF, PHASE_LABEL, type GoalProgress } from "@/lib/micropulse/goalPlan/outcome";
-import { BrandPage, Bullets, C, FactRow, Provenance, Section, Table, Verdict, clean, fb, fh, fileSafe, renderPdfBlob, saveBlob, type Tone } from "@/components/pdf/brand";
+import { BrandPage, Bullets, C, FactRow, Provenance, Section, Table, Verdict, clean, fb, fh, fileSafe, intensityCell, renderPdfBlob, saveBlob, type Tone } from "@/components/pdf/brand";
 
 type Lang = "EN" | "IS";
 
@@ -134,7 +134,7 @@ export function GoalPlanDoc({ d, lang }: { d: GoalPlanPdfData; lang: Lang }) {
                 rows={w.sessions.flatMap((s) => s.blocks.map((b, i) => [
                   i === 0 ? `${s.slot} · ${L(s.focus)}` : "",
                   b.swap?.swapped ? `${L(b.what)} (${L(SWAPPED_BY_COACH)}; ${T("planned", "í áætlun")}: ${L(b.swap.planned)})` : L(b.what),
-                  L(b.dose),
+                  intensityCell(L(b.dose)),
                 ]))}
                 rowTone={(i) => (w.sessions.flatMap((s) => s.blocks)[i]?.test ? "cobalt" : null)}
               />
