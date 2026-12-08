@@ -17,6 +17,8 @@ import type {
 } from "./types";
 import { buildValdDailySnapshot } from "@/lib/micropulse/vald/snapshot";
 import { fetchAllPages } from "@/lib/supabasePaginate";
+import { withoutFailedImtpTrials } from "./failedTrials";
+
 
 type ValdAccountRow = {
   id: string;
@@ -395,7 +397,8 @@ async function persistBatteryMetrics(args: {
   testTimestamp: string | null;
   payload: unknown;
 }): Promise<number> {
-  const metrics = extractTestMetrics(args.payload);
+  // IMTP set-up pulls (< 70% of the best trial) are not stored — see failedTrials.ts.
+  const metrics = withoutFailedImtpTrials(args.testType, extractTestMetrics(args.payload));
   if (!metrics.length) return 0;
   const sb = getSupabaseServer();
   const rows = metrics.map((m) => ({

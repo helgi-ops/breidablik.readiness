@@ -126,6 +126,16 @@ export const CATAPULT_PERIOD_METABOLIC_RAW_PARAMETERS = [
   "fmp_dynamic_high_total_distance",
 ];
 
+// Football Movement Profile per PERIOD (2026-12-08): the six movement-type durations, raw snake_case like the IMA
+// counts (the display-name FMP params are not expanded per period). fmp_dynamic_high_duration is confirmed in the
+// athlete-level response; the others follow the same pattern. If Catapult rejects any name, the request falls
+// through to the confirmed-only set, then to exactly the earlier sets (no FMP), so nothing else is lost.
+export const CATAPULT_PERIOD_FMP_RAW_PARAMETERS = [
+  "fmp_very_low_duration", "fmp_low_duration", "fmp_running_medium_duration",
+  "fmp_running_high_duration", "fmp_dynamic_medium_duration", "fmp_dynamic_high_duration",
+];
+export const CATAPULT_PERIOD_FMP_CONFIRMED_PARAMETERS = ["fmp_dynamic_high_duration"];
+
 // Sprint Count parameters — exact display names from Breiðablik OpenField
 // Reporting_Parameters (confirmed 25 Apr 2026 from settings/parameters page).
 // Used for MicroPulse's Decel:Sprint coupling (built on McBurnie 2022).
@@ -1083,7 +1093,12 @@ export async function fetchActivityPeriodStats(activityId: string): Promise<unkn
   // first that succeeds. The RICH set requests the RAW IMA band counts by name
   // (the display-name IMA/metabolic params return 0 for this org and the default
   // group isn't expanded per-period — see CATAPULT_PERIOD_IMA_RAW_PARAMETERS).
+  const richest = [...CATAPULT_BASE_PARAMETERS, ...CATAPULT_PERIOD_IMA_RAW_PARAMETERS, ...CATAPULT_PERIOD_FR_RAW_PARAMETERS, ...CATAPULT_PERIOD_METABOLIC_RAW_PARAMETERS, ...CATAPULT_IMA_PARAMETERS, ...CATAPULT_METABOLIC_PARAMETERS, ...CATAPULT_PERIOD_HR_RAW_PARAMETERS, ...CATAPULT_PERIOD_EXPLOSIVE_PARAMETERS];
   const attempts: string[][] = [
+    // + the six FMP durations per period (2026-12-08), then + only the confirmed FMP name; an org that rejects
+    // them falls through to exactly the sets below.
+    [...richest, ...CATAPULT_PERIOD_FMP_RAW_PARAMETERS],
+    [...richest, ...CATAPULT_PERIOD_FMP_CONFIRMED_PARAMETERS],
     // + Catapult "Explosive Efforts" per period (the default group isn't expanded per period, so it is asked by
     // name; it arrives in the athlete-level stats for Breiðablik). An org that rejects the name falls through to
     // exactly the sets below.

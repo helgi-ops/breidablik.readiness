@@ -156,7 +156,7 @@ function formatMinutes(id: HiitFormatId): number {
   const between = (f.restBetweenSetsSec ?? 0) * Math.max(0, f.sets - 1);
   return Math.round(((f.workSec + f.restSec) * f.reps * f.sets + between) / 60);
 }
-const pctMasOf = (id: HiitFormatId) => intervalSpeedsFromMas(null).find((z) => z.type === HIIT_FORMATS[id].zoneType)?.pctMas ?? null;
+const pctMasOf = (id: HiitFormatId) => HIIT_FORMATS[id].pctMas ?? intervalSpeedsFromMas(null).find((z) => z.type === HIIT_FORMATS[id].zoneType)?.pctMas ?? null;
 const secs = (s: number) => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : `${s} s`);
 const secsIs = (s: number) => (s >= 60 && s % 60 === 0 ? `${s / 60} mín` : `${s} s`);
 

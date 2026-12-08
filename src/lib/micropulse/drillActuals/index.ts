@@ -69,6 +69,15 @@ export type PeriodMetrics = {
   long_run_strides: number | null;
   // Catapult "Explosive Efforts" (count; GPS-derived accelerations). Null when the org's stats don't send it.
   explosive_efforts: number | null;
+  // Football Movement Profile per drill (2026-12-08): seconds in each of Catapult's six inertial movement types
+  // ("running" = straight running, "dynamic" = cutting, turning, short bursts). Null when not sent for the period.
+  fmp_very_low_s: number | null;
+  fmp_low_s: number | null;
+  fmp_running_medium_s: number | null;
+  fmp_running_high_s: number | null;
+  fmp_dynamic_medium_s: number | null;
+  fmp_dynamic_high_s: number | null;
+  fmp_total_s: number | null;
 };
 
 /** The IMA detail keys (stored on player_drill_load and drill_library under the same names). */
@@ -76,6 +85,12 @@ export const IMA_DETAIL_KEYS = [
   "ima_accel_low", "ima_accel_med", "ima_accel_high",
   "ima_decel_low", "ima_decel_med", "ima_decel_high",
   "ima_cod_left", "ima_cod_right", "ima_cod_med", "ima_cod_low",
+] as const satisfies readonly (keyof PeriodMetrics)[];
+
+/** FMP duration keys (player_drill_load only; seconds, summed across sets like any total). */
+export const FMP_KEYS = [
+  "fmp_very_low_s", "fmp_low_s", "fmp_running_medium_s", "fmp_running_high_s",
+  "fmp_dynamic_medium_s", "fmp_dynamic_high_s", "fmp_total_s",
 ] as const satisfies readonly (keyof PeriodMetrics)[];
 
 /** Long-run keys (same names on player_drill_load and drill_library). */
@@ -89,6 +104,7 @@ export const PERIOD_METRIC_KEYS: (keyof PeriodMetrics)[] = [
   ...IMA_DETAIL_KEYS,
   ...LONG_RUN_KEYS,
   "explosive_efforts",
+  ...FMP_KEYS,
 ];
 
 /** Metrics that need a satellite lock. Indoors they read 0 — a missing reading, not a 0-metre drill. */
@@ -357,6 +373,9 @@ export function csvRawToMetrics(raw: Record<string, string>): PeriodMetrics {
     long_runs: null,
     long_run_strides: null,
     explosive_efforts: num(raw.explosiveEfforts),
+    // The OpenField CSV export has no FMP per period.
+    fmp_very_low_s: null, fmp_low_s: null, fmp_running_medium_s: null, fmp_running_high_s: null,
+    fmp_dynamic_medium_s: null, fmp_dynamic_high_s: null, fmp_total_s: null,
   };
 }
 

@@ -877,6 +877,28 @@ function firstString(record: Record<string, unknown>, keys: string[]): string | 
  * CSV path until the API field names are confirmed against a live org response.
  * NEEDS LIVE VERIFICATION against the Catapult stats response shape.
  */
+/**
+ * Football Movement Profile per period (2026-12-08): seconds in each of Catapult's six movement types, from the
+ * raw fmp_*_duration keys requested per period (CATAPULT_PERIOD_FMP_RAW_PARAMETERS). Same key lists as the daily
+ * row. 0 is a real reading here (no time in that type); all six absent = FMP not sent → every field null.
+ */
+export function periodFmp(f: Record<string, unknown>): {
+  fmp_very_low_s: number | null; fmp_low_s: number | null; fmp_running_medium_s: number | null; fmp_running_high_s: number | null;
+  fmp_dynamic_medium_s: number | null; fmp_dynamic_high_s: number | null; fmp_total_s: number | null;
+} {
+  const parts = {
+    fmp_very_low_s: extractMetric(f, ["fmp_very_low_duration", "fmpverylowduration", "fmp_very_low_intensity_duration"]),
+    fmp_low_s: extractMetric(f, ["fmp_low_duration", "fmplowduration", "fmp_low_intensity_duration"]),
+    fmp_running_medium_s: extractMetric(f, ["fmp_running_medium_duration", "fmprunningmediumduration", "fmp_running_med_duration"]),
+    fmp_running_high_s: extractMetric(f, ["fmp_running_high_duration", "fmprunninghighduration"]),
+    fmp_dynamic_medium_s: extractMetric(f, ["fmp_dynamic_medium_duration", "fmpdynamicmediumduration", "fmp_dynamic_med_duration"]),
+    fmp_dynamic_high_s: extractMetric(f, ["fmp_dynamic_high_duration", "fmpdynamichighduration"]),
+  };
+  const vals = Object.values(parts);
+  if (vals.every((v) => v == null)) return { ...parts, fmp_total_s: null };
+  return { ...parts, fmp_total_s: Math.round(vals.reduce<number>((a, v) => a + (v ?? 0), 0) * 10) / 10 };
+}
+
 export function normalizeCatapultPeriodStats(args: { payload: unknown }): PeriodRow[] {
   const rows = (() => {
     if (Array.isArray(args.payload)) {
@@ -1031,6 +1053,7 @@ export function normalizeCatapultPeriodStats(args: { payload: unknown }): Period
         explosive_efforts: extractMetric(f, ["explosive_efforts", "explosiveEfforts"]),
         long_runs: null,        // filled by drillActuals.applyLongRuns from frBands + the athlete's edges
         long_run_strides: null,
+        ...periodFmp(f),
       },
     });
   }

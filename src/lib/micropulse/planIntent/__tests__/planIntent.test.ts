@@ -88,7 +88,7 @@ describe("course example 1 — pre-season week 2 with a friendly on Saturday", (
   });
   it("two interval blocks on MD-4 and MD-3; the aerobic block is one ball game", () => {
     expect(gridText(adv, "MD-4")).toMatch(/15-15 runs 2 × 15 × 15 s at 105% of MAS, 15 s rest, 3 min between sets/);
-    expect(gridText(adv, "MD-3")).toMatch(/Long intervals 4 × 4 min at 105% of MAS/);
+    expect(gridText(adv, "MD-3")).toMatch(/Long intervals 4 × 4 min at 95% of MAS, 3 min rest/);
     expect(adv.grid.flatMap((d) => d.items).filter((i) => i.goal === "aerobic_base")).toHaveLength(1);
   });
   it("nothing heavy on MD-2 / MD-1; prevention on MD-4 / MD-3 after training", () => {

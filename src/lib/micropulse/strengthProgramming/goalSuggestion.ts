@@ -23,7 +23,7 @@
  *     "Explosive power" (the gap is the jump, not the pull); otherwise → "Acceleration" (already explosive; speed next).
  *  2. Middle third no longer means "nothing" when the profile is clear: strong (pull per kg above the team median) but
  *     slow (share of peak force reached in 0.1 s below the median) → Explosive power; below-median pull but fast →
- *     Maximal strength; RSI-mod in the team's lower third → Explosive power (reactive). Strong and fast → nothing.
+ *     Maximal strength; RSI-mod in the team's lower third → Explosive power (reactive), even with a strong, fast pull. Else strong and fast → nothing.
  *  3. Jump height / RSI-mod are read (above) and named in the reason.
  *  4. `borderline`: within 0.02 of a DSI cut, 1 N/kg of the strength-first line or (profile) 1 N/kg / 2 points of the
  *     team median — one more test can flip it. Judged on what decided the suggestion.
@@ -182,7 +182,9 @@ export function suggestGoalFromDsi(
     source: DSI_SUGGESTION_SOURCE,
   };
   // Borderline is judged on what decided: the DSI cut for a DSI suggestion, the profile line for a profile one.
-  const dsiEdge = near ? { borderline: true } : {};
+  // Just above the strength-first line: one more pull test could switch it to Maximal strength (2026-12-08).
+  const nearStrengthLine = !!imtpSquad && typeof rel === "number" && rel - imtpSquad.lower < REL_BORDERLINE_NKG;
+  const dsiEdge = near || nearStrengthLine ? { borderline: true } : {};
   const t = team ?? {};
   const jumpLow = (typeof inp.cmjJumpHeightCm === "number" && t.jumpLower != null && inp.cmjJumpHeightCm < t.jumpLower)
     || (typeof inp.cmjRsiMod === "number" && t.rsiLower != null && inp.cmjRsiMod < t.rsiLower);
@@ -231,7 +233,7 @@ export function suggestGoalFromDsi(
   const strong = typeof rel === "number" && t.relMedian != null ? rel > t.relMedian : null;
   const fast = early != null && t.earlyMedian != null ? early > t.earlyMedian : null;
   const profileEdge = (typeof rel === "number" && t.relMedian != null && Math.abs(rel - t.relMedian) < REL_BORDERLINE_NKG)
-    || (early != null && t.earlyMedian != null && Math.abs(early - t.earlyMedian) < EARLY_BORDERLINE_PCT) ? { borderline: true } : {};
+    || (early != null && t.earlyMedian != null && Math.abs(early - t.earlyMedian) < EARLY_BORDERLINE_PCT) || nearStrengthLine ? { borderline: true } : {};
   if (strong === true && fast === false) {
     return {
       ...base, ...profileEdge, basis: "profile", goal: "explosive",
@@ -246,7 +248,8 @@ export function suggestGoalFromDsi(
       reasonIS: `Þú nærð kraftinum hratt upp (${early!.toFixed(0)}% af honum á fyrstu 0,1 sek), en togið (${rel!.toFixed(1).replace(".", ",")} N/kg) er undir miðju liðsins. Meiri styrkur er næsta skref.`,
     };
   }
-  if (strong !== true || fast !== true) {
+  // A reactive gap shows only in the jump (2026-12-08: Orri, lowest RSI, read strong and fast in the pull).
+  {
     if (typeof inp.cmjRsiMod === "number" && t.rsiLower != null && inp.cmjRsiMod < t.rsiLower) {
       return {
         ...base, basis: "profile", goal: "explosive",

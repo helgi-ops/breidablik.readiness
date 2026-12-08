@@ -22,6 +22,17 @@ Rules (CLAUDE.md): stage specific paths, never `git add -A`; never amend, never 
 | 8 | **"Set up your training" card on Today** (goal → leg picks → upper/power optional) for players who take part; hides when steps 1–2 are done; "Later" = 3 days. | `src/components/player/PlayerSetupSteps.tsx` (new), `src/app/player/PlayerTabbedClient.tsx` |
 | 9 | **DSI in every player's session** (not only goal plans). Team thirds from fresh CMJ+IMTP (≤12 months, ≥4 tested). Heavy two-leg lift on heavy days: lower third −5 points + "move fast"; upper third +3 points (top 90%, only ≤4 reps/set); middle unchanged. Never goal-plan lifts, never near-match, only when the range top ≥80%. Audit `DSI_HEAVY_LIFT_EMPHASIS`. | `strengthProgramming/dsiRule.ts` (new), `…/__tests__/dsiRule.test.ts` (new), `strengthProgramming/index.ts`, `types.ts` (`dsiRead`), `playerContext/index.ts`, `playerContext/views/strengthView.ts` |
 
+| 10 | **MAS tests:** new `mas_tt_1400` (straight, Bellenger factor 0.930) and `mas_tt_1200_shuttle` (12 × 100 m, plain average speed, flagged ≈). | `load/fitnessTests.ts`, `load/speedZones.ts`, `load/fitnessTrend.ts`, `periodization/fitnessTestRead.ts`, `periodization/testingSchedule.ts` |
+| 11 | **4 × 4 long intervals at 95% MAS, 3 min rest** (was 105% / 150 s — not doable for 4 bouts). **Course option** straight / shuttles of N m: 0.7 s per 180° turn (Kavanagh 2025 correction; practice), rep shown as lengths + metres. | `load/intervalSession.ts`, `load/__tests__/intervalSession.test.ts`, `planIntent/recommend.ts`, `planIntent/__tests__/planIntent.test.ts`, `components/coach/IntervalSessionCard.tsx` (its two setState-in-effect lint errors are pre-existing) |
+
+| 12 | **Failed IMTP trials not stored.** A trial whose peak force is under 70% of the best trial in the same test (a set-up pull) is dropped before `vald_test_metrics` is written (Helgi, 2026-12-04). Already cleaned in the DB for 4 Dec (6 trials + Ívar's 1-trial set-up test, 942 rows; backup `docs/ops/2026-12-04-imtp-failed-trials-backup.json`). Known gap: a separate 1-trial set-up *test* can't be caught at ingestion — a re-sync of 4 Dec would bring Ívar's back (harmless while it isn't his latest test). | `src/lib/integrations/vald/failedTrials.ts` (new), `…/vald/__tests__/failedTrials.test.ts` (new), `…/vald/sync.ts` |
+
+| 13 | **Activation page for the gym TV + phones** (Helgi, 2026-12-07). Public `/activation/breidablik` (no login, no player data): 9 regions, one exercise each, NEW = added from research; ▶ plays the library clip inline (looked up in `exercise_library` by name, 28 of 28 found; revalidate 1 h); `?tv=1` = one-screen TV layout with a QR to the page. EN/IS. | `src/lib/micropulse/activation/catalogue.ts` (new), `src/app/activation/[team]/page.tsx` + `ActivationClient.tsx` (new), `public/activation/breidablik-qr.svg` (new) |
+
+| 14 | **Goal suggestion fixed after the per-player check** (Helgi, 2026-12-07). (1) Low DSI + early force in the team's top third → Acceleration (already explosive), or Explosive if jump/RSI is in the lower third — same exception as the heavy-lift rule. (2) Middle third: strong-but-slow → Explosive, fast-but-not-strong → Max strength, low RSI → Explosive, strong-and-fast → none (`basis: "profile"`). (3) Jump height + RSI-mod now loaded (`cmjJumpHeightCm`, `cmjRsiMod`). (4) `borderline` flag near the deciding line, shown to coach and player. (5) Early RFD (0–50/0–100 ms) = mean of the two best tries. On the 7 Dec data: Jónatan → Acceleration, Kristinn/Orri → Explosive, Stefan/Valgeir → Max strength, the rest unchanged; heavy-lift tiers unchanged. 8 Dec follow-up: low RSI → Explosive even with a strong, fast pull (Orri); "borderline" also when <1 N/kg above the strength-first line (Birkir, Valgeir). | `strengthProgramming/goalSuggestion.ts`, `loadDsiForTeam.ts`, `deriveDsi.ts`, `dsiText.ts`, `__tests__/goalSuggestion.test.ts`, `__tests__/loadDsiForTeamNkg.test.ts`, `components/player/PlayerGoalSheet.tsx`, `components/coach/PlayerExercisePicksPanel.tsx`, `components/coach/DsiPdf.tsx` |
+
+| 15 | **FMP per drill** (Helgi, 2026-12-08). Six Football Movement Profile durations (very low / low / running medium / running high / dynamic medium / dynamic high, seconds) + total, per player per period, in `player_drill_load` (new columns, migration applied). Requested per period as raw `fmp_*_duration` names in two new top attempts of `fetchActivityPeriodStats` (all six, then only the confirmed `fmp_dynamic_high_duration`); a rejected name falls through to exactly the old sets. CSV path: null. **After deploy: re-sync 8 Dec (and the last weeks) and check `fmp_total_s` is filled for Pressing; if it is null for every row, Catapult rejected the names per period: check with the debug-fields route which FMP keys come back per period.** | `supabase/migrations/20261208190000_player_drill_load_fmp.sql` (new, applied), `lib/integrations/catapult/api.ts`, `…/catapult/normalize.ts` (`periodFmp`), `…/catapult/__tests__/periodFmp.test.ts` (new), `lib/micropulse/drillActuals/index.ts` (`FMP_KEYS`), `…/drillActuals/__tests__/drillActuals.test.ts` |
+
 Data already changed in Supabase (no migration needed): Breiðablik `team_strength_palette` leg lists widened (5 two-leg,
 7 one-leg); test player Arnór Tristan's goal plan stopped (event logged) and his picks cleared.
 
@@ -55,7 +66,7 @@ Fix anything that fails. Don't change the rules' numbers without asking Helgi.
 ## 3. Commit and push
 
 ```bash
-git add src supabase/migrations docs/ops docs/tasks/deploy-2026-12-03-brief.md \
+git add src public/activation supabase/migrations docs/ops docs/tasks/deploy-2026-12-03-brief.md \
   docs/drill-catalogue-2027-brief.md docs/goal-plans-gym-first-brief.md
 git commit -m "Setup steps on Today, 3 leg picks as swaps, DSI in daily session, explosive ACWR, split same-name Catapult periods, Decision Summary stale check-in + explosive chip
 
@@ -73,7 +84,8 @@ Leave the binaries (pdf/pptx/xlsx/docx in the repo root and `docs/`) and `supaba
 2. **Explosive efforts page** loads; ACWR column says "x of 8 days" for most players (2 session days since the break).
 3. **Arnór Tristan's Today:** "Set up your training" 0/2 shows; picks sheet offers 3 + 3 leg lifts; after picking,
    the next 09:00 session shows "Your pick" in Swap.
-4. After IMTP on 4 and 7 Dec: a heavy-day session for a lower/upper-third player carries the `DSI_HEAVY_LIFT_EMPHASIS`
+4. **/activation/breidablik** loads logged-out on a phone (▶ plays a clip) and `/activation/breidablik?tv=1` fits one 16:9 screen with no scroll; the QR opens the page.
+5. After IMTP on 4 and 7 Dec: a heavy-day session for a lower/upper-third player carries the `DSI_HEAVY_LIFT_EMPHASIS`
    line; a middle-third player's session is unchanged.
 
 ## Done when
