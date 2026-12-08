@@ -73,6 +73,7 @@ export const FREE_BLOCKED_READ_PATHS = [
   "/api/coach/team/quality-plan-prefs",
   "/api/player/strength-picks",
   "/api/coach/team/player-strength-picks",
+  "/api/coach/display/goals", // the gym TV by goal (2026-12-08): goal plans + strength sessions
 ] as const;
 
 const TABLE = [

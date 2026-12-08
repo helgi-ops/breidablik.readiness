@@ -36,6 +36,12 @@ describe("isFreeLockedPath (which pages)", () => {
       expect(isFreeLockedPath(p)).toBe(true);
     }
   });
+  it("locks the gym TV by goal under the open wall display (2026-12-08)", () => {
+    expect(isFreeLockedPath("/coach/display/goals")).toBe(true);
+    expect(isFreeLockedPath("/coach/display/goals/")).toBe(true);
+    expect(isFreeLockedPath("/coach/display")).toBe(false);
+    expect(isFreeLockedPath("/coach/display/recovery")).toBe(false);
+  });
   it("leaves admin tools to the admin role, and pages outside the coach app alone", () => {
     for (const p of ["/coach/leads", "/coach/usage-analytics", "/coach/admin/health", "/team", "/player", "/pricing"]) {
       expect(isFreeLockedPath(p)).toBe(false);

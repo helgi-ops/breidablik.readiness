@@ -31,6 +31,10 @@ export const FREE_COACH_ROUTES: readonly string[] = [
   "/coach/display", // wall display of today's colours
 ];
 
+/** Paid pages under a FREE prefix above (exact path or below it): the gym TV by goal (2026-12-08) reads the goal plans
+ *  and the strength sessions, which FREE does not have. */
+export const FREE_LOCKED_UNDER_FREE_ROUTES: readonly string[] = ["/coach/display/goals"];
+
 /** Admin-only tools: gated by the admin role, never by the team's plan. */
 export const ADMIN_ONLY_ROUTES: readonly string[] = ["/coach/leads", "/coach/usage-analytics", "/coach/admin"];
 
@@ -47,6 +51,7 @@ export function isFreeLockedPath(pathname: string | null | undefined, tab?: stri
   if (!pathMatchesPrefix(path, "/coach")) return false; // only the coach app is gated here
   if (path === "/coach") return tab != null && tab !== "" && !FREE_DASHBOARD_TABS.includes(tab);
   if (ADMIN_ONLY_ROUTES.some((p) => pathMatchesPrefix(path, p))) return false;
+  if (FREE_LOCKED_UNDER_FREE_ROUTES.some((p) => pathMatchesPrefix(path, p))) return true;
   return !FREE_COACH_ROUTES.some((p) => pathMatchesPrefix(path, p));
 }
 

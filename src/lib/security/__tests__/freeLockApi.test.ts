@@ -26,6 +26,7 @@ describe("isFreeBlockedApi (which routes)", () => {
     expect(isFreeBlockedApi("/api/integrations/catapult/daily-sync", "GET")).toBe(true);
     expect(isFreeBlockedApi("/api/coach/signals", "GET")).toBe(true);
     expect(isFreeBlockedApi("/api/coach/player/abc/robustness-watch", "GET")).toBe(true);
+    expect(isFreeBlockedApi("/api/coach/display/goals", "GET")).toBe(true);
   });
   it("leaves the FREE base alone: check-in, readiness, players, messages", () => {
     for (const p of ["/api/coach/teams", "/api/messages/broadcast", "/api/coach/players", "/api/player/checkin", "/api/coach/signals/cron"]) {
