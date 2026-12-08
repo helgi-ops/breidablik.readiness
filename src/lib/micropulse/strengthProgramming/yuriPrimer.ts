@@ -34,6 +34,32 @@ export const YURI_EVIDENCE =
   "with low certainty), with more sets and ≥ 4 min rest. The light band version is a technical primer; its acute effect " +
   "is unproven. Doses and days are MicroPulse's.";
 
+/**
+ * The coach's other primer options (2026-12-08): DB snatch, jump shrug, IMTP. Offered as a swap for the Yuri on the
+ * phone (no team-list binding: the coach chose them for this slot) and shown as "or" on the gym TV. The library holds
+ * the list (`ex_yuri.alternatives`).
+ */
+export const PRIMER_ALT_IDS: ReadonlySet<string> = new Set(["ex_db_snatch", "ex_jump_shrug", "ex_imtp_iso"]);
+
+export type PrimerAltDose = { sets: number; reps: string; intensity: string; rest: string };
+
+/**
+ * The dose an alternative takes in the Yuri's place: the Yuri's sets (so a yellow day or an acceleration goal carry
+ * over) and its small rep count, light and fast, never the lift's own working dose. IMTP keeps the library's lightest
+ * dose (3 s pulls at full effort, 90 s rest: a brief maximal pull, Tsoukos 2016). Doses are MicroPulse's.
+ */
+export function primerAlternativeDose(altId: string, yuri: { sets: number; reps: string; rest: string }): PrimerAltDose | null {
+  if (!PRIMER_ALT_IDS.has(altId)) return null;
+  const n = Number.parseInt(yuri.reps, 10) || 3;
+  const rest = yuri.rest && yuri.rest !== "—" ? yuri.rest : "30s";
+  switch (altId) {
+    case "ex_db_snatch": return { sets: yuri.sets, reps: `${n} each side`, intensity: "Light, fast", rest };
+    case "ex_jump_shrug": return { sets: yuri.sets, reps: String(n), intensity: "30% 1RM (deadlift), fast", rest };
+    case "ex_imtp_iso": return { sets: yuri.sets, reps: "3s × 1", intensity: "100% MVC", rest: "90s" };
+    default: return null;
+  }
+}
+
 type Use = "acceleration" | "md1" | "light";
 
 /** No primer on the recovery day (MD+1: isometrics, flush). Every other gym day has one (2026-12-08). */

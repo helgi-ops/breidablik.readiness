@@ -403,7 +403,9 @@ export const EXERCISE_LIBRARY: Exercise[] = [
       "MD-3": { sets: 3, reps: "4 each leg", intensity: "Band or cable, fast drive", rest: "60s" },
       "MD-1": { sets: 2, reps: "3 each leg", intensity: "Light band, fast drive", rest: "—" },
     },
-    alternatives: [],
+    // The coach's other primer options (2026-12-08): a swap on the phone and "or" on the gym TV. In Yuri's place they
+    // take a primer dose (yuriPrimer.ts `primerAlternativeDose`), never their own working dose.
+    alternatives: ["ex_db_snatch", "ex_jump_shrug", "ex_imtp_iso"],
     contraindications: ["hamstring_injury", "groin_injury"],
     evidence: "No study has tested the Yuri itself (Cal Dietz, Triphasic). In acceleration, pointing force forward matters (Hicks 2020); a hip thrust before sprinting made the sprint faster right after (Lin 2026).",
   },

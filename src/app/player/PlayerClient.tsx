@@ -91,6 +91,7 @@ import { GROUP_OPTIONS } from "@/lib/exercise-recommendations/constants";
 import { coachTemplateToBlocks } from "@/lib/micropulse/strengthProgramming/parseCoachWorkoutText";
 import { collectProgrammeSwappable, overlayProgrammeSwaps, type ProgrammeSwapRow } from "@/lib/micropulse/strengthProgramming/programmeSwap";
 import { normalizeSendMode } from "@/lib/micropulse/strengthProgramming/sendMode";
+import { itemDose, withAlternativeDose, type TodayAlternative } from "@/lib/micropulse/strengthProgramming/toTodayStructure";
 import PullToRefresh from "@/components/player/PullToRefresh";
 import type { ExerciseRecommendationInput, SupportedExerciseId } from "@/lib/exercise-recommendations/types";
 import { buildEnforcedSessionPlan } from "@/lib/micropulse/lightAte/enforcement";
@@ -2409,7 +2410,8 @@ type SwappableItem = {
   name: string;
   exerciseId: string;
   /** `mine` = one of the player's own picks (2026-12-03). */
-  alternatives: { id: string; name: string; mine?: boolean }[];
+  /** `dose`: the option's own dose in this slot (a primer option, 2026-12-08); absent = the slot's dose. */
+  alternatives: { id: string; name: string; mine?: boolean; dose?: TodayAlternative["dose"] }[];
   swapped: boolean;
   /** Team programme (Standard mode) only: the exercise the programme names — swapping back to it removes the swap. */
   originId?: string;
@@ -2429,7 +2431,12 @@ function collectSwappable(structure: unknown): SwappableItem[] {
         ? (it.alternatives as unknown[])
             .map((a) => a as Record<string, unknown>)
             .filter((a) => typeof a?.id === "string" && typeof a?.name === "string")
-            .map((a) => ({ id: a.id as string, name: a.name as string, ...(a.mine === true ? { mine: true } : {}) }))
+            .map((a) => ({
+              id: a.id as string,
+              name: a.name as string,
+              ...(a.mine === true ? { mine: true } : {}),
+              ...(a.dose && typeof a.dose === "object" ? { dose: a.dose as TodayAlternative["dose"] } : {}),
+            }))
         : [];
       if (!exerciseId || alts.length === 0) return;
       const note = typeof it?.note === "string" ? it.note : "";
@@ -2823,7 +2830,7 @@ function SessionFocusScreen({
   /** Coach-sent safe-swap items (read from the raw structure) + the handler, so
    *  the player can swap the exercise DURING the session, not only on the preview. */
   swappable?: SwappableItem[];
-  onSwap?: (item: SwappableItem, alt: { id: string; name: string }) => void;
+  onSwap?: (item: SwappableItem, alt: { id: string; name: string; dose?: TodayAlternative["dose"] }) => void;
   swapBusy?: boolean;
   /** Suggested weight from bar speed (same data as the Today rows) — shown under trap bar / BSS steps. */
   vbtLoad?: PlayerVbtLoadResponse | null;
@@ -3564,7 +3571,7 @@ function TodaySessionCard({ structure, opts }: { structure: unknown; opts: Today
       alternatives: p.alternatives, swapped: p.swapped, originId: p.originId,
     }));
   }, [opts.sentByCoach, programmeSwap, liveStructure, progSwaps, progPalette]);
-  const applySwapLocally = (block: string, position: number, next: { name: string; exerciseId: string; alternatives: { id: string; name: string }[]; note?: string }) => {
+  const applySwapLocally = (block: string, position: number, next: { name: string; exerciseId: string; alternatives: { id: string; name: string; dose?: TodayAlternative["dose"] }[]; dose?: TodayAlternative["dose"]; note?: string }) => {
     setLiveStructure((prev: unknown) => {
       if (!Array.isArray(prev)) return prev;
       return (prev as unknown[]).map((b) => {
@@ -3572,10 +3579,15 @@ function TodaySessionCard({ structure, opts }: { structure: unknown; opts: Today
         if (String(rec?.block ?? "") !== block || !Array.isArray(rec?.items)) return b;
         const items = (rec.items as unknown[]).map((raw, i) => {
           if (i !== position) return raw;
-          const it = { ...(raw as Record<string, unknown>) };
+          const prev = raw as Record<string, unknown> & { sets?: number | string; reps?: string; rest?: string; method?: string };
+          // An option with its own dose (a primer option): the item takes it, and the exercise swapped away goes back
+          // in the list with the dose it had (as the server writes it).
+          const prevDose = next.dose ? itemDose(prev) : null;
+          const it: Record<string, unknown> = { ...withAlternativeDose(prev, next.dose) };
+          const alts = next.alternatives.map((a) => (prevDose && a.id === prev.exerciseId ? { ...a, dose: prevDose } : a));
           it.name = next.name;
           it.exerciseId = next.exerciseId;
-          it.alternatives = next.alternatives.length ? next.alternatives : undefined;
+          it.alternatives = alts.length ? alts : undefined;
           if (next.note) it.note = next.note; else if (typeof it.note === "string" && /swapped from|skiptir úr/i.test(it.note)) delete it.note;
           return it;
         });
@@ -3583,7 +3595,7 @@ function TodaySessionCard({ structure, opts }: { structure: unknown; opts: Today
       });
     });
   };
-  const doSwap = async (item: SwappableItem, to: { id: string; name: string }) => {
+  const doSwap = async (item: SwappableItem, to: { id: string; name: string; dose?: TodayAlternative["dose"] }) => {
     if (swapBusy) return;
     setSwapBusy(true);
     try {
@@ -3621,7 +3633,7 @@ function TodaySessionCard({ structure, opts }: { structure: unknown; opts: Today
       if (res.ok) {
         // The new exercise's own safe alternatives replace the list (kept: option to swap back).
         const back = [{ id: item.exerciseId, name: item.name }, ...item.alternatives.filter((a) => a.id !== to.id)];
-        applySwapLocally(item.block, item.position, { name: to.name, exerciseId: to.id, alternatives: back, note: isIS ? `Þú skiptir úr ${item.name} (öruggur valkostur)` : `You swapped from ${item.name} (safe alternative)` });
+        applySwapLocally(item.block, item.position, { name: to.name, exerciseId: to.id, alternatives: back, dose: to.dose, note: isIS ? `Þú skiptir úr ${item.name} (öruggur valkostur)` : `You swapped from ${item.name} (safe alternative)` });
         setSwapOpenKey(null);
       }
     } catch {

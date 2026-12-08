@@ -11,6 +11,10 @@
  *
  * URL: `?md=today|MD-4|MD-3|MD-2|MD-1|MD+2` (default today). Refreshes every 60 s while the tab is visible. Never the
  * readiness colour: the groups are a training emphasis, not a verdict. Rules, not AI.
+ *
+ * One screen (2026-12-08): on a wide screen all groups sit in one row and the group area shrinks (CSS zoom) until it
+ * fits under the header, so nothing scrolls on the TV. The primer and the main lift show the phone's swap options in
+ * small type ("or …").
  */
 
 import * as React from "react";
@@ -88,12 +92,12 @@ export function GoalDisplayView({ data, err, mdKey, isEN, onPick, onLang }: {
 }) {
   const T = (en: string, is: string) => (isEN ? en : is);
   const groups = data?.display?.groups ?? [];
-  const cols = groups.length <= 2 ? "lg:grid-cols-2" : groups.length === 3 ? "lg:grid-cols-3" : groups.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3 2xl:grid-cols-5";
+  const { boxRef, gridRef } = useFitToBox([data, isEN]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 px-6 py-5 text-slate-100 lg:px-10">
+    <div className="flex min-h-screen flex-col bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 px-6 py-4 text-slate-100 lg:h-screen lg:overflow-hidden lg:px-8">
       {/* (0) Header */}
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-4">
+      <header className="flex shrink-0 flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-3">
         <div className="min-w-0">
           <div className="text-[13px] font-semibold uppercase tracking-[0.3em] text-slate-400">
             {data?.teamName ?? "MicroPulse"} · {T("Gym by goal", "Ræktin eftir markmiði")}
@@ -130,16 +134,22 @@ export function GoalDisplayView({ data, err, mdKey, isEN, onPick, onLang }: {
 
       {err ? <p className="mt-6 text-xl text-rose-300">{err}</p> : null}
 
-      {/* (1) One column per group */}
-      {data?.display ? (
-        <main className={`mt-5 grid grid-cols-1 gap-5 md:grid-cols-2 ${cols}`}>
-          {groups.map((g) => <GroupColumn key={g.key} g={g} isEN={isEN} />)}
-        </main>
-      ) : null}
+      {/* (1) One column per group, all in one row on a wide screen, shrunk to fit */}
+      <div ref={boxRef} className="mt-4 min-h-0 flex-1">
+        {data?.display ? (
+          <main
+            ref={gridRef}
+            className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"
+            style={{ "--cols": Math.max(1, groups.length) } as React.CSSProperties}
+          >
+            {groups.map((g) => <GroupColumn key={g.key} g={g} isEN={isEN} />)}
+          </main>
+        ) : null}
+      </div>
 
       {/* (2) Footer: what the phone adds */}
       {data?.display ? (
-        <footer className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3 text-[14px] text-slate-400">
+        <footer className="mt-3 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-2 text-[13px] text-slate-400">
           <span>
             {T("Yellow day = one set fewer; the phone shows each player's own session.", "Gulur dagur = einu setti færra; síminn sýnir lotu hvers og eins.")}
             {data.notListed > 0 ? ` ${T(`${data.notListed} not listed today: their own plan in the phone.`, `${data.notListed} ekki á listanum í dag: eigin áætlun í símanum.`)}` : ""}
@@ -149,6 +159,39 @@ export function GoalDisplayView({ data, err, mdKey, isEN, onPick, onLang }: {
       ) : null}
     </div>
   );
+}
+
+/**
+ * Shrinks the group grid (CSS zoom) until it fits in its box, on a wide screen only (a phone scrolls). Re-fits when the
+ * data or the window changes. Writes the style directly (no state), so nothing renders twice.
+ */
+function useFitToBox(deps: unknown[]) {
+  const boxRef = React.useRef<HTMLDivElement>(null);
+  const gridRef = React.useRef<HTMLElement>(null);
+  const fit = React.useCallback(() => {
+    const box = boxRef.current, grid = gridRef.current;
+    if (!box || !grid) return;
+    grid.style.zoom = "1";
+    if (window.innerWidth < 1024) return;
+    const room = box.getBoundingClientRect().height;
+    const fits = (z: number) => { grid.style.zoom = String(z); return grid.getBoundingClientRect().height <= room; };
+    if (fits(1)) return;
+    // The largest zoom that fits (columns re-wrap as they zoom, so search rather than divide).
+    let lo = 0.4, hi = 1;
+    for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+    grid.style.zoom = String(lo);
+  }, []);
+  React.useLayoutEffect(() => {
+    fit();
+    // Fonts load late: fit again once they are in.
+    void document.fonts?.ready.then(fit);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  React.useEffect(() => {
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [fit]);
+  return { boxRef, gridRef };
 }
 
 function MdButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -168,7 +211,7 @@ function GroupColumn({ g, isEN }: { g: DisplayGroup; isEN: boolean }) {
   const T = (en: string, is: string) => (isEN ? en : is);
   let n = 0;
   return (
-    <section className="flex min-w-0 flex-col rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+    <section className="flex min-w-0 flex-col rounded-2xl border border-white/10 bg-white/[0.04] p-4">
       <h2 className="font-[family-name:var(--font-display)] text-3xl font-extrabold leading-tight text-white">{g.label}</h2>
       <ul className="mt-2 flex flex-wrap gap-1.5">
         {g.members.map((m, i) => (
@@ -180,14 +223,14 @@ function GroupColumn({ g, isEN }: { g: DisplayGroup; isEN: boolean }) {
         ))}
       </ul>
 
-      <ol className="mt-4 flex-1 space-y-3">
+      <ol className="mt-3 flex-1 space-y-2">
         {g.blocks.length === 0 ? (
           <li className="text-lg text-slate-400">{T("No gym session on this day.", "Engin ræktarlota þennan dag.")}</li>
         ) : g.blocks.map((b, bi) => {
-          const prep = /warm|prep|mobil|upphit/i.test(b.title) && !b.primer;
+          const prep = b.prep;
           if (!prep) n += 1;
           return (
-            <li key={bi} className={`rounded-xl px-3 py-2.5 ${b.primer ? "bg-[color:var(--chart-2)]/15 ring-1 ring-[color:var(--chart-2)]/50" : "bg-white/[0.03]"}`}>
+            <li key={bi} className={`rounded-xl px-3 py-2 ${b.primer ? "bg-[color:var(--chart-2)]/15 ring-1 ring-[color:var(--chart-2)]/50" : "bg-white/[0.03]"}`}>
               <div className={`text-[12px] font-bold uppercase tracking-[0.2em] ${b.primer ? "text-[color:var(--chart-2)]" : "text-slate-400"}`}>
                 {prep ? T("Warm-up", "Upphitun") : b.primer ? `${n} · Primer` : `${n} · ${b.title}`}
               </div>
@@ -199,7 +242,7 @@ function GroupColumn({ g, isEN }: { g: DisplayGroup; isEN: boolean }) {
         })}
       </ol>
 
-      <div className="mt-4 space-y-1.5 border-t border-white/10 pt-3 text-[14.5px] leading-snug text-slate-300">
+      <div className="mt-3 space-y-1 border-t border-white/10 pt-2 text-[14px] leading-snug text-slate-300">
         <p>{g.why}</p>
         {g.weekNote ? <p className="text-slate-400">{g.weekNote}</p> : null}
         {g.suggestedNote ? <p className="text-slate-400">{g.suggestedNote}</p> : null}
@@ -219,6 +262,11 @@ function ItemRow({ it, isEN }: { it: DisplayItem; isEN: boolean }) {
         {it.sets} × {it.reps}
         {it.load ? <span className="ml-2 font-[family-name:var(--font-geist-sans)] text-[14px] font-medium text-slate-400">{it.load}</span> : null}
       </div>
+      {it.alternatives.length ? (
+        <div className="mt-0.5 text-[13px] leading-snug text-slate-400">
+          {isEN ? "or " : "eða "}{it.alternatives.join(" · ")}
+        </div>
+      ) : null}
     </li>
   );
 }

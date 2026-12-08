@@ -14,7 +14,9 @@
  *   1. Logs the swap in player_exercise_swaps (the coach's window + durable record).
  *   2. Rewrites the matching item in player_today_strength_override.structure so the
  *      Today card immediately shows the new exercise (name + safe alternatives kept,
- *      dose preserved; a note records the player swap).
+ *      dose preserved; a note records the player swap). An option that carries its own
+ *      dose (a primer option in the Yuri's place, 2026-12-08) takes that dose, and the
+ *      exercise swapped away goes back in the list with the dose it had.
  *
  * DELETE reverts a swap (restores the coach-sent exercise for that slot).
  *
@@ -30,7 +32,7 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { requireAuthedPlayerId, getPlayerTeamId } from "@/lib/session-rpe/server";
 import { EXERCISES_BY_ID } from "@/lib/micropulse/strengthProgramming/exerciseLibrary";
-import type { TodayStructureBlock, TodayStructureItem } from "@/lib/micropulse/strengthProgramming/toTodayStructure";
+import { itemDose, withAlternativeDose, type TodayAlternative, type TodayStructureBlock, type TodayStructureItem } from "@/lib/micropulse/strengthProgramming/toTodayStructure";
 import { normalizeSendMode } from "@/lib/micropulse/strengthProgramming/sendMode";
 import { palettePoolOf, programmeSwapOptions } from "@/lib/micropulse/strengthProgramming/programmeSwap";
 
@@ -143,6 +145,7 @@ export async function POST(req: Request) {
     }
 
     const teamId = await getPlayerTeamId(sb, playerId);
+    const toAlt = offered.find((a) => a.id === toExerciseId) as TodayAlternative | undefined;
 
     // Keep the coach-sent exercise as the slot's origin across repeat swaps, so DELETE
     // restores what the coach sent (not the player's previous swap).
@@ -178,8 +181,9 @@ export async function POST(req: Request) {
       toId: toExerciseId,
       fromId: fromExerciseId,
       newName: exName(toExerciseId),
+      dose: toAlt?.dose,
       alternatives: [
-        { id: fromExerciseId, name: stored.item.name || exName(fromExerciseId) },
+        { id: fromExerciseId, name: stored.item.name || exName(fromExerciseId), ...(toAlt?.dose ? { dose: itemDose(stored.item) } : {}) },
         ...offered.filter((a) => a.id !== toExerciseId && a.id !== fromExerciseId),
       ],
       note: isIS
@@ -229,9 +233,11 @@ export async function DELETE(req: Request) {
       // send-time list: palette-bound, safety-filtered), current exercise swapped back in.
       const stored = await readItem(sb, playerId, date, block, position);
       const cur = stored?.item;
-      const alternatives = cur
+      // The coach-sent exercise's own dose, when the swap had changed it (a primer option).
+      const originDose = (cur?.alternatives ?? []).find((a) => a?.id === fromId)?.dose;
+      const alternatives: TodayAlternative[] = cur
         ? [
-            ...(cur.exerciseId && cur.exerciseId !== fromId ? [{ id: cur.exerciseId, name: cur.name || exName(cur.exerciseId) }] : []),
+            ...(cur.exerciseId && cur.exerciseId !== fromId ? [{ id: cur.exerciseId, name: cur.name || exName(cur.exerciseId), ...(originDose ? { dose: itemDose(cur) } : {}) }] : []),
             ...(cur.alternatives ?? []).filter((a) => a && a.id !== fromId && a.id !== cur.exerciseId),
           ]
         : [];
@@ -240,6 +246,7 @@ export async function DELETE(req: Request) {
         fromId,
         newName: exName(fromId),
         alternatives,
+        dose: originDose,
         note: undefined, // clears the player-swap note
       });
     }
@@ -274,14 +281,14 @@ async function readItem(
 
 /** Replace one item in the stored today-structure by (block, position). Matches the
  *  block by its localized title and the position within that block's items. Keeps the
- *  dose (sets/reps/rest/method); updates name + exerciseId + alternatives + note. */
+ *  dose (sets/reps/rest/method) unless the option carries its own; updates name + exerciseId + alternatives + note. */
 async function rewriteStructure(
   sb: ReturnType<typeof getSupabaseAdmin>,
   playerId: string,
   date: string,
   block: string,
   position: number,
-  next: { toId: string; fromId: string; newName: string; alternatives: { id: string; name: string }[]; note?: string },
+  next: { toId: string; fromId: string; newName: string; alternatives: TodayAlternative[]; dose?: TodayAlternative["dose"]; note?: string },
 ): Promise<boolean> {
   const { data } = await sb
     .from("player_today_strength_override")
@@ -298,7 +305,7 @@ async function rewriteStructure(
   // Only rewrite if this really is the slot we think (id matches the from OR the item
   // currently has no id — defensive against a re-sent session).
   const updated: TodayStructureItem = {
-    ...item,
+    ...withAlternativeDose(item, next.dose),
     name: next.newName,
     exerciseId: next.toId,
     alternatives: next.alternatives.length ? next.alternatives : undefined,

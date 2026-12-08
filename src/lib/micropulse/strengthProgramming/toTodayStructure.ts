@@ -17,7 +17,9 @@
  * worse than that colour (handSentAdjust.ts): never the same reduction twice.
  */
 
-import type { StrengthSession, SessionBlock, ExerciseCategory } from "./types";
+import type { StrengthSession, SessionBlock, ExerciseCategory, PrescribedExercise } from "./types";
+import { PRIMER_ONLY_IDS } from "./palette";
+import { primerAlternativeDose } from "./yuriPrimer";
 import { EXERCISES_BY_ID } from "./exerciseLibrary";
 import { sessionFollowsBlock } from "./blockFit";
 import { pickPool } from "./playerPicks";
@@ -32,6 +34,56 @@ export function blockTakesVbt(b: Pick<SessionBlock, "exercises">): boolean {
   return b.exercises.some((ex) => VBT_CATEGORIES.has(ex.category));
 }
 
+/** A safe swap option on the Today card. */
+export type TodayAlternative = {
+  id: string;
+  name: string;
+  /** One of the player's own picks (2026-12-03). */
+  mine?: true;
+  /** The dose it takes in this slot when it is not the slot's own (a primer option in the Yuri's place, 2026-12-08).
+   *  Absent = the swap keeps the slot's dose. The swap writes it on the item, and puts the swapped-away exercise
+   *  back with the dose it had. */
+  dose?: { sets: number | string; reps: string; rest?: string; method?: string };
+};
+
+/**
+ * The safe swap options for one exercise of a session: the curated `alternatives` minus what today's safety rules rule
+ * out, inside the coach's team list (none at all when nothing of it is in the list; no list = the full curated list).
+ * The primer options are the exception: the coach chose them for the Yuri's slot (2026-12-08), so they need no list
+ * entry, and each carries the primer dose. Shared by the Today card and the gym TV, so both show the same options.
+ */
+export function safeAlternativesFor(session: StrengthSession, ex: Pick<PrescribedExercise, "exerciseId" | "dose">): TodayAlternative[] {
+  const lib = EXERCISES_BY_ID.get(ex.exerciseId);
+  if (!lib) return [];
+  const palettePool = new Set<string>(Object.values(session.teamPalette ?? {}).flat().filter((x): x is string => typeof x === "string"));
+  const blocked = new Set<string>(session.blockedExerciseIds ?? []);
+  const resolved = (lib.alternatives ?? [])
+    .map((id) => EXERCISES_BY_ID.get(id))
+    .filter((a): a is NonNullable<typeof a> => !!a && a.id !== lib.id && !blocked.has(a.id));
+  if (PRIMER_ONLY_IDS.has(lib.id)) {
+    return resolved.flatMap((a) => {
+      const d = primerAlternativeDose(a.id, ex.dose);
+      return d ? [{ id: a.id, name: a.nameEN || a.nameIS, dose: { sets: d.sets, reps: d.reps, rest: d.rest, method: d.intensity } }] : [];
+    });
+  }
+  const chosen = palettePool.size ? resolved.filter((a) => palettePool.has(a.id)) : resolved;
+  return chosen.map((a) => ({ id: a.id, name: a.nameEN || a.nameIS }));
+}
+
+/** An item's dose, as an option's `dose` (to put it back after a swap with its own dose). */
+export function itemDose(item: { sets?: number | string; reps?: string; rest?: string; method?: string }): NonNullable<TodayAlternative["dose"]> {
+  return { sets: item.sets ?? "", reps: item.reps ?? "", ...(item.rest ? { rest: item.rest } : {}), ...(item.method ? { method: item.method } : {}) };
+}
+
+/** Writes an option's own dose on the item (a swap to a primer option and back). No dose = the item keeps its own. */
+export function withAlternativeDose<T extends { sets?: number | string; reps?: string; rest?: string; method?: string }>(item: T, dose: TodayAlternative["dose"]): T {
+  if (!dose) return item;
+  const out: T = { ...item, sets: dose.sets, reps: dose.reps };
+  if (dose.rest) out.rest = dose.rest; else delete out.rest;
+  if (dose.method) out.method = dose.method; else delete out.method;
+  return out;
+}
+
 /** One item in the Today card structure (matches blockItemToRawString in PlayerClient). */
 export type TodayStructureItem = {
   name: string;
@@ -44,7 +96,7 @@ export type TodayStructureItem = {
   exerciseId?: string;
   /** Safe swap options (the exercise's curated `alternatives`, localized) the
    *  player may switch to on the Today card. Absent = no player swap offered. */
-  alternatives?: { id: string; name: string; /** One of the player's own picks (2026-12-03). */ mine?: true }[];
+  alternatives?: TodayAlternative[];
   /** Speed loss (%) at which the set stops (`ExerciseDose.velocityLossCap`) — read by the player's "All the details"
    *  (lota 8, `todayLiftRx.ts`). Absent on sessions sent before 2026-11-14. */
   vlCap?: number;
@@ -174,22 +226,18 @@ export function strengthSessionToTodayStructure(
         const lib = EXERCISES_BY_ID.get(ex.exerciseId);
         if (lib) {
           item.exerciseId = lib.id;
-          const resolved = (lib.alternatives ?? [])
-            .map((id) => EXERCISES_BY_ID.get(id))
-            .filter((a): a is NonNullable<typeof a> => !!a && a.id !== lib.id && !blocked.has(a.id));
-          // STRICT palette binding: when the coach has set a pool, only offer
-          // alternatives that are IN it — never fall back to the full safe list,
-          // or the player would see exercises the coach didn't approve. An empty
-          // intersection means "no swap offered" for this item. No pool at all
-          // (Lite/unconfigured team) → the full curated safe list.
-          const chosen = palettePool.size
-            ? resolved.filter((a) => palettePool.has(a.id))
-            : resolved;
+          // STRICT palette binding (safeAlternativesFor): when the coach has set a pool, only offer alternatives that
+          // are IN it — never fall back to the full safe list, or the player would see exercises the coach didn't
+          // approve. An empty intersection means "no swap offered" for this item. No pool at all (Lite/unconfigured
+          // team) → the full curated safe list. The primer options are the coach's own for that slot.
+          const chosen = safeAlternativesFor(session, ex);
           // The player's own picks in this group come first (his swaps), then the curated safe alternatives.
           const mine = pickSwapsFor(lib.id).map((id) => EXERCISES_BY_ID.get(id)!);
           const mineIds = new Set(mine.map((a) => a.id));
-          const alts = [...mine, ...chosen.filter((a) => !mineIds.has(a.id))]
-            .map((a) => ({ id: a.id, name: a.nameEN || a.nameIS, ...(mineIds.has(a.id) ? { mine: true as const } : {}) }));
+          const alts: TodayAlternative[] = [
+            ...mine.map((a) => ({ id: a.id, name: a.nameEN || a.nameIS, mine: true as const })),
+            ...chosen.filter((a) => !mineIds.has(a.id)),
+          ];
           if (alts.length > 0) item.alternatives = alts;
         }
         return item;

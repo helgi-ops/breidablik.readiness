@@ -20,6 +20,7 @@ import { applyBlockToSession } from "./blockEmphasis";
 import { withGoalPlanGym, type GoalPlanGym } from "./goalPlanGym";
 import { goalSeasonOf, withGoalSeason } from "./playerGoal";
 import { PRIMER_ONLY_IDS } from "./palette";
+import { safeAlternativesFor } from "./toTodayStructure";
 import type { CoachBlockRule } from "./seasonPhaseStrength";
 import type { CurrentBlock } from "./resolveCurrentBlock";
 import type { SendMode } from "./sendMode";
@@ -94,8 +95,14 @@ export type DisplayItem = {
   /** From the player's 8-week goal plan. */
   goal: boolean;
   primer: boolean;
+  /** The session's main lift (its first heavy compound lift). */
+  main: boolean;
+  /** The swap options the phone offers, by name (primer and main lift only, 2026-12-08): the same list as the phone
+   *  (`safeAlternativesFor`). */
+  alternatives: string[];
 };
-export type DisplayBlock = { title: string; primer: boolean; items: DisplayItem[] };
+/** `prep`: the warm-up / movement prep (the block's type, not its title, so both languages read it). */
+export type DisplayBlock = { title: string; primer: boolean; prep: boolean; items: DisplayItem[] };
 /** `none`: the team session group (no goal running or suggested). */
 export type DisplayMember = { name: string; source: "plan" | "suggestion" | "none"; week: number | null };
 export type DisplayGroup = {
@@ -122,24 +129,41 @@ export type GoalDisplay = {
 
 const isPrimer = (ex: PrescribedExercise) => PRIMER_ONLY_IDS.has(ex.exerciseId);
 
+/** The main lift: the session's first heavy compound lift (squat, trap-bar deadlift …). */
+function mainLiftId(session: StrengthSession | null): string | null {
+  for (const b of session?.blocks ?? []) for (const ex of b.exercises) if (ex.category === "COMPOUND_STRENGTH") return ex.exerciseId;
+  return null;
+}
+
 export function displayBlocks(session: StrengthSession | null, lang: DisplayLang): DisplayBlock[] {
   const isIS = lang === "IS";
+  const mainId = mainLiftId(session);
+  let mainSeen = false;
+  const altsOf = (ex: PrescribedExercise) => (session ? safeAlternativesFor(session, ex).map((a) => a.name) : []);
   return (session?.blocks ?? [])
     .filter((b) => b.exercises.length > 0)
     .map((b) => ({
       title: (isIS ? b.titleIS : b.titleEN) || b.titleEN || b.titleIS || "Block",
       primer: b.exercises.every(isPrimer),
-      items: b.exercises.map((ex) => ({
-        // Exercise names stay in English in both languages (the coach's call, 2026-12-05).
-        name: ex.nameEN || ex.nameIS,
-        sets: ex.dose.sets,
-        reps: ex.dose.reps,
-        rest: ex.dose.rest || null,
-        load: ex.dose.intensity || null,
-        cue: ex.dose.cue || null,
-        goal: !!ex.goalPlan,
-        primer: isPrimer(ex),
-      })),
+      prep: (b.type === "PREP" || b.type === "MOBILITY") && !b.exercises.every(isPrimer),
+      items: b.exercises.map((ex) => {
+        const main = !mainSeen && ex.exerciseId === mainId;
+        if (main) mainSeen = true;
+        const primer = isPrimer(ex);
+        return {
+          // Exercise names stay in English in both languages (the coach's call, 2026-12-05).
+          name: ex.nameEN || ex.nameIS,
+          sets: ex.dose.sets,
+          reps: ex.dose.reps,
+          rest: ex.dose.rest || null,
+          load: ex.dose.intensity || null,
+          cue: ex.dose.cue || null,
+          goal: !!ex.goalPlan,
+          primer,
+          main,
+          alternatives: primer || main ? altsOf(ex) : [],
+        };
+      }),
     }));
 }
 
