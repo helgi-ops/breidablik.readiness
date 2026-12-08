@@ -11,6 +11,7 @@ import { PLAYER_COPY } from "./playerCopy";
 import { lookupExercise } from "./exerciseDatabase";
 import { useExerciseVideoLookup } from "./exerciseVideos";
 import { embedDrillVideo } from "@/components/team/sessionShared";
+import { IntensityText } from "@/components/strength/IntensityText";
 import { playTimerDone } from "@/lib/client/timerChime";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -1297,7 +1298,7 @@ function ExerciseInfoModal({
                   : ex.name}
               </div>
               {ex.setsReps ? (
-                <div className="mt-1 text-sm font-semibold text-zinc-500">{ex.setsReps}</div>
+                <div className="mt-1 text-sm font-semibold text-zinc-500"><IntensityText text={ex.setsReps} /></div>
               ) : null}
             </div>
             <button
@@ -1314,7 +1315,7 @@ function ExerciseInfoModal({
               <div className="text-[11px] font-bold uppercase tracking-wide text-zinc-400 mb-1">
                 {isIS ? "Athugasemd" : "Note"}
               </div>
-              <div className="text-sm text-zinc-700 leading-relaxed">{ex.note}</div>
+              <div className="text-sm text-zinc-700 leading-relaxed"><IntensityText text={ex.note} /></div>
             </div>
           ) : null}
 
@@ -1688,7 +1689,7 @@ function ExerciseCard({
           <div className="flex flex-wrap items-baseline gap-x-1.5 min-w-0">
             <span className="text-sm font-semibold text-zinc-900 leading-snug">{effectiveExercise.name}</span>
             {effectiveExercise.setsReps ? (
-              <span className="text-xs font-semibold text-zinc-500 whitespace-nowrap">{effectiveExercise.setsReps}</span>
+              <span className="text-xs font-semibold text-zinc-500 whitespace-nowrap"><IntensityText text={effectiveExercise.setsReps} /></span>
             ) : null}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -1709,7 +1710,7 @@ function ExerciseCard({
             ) : null}
           </div>
         </div>
-        {effectiveExercise.note ? <div className="mt-0.5 text-xs text-zinc-500">{effectiveExercise.note}</div> : null}
+        {effectiveExercise.note ? <div className="mt-0.5 text-xs text-zinc-500"><IntensityText text={effectiveExercise.note} /></div> : null}
 
         {!dimmed && !hideRecommendationUi && recommendation?.shouldRenderRecommendation && uiInfo.badgeLabel ? (
           <div className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50/80 p-2.5">
@@ -3159,7 +3160,7 @@ function SessionFocusScreen({
                   return (
                     <div key={k} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 px-3.5 py-3">
                       <span className="min-w-0 truncate text-sm font-semibold text-zinc-900">{focusExName(m.name)}</span>
-                      {rm.setsReps ? <span className="shrink-0 text-sm font-medium text-zinc-500">{rm.setsReps}</span> : null}
+                      {rm.setsReps ? <span className="shrink-0 text-sm font-medium text-zinc-500"><IntensityText text={rm.setsReps} /></span> : null}
                     </div>
                   );
                 })}
@@ -3285,7 +3286,7 @@ function SessionFocusScreen({
                     </div>
                   </div>
                 ) : !recCtx && baseEx.note ? (
-                  <div className="rounded-xl bg-zinc-50 px-4 py-3 text-[13px] leading-relaxed text-zinc-600">{baseEx.note}</div>
+                  <div className="rounded-xl bg-zinc-50 px-4 py-3 text-[13px] leading-relaxed text-zinc-600"><IntensityText text={baseEx.note} /></div>
                 ) : null}
 
                 {setCounter}

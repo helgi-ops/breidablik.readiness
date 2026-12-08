@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { authFetch } from "@/lib/client/authFetch";
+import { IntensityText } from "@/components/strength/IntensityText";
 import { useLang } from "@/lib/lang";
 import { libraryExerciseFor } from "@/lib/micropulse/strengthProgramming/todayLiftRx";
 import { liftIdInText, VBT_LOAD_LIFTS } from "@/lib/micropulse/vbtLoad/loadFromSpeed";
@@ -1068,7 +1069,7 @@ export default function DisplayClient() {
                             <ul className="mt-1 list-disc pl-5 space-y-0.5">
                               {b.bullets.map((x, j) => (
                                 <li key={`${ck}-${v.label}-${idx2}-${j}`} className="text-[12.5px] leading-tight">
-                                  {x}
+                                  <IntensityText text={x} />
                                 </li>
                               ))}
                             </ul>
@@ -1128,7 +1129,7 @@ export default function DisplayClient() {
                             const w = lift ? liftLoads?.sent[s.playerId]?.[lift] ?? null : null;
                             return (
                               <li key={`${s.playerId}-${i}-${j}`} className="text-[12.5px] leading-tight">
-                                {x}
+                                <IntensityText text={x} />
                                 {w ? (
                                   <span className="ml-1 font-semibold tabular-nums" title={isIS ? "Úr eigin stangarhraða leikmannsins" : "From the player's own bar speed"}>
                                     · {w.kind === "last" ? (isIS ? "síðast " : "last ") : w.kind === "start" ? (isIS ? "byrja á um " : "start about ") : ""}{kgOnTv(w.kg, isIS)} kg

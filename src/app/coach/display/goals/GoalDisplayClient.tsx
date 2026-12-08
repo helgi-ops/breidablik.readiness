@@ -21,6 +21,7 @@ import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLang } from "@/lib/lang";
 import { authFetch } from "@/lib/client/authFetch";
+import { IntensityText } from "@/components/strength/IntensityText";
 import type { DisplayGroup, DisplayItem, DisplayMdKey } from "@/lib/micropulse/strengthProgramming/goalDisplay";
 import type { GoalDisplayPayload } from "@/lib/micropulse/strengthProgramming/goalDisplayLoader";
 
@@ -246,7 +247,7 @@ function GroupColumn({ g, isEN }: { g: DisplayGroup; isEN: boolean }) {
       </ol>
 
       <div className="mt-3 space-y-1 border-t border-white/10 pt-2 text-[14px] leading-snug text-slate-300">
-        <p>{g.why}</p>
+        <p><IntensityText text={g.why} dark /></p>
         {g.weekNote ? <p className="text-slate-400">{g.weekNote}</p> : null}
         {g.suggestedNote ? <p className="text-slate-400">{g.suggestedNote}</p> : null}
       </div>
@@ -265,7 +266,7 @@ function ItemRow({ it, isEN }: { it: DisplayItem; isEN: boolean }) {
       </div>
       <div className="font-[family-name:var(--font-display)] text-[17px] font-semibold tabular-nums text-slate-200">
         {it.sets} × {it.reps}
-        {it.load ? <span className="ml-2 font-[family-name:var(--font-geist-sans)] text-[14px] font-medium text-slate-400">{it.load}</span> : null}
+        {it.load ? <span className="ml-2 font-[family-name:var(--font-geist-sans)] text-[14px] font-medium text-slate-400"><IntensityText text={it.load} dark /></span> : null}
       </div>
       {it.loads.length || it.loadsNoNumber ? (
         <div className="mt-0.5 text-[14px] leading-snug text-slate-300">
@@ -296,7 +297,7 @@ function ItemRow({ it, isEN }: { it: DisplayItem; isEN: boolean }) {
             <React.Fragment key={a.name}>
               {i > 0 ? " · " : null}
               {a.name}
-              {a.target ? <span className="font-semibold tabular-nums text-slate-300"> {a.target}</span> : null}
+              {a.target ? <span className="font-semibold tabular-nums text-slate-300"> <IntensityText text={a.target} dark /></span> : null}
             </React.Fragment>
           ))}
         </div>
