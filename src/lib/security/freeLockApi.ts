@@ -74,6 +74,7 @@ export const FREE_BLOCKED_READ_PATHS = [
   "/api/player/strength-picks",
   "/api/coach/team/player-strength-picks",
   "/api/coach/display/goals", // the gym TV by goal (2026-12-08): goal plans + strength sessions
+  "/api/coach/display/lift-loads", // weights from bar speed on the gym TV (2026-12-08)
 ] as const;
 
 const TABLE = [

@@ -2,6 +2,11 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { authFetch } from "@/lib/client/authFetch";
+import { useLang } from "@/lib/lang";
+import { libraryExerciseFor } from "@/lib/micropulse/strengthProgramming/todayLiftRx";
+import { liftIdInText, VBT_LOAD_LIFTS } from "@/lib/micropulse/vbtLoad/loadFromSpeed";
+import type { LiftLoadsResponse } from "@/app/api/coach/display/lift-loads/route";
 import { useRouter, useSearchParams } from "next/navigation";
 
 // shadcn/ui
@@ -61,7 +66,8 @@ type IndivSession = {
   name: string;
   colorKey: ColorKey | null;
   title: string;
-  blocks: Array<{ title: string; bullets: string[] }>;
+  /** `lifts[i]`: the lift bar speed covers that bullet i names (its weight is appended on the screen), else null. */
+  blocks: Array<{ title: string; bullets: string[]; lifts?: (string | null)[] }>;
 };
 
 type TemplateSetOption = {
@@ -175,16 +181,29 @@ function formatTodayItem(raw: unknown): string {
 }
 
 /** Turn a SENT "today structure" ([{block, items:[{…}]}]) into {title, bullets[]}. */
-function blocksFromTodayStructure(struct: unknown): Array<{ title: string; bullets: string[] }> {
+/** The lift bar speed covers (trap bar, split squat, bench) that a sent item is, or null. */
+function liftIdOfTodayItem(raw: unknown): string | null {
+  if (typeof raw === "string") return liftIdInText(raw);
+  if (!raw || typeof raw !== "object") return null;
+  const it = raw as Record<string, unknown>;
+  const name = String(it.name ?? it.title ?? it.exercise ?? "");
+  const lib = libraryExerciseFor(it.exerciseId, name);
+  return lib && VBT_LOAD_LIFTS[lib.id] ? lib.id : liftIdInText(name);
+}
+
+const kgOnTv = (kg: number, isIS: boolean) => (isIS ? String(kg).replace(".", ",") : String(kg));
+
+function blocksFromTodayStructure(struct: unknown): Array<{ title: string; bullets: string[]; lifts?: (string | null)[] }> {
   if (!Array.isArray(struct)) return [];
   return (struct as Array<Record<string, unknown>>)
     .map((b) => {
       const title = String(b?.block ?? b?.title ?? "—").trim() || "—";
       const itemsRaw = Array.isArray(b?.items) ? (b.items as unknown[]) : [];
-      const bullets = itemsRaw.map(formatTodayItem).filter(Boolean);
-      return bullets.length ? { title, bullets } : null;
+      const kept = itemsRaw.map((raw) => ({ line: formatTodayItem(raw), lift: liftIdOfTodayItem(raw) })).filter((x) => x.line);
+      const bullets = kept.map((x) => x.line);
+      return bullets.length ? { title, bullets, lifts: kept.map((x) => x.lift) } : null;
     })
-    .filter(Boolean) as Array<{ title: string; bullets: string[] }>;
+    .filter(Boolean) as Array<{ title: string; bullets: string[]; lifts?: (string | null)[] }>;
 }
 
 function variantLabelToABC(v: string | null): "A" | "B" | "C" | null {
@@ -292,6 +311,10 @@ export default function DisplayClient() {
   const [viewMode, setViewMode] = useState<"standard" | "individualised">("standard");
   const [viewModeTouched, setViewModeTouched] = useState(false);
   const [individualSessions, setIndividualSessions] = useState<IndivSession[]>([]);
+  // Each player's weight (kg) for the lifts bar speed covers — the same number as his phone (lift-loads route).
+  const [liftLoads, setLiftLoads] = useState<LiftLoadsResponse | null>(null);
+  const [langRaw] = useLang();
+  const isIS = langRaw === "IS";
   // "Send to all" (individualised mode) — pushes each active player their session.
   const [sending, setSending] = useState(false);
   const [sendMd, setSendMd] = useState<"AUTO" | "MD-4" | "MD-3" | "MD-2" | "MD-1" | "MD+1">("AUTO");
@@ -681,6 +704,34 @@ export default function DisplayClient() {
     });
   }, [variantsByColor]);
 
+  // Weights for the TV: re-read with every refresh of the screen and when the MD day changes. Fail-safe: no weights.
+  useEffect(() => {
+    if (!teamId) return;
+    let alive = true;
+    void (async () => {
+      try {
+        const res = await authFetch(`/api/coach/display/lift-loads${selectedMdDay ? `?md=${encodeURIComponent(selectedMdDay)}` : ""}`, { cache: "no-store" });
+        const json = (await res.json().catch(() => null)) as LiftLoadsResponse | null;
+        if (alive) setLiftLoads(res.ok && json?.ok ? json : null);
+      } catch {
+        if (alive) setLiftLoads(null);
+      }
+    })();
+    return () => { alive = false; };
+  }, [teamId, selectedMdDay, lastUpdated]);
+
+  // The lifts with weights that the templates on screen name (hand-written lines, matched by the lift's name).
+  const teamLiftLoads = useMemo(() => {
+    if (!liftLoads?.team.length) return [];
+    const named = new Set<string>();
+    for (const ck of MODES) {
+      const v = currentVariantByColor[ck];
+      if (!v) continue;
+      for (const b of normalizeBlocks(v.structure)) for (const x of b.bullets) { const id = liftIdInText(x); if (id) named.add(id); }
+    }
+    return liftLoads.team.filter((l) => named.has(l.liftId) && (l.loads.length > 0 || l.noNumber > 0));
+  }, [liftLoads, currentVariantByColor]);
+
   const prevMode = () => setMode((m) => MODES[(MODES.indexOf(m) - 1 + MODES.length) % MODES.length]);
   const nextMode = () => setMode((m) => MODES[(MODES.indexOf(m) + 1) % MODES.length]);
 
@@ -887,6 +938,43 @@ export default function DisplayClient() {
         </CardContent>
       </Card>
 
+      {viewMode === "standard" && teamLiftLoads.length ? (
+        <Card className="border border-slate-200">
+          <CardHeader className="pb-1">
+            <CardTitle className="text-base">{isIS ? "Þyngdir í dag (kg)" : "Weights today (kg)"}</CardTitle>
+            <CardDescription className="text-xs">
+              {isIS
+                ? "Úr eigin stangarhraða hvers leikmanns (reglur, ekki AI). * = upphafsþyngd: mæld fyrir meira en 8 vikum, staðfest með fyrsta setti."
+                : "From each player's own bar speed (rules, not AI). * = start weight: measured more than 8 weeks ago, check it with the first set."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {teamLiftLoads.map((l) => (
+              <div key={l.liftId} className="text-[13.5px] leading-snug">
+                <span className="font-semibold">{l.name}</span> <span className="text-muted-foreground">({l.zone})</span>
+                {l.loads.length ? (
+                  <span>
+                    {": "}
+                    {l.loads.map((w, i) => (
+                      <React.Fragment key={`${l.liftId}-${w.name}-${i}`}>
+                        {i > 0 ? " · " : null}
+                        {w.name} <b className="tabular-nums">{kgOnTv(w.kg, isIS)}{w.kind === "start" ? "*" : ""}</b>
+                      </React.Fragment>
+                    ))}
+                  </span>
+                ) : null}
+                {l.noNumber ? (
+                  <span className="text-muted-foreground">
+                    {l.loads.length ? " · " : ": "}
+                    {isIS ? `${l.noNumber} án tölu: finna þyngdina með fyrsta setti` : `${l.noNumber} with no number yet: find the weight with the first set`}
+                  </span>
+                ) : null}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
+
       {viewMode === "standard" ? (
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {MODES.map((ck) => {
@@ -1035,9 +1123,22 @@ export default function DisplayClient() {
                       <div key={`${s.playerId}-${i}`} className="rounded-xl border bg-white p-2">
                         <div className="text-[13px] font-semibold leading-tight">{b.title}</div>
                         <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                          {b.bullets.map((x, j) => (
-                            <li key={`${s.playerId}-${i}-${j}`} className="text-[12.5px] leading-tight">{x}</li>
-                          ))}
+                          {b.bullets.map((x, j) => {
+                            const lift = b.lifts?.[j] ?? null;
+                            const w = lift ? liftLoads?.sent[s.playerId]?.[lift] ?? null : null;
+                            return (
+                              <li key={`${s.playerId}-${i}-${j}`} className="text-[12.5px] leading-tight">
+                                {x}
+                                {w ? (
+                                  <span className="ml-1 font-semibold tabular-nums" title={isIS ? "Úr eigin stangarhraða leikmannsins" : "From the player's own bar speed"}>
+                                    · {w.kind === "last" ? (isIS ? "síðast " : "last ") : w.kind === "start" ? (isIS ? "byrja á um " : "start about ") : ""}{kgOnTv(w.kg, isIS)} kg
+                                  </span>
+                                ) : lift ? (
+                                  <span className="ml-1 text-muted-foreground">· {isIS ? "engin tala enn" : "no number yet"}</span>
+                                ) : null}
+                              </li>
+                            );
+                          })}
                         </ul>
                       </div>
                     );
