@@ -6,7 +6,7 @@ const TODAY = "2026-12-07";
 const jump = (h: Array<[string, number]>): ProfileMetricInput => ({
   copyKey: "cmj_height", key: "cmj_height", how: "", unit: "cm", decimals: 1, lowerIsBetter: false,
   history: h.map(([date, value]) => ({ date, value })),
-  change: { pct: 1, abs: 0.5, by: "MicroPulse", source: "" },
+  change: { pct: 3.2, by: "Carroll 2019", source: "" },
 });
 const sprint = (h: Array<[string, number]>): ProfileMetricInput => ({
   copyKey: "sprint_10m", key: "sprint_10m", how: "", unit: "s", decimals: 2, lowerIsBetter: true,
@@ -65,7 +65,7 @@ describe("buildTeamRetests", () => {
     expect(j.rows.map((r) => r.status)).toEqual(["worse", "better", "same", "first"]);
     expect(j.rows[0].change).toBe("2.0 cm lower");
     expect(j.rows[0].pct).toBe("−5.0%");
-    expect(j.markLine).toBe("Better or worse = a change of more than 0.5 cm and 1% since the last test (MicroPulse's mark, not a published one). Less than that = the same.");
+    expect(j.markLine).toBe("Better or worse = a change of more than 3.2% since the last test (Carroll 2019). Less than that = the same.");
     const s = t.tests.find((x) => x.key === "sprint_10m")!;
     expect(s.rows[0].change).toBe("0.08 s faster");
     expect(s.markLine).toMatch(/more than 3% since the last test \(Altmann 2019\)/);

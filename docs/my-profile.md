@@ -20,9 +20,12 @@ English. English only, by the coach's call, also when the app is set to Icelandi
 
 - Compared with the player's own history and published research only. Never teammates, never another player's number,
   no percentile, no injury or medical field, no readiness colour (`assertNoMedicalLeak` on the response).
-- "A real change" uses marks the system already has: timing gates < 3% between tests (Altmann 2019); endurance 3% /
-  5% (MicroPulse's working marks, said as such); jump 0.5 cm and 1%, pull 3%, Nordic 15 N and 3% (MicroPulse's
-  personal-best margins). Other tests show the difference without calling it real or noise.
+- "A real change" uses marks the system already has: timing gates < 3% between tests (Altmann 2019); jump height 3.2%
+  and jump quickness 5.4% (between-session CV, Carroll 2019); groin squeeze 6.3% (Ryan 2019); endurance 3% / 5%
+  (MicroPulse's working marks, said as such); pull 3%, Nordic 15 N and 3% (MicroPulse's personal-best margins). Jump
+  power per kg has no mark: it shows the difference without calling it real or noise.
+- The same rule (`compareWithLast`) gives the card's Better / Same / Worse pill and the coach's Retests page
+  (`/coach/retests`), so both always agree.
 - Reference groups: sprints = `SPRINT_REFERENCE` (Oleksy 2024 men, Booysen 2019 / Gepfert 2026 women), worded
   faster / slower than, never a grade; force plates = `classifyValdMetric` (same bands as the coach), a band with no
   published norm is called "a rough guide"; endurance = `classifyFitnessResult`.

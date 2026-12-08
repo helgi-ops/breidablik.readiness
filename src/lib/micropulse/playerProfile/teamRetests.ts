@@ -3,8 +3,8 @@
  * Pure and client-safe. Rules only, no AI.
  *
  * One rule for both sides: `compareWithLast` from My profile. A change counts as better / worse only when it is bigger
- * than the test's "real change" mark (timing gates: under 3% between tests, Altmann 2019; jump / pull / Nordic /
- * endurance: MicroPulse's own marks, said as such; jump quickness: Carroll 2019; groin squeeze: Ryan 2019). Inside the
+ * than the test's "real change" mark (timing gates: under 3% between tests, Altmann 2019; jump height and quickness:
+ * Carroll 2019; groin squeeze: Ryan 2019; pull / Nordic / endurance: MicroPulse's own marks, said as such). Inside the
  * mark = the same. A test with no mark (jump power) shows the difference without calling it better or worse (coach's
  * call, 2026-12-07).
  *

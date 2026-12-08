@@ -210,7 +210,9 @@ function valdNote(metric: string, value: number, pop: PopKey): string[] {
   return [`The research bands: ${r.ref.en} (${r.citation}).`];
 }
 
-const PB_JUMP: ChangeMark = { pct: 1, abs: 0.5, by: "MicroPulse", source: "MicroPulse counts a jump as a real change when it moves more than 0.5 cm and 1%, the same margin it uses for a personal best." };
+// Jump height (coach, 2026-12-08): Carroll 2019's between-session CV replaced MicroPulse's 0.5 cm / 1% margin. The
+// personal-best notification keeps its own margin (personalBest/index.ts) — a PB is "higher than ever", not a retest.
+const JUMP_CHANGE: ChangeMark = { pct: 3.2, by: "Carroll 2019", source: "jump height from a force-plate jump usually varies by about 3.2% between two test days of the same player (Carroll 2019: 11 college volleyball players, tested twice a week for 14 weeks). A bigger change is more than test noise." };
 const PB_PULL: ChangeMark = { pct: 3, by: "MicroPulse", source: "MicroPulse counts a pull as a real change when it moves more than 3%, the same margin it uses for a personal best." };
 // Published marks (2026-12-07, coach asked for a mark on these two). Both are the test's typical between-test variation
 // (CV); a change bigger than that is counted as real, as Ryan 2019 states for the squeeze.
@@ -231,7 +233,7 @@ export function cmjMetrics(tests: CmjTest[], pop: PopKey): ProfileMetricInput[] 
     const l = latestOf(height);
     out.push({
       copyKey: "cmj_height", key: "cmj_height", how: HOW_MEASURED.forceplates, unit: "cm", decimals: 1, lowerIsBetter: false,
-      history: height, change: PB_JUMP, reference: valdReference("cmjJumpHeightCm", l.value, pop),
+      history: height, change: JUMP_CHANGE, reference: valdReference("cmjJumpHeightCm", l.value, pop),
       notes: ["Each test is the mean of your jumps that day, not your single best jump, so one lucky jump doesn't move it.", ...valdNote("cmjJumpHeightCm", l.value, pop)],
     });
   }

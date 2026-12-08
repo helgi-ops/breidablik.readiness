@@ -25,7 +25,7 @@
  */
 
 export const PHASE_CHANGE_CITATION =
-  "Gathercole et al. 2015 (IJSPP, Table 2 reliability); Marques & Buchheit 2026 (Jump Height Lies); Cormack, Newton & McGuigan 2008 (FT:CT)";
+  "Gathercole et al. 2015 (IJSPP, Table 2 reliability); Carroll 2019 (JSCR, RSImod between-session CV); Marques & Buchheit 2026 (Jump Height Lies); Cormack, Newton & McGuigan 2008 (FT:CT)";
 
 /**
  * A change must exceed ~1.5× the metric's typical measurement error (its CV) to
@@ -71,7 +71,7 @@ export const METRIC_META = {
     worseClause: { en: "jump height is down vs usual", is: "stökkhæð er lægri en venjulega" },
   },
   rsiMod: {
-    cvPct: 6.0, // reactive strength (JH ÷ contraction time) — compounds two sources
+    cvPct: 5.4, // RSImod between-session CV on force plates (Carroll 2019; coach, 2026-12-08). Was a 6.0 estimate — Gathercole 2015 has no RSI row.
     worse: "decrease",
     label: { en: "RSI-modified", is: "RSI-modified" },
     worseClause: { en: "RSI-modified is down vs usual", is: "RSI-modified er lægra en venjulega" },
