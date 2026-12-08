@@ -53,6 +53,22 @@ better), with a row in the running-profile block showing both numbers it came fr
 Citations: 505 = Nimphius 2016 (505 left and right next to a 30 m sprint with a 10 m split) · Stewart 2014
 (505 test–retest reliability, ICC 0.88–0.95); sprints = Haugen & Buchheit 2016 (sprint testing methods) · Nimphius 2016.
 
+## Sprint testing page (2026-12-08)
+
+`/coach/sprint-testing` (sidebar "Sprint testing", card on Assessments, link from the VALD Assessment sprint card): the
+whole squad's 30 m sprint with its 10 m split on one test day. Pure read in `sprintTesting/sprintDay.ts`, route
+`/api/coach/sprint-testing`, team PDF `SprintTestingPdf.tsx`. Descriptive only — it steers no plan, goal suggestion or
+readiness colour (the coach's call, 2026-12-08).
+
+- **Same run.** `player_fitness_test.split_10m_s` (migration 20261208150000) holds the 10 m split of the SAME run on a
+  30 m row (SmartSpeed's middle gate, assumed at 10 m). The 10 m and the 10–30 m stretch come from it; the day's fastest
+  10 m from another run is shown beside it, never subtracted from the 30 m. `fieldTestSignals.splitDays` uses it too.
+- **Change between tests** is real at 3% or more (Altmann 2019, `GATE_CHANGE`), as on My profile and Retests.
+- **Profile, acceleration or speed** (MicroPulse's description, not from a study): each stretch against the squad
+  median the same day in %; a gap of 3 points or more names the relatively weaker one ("Acceleration weaker" /
+  "Speed weaker"), else "Even". The 3 borrows the test-noise mark. Shown only from 8 runners that day.
+- **Reference:** the squad medians against the one cited group in `SPRINT_REFERENCE` (men: Oleksy 2024), never a grade.
+
 ## One reading of results
 
 `loadPeriodization` reads MAS through `resolveMas` (`load/speedZonesData.ts`, the same resolver as Conditioning's

@@ -18,7 +18,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import type { AthleteSignalSet, MetricSample } from "./athleteProfile";
 
-export type FieldTestRow = { playerId: string; date: string; type: "sprint_10m" | "sprint_30m" | "cod_505_left" | "cod_505_right"; value: number; source: "test_day" | "assessment" };
+export type FieldTestRow = { playerId: string; date: string; type: "sprint_10m" | "sprint_30m" | "cod_505_left" | "cod_505_right"; value: number; source: "test_day" | "assessment";
+  /** On a 30 m row: the 10 m split of the same run (player_fitness_test.split_10m_s), when timed. */
+  split10?: number };
 
 export const FIELD_TEST_TYPES = ["sprint_10m", "sprint_30m", "cod_505_left", "cod_505_right"] as const;
 const ASSESSMENT_CODE: Record<string, FieldTestRow["type"]> = { sprint_10m_s: "sprint_10m", sprint_30m_s: "sprint_30m" };
@@ -92,13 +94,16 @@ export function latestFieldTests(rows: FieldTestRow[]): FieldTestLatest {
   };
 }
 
-/** Per day with both a 10 m and a 30 m time (30 m slower): the 10 → 30 m split and its average speed. */
+/** Per day with both a 10 m and a 30 m time (30 m slower): the 10 → 30 m split and its average speed. The 30 m
+ *  run's own 10 m split wins when it was timed (2026-12-08): the day's best 10 m can come from another run. */
 function splitDays(rs: FieldTestRow[]): Array<{ date: string; value: number; kmh: number; sprint10: number; sprint30: number }> {
-  const days = new Map<string, { s10?: number; s30?: number }>();
+  const days = new Map<string, { s10?: number; s30?: number; own10?: number }>();
   for (const r of rs) {
     if (r.type !== "sprint_10m" && r.type !== "sprint_30m") continue;
     const d = days.get(r.date) ?? {};
-    if (r.type === "sprint_10m") d.s10 = r.value; else d.s30 = r.value;
+    if (r.type === "sprint_10m") d.s10 = r.value;
+    else { d.s30 = r.value; if (r.split10 != null && r.split10 > 0 && r.split10 < r.value) d.own10 = r.split10; }
+    if (d.own10 != null) d.s10 = d.own10;
     days.set(r.date, d);
   }
   return [...days.entries()]
@@ -142,8 +147,8 @@ export function reduceFieldTests(rows: FieldTestRow[]): Map<string, AthleteSigna
 export async function loadFieldTestRows(sb: SupabaseClient, teamId: string, playerId?: string): Promise<FieldTestRow[]> {
   const out: FieldTestRow[] = [];
   try {
-    const ft = await fetchAllPages<{ id: string; player_id: string; test_date: string | null; test_type: string; result_value: number | string | null }>((from, to) => {
-      let q = sb.from("player_fitness_test").select("id, player_id, test_date, test_type, result_value")
+    const ft = await fetchAllPages<{ id: string; player_id: string; test_date: string | null; test_type: string; result_value: number | string | null; split_10m_s: number | string | null }>((from, to) => {
+      let q = sb.from("player_fitness_test").select("id, player_id, test_date, test_type, result_value, split_10m_s")
         .eq("team_id", teamId).in("test_type", [...FIELD_TEST_TYPES]);
       if (playerId) q = q.eq("player_id", playerId);
       return q.order("id").range(from, to);
@@ -151,7 +156,8 @@ export async function loadFieldTestRows(sb: SupabaseClient, teamId: string, play
     for (const r of ft) {
       const v = fin(r.result_value);
       if (v == null || !r.test_date) continue;
-      out.push({ playerId: r.player_id, date: r.test_date.slice(0, 10), type: r.test_type as FieldTestRow["type"], value: v, source: "test_day" });
+      const split10 = fin(r.split_10m_s);
+      out.push({ playerId: r.player_id, date: r.test_date.slice(0, 10), type: r.test_type as FieldTestRow["type"], value: v, source: "test_day", ...(split10 != null ? { split10 } : {}) });
     }
   } catch { /* store unavailable → no test-day rows */ }
   try {

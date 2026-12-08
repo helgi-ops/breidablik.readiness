@@ -39,6 +39,8 @@ export type SmartSpeedResult = {
   type: "sprint_10m" | "sprint_30m";
   seconds: number;
   distanceM: 10 | 30;
+  /** On a 30 m row: the 10 m split of the SAME run (middle gate at 10 m), when timed. */
+  split10?: number;
   note: string;
 };
 
@@ -109,6 +111,7 @@ export function pickSmartSpeedResults(summaries: SmartSpeedSummary[]): { results
       const splits = best.split != null ? ` · 10 m ${fmt(best.split)} s · 10–30 m ${fmt(best.t - best.split)} s` : "";
       results.push({
         profileId, date, type: "sprint_30m", seconds: r3(best.t), distanceM: 30,
+        ...(best.split != null ? { split10: r3(best.split) } : {}),
         note: `SmartSpeed · best of ${day.thirty.length} valid${splits}${droppedNote}`,
       });
     }

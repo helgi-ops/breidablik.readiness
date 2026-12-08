@@ -127,6 +127,7 @@ export async function syncValdSmartSpeed(teamId: string): Promise<SmartSpeedSync
       time_s: r.seconds,
       distance_m: r.distanceM,
       source: SMARTSPEED_SOURCE,
+      split_10m_s: r.split10 ?? null,
       notes: r.note,
     }));
     if (rows.length) {

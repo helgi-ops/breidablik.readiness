@@ -33,7 +33,7 @@ function bestPerDay<R extends { date: string; value: number }>(rows: R[], lowerI
   return [...by.values()];
 }
 
-const GATE_CHANGE: ChangeMark = {
+export const GATE_CHANGE: ChangeMark = {
   pct: 3,
   by: "Altmann 2019",
   source: "sprint times on timing gates usually vary by under 3% between two tests of the same player (Altmann 2019, a review of speed tests in football). A bigger change is more than test noise.",

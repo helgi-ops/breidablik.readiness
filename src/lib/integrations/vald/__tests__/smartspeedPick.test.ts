@@ -52,6 +52,16 @@ describe("pickSmartSpeedResults", () => {
     const { results } = pickSmartSpeedResults([run(30, 4.3)]);
     expect(results.map((r) => r.type)).toEqual(["sprint_30m"]);
     expect(results[0].note).toBe("SmartSpeed · best of 1 valid");
+    expect(results[0].split10).toBeUndefined();
+  });
+
+  it("keeps the 10 m split of the SAME run as the best 30 m, even when another run had the faster 10 m", () => {
+    const { results } = pickSmartSpeedResults([run(30, 4.2, { split: 1.78 }), run(30, 4.25, { split: 1.72 })]);
+    const ten = results.find((r) => r.type === "sprint_10m")!;
+    const thirty = results.find((r) => r.type === "sprint_30m")!;
+    expect(ten.seconds).toBe(1.72);
+    expect(thirty.seconds).toBe(4.2);
+    expect(thirty.split10).toBe(1.78);
   });
 
   it("skips invalid trials, reaction starts, other test types, laps and other distances", () => {

@@ -41,6 +41,11 @@ describe("10 → 30 m split (30 m − 10 m, no 20 m gate needed)", () => {
     expect(latestFieldTests([row({ date: "2026-10-01" }), row({ type: "sprint_30m", value: 4.2, date: "2026-10-08" })]).split10to30).toBeNull();
     expect(latestFieldTests([row({ value: 1.8 }), row({ type: "sprint_30m", value: 1.7 })]).split10to30).toBeNull();
   });
+  it("the 30 m run's own 10 m split wins over the day's best 10 m from another run (2026-12-08)", () => {
+    const r = latestFieldTests([row({ value: 1.72, date: "2026-12-08" }), row({ type: "sprint_30m", value: 4.2, split10: 1.78, date: "2026-12-08" })]);
+    expect(r.split10to30).toEqual({ value: 2.42, kmh: 29.8, sprint10: 1.78, sprint30: 4.2, date: "2026-12-08" });
+    expect(r.sprint10?.value).toBe(1.72);
+  });
 });
 
 describe("COD deficit (Nimphius 2016)", () => {
