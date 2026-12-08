@@ -48,10 +48,13 @@ export const TIME_BUDGET_TRIM = "TIME_BUDGET_TRIM";
 export const MICRODOSE_MAX_MIN = 25;
 /** @deprecated the same 25 min now holds on every day: use MICRODOSE_MAX_MIN. */
 export const MD4_TIME_BUDGET_MIN = MICRODOSE_MAX_MIN;
+/** The days whose upper-body filler the time trim never takes (the coach's call, 2026-12-08: MD-3 keeps its upper body
+ *  now that the IMTP primer takes the time the Yuri did not). The trim goes on to C and one set of B2 instead. */
+export const UPPER_KEPT_DAYS: ReadonlySet<string> = new Set(["MD-3"]);
 export const TIME_BUDGET_EVIDENCE =
   "The coach's microdose rule (2026-12-05; MD-4 table from the UEFA Fitness B weekly plans, 2026-11-22): every gym " +
-  "session 20–25 min before training with the warm-up and rests. Drop the upper-body filler, then the C exercise, then " +
-  "one set of B2; B1 (the heavy lift) is never cut. The injury-prevention work (Nordic, Copenhagen and the test " +
+  "session 20–25 min before training with the warm-up and rests. Drop the upper-body filler (kept on MD-3, the coach's " +
+  "call 2026-12-08), then the C exercise, then one set of B2; B1 (the heavy lift) is never cut. The injury-prevention work (Nordic, Copenhagen and the test " +
   "add-ons) always stays and is done after field training, so it is not counted in the 25 (MicroPulse's reading of the " +
   "table). MicroPulse's estimate: sets × (30 s of work + the rest), a complex round by round (30 s between its " +
   "exercises, its longest rest between rounds), 6 min warm-up.";
@@ -141,8 +144,8 @@ const MD3: DayRule = {
   bans: { heavyEccentric: true },
   ballisticZone: { min: 1.1, max: null },
   note: {
-    en: "The heavy lift that opens a contrast set stays and counts in the 9 loaded reps; a light loaded jump in the same rounds (≤ 40% of max) counts as jumps, not loaded reps; Copenhagen at body weight stays here (the coach's calls, 2026-11-22 and 2026-11-23).",
-    is: "Þunga lyftan sem opnar contrast-sett helst og telst með í 9 hlöðnum endurtekningum; létt hlaðið hopp í sömu umferðum (≤ 40% af hámarki) telst sem stökk, ekki hlaðnar endurtekningar; Copenhagen með eigin líkamsþyngd helst hér (ákvarðanir þjálfara, 2026-11-22 og 2026-11-23).",
+    en: "The heavy lift that opens a contrast set stays and counts in the 9 loaded reps; a light loaded jump in the same rounds (≤ 40% of max) counts as jumps, not loaded reps; Copenhagen at body weight stays here (the coach's calls, 2026-11-22 and 2026-11-23). The 25 min time trim never takes the upper-body filler here (the coach's call, 2026-12-08).",
+    is: "Þunga lyftan sem opnar contrast-sett helst og telst með í 9 hlöðnum endurtekningum; létt hlaðið hopp í sömu umferðum (≤ 40% af hámarki) telst sem stökk, ekki hlaðnar endurtekningar; Copenhagen með eigin líkamsþyngd helst hér (ákvarðanir þjálfara, 2026-11-22 og 2026-11-23). 25 mín. tímareglan tekur aldrei efri hluta fyllinguna hér (ákvörðun þjálfara, 2026-12-08).",
   },
 };
 
@@ -763,8 +766,10 @@ function trimForTime(blocks: SessionBlock[], md: string, prior: AppliedAdaptatio
     }
   };
   // On MD+1 for a player who played, the upper body IS the day's strength work (MDPLUS1_UPPER_STRENGTH), not a filler.
+  // On MD-3 the upper body stays too (the coach's call, 2026-12-08: UPPER_KEPT_DAYS).
   const upperIsTheWork = prior.some((a) => a.ruleId === "MDPLUS1_UPPER_STRENGTH");
-  if (!upperIsTheWork) take("upper", { en: "upper-body filler", is: "efri hluta fylling" });
+  const upperKept = upperIsTheWork || UPPER_KEPT_DAYS.has(md);
+  if (!upperKept) take("upper", { en: "upper-body filler", is: "efri hluta fylling" });
   take("C", { en: "C exercise", is: "C æfing" });
   const b2Done = prior.some((a) => a.ruleId === TIME_BUDGET_TRIM && a.actionEN.includes(B2_SET_MARK));
   if (est() > budget && !b2Done) {
@@ -786,8 +791,11 @@ function trimForTime(blocks: SessionBlock[], md: string, prior: AppliedAdaptatio
   const end = est();
   const noted = prior.some((a) => a.ruleId === TIME_BUDGET_TRIM && /^Kept/.test(a.actionEN));
   if (end > budget && !noted) {
+    const upperStays = UPPER_KEPT_DAYS.has(md) && timeRoles(blocks).some((rs) => rs.includes("upper"));
     out.push(line({ en: `still estimated at ${end} min`, is: `enn metin ${end} mín.` },
-      { en: "Kept: B1 (the heavy lift) is never cut and the injury-prevention work always stays.", is: "Haldið: B1 (þunga lyftan) er aldrei skorin og meiðslaforvörnin helst alltaf." }));
+      upperStays
+        ? { en: `Kept: B1 (the heavy lift) is never cut, the injury-prevention work always stays and the upper body stays on ${md} (the coach's call).`, is: `Haldið: B1 (þunga lyftan) er aldrei skorin, meiðslaforvörnin helst alltaf og efri hlutinn helst á ${md} (ákvörðun þjálfara).` }
+        : { en: "Kept: B1 (the heavy lift) is never cut and the injury-prevention work always stays.", is: "Haldið: B1 (þunga lyftan) er aldrei skorin og meiðslaforvörnin helst alltaf." }));
   }
   return out;
 }

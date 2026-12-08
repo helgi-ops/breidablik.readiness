@@ -8,7 +8,7 @@ import { join } from "node:path";
 import {
   estimateSessionMinutes,
   DAY_RULES, DAY_RULE_TABLE, DAY_RULE_TIME_NOTE, DAY_RULE_TRIM, DAY_RULE_ZONE, DAY_RULE_COACH_DAY_OFF, MATCH_DAY_RULE,
-  TIME_BUDGET_EVIDENCE, TIME_BUDGET_TRIM, timeRoles, dayCategoryOf, enforceDayRules, everyExerciseHasDayCategory, heavyVelocityLossCapFor, repsOfLine,
+  TIME_BUDGET_EVIDENCE, TIME_BUDGET_TRIM, UPPER_KEPT_DAYS, timeRoles, dayCategoryOf, enforceDayRules, everyExerciseHasDayCategory, heavyVelocityLossCapFor, repsOfLine,
   zoneNum,
 } from "../dayRules";
 import { NEAR_MATCH_ZONE } from "../weekRule";
@@ -212,13 +212,21 @@ describe("MD-4 — max strength + power", () => {
     expect(find(twice, "ex_bulgarian_ss")!.dose.sets).toBe(2);
   });
 
-  it("every day is a microdose (2026-12-05): MD-3 and MD+3 are trimmed to 25 min as well", () => {
+  it("every day is a microdose (2026-12-05): MD+3 is trimmed to 25 min as well", () => {
     const blocks = () => [blk("COMPOUND", [ex("ex_trap_bar_dl", { sets: 3, reps: "3", intensity: "80% 1RM", rest: "4 min" })]), blk("ACCESSORY", [ex("ex_db_bench_press", { sets: 3, reps: "8", rest: "3 min" }), ex("ex_db_row", { sets: 3, reps: "8", rest: "3 min" })])];
-    for (const md of ["MD-3", "MD+3"] as const) {
-      const out = enforceDayRules(session(md, blocks()))!;
-      expect(timeLines(out).length).toBeGreaterThan(0);
-      expect(estimateSessionMinutes(out.blocks)).toBeLessThanOrEqual(25);
-    }
+    const out = enforceDayRules(session("MD+3", blocks()))!;
+    expect(timeLines(out).length).toBeGreaterThan(0);
+    expect(estimateSessionMinutes(out.blocks)).toBeLessThanOrEqual(25);
+  });
+
+  it("MD-3 keeps its upper-body filler (the coach's call, 2026-12-08): the trim says so instead of cutting it", () => {
+    const blocks = () => [blk("COMPOUND", [ex("ex_trap_bar_dl", { sets: 3, reps: "3", intensity: "80% 1RM", rest: "4 min" })]), blk("ACCESSORY", [ex("ex_db_bench_press", { sets: 3, reps: "8", rest: "3 min" }), ex("ex_db_row", { sets: 3, reps: "8", rest: "3 min" })])];
+    const out = enforceDayRules(session("MD-3", blocks()))!;
+    expect(find(out, "ex_db_bench_press")!.dose.sets).toBe(3);
+    expect(find(out, "ex_db_row")!.dose.sets).toBe(3);
+    expect(timeLines(out).some((a) => / taken out\.$/.test(a.actionEN))).toBe(false);
+    expect(timeLines(out).some((a) => /upper body stays on MD-3/.test(a.actionEN))).toBe(true);
+    expect(UPPER_KEPT_DAYS.has("MD-3")).toBe(true);
   });
 
   it("an earlier 'Kept … still over' line goes once a later cut brings the session under 25 min", () => {

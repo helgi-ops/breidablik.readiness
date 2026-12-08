@@ -154,7 +154,8 @@ að ofan. Línan segir „French contrast heldur hringjunum“.
     milli hringja (2–3 mín í contrast, 3 mín í French contrast).
   - Nordic og Copenhagen teljast ekki með; þær eru gerðar eftir æfingu.
 - **Ef æfingin fer yfir** er skorið í þessari röð:
-  1. fylling í efri hluta (ekki á MD+1 hjá þeim sem spiluðu: þá er efri hlutinn styrkvinna dagsins);
+  1. fylling í efri hluta (ekki á MD+1 hjá þeim sem spiluðu: þá er efri hlutinn styrkvinna dagsins; aldrei á MD-3,
+     ákvörðun þjálfarans 8. des. 2026, eftir að IMTP-primerinn tók tímann sem Yuri tók ekki: `UPPER_KEPT_DAYS`);
   2. C-æfing;
   3. eitt sett af B2.
 - **Aldrei skorið:** B1 (þunga lyftan), upphitun, skipting þjálfarans og forvörn.
