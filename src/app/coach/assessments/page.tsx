@@ -53,6 +53,15 @@ const ASSESSMENTS: Assessment[] = [
     tag: { EN: "VALD · sprints · endurance", IS: "VALD · sprettir · þol" },
   },
   {
+    href: "/coach/sprint-testing",
+    title: { EN: "Sprint testing", IS: "Sprettpróf" },
+    blurb: {
+      EN: "The squad's 30 m sprint with the 10 m split on a test day: acceleration and speed from the same run, own bests, and a team PDF.",
+      IS: "30 m sprettur hópsins með 10 m millitíma á prófdegi: hröðun og hraði úr sama hlaupi, eigið besta og PDF fyrir liðið.",
+    },
+    tag: { EN: "SmartSpeed · 10 / 30 m", IS: "SmartSpeed · 10 / 30 m" },
+  },
+  {
     href: "/coach/force-plate",
     title: { EN: "VALD Assessment", IS: "VALD-mat" },
     blurb: {

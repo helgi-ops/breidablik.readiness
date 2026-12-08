@@ -161,6 +161,7 @@ export const rehabProtocolLinks: SidebarLink[] = [
 // Not club/tier-gated (the old links weren't), so no filterForTier entries.
 export const performanceAnalyticsLinks: SidebarLink[] = [
   { href: "/coach/assessments",        label: { EN: "Assessments",                      IS: "Mælingar" } },
+  { href: "/coach/sprint-testing",     label: { EN: "Sprint testing",                   IS: "Sprettpróf" } },
 ];
 
 // Planning split into pitch / S&C workflows (May 2026). Coaches were

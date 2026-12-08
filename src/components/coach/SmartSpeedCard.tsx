@@ -7,6 +7,7 @@
  * For football teams each distance also says how the time compares with one cited reference group (smartspeedRead.ts).
  */
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { buildSmartSpeedRead, SPRINT_SETUP_CAVEAT, type SmartSpeedRow } from "@/lib/integrations/vald/smartspeedRead";
 import type { PopKey } from "@/lib/micropulse/vald/benchmarks";
@@ -43,7 +44,10 @@ export default function SmartSpeedCard({ playerId, pop }: { playerId: string; po
     <div className="rounded-xl border border-zinc-200 bg-white p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="text-sm font-semibold text-zinc-900">Sprint (timing gates)</div>
-        <div className="text-[11px] text-zinc-400">SmartSpeed · {read.distances[0].latest.date}</div>
+        <div className="flex items-baseline gap-3 text-[11px] text-zinc-400">
+          <span>SmartSpeed · {read.distances[0].latest.date}</span>
+          <Link href={`/coach/sprint-testing?date=${read.distances[0].latest.date}`} className="text-[#2740e6] hover:underline">Squad table →</Link>
+        </div>
       </div>
       <p className="mt-1.5 text-[15px] font-bold text-zinc-900">{read.verdict}</p>
       <ul className="mt-1.5 space-y-0.5 text-[13px] text-zinc-600">
