@@ -13,6 +13,7 @@ import type { RtpAssessment, RtpCriterion } from "./types";
 import { computeSprintCost } from "@/lib/micropulse/load/criticalSpeed";
 import { classifyValdMetric, benchmarkPopulationNote } from "@/lib/micropulse/vald/benchmarks";
 import { buildGroinStrength, findGroinAdductorTest, GROIN_STRENGTH_CITATION } from "@/lib/micropulse/vald/groinStrength";
+import { SPRINT_SETUP_CAVEAT, compareToReference, type SmartSpeedRead } from "@/lib/integrations/vald/smartspeedRead";
 
 /** CS/D′ inputs for the optional sprint-capacity section (same source as the Conditioning card). */
 export type RtpSprintInput = { csKmh: number; dPrimeM: number; dPrimePercentile?: number | null; mssKmh?: number | null };
@@ -21,7 +22,7 @@ const n1 = (v: number | null | undefined, unit = "") => (v == null ? "—" : `${
 const n0 = (v: number | null | undefined, unit = "") => (v == null ? "—" : `${Math.round(Number(v))}${unit}`);
 const statusLabel: Record<RtpCriterion["status"], string> = { PASS: "PASS", CAUTION: "CAUTION", FLAG: "FLAG", NO_DATA: "—" };
 
-export function buildRtpReportDocument(a: RtpAssessment, narrative?: string | null, sprint?: RtpSprintInput | null): ReportDocument {
+export function buildRtpReportDocument(a: RtpAssessment, narrative?: string | null, sprint?: RtpSprintInput | null, smartSpeed?: SmartSpeedRead | null): ReportDocument {
   const sections: ReportSection[] = [];
 
   // 1. Athlete & injury context
@@ -199,6 +200,24 @@ export function buildRtpReportDocument(a: RtpAssessment, narrative?: string | nu
           : []),
       ],
     });
+  }
+
+  // 3e. Sprints on the timing gates (SmartSpeed, 2026-12-08): the same read as the page's sprint card (smartspeedRead),
+  // latest vs own best, the 10–30 m stretch of the same run, and the one cited reference group. Never a grade.
+  if (smartSpeed?.present) {
+    const s2 = (n: number) => `${n.toFixed(2)} s`;
+    const rows: Record<string, string>[] = [{ metric: "Read", value: smartSpeed.verdict }];
+    for (const d of smartSpeed.distances) {
+      const own = d.testDays === 1 ? "first test" : d.latest.seconds <= d.best.seconds ? `own best · ${d.testDays} test days` : `own best ${s2(d.best.seconds)} (${d.best.date}) · ${d.vsBestPct}% slower · ${d.testDays} test days`;
+      rows.push({ metric: `${d.label} (${d.latest.date})`, value: `${s2(d.latest.seconds)} · ${own}` });
+      if (d.type === "sprint_30m" && d.latest.split10 != null) {
+        const fly = d.latest.seconds - d.latest.split10;
+        rows.push({ metric: "10–30 m (same run)", value: `${s2(fly)} · ${((20 / fly) * 3.6).toFixed(1)} km/h average · 10 m split ${s2(d.latest.split10)}` });
+      }
+      if (d.reference) rows.push({ metric: `Reference ${d.label}`, value: `${compareToReference(d.latest.seconds, d.reference)} — ${d.reference.group} (${d.reference.citation})` });
+    }
+    rows.push({ metric: "Set-up", value: SPRINT_SETUP_CAVEAT });
+    sections.push({ id: "sprint-gates", title: "Sprint (timing gates)", kind: "TABLE", data: rows });
   }
 
   // 4. Change-of-direction asymmetry

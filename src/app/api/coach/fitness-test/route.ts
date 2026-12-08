@@ -31,6 +31,7 @@ type Row = {
   id: string; test_date: string; test_type: string; result_value: number | string | null; result_unit: string | null;
   stage: number | string | null; time_s: number | string | null; distance_m: number | string | null;
   mas_kmh: number | string | null; vo2max_est: number | string | null; source: string | null; notes: string | null;
+  split_10m_s: number | string | null;
 };
 
 export async function GET(req: NextRequest) {
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
   if ("error" in a) return NextResponse.json({ ok: false, error: a.error }, { status: a.status });
 
   const { data } = await a.sb.from("player_fitness_test")
-    .select("id, test_date, test_type, result_value, result_unit, stage, time_s, distance_m, mas_kmh, vo2max_est, source, notes")
+    .select("id, test_date, test_type, result_value, result_unit, stage, time_s, distance_m, mas_kmh, vo2max_est, source, notes, split_10m_s")
     .eq("player_id", playerId).order("test_date", { ascending: false });
   const rows = ((data ?? []) as Row[]).map((r) => ({
     id: r.id, test_date: r.test_date, test_type: r.test_type,
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest) {
     stage: r.stage != null ? Number(r.stage) : null, time_s: r.time_s != null ? Number(r.time_s) : null,
     distance_m: r.distance_m != null ? Number(r.distance_m) : null,
     mas_kmh: r.mas_kmh != null ? Number(r.mas_kmh) : null, vo2max_est: r.vo2max_est != null ? Number(r.vo2max_est) : null,
-    source: r.source, notes: r.notes,
+    source: r.source, notes: r.notes, split_10m_s: r.split_10m_s != null ? Number(r.split_10m_s) : null,
     label: isFitnessTestType(r.test_type) ? FITNESS_TESTS[r.test_type].label : { en: r.test_type, is: r.test_type },
   }));
   return NextResponse.json({ ok: true, player_id: playerId, name: a.name, tests: rows });

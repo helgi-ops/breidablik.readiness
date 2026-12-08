@@ -9,12 +9,13 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { getSupabaseClient } from "@/lib/supabaseClient";
-import { buildSmartSpeedRead, SPRINT_SETUP_CAVEAT, type SmartSpeedRow } from "@/lib/integrations/vald/smartspeedRead";
+import { buildSmartSpeedRead, SPRINT_SETUP_CAVEAT, type SmartSpeedRead, type SmartSpeedRow } from "@/lib/integrations/vald/smartspeedRead";
 import type { PopKey } from "@/lib/micropulse/vald/benchmarks";
 
 const CITATION = "Haugen & Buchheit 2016 · Nimphius 2016";
 
-export default function SmartSpeedCard({ playerId, pop }: { playerId: string; pop?: PopKey | null }) {
+/** `onRead` hands the same read to the page's PDF (one fetch, one wording). */
+export default function SmartSpeedCard({ playerId, pop, onRead }: { playerId: string; pop?: PopKey | null; onRead?: (read: SmartSpeedRead | null) => void }) {
   const [rows, setRows] = useState<{ for: string; list: SmartSpeedRow[] } | null>(null);
   const [open, setOpen] = useState(false);
 
@@ -37,6 +38,7 @@ export default function SmartSpeedCard({ playerId, pop }: { playerId: string; po
   }, [playerId]);
 
   const read = useMemo(() => buildSmartSpeedRead(rows?.for === playerId ? rows.list : [], pop ?? null), [rows, playerId, pop]);
+  useEffect(() => { onRead?.(rows?.for === playerId && read.present ? read : null); }, [read, rows, playerId, onRead]);
   const hasReference = read.distances.some((d) => d.reference);
   if (!read.present) return null;
 

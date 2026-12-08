@@ -25,6 +25,8 @@ export type SmartSpeedRow = {
   result_value: number | null;
   source: string | null;
   notes: string | null;
+  /** On a 30 m row: the 10 m split of the same run (2026-12-08), when timed. */
+  split_10m_s?: number | null;
 };
 
 export type SprintReference = {
@@ -82,7 +84,7 @@ export function compareToReference(seconds: number, ref: SprintReference): strin
 export type SmartSpeedDistanceRead = {
   type: "sprint_10m" | "sprint_30m";
   label: string;
-  latest: { date: string; seconds: number; note: string | null };
+  latest: { date: string; seconds: number; note: string | null; /** 30 m only: the 10 m split of that run. */ split10: number | null };
   best: { date: string; seconds: number };
   /** % slower than the own best (0 when the latest is the best). */
   vsBestPct: number;
@@ -104,11 +106,12 @@ const LABEL = { sprint_10m: "10 m", sprint_30m: "30 m" } as const;
 const s2 = (n: number) => `${n.toFixed(2)} s`;
 
 function readDistance(rows: SmartSpeedRow[], type: "sprint_10m" | "sprint_30m", pop: PopKey | null): SmartSpeedDistanceRead | null {
-  const byDay = new Map<string, { seconds: number; note: string | null }>();
+  const byDay = new Map<string, { seconds: number; note: string | null; split10: number | null }>();
   for (const r of rows) {
     if (r.test_type !== type || r.result_value == null || !(r.result_value > 0)) continue;
     const cur = byDay.get(r.test_date);
-    if (!cur || r.result_value < cur.seconds) byDay.set(r.test_date, { seconds: r.result_value, note: r.notes });
+    const split = r.split_10m_s != null && r.split_10m_s > 0 && r.split_10m_s < r.result_value ? Number(r.split_10m_s) : null;
+    if (!cur || r.result_value < cur.seconds) byDay.set(r.test_date, { seconds: r.result_value, note: r.notes, split10: split });
   }
   if (!byDay.size) return null;
   const history = [...byDay.entries()].map(([date, v]) => ({ date, seconds: v.seconds })).sort((a, b) => b.date.localeCompare(a.date));
@@ -117,7 +120,7 @@ function readDistance(rows: SmartSpeedRow[], type: "sprint_10m" | "sprint_30m", 
   return {
     type,
     label: LABEL[type],
-    latest: { date: latestDay.date, seconds: latestDay.seconds, note: byDay.get(latestDay.date)?.note ?? null },
+    latest: { date: latestDay.date, seconds: latestDay.seconds, note: byDay.get(latestDay.date)?.note ?? null, split10: byDay.get(latestDay.date)?.split10 ?? null },
     best,
     vsBestPct: Math.round(((latestDay.seconds - best.seconds) / best.seconds) * 1000) / 10,
     testDays: history.length,

@@ -11,6 +11,7 @@ import Link from "next/link";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { buildRtpReportDocument, type RtpSprintInput } from "@/lib/micropulse/rtp/rtpReportDocument";
 import { buildPdfRenderModel } from "@/lib/micropulse/reporting/pdfModel";
+import type { SmartSpeedRead } from "@/lib/integrations/vald/smartspeedRead";
 import { downloadReportPdf } from "@/components/reporting/ReportPdf";
 import PagePurpose from "@/components/coach/PagePurpose";
 import BodyMassWidget from "@/components/coach/BodyMassWidget";
@@ -126,7 +127,9 @@ export default function ValdAssessmentView({ playerId, onSwitchPlayer, initialPl
     }
   }
 
-  const doc = useMemo(() => (assessment ? buildRtpReportDocument(assessment, narrative, csSprint) : null), [assessment, narrative, csSprint]);
+  // The sprint card's own read (SmartSpeedCard hands it up), so the PDF says what the card says.
+  const [smartSpeed, setSmartSpeed] = useState<SmartSpeedRead | null>(null);
+  const doc = useMemo(() => (assessment ? buildRtpReportDocument(assessment, narrative, csSprint, smartSpeed) : null), [assessment, narrative, csSprint, smartSpeed]);
 
   async function generateNarrative() {
     if (!assessment) return;
@@ -294,7 +297,7 @@ export default function ValdAssessmentView({ playerId, onSwitchPlayer, initialPl
       {/* Key reads — groin strength and sprints, each verdict → facts → details. Both self-hide without data. */}
       <div className="grid gap-4 md:grid-cols-2 md:[&>*:only-child]:col-span-2">
         <GroinAdductorCard limbStrength={a.limbStrength} />
-        <SmartSpeedCard playerId={playerId} pop={a.benchmarkPop} />
+        <SmartSpeedCard playerId={playerId} pop={a.benchmarkPop} onRead={setSmartSpeed} />
       </div>
 
       <ValdTrainingFocus plan={buildValdTrainingPlan(a, false)} is={false} />

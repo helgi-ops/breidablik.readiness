@@ -5,6 +5,13 @@ const row = (test_date: string, test_type: string, result_value: number, source 
   ({ test_date, test_type, result_value, source, notes });
 
 describe("buildSmartSpeedRead", () => {
+  it("carries the same-run 10 m split on the latest 30 m (2026-12-08); none when it is missing or not faster", () => {
+    const r = buildSmartSpeedRead([{ ...row("2026-12-08", "sprint_30m", 4.2), split_10m_s: 1.78 }]);
+    expect(r.distances[0].latest.split10).toBe(1.78);
+    expect(buildSmartSpeedRead([row("2026-12-08", "sprint_30m", 4.2)]).distances[0].latest.split10).toBeNull();
+    expect(buildSmartSpeedRead([{ ...row("2026-12-08", "sprint_30m", 4.2), split_10m_s: 4.3 }]).distances[0].latest.split10).toBeNull();
+  });
+
   it("hides without SmartSpeed rows (manual sprints belong to the fitness-test card)", () => {
     expect(buildSmartSpeedRead([row("2026-12-06", "sprint_10m", 1.7, "manual")]).present).toBe(false);
     expect(buildSmartSpeedRead([]).present).toBe(false);
