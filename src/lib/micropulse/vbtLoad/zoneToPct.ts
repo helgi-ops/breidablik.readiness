@@ -82,3 +82,53 @@ export function zoneDecidesIntensity(exerciseId: string, intensity: string | nul
   const replacement = says ? to : `${zoneText(zone)} (${to})`;
   return { intensity: intensity.replace(PCT_RE, replacement), from: m[0].trim(), to, ref: z.ref };
 }
+
+// ─── The written % → a speed zone (2026-12-08, the coach's call) ─────────────────────────────────────────────────
+
+/** A written "% 1RM" / "% of max" (never a "% velocity loss" or "% MVC"). */
+const WRITTEN_PCT_RE = /(\d+(?:[.,]\d+)?)(?:\s*[–-]\s*(\d+(?:[.,]\d+)?))?\s*%\s*(?:1\s*RM|of max)/i;
+/** A single written % is read as that % ± this much (the equations are rounded to 5% everywhere else). */
+export const PCT_HALF_BAND = 2.5;
+
+/** The bar speed a % of max stands for in this lift: the lift's own equation read backwards, only inside the loads
+ *  its study measured. null when there is no equation or the % is outside them. */
+export function speedForPct(exerciseId: string, pct: number): number | null {
+  const eq = ZONE_PCT_EQUATIONS[exerciseId];
+  if (!eq || !Number.isFinite(pct)) return null;
+  // The % falls as the speed rises, so it is highest at vMin and lowest at vMax.
+  if (pct > eq.pct(eq.vMin) || pct < eq.pct(eq.vMax)) return null;
+  let lo = eq.vMin, hi = eq.vMax;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (eq.pct(mid) > pct) lo = mid; else hi = mid;
+  }
+  return Math.round(((lo + hi) / 2) * 1000) / 1000;
+}
+
+export type PctZone = { zone: SpeedZone; pctText: string; ref: string };
+
+/**
+ * The speed zone a written % of max stands for on a day with no bar-speed zone of its own ("80% 1RM" → the speed 80%
+ * moves at in this lift). A range is read as written; a single % as that % ± 2.5. Ends outside the loads the study
+ * measured are held at its last measured load; a % wholly outside gives null (no number rather than a guess).
+ */
+export function zoneForWrittenPct(exerciseId: string, intensity: string | null | undefined): PctZone | null {
+  const eq = ZONE_PCT_EQUATIONS[exerciseId];
+  if (!eq || !intensity) return null;
+  const m = intensity.match(WRITTEN_PCT_RE);
+  if (!m) return null;
+  const a = num(m[1]);
+  const b = m[2] != null ? num(m[2]) : a;
+  if (!(a > 0) || !(b >= a) || b > 100) return null;
+  const top = eq.pct(eq.vMin), bottom = eq.pct(eq.vMax);
+  if (a > top || b < bottom) return null;
+  const single = m[2] == null;
+  const lowPct = Math.max(bottom, single ? a - PCT_HALF_BAND : a);
+  const highPct = Math.min(top, single ? a + PCT_HALF_BAND : b);
+  const min = speedForPct(exerciseId, highPct);
+  const max = speedForPct(exerciseId, lowPct);
+  if (min == null || max == null || !(max > min)) return null;
+  const r = (v: number) => Math.round(v * 100) / 100;
+  if (!(r(max) > r(min))) return null;
+  return { zone: { min: r(min), max: r(max) }, pctText: single ? `${m[1]}%` : `${m[1]}–${m[2]}%`, ref: eq.ref };
+}

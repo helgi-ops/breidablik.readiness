@@ -85,6 +85,9 @@ export default function VbtLoadSuggestPanel({ lang }: { lang: "EN" | "IS" }) {
   for (const l of read.noZone) facts.push(isIS
     ? `${l.name}: ${l.players} leikmenn eiga mælingar, en dagsreglurnar gefa ekkert hraðasvæði — engin þyngd ráðlögð nema æfingin sjálf hafi svæði.`
     : `${l.name}: ${l.players} players have sets, but the day rules give it no speed zone — no weight is suggested unless the session item has one.`);
+  if (data.unread?.length) facts.push(isIS
+    ? `Mældar æfingar sem engin regla les enn (engin þyngd ráðlögð): ${data.unread.slice(0, 4).map((u) => `${u.name} (${u.sets} sett, ${u.players} leikm.)`).join(", ")}${data.unread.length > 4 ? ` +${data.unread.length - 4}` : ""}.`
+    : `Measured exercises no rule reads yet (no weight suggested): ${data.unread.slice(0, 4).map((u) => `${u.name} (${u.sets} sets, ${u.players} players)`).join(", ")}${data.unread.length > 4 ? ` +${data.unread.length - 4}` : ""}.`);
 
   const shown = data.rows.filter((r) => r.byDay.length);
   return (
@@ -162,8 +165,8 @@ export default function VbtLoadSuggestPanel({ lang }: { lang: "EN" | "IS" }) {
 
       <p className="mt-2 text-[10.5px] leading-snug text-slate-400">
         {isIS
-          ? "Þyngd lesin af eigin þyngdar- og hraðalínu leikmanns (3+ þyngdir, r² ≥ 0,5, 90 dagar), annars síðasta mælda setti fært eftir hraða á kg hjá hópnum. Miðjan á lokuðu svæði, 0,06 m/s inn fyrir opið; aldrei meira en 10% yfir þyngstu mældu þyngd (þak) né undir 80% af léttustu (gólf); 2,5 kg skref — reglur MicroPulse. Hraðinn á deginum ræður: meira en 0,06 m/s frá → breyta um 4–5%. Leikmaður á 8 vikna markmiðsplani fær hraðasvæði markmiðsins þá daga sem þunga lyfta markmiðsins er þessi lyfta (svæði þjálfarans, raðað eftir Mann 2015); dálkhausinn sýnir svæði dagsreglunnar."
-          : "Weight read off the player's own load–speed line (3+ weights, r² ≥ 0.5, 90 days), else his last measured set moved by the squad's speed-per-kg. Middle of a closed zone, 0.06 m/s inside an open one; never more than 10% above his heaviest measured weight (cap) nor below 80% of his lightest (floor); 2.5 kg steps — MicroPulse's rules. The speed on the day decides: more than 0.06 m/s off → change 4–5%. A player on an 8-week goal plan gets his goal's zone on the days his goal's heavy lift is this lift (the coach's goal zones, ordered by Mann 2015); the column header shows the day rule's."}
+          ? "Þyngd lesin af eigin þyngdar- og hraðalínu leikmanns (3+ þyngdir, r² ≥ 0,5, 90 dagar), annars síðasta mælda setti fært eftir hraða á kg hjá hópnum. Miðjan á lokuðu svæði, 0,06 m/s inn fyrir opið; aldrei meira en 10% yfir þyngstu mældu þyngd (þak) né undir 80% af léttustu (gólf); 2,5 kg skref — reglur MicroPulse. Hraðinn á deginum ræður: meira en 0,06 m/s frá → breyta um 4–5%. Leikmaður á 8 vikna markmiðsplani fær hraðasvæði markmiðsins þá daga sem þunga lyfta markmiðsins er þessi lyfta (svæði þjálfarans, raðað eftir Mann 2015); dálkhausinn sýnir svæði dagsreglunnar. Á degi án hraðasvæðis gefur skrifað % af hámarki hraðamarkið, lesið úr jöfnu lyftunnar (trap bar: Gantois 2023; split squat: Liao 2023); án % sést aðeins síðasta þyngd."
+          : "Weight read off the player's own load–speed line (3+ weights, r² ≥ 0.5, 90 days), else his last measured set moved by the squad's speed-per-kg. Middle of a closed zone, 0.06 m/s inside an open one; never more than 10% above his heaviest measured weight (cap) nor below 80% of his lightest (floor); 2.5 kg steps — MicroPulse's rules. The speed on the day decides: more than 0.06 m/s off → change 4–5%. A player on an 8-week goal plan gets his goal's zone on the days his goal's heavy lift is this lift (the coach's goal zones, ordered by Mann 2015); the column header shows the day rule's. On a day with no speed zone a written % of max gives the speed target, read off the lift's own equation (trap bar: Gantois 2023; split squat: Liao 2023); with no % only the last weight is shown."}
         <span className="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-slate-500">{VBT_LOAD_CITATION}</span>
       </p>
     </section>

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { requireCoachAccessForTeam } from "@/lib/session-rpe/server";
 import { getDateKeyInTimezone, getOperationalTimezone } from "@/lib/notifications/schedule";
-import { loadGoalLiftZones, loadTeamSpeedSets } from "@/lib/micropulse/vbtLoad/server";
+import { loadGoalLiftZones, loadTeamSpeedSets, loadUnreadExerciseNames } from "@/lib/micropulse/vbtLoad/server";
 import type { GoalQuality } from "@/lib/micropulse/goalPlan/types";
 import {
   buildLoadSpeedModel, dayZoneForLift, loadChangeFromNewestDay, squadSlope, suggestLoad, VBT_LOAD_LIFTS,
@@ -22,7 +22,13 @@ export type CoachVbtLoadRow = {
    *  the day rule's — the same zone his Today card uses. */
   byDay: { md: "MD-4" | "MD-3"; zone: SpeedZone; goal: GoalQuality | null; suggestion: LoadSuggestion | null; change: LoadChange | null }[];
 };
-export type CoachVbtLoadResponse = { date: string; lifts: { id: string; name: string; squadSlope: number | null; players: number }[]; rows: CoachVbtLoadRow[] };
+export type CoachVbtLoadResponse = {
+  date: string;
+  lifts: { id: string; name: string; squadSlope: number | null; players: number }[];
+  rows: CoachVbtLoadRow[];
+  /** Measured exercise names no lift reads yet (name, sets, players) — nothing is suggested for them. */
+  unread: { name: string; sets: number; players: number }[];
+};
 
 /**
  * GET /api/coach/vbt-load?teamId=
@@ -42,7 +48,7 @@ export async function GET(req: Request) {
     if (error) throw new Error(error.message);
     const players = (roster ?? []) as { id: string; full_name: string | null }[];
     const ids = players.map((p) => p.id);
-    const [sets, goals] = await Promise.all([loadTeamSpeedSets(sb, ids), loadGoalLiftZones(sb, teamId, ids, date)]);
+    const [sets, goals, unread] = await Promise.all([loadTeamSpeedSets(sb, ids), loadGoalLiftZones(sb, teamId, ids, date), loadUnreadExerciseNames(sb, ids)]);
 
     const lifts: CoachVbtLoadResponse["lifts"] = [];
     const rows: CoachVbtLoadRow[] = [];
@@ -67,7 +73,7 @@ export async function GET(req: Request) {
       }
     }
     rows.sort((a, b) => a.liftId.localeCompare(b.liftId) || a.name.localeCompare(b.name));
-    return NextResponse.json({ date, lifts, rows } satisfies CoachVbtLoadResponse);
+    return NextResponse.json({ date, lifts, rows, unread } satisfies CoachVbtLoadResponse);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
     const status = message === "Unauthorized" ? 401 : message === "Forbidden" ? 403 : 500;

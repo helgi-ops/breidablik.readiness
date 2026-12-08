@@ -107,3 +107,21 @@ export async function loadTeamSpeedSets(sb: SupabaseClient, playerIds: string[])
   }
   return byLift;
 }
+
+/** Measured exercise names (GymAware / URU sets with a speed) that no lift in VBT_LOAD_LIFTS reads, for these players:
+ *  shown to the coach so a new lift with bar-speed data does not go unnoticed. Most sets first. */
+export async function loadUnreadExerciseNames(sb: SupabaseClient, playerIds: string[]): Promise<{ name: string; sets: number; players: number }[]> {
+  if (!playerIds.length) return [];
+  type R = { player_id: string; exercise_name: string | null };
+  const rows = await pageAll<R>((a, b) => sb.from("gymaware_vbt_sessions").select("player_id, exercise_name")
+    .in("player_id", playerIds).gt("load_kg", 0).not("mean_velocity", "is", null).order("id", { ascending: true }).range(a, b));
+  const by = new Map<string, { sets: number; players: Set<string> }>();
+  for (const r of rows) {
+    const name = (r.exercise_name ?? "").trim();
+    if (!name || liftIdForSourceName(name)) continue;
+    const e = by.get(name) ?? { sets: 0, players: new Set<string>() };
+    e.sets++; e.players.add(r.player_id);
+    by.set(name, e);
+  }
+  return [...by.entries()].map(([name, e]) => ({ name, sets: e.sets, players: e.players.size })).sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name));
+}

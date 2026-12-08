@@ -25,6 +25,7 @@ import { QUALITY_LABEL } from "@/lib/micropulse/goalPlan/common";
 import type { GoalQuality } from "@/lib/micropulse/goalPlan/types";
 import type { MdContext } from "@/lib/micropulse/strengthProgramming/types";
 import { VBT_LOAD_STEP_PCT, VBT_TOLERANCE_MS } from "@/lib/micropulse/vbtMethods";
+import { zoneForWrittenPct } from "./zoneToPct";
 
 export type SpeedSet = { playerId: string; date: string; loadKg: number; meanV: number };
 export type SpeedZone = { min: number; max: number | null };
@@ -33,6 +34,10 @@ export type SpeedZone = { min: number; max: number | null };
 export const VBT_LOAD_LIFTS: Record<string, { name: string; sourceNames: string[] }> = {
   ex_trap_bar_dl: { name: "Trap-bar deadlift", sourceNames: ["Deadlift (Trap Bar)", "Trap bar deadlift", "Trap-bar deadlift"] },
   ex_bulgarian_ss: { name: "Bulgarian split squat", sourceNames: ["Squat (Bulgarian Split)", "Bulgarian split squat"] },
+  // 2026-12-08 (the coach's call: "use whatever GymAware numbers a player has"). No day rule gives the bench a speed
+  // zone and no load–velocity equation for it is in zoneToPct.ts, so it shows "last time" and gets a suggested weight
+  // only when a session item carries its own zone.
+  ex_bb_bench_press: { name: "Bench press", sourceNames: ["Bench Press", "Barbell bench press", "Bench press (barbell)"] },
 };
 
 /** Library id for a GymAware / logged exercise name, or null. */
@@ -40,6 +45,17 @@ export function liftIdForSourceName(name: string | null | undefined): string | n
   const n = String(name ?? "").trim().toLowerCase();
   if (!n) return null;
   for (const [id, l] of Object.entries(VBT_LOAD_LIFTS)) if (l.sourceNames.some((s) => s.toLowerCase() === n)) return id;
+  return null;
+}
+
+/** The lift a free-text line names ("Trap Bar Deadlift 3x5 @ …"), for the hand-written TV templates whose items carry
+ *  no library id. Loose on spelling, strict on the lift: a dumbbell bench press is not the barbell bench. */
+export function liftIdInText(text: string | null | undefined): string | null {
+  const t = String(text ?? "").toLowerCase();
+  if (!t) return null;
+  if (/\b(trap|hex)[\s-]*bar\b/.test(t) && /\b(deadlift|dl)\b/.test(t)) return "ex_trap_bar_dl";
+  if (/\bbulgarian\b/.test(t) || /\brfess?\b/.test(t)) return "ex_bulgarian_ss";
+  if (/\bbench press\b/.test(t) && !/\b(db|dumbbell|incline|close[\s-]grip)\b/.test(t)) return "ex_bb_bench_press";
   return null;
 }
 
@@ -109,6 +125,30 @@ export function zoneForItem(md: string | null | undefined, exerciseId: string, i
   return { zone: dayZoneForLift(md, exerciseId), goal: null };
 }
 
+/** Where a lift's speed target comes from, in the order it is looked for. */
+export type ZoneBasis =
+  | { kind: "item"; goal: GoalQuality | null }
+  | { kind: "day" }
+  | { kind: "pct"; pctText: string; ref: string };
+
+/**
+ * The ONE place a lift's bar-speed target is found (the phone, both gym TVs and the coach panel read it):
+ *   1. the session item's own zone (the goal's, when the item is part of his 8-week goal plan);
+ *   2. the day rule's zone (MD-4, MD-3);
+ *   3. (2026-12-08, the coach's call) the written % of max turned into the speed that % moves at in this lift, from
+ *      the lift's own published equation (zoneToPct.ts: trap bar Gantois 2023, split squat Liao 2023);
+ *   4. none: no suggested weight ("last time" only).
+ */
+export function resolveLiftZone(md: string | null | undefined, exerciseId: string, itemZone?: unknown, itemGoal?: unknown, intensity?: string | null): { zone: SpeedZone | null; basis: ZoneBasis | null } {
+  const own = dayZoneForLift(null, exerciseId, itemZone);
+  if (own) return { zone: own, basis: { kind: "item", goal: goalQualityOf(itemGoal) } };
+  const day = dayZoneForLift(md, exerciseId);
+  if (day) return { zone: day, basis: { kind: "day" } };
+  const pct = zoneForWrittenPct(exerciseId, intensity);
+  if (pct) return { zone: pct.zone, basis: { kind: "pct", pctText: pct.pctText, ref: pct.ref } };
+  return { zone: null, basis: null };
+}
+
 function fit(sets: SpeedSet[]): { slope: number; intercept: number; r2: number } | null {
   const n = sets.length;
   if (n < 2) return null;
@@ -176,7 +216,7 @@ function agoText(d: number): Bi {
 }
 
 /** The suggested weight for a zone, or null (no model, or the line gives no sensible weight). */
-export function suggestLoad(model: LoadSpeedModel | null, zone: SpeedZone | null, today: string, goal?: GoalQuality | null): LoadSuggestion | null {
+export function suggestLoad(model: LoadSpeedModel | null, zone: SpeedZone | null, today: string, goal?: GoalQuality | null, basis?: ZoneBasis | null): LoadSuggestion | null {
   if (!model || !zone) return null;
   const aimV = aimSpeed(zone);
   const raw = model.method === "own_line" && model.intercept != null
@@ -192,8 +232,11 @@ export function suggestLoad(model: LoadSpeedModel | null, zone: SpeedZone | null
   const a = model.anchor;
   const ago = agoText(ageDays);
 
+  const fromPct = basis?.kind === "pct" ? basis : null;
   const facts: Bi[] = [
-    goal
+    fromPct
+      ? { en: `Aim about ${f2(aimV)} m/s — the speed ${fromPct.pctText} of max moves at in this lift (${fromPct.ref}).`, is: `Miðaðu við um ${isN(f2(aimV))} m/s — hraðinn sem ${fromPct.pctText} af hámarki fer á í þessari lyftu (${fromPct.ref}).` }
+      : goal
       ? { en: `Aim about ${f2(aimV)} m/s — your goal's zone (${QUALITY_LABEL[goal].en}) ${zoneText(zone)}.`, is: `Miðaðu við um ${isN(f2(aimV))} m/s — svæði markmiðsins þíns (${QUALITY_LABEL[goal].is}) ${isN(zoneText(zone))}.` }
       : { en: `Aim about ${f2(aimV)} m/s — today's zone ${zoneText(zone)}.`, is: `Miðaðu við um ${isN(f2(aimV))} m/s — svæði dagsins ${isN(zoneText(zone))}.` },
     model.method === "own_line"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  aimSpeed, buildLoadSpeedModel, dayZoneForLift, lastLifted, zoneForItem, liftIdForSourceName, loadChangeFromNewestDay, squadSlope, suggestLoad, type SpeedSet,
+  aimSpeed, buildLoadSpeedModel, dayZoneForLift, lastLifted, zoneForItem, liftIdForSourceName, liftIdInText, resolveLiftZone, loadChangeFromNewestDay, squadSlope, suggestLoad, type SpeedSet,
 } from "../loadFromSpeed";
 
 // v = 1.30 − 0.005·kg (a clean line): 100 kg → 0.80, 120 → 0.70, 140 → 0.60.
@@ -81,5 +81,54 @@ describe("loadFromSpeed", () => {
     expect(ch.nowKg).toBeGreaterThan(ch.prevKg);
     expect(ch.prevKg).toBe(125);
     expect(ch.reason.en).toBe("140 kg moved 0.65 m/s on 2026-04-07 (was 0.60 on 2026-03-20).");
+  });
+});
+
+describe("resolveLiftZone — one place for the speed target (2026-12-08)", () => {
+  it("order: the item's zone, the day's zone, the written %, then none", () => {
+    expect(resolveLiftZone("MD-4", "ex_trap_bar_dl", { min: 0.3, max: 0.5 }, "max_strength", "60% 1RM")).toEqual({ zone: { min: 0.3, max: 0.5 }, basis: { kind: "item", goal: "max_strength" } });
+    expect(resolveLiftZone("MD-4", "ex_trap_bar_dl", undefined, undefined, "60% 1RM")).toEqual({ zone: { min: 0.55, max: 0.8 }, basis: { kind: "day" } });
+    const pct = resolveLiftZone("MD-2", "ex_trap_bar_dl", undefined, undefined, "80% 1RM");
+    expect(pct.basis).toEqual({ kind: "pct", pctText: "80%", ref: "Gantois 2023" });
+    expect(pct.zone!.min).toBeLessThan(0.565);
+    expect(pct.zone!.max!).toBeGreaterThan(0.565);
+    expect(resolveLiftZone("MD-2", "ex_trap_bar_dl", undefined, undefined, "RPE 7")).toEqual({ zone: null, basis: null });
+    expect(resolveLiftZone(null, "ex_bb_bench_press", undefined, undefined, "80% 1RM")).toEqual({ zone: null, basis: null });
+  });
+
+  it("a % day reads the weight off his own line and says where the speed comes from", () => {
+    const own = [60, 80, 100, 120].map((kg, i) => ({ playerId: "p", date: "2026-11-20", loadKg: kg, meanV: 1.1 - i * 0.2 }));
+    const model = buildLoadSpeedModel(own, null);
+    const { zone, basis } = resolveLiftZone("MD-2", "ex_trap_bar_dl", undefined, undefined, "80% 1RM");
+    const s = suggestLoad(model, zone, "2026-12-08", null, basis)!;
+    // line: v = 1.7 − 0.01·kg → 0.565 m/s at 113.5 kg → 112.5
+    expect(s.kg).toBe(112.5);
+    expect(s.facts[0].en).toBe("Aim about 0.56 m/s — the speed 80% of max moves at in this lift (Gantois 2023).");
+    expect(s.facts[0].is).toContain("80% af hámarki");
+  });
+
+  it("old numbers are used until new ones come: an 8-month-old measurement still gives a start weight", () => {
+    const own = [60, 80, 100].map((kg, i) => ({ playerId: "p", date: "2026-04-07", loadKg: kg, meanV: 1.0 - i * 0.15 }));
+    const s = suggestLoad(buildLoadSpeedModel(own, null), { min: 0.55, max: 0.8 }, "2026-12-08")!;
+    expect(s.stale).toBe(true);
+    expect(s.kg).toBeGreaterThan(0);
+    expect(s.headline.en).toMatch(/^Start weight today: about \d/);
+  });
+
+  it("the bench press is read (GymAware's name) but has no day zone", () => {
+    expect(liftIdForSourceName("Bench Press")).toBe("ex_bb_bench_press");
+    expect(resolveLiftZone("MD-4", "ex_bb_bench_press").zone).toBeNull();
+  });
+});
+
+describe("liftIdInText — hand-written TV lines", () => {
+  it("names the lift, loose on spelling, strict on the lift", () => {
+    expect(liftIdInText("Trap Bar Deadlift 3x5 @ 0.55–0.80 m/s")).toBe("ex_trap_bar_dl");
+    expect(liftIdInText("Hex-bar DL · 3×3")).toBe("ex_trap_bar_dl");
+    expect(liftIdInText("Bulgarian split squat 3x8")).toBe("ex_bulgarian_ss");
+    expect(liftIdInText("Bench press 3x5")).toBe("ex_bb_bench_press");
+    expect(liftIdInText("DB bench press 3x8")).toBeNull();
+    expect(liftIdInText("Romanian deadlift 3x6")).toBeNull();
+    expect(liftIdInText("")).toBeNull();
   });
 });

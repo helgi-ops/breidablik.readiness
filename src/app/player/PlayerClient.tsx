@@ -31,7 +31,7 @@ import { buildPerformanceIntelligenceDecision } from "@/lib/micropulse/performan
 import { structureHowTo, structureLabel, structureVideo } from "@/lib/micropulse/structureHowTo";
 import { readVbtPlayerCard, type VbtPlayerCard } from "@/lib/micropulse/vbtMethods";
 import { libraryExerciseFor, restSecondsFromText, rxForTodayItem } from "@/lib/micropulse/strengthProgramming/todayLiftRx";
-import { dayZoneForLift, suggestLoad, VBT_LOAD_CITATION, VBT_LOAD_LIFTS, zoneForItem } from "@/lib/micropulse/vbtLoad/loadFromSpeed";
+import { resolveLiftZone, suggestLoad, VBT_LOAD_CITATION, VBT_LOAD_LIFTS } from "@/lib/micropulse/vbtLoad/loadFromSpeed";
 import type { PlayerVbtLoadResponse } from "@/app/api/player/vbt-load/route";
 import type { LiftRx } from "@/lib/micropulse/goalPlan/liftRx";
 import { LiftRxDetails } from "@/components/trainer/LiftRxTable";
@@ -1084,6 +1084,8 @@ type ParsedExercise = {
   itemZone?: unknown;
   /** The goal quality when the item is part of his 8-week goal plan (its zone is then the goal's). */
   itemZoneGoal?: unknown;
+  /** The item's written intensity ("80% 1RM · …"): a % of max gives the speed target on a day with no speed zone. */
+  itemIntensity?: string;
 };
 
 type ExerciseRecommendationContext = Omit<ExerciseRecommendationInput, "originalExerciseName">;
@@ -2382,7 +2384,7 @@ function buildSessionBlocks(
         : libraryExerciseFor(null, splitExerciseLetter(p.name).rest);
       const rawObj = raw && typeof raw === "object" ? raw : null;
       const lift = lib && VBT_LOAD_LIFTS[lib.id]
-        ? { liftId: lib.id, itemZone: rawObj?.speedZone, itemZoneGoal: (rawObj?.goalPlan as { quality?: unknown } | undefined)?.quality }
+        ? { liftId: lib.id, itemZone: rawObj?.speedZone, itemZoneGoal: (rawObj?.goalPlan as { quality?: unknown } | undefined)?.quality, itemIntensity: typeof rawObj?.method === "string" ? rawObj.method : (p.method ?? undefined) }
         : null;
       return rx || restText || lift ? { ...p, ...(rx ? { rx } : {}), ...(restText ? { restText } : {}), ...(lift ?? {}) } : p;
     });
@@ -2933,7 +2935,7 @@ function SessionFocusScreen({
   // Today's suggested weight for this lift (same maths as LoadSuggestLine) → the kg box.
   const vbtKg = (() => {
     if (!vbtLiftId || !vbtLoad || !baseEx) return null;
-    const zone = dayZoneForLift(vbtLoad.md, vbtLiftId, baseEx.itemZone);
+    const { zone } = resolveLiftZone(vbtLoad.md, vbtLiftId, baseEx.itemZone, baseEx.itemZoneGoal, baseEx.itemIntensity);
     return zone ? suggestLoad(vbtLoad.lifts[vbtLiftId]?.model ?? null, zone, vbtLoad.date)?.kg ?? null : null;
   })();
   // Prefill the log inputs from the prescription when the exercise changes (reps + RPE from the dose;
@@ -3445,19 +3447,32 @@ function bannerFor(state: "GREEN" | "YELLOW" | "RED", isIS: boolean) {
 
 /* ---- Today session card = key lifts + readiness banner + "Byrja æfingu" ---- */
 /** Suggested weight from the player's own bar speed (vbtLoad/loadFromSpeed.ts): the weight + the aim speed visible, the
- *  rest (where the number comes from, how old, the adjust rule) behind "Why?". Nothing when the day has no speed zone
- *  for this lift; a plain line when the zone is there but his speed in the lift was never measured. */
+ *  rest (where the number comes from, how old, the adjust rule) behind "Why?". The speed target comes from one place
+ *  (`resolveLiftZone`: the item's zone, the day's zone, else the written % of max). No target → what he lifted last
+ *  time; no measurement at all → said in words, never a made-up weight. */
 function LoadSuggestLine({ ex, data, isIS }: { ex: ParsedExercise; data: PlayerVbtLoadResponse; isIS: boolean }) {
   const [open, setOpen] = useState(false);
   const liftId = ex.liftId!;
-  const { zone, goal } = zoneForItem(data.md, liftId, ex.itemZone, ex.itemZoneGoal);
-  if (!zone) return null;
-  const s = suggestLoad(data.lifts[liftId]?.model ?? null, zone, data.date, goal);
+  const lift = data.lifts[liftId];
+  const { zone, basis } = resolveLiftZone(data.md, liftId, ex.itemZone, ex.itemZoneGoal, ex.itemIntensity);
+  const goal = basis?.kind === "item" ? basis.goal : null;
+  const s = zone ? suggestLoad(lift?.model ?? null, zone, data.date, goal, basis) : null;
   const L = (b: { en: string; is: string }) => (isIS ? b.is : b.en);
   if (!s) {
+    const last = lift?.lastLifted ?? null;
+    if (last) {
+      const d = new Date(`${last.date}T12:00:00Z`).toLocaleDateString(isIS ? "is-IS" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
+      return (
+        <div className="mt-1 text-[12px] text-zinc-600">
+          {isIS ? "Síðast" : "Last time"}: <b className="font-semibold tabular-nums text-zinc-800">{last.kg} kg</b> <span className="text-zinc-400">({d})</span>
+          {zone ? <span className="text-zinc-500"> · {isIS ? "of fáar mælingar fyrir ráðlagða þyngd" : "too few measured sets for a suggested weight"}</span> : null}
+        </div>
+      );
+    }
     return (
       <div className="mt-1 text-[12px] text-zinc-500">
-        {isIS ? "Engin ráðlögð þyngd enn — stangarhraðinn þinn í þessari lyftu hefur ekki verið mældur." : "No suggested weight yet — your bar speed in this lift hasn't been measured."}
+        {isIS ? "Engin tala enn — finndu þyngdina með fyrsta setti." : "No number yet — find the weight with your first set."}
+        {zone ? ` ${isIS ? "Mark" : "Aim"}: ${zone.max == null ? `≥ ${zone.min.toFixed(2)}` : `${zone.min.toFixed(2)}–${zone.max.toFixed(2)}`} m/s.`.replace(/(\d)\.(\d)/g, isIS ? "$1,$2" : "$1.$2") : null}
       </div>
     );
   }
