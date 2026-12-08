@@ -3,10 +3,10 @@
  * Pure and client-safe. Rules only, no AI.
  *
  * One rule for both sides: `compareWithLast` from My profile. A change counts as better / worse only when it is bigger
- * than the test's "real change" mark (timing gates: under 3% between tests, Altmann 2019; jump height and quickness:
- * Carroll 2019; groin squeeze: Ryan 2019; pull / Nordic / endurance: MicroPulse's own marks, said as such). Inside the
- * mark = the same. A test with no mark (jump power) shows the difference without calling it better or worse (coach's
- * call, 2026-12-07).
+ * than the test's "real change" mark (timing gates: under 3% between tests, Altmann 2019; jump height, quickness and
+ * power per kg: Carroll 2019; groin squeeze: Ryan 2019; pull / Nordic / endurance: MicroPulse's own marks, said as
+ * such). Inside the mark = the same. Every test on the page has a mark since 2026-12-08; a future test without one
+ * shows the difference without calling it better or worse (coach's call, 2026-12-07).
  *
  * The layered read: (0) one sentence — how many retests in the window, how many better / same / worse → (1) who got
  * worse, who got better, how "the same" is decided → (2) one table per test: latest vs previous, change, days between.

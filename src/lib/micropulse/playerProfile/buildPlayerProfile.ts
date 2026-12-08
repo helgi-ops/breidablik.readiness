@@ -13,7 +13,8 @@
  *  - timing gates: sprint times on gates usually vary by under 3% between tests (Altmann 2019);
  *  - endurance tests: MicroPulse's 3% (speed tests) / 5% (Yo-Yo, beep) marks from the fitness trend;
  *  - Nordic / pull strength: MicroPulse's personal-best margins (more than 15 N and 3%; 3% of the pull);
- *  - jump height 3.2% and jump quickness 5.4%: between-session variation (Carroll 2019); groin squeeze: 6.3% (Ryan 2019).
+ *  - jump height 3.2%, jump quickness 5.4%, jump power per kg 10.4%: between-session variation (Carroll 2019); groin
+ *    squeeze: 6.3% (Ryan 2019).
  * Where there is no such mark the difference is shown without calling it better or worse than noise.
  */
 import { QUALITY_WHY, refShort } from "@/lib/micropulse/goalPlan/qualityWhy";

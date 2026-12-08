@@ -216,6 +216,9 @@ const JUMP_CHANGE: ChangeMark = { pct: 3.2, by: "Carroll 2019", source: "jump he
 const PB_PULL: ChangeMark = { pct: 3, by: "MicroPulse", source: "MicroPulse counts a pull as a real change when it moves more than 3%, the same margin it uses for a personal best." };
 // Published marks (2026-12-07, coach asked for a mark on these two). Both are the test's typical between-test variation
 // (CV); a change bigger than that is counted as real, as Ryan 2019 states for the squeeze.
+// Jump power per kg (coach, 2026-12-08): Carroll 2019's between-session CV for relative peak power. The study rated it
+// poorly repeatable (ICC 0.41), so the mark is wide on purpose: only a large change counts.
+const POWER_CHANGE: ChangeMark = { pct: 10.4, by: "Carroll 2019", source: "jump power for your weight usually varies by about 10% between two test days of the same player, the least repeatable of the jump numbers in the study (Carroll 2019: 11 college volleyball players, tested twice a week for 14 weeks). Only a bigger change is more than test noise." };
 const RSI_CHANGE: ChangeMark = { pct: 5.4, by: "Carroll 2019", source: "jump quickness from a force-plate jump usually varies by about 5.4% between two test days of the same player (Carroll 2019: 11 college volleyball players, tested twice a week for 14 weeks). A bigger change is more than test noise." };
 const GROIN_CHANGE: ChangeMark = { pct: 6.3, by: "Ryan 2019", source: "a groin squeeze on a fixed frame usually varies by about 6.3% between tests, and the study counts a bigger change as real (Ryan 2019: professional Australian footballers, lying on the back with knees at 60°)." };
 const PB_NORDIC: ChangeMark = { pct: 3, abs: 15, by: "MicroPulse", source: "MicroPulse counts a Nordic test as a real change when it moves more than 15 N and 3%, the same margin it uses for a personal best." };
@@ -252,7 +255,7 @@ export function cmjMetrics(tests: CmjTest[], pop: PopKey): ProfileMetricInput[] 
     const l = latestOf(power);
     out.push({
       copyKey: "cmj_power", key: "cmj_power", how: HOW_MEASURED.forceplates, unit: "W/kg", decimals: 1, lowerIsBetter: false,
-      history: power, reference: valdReference("cmjRelPeakPowerWkg", l.value, pop),
+      history: power, change: POWER_CHANGE, reference: valdReference("cmjRelPeakPowerWkg", l.value, pop),
       notes: ["Peak power in watts divided by your body weight in kilos.", ...valdNote("cmjRelPeakPowerWkg", l.value, pop)],
     });
   }
