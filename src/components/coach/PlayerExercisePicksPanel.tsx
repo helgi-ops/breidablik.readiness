@@ -28,7 +28,7 @@ import { SEND_MODE_TEXT, type SendMode } from "@/lib/micropulse/strengthProgramm
 
 type Group = { slot: string; label: { en: string; is: string }; max: number; options: { id: string; nameEN: string; nameIS: string }[] };
 type Goal = { id: string; en: string; is: string; whatEN: string; whatIS: string };
-type Suggestion = { goal: string; reasonEN: string; reasonIS: string; cmjDate: string | null; imtpDate: string; tested: number; confidence: "high" | "moderate"; source: string; basis?: "imtp" | "dsi" };
+type Suggestion = { goal: string; reasonEN: string; reasonIS: string; cmjDate: string | null; imtpDate: string; tested: number; confidence: "high" | "moderate"; source: string; basis?: "imtp" | "dsi" | "profile"; borderline?: boolean };
 type PlayerRow = {
   id: string;
   name: string;
@@ -66,6 +66,7 @@ const GOAL_CELL = "__goal";
 const DSI_GOAL: Record<string, { en: string; is: string }> = {
   explosive: { en: "Explosive power (8-week goal)", is: "Sprengikraftur (8 vikna markmið)" },
   max_strength: { en: "Maximal strength (8-week goal)", is: "Hámarksstyrkur (8 vikna markmið)" },
+  acceleration: { en: "Acceleration (8-week goal)", is: "Hröðun (8 vikna markmið)" },
 };
 const dsiGoalLabel = (id: string, isEN: boolean) => (DSI_GOAL[id] ? (isEN ? DSI_GOAL[id].en : DSI_GOAL[id].is) : id);
 
@@ -355,7 +356,7 @@ export default function PlayerExercisePicksPanel({ isEN }: { isEN: boolean }) {
                             {p.retiredGoal ? <span className="mt-0.5 block text-[11.5px] text-slate-400" title={isEN ? p.retiredGoal.en : p.retiredGoal.is}>{T("old goal retired", "gamalt markmið hætt")}</span> : null}
                             {p.suggestion ? (
                               <span className="mt-0.5 block text-[11.5px] text-slate-500" title={`${isEN ? p.suggestion.reasonEN : p.suggestion.reasonIS} (${[p.suggestion.cmjDate, p.suggestion.imtpDate].filter(Boolean).join(" / ")}, ${p.suggestion.tested} ${T("tested", "prófaðir")}). ${p.suggestion.source}`}>
-                                {p.suggestion.basis === "imtp" ? T("Pull test suggests: ", "Togpróf bendir á: ") : T("DSI suggests: ", "DSI bendir á: ")}{dsiGoalName(p.suggestion.goal)}
+                                {p.suggestion.basis === "imtp" ? T("Pull test suggests: ", "Togpróf bendir á: ") : p.suggestion.basis === "profile" ? T("Tests suggest: ", "Prófin benda á: ") : T("DSI suggests: ", "DSI bendir á: ")}{dsiGoalName(p.suggestion.goal)}{p.suggestion.borderline ? T(" (borderline)", " (tæpt)") : ""}
                               </span>
                             ) : null}
                             {p.goalLocked ? <span className="mt-1 inline-block rounded-full bg-[#de9328]/15 px-2 py-0.5 text-[11px] font-semibold text-[#8a5a12]">{T("Locked", "Læst")}</span> : null}
@@ -492,7 +493,7 @@ function GoalEditor({ isEN, player, goals, busy, onSave, onClose }: {
       {player.retiredGoal ? <p className="text-[12px] text-slate-500">{isEN ? player.retiredGoal.en : player.retiredGoal.is}</p> : null}
       {player.suggestion ? (
         <p className="text-[12px] text-slate-600" data-testid="coach-goal-suggestion">
-          <span className="font-semibold">{player.suggestion.basis === "imtp" ? T("Pull test suggests: ", "Togpróf bendir á: ") : T("DSI suggests: ", "DSI bendir á: ")}{dsiGoalLabel(player.suggestion.goal, isEN)}</span>
+          <span className="font-semibold">{player.suggestion.basis === "imtp" ? T("Pull test suggests: ", "Togpróf bendir á: ") : player.suggestion.basis === "profile" ? T("Tests suggest: ", "Prófin benda á: ") : T("DSI suggests: ", "DSI bendir á: ")}{dsiGoalLabel(player.suggestion.goal, isEN)}{player.suggestion.borderline ? T(" · borderline: one more test can change it", " · tæpt: eitt próf í viðbót getur breytt því") : ""}</span>
           {" — "}{isEN ? player.suggestion.reasonEN : player.suggestion.reasonIS}
           <span className="block text-[11px] text-slate-400">
             {T(`${player.suggestion.cmjDate ? `Jump test ${player.suggestion.cmjDate}, pull` : "Pull"} test ${player.suggestion.imtpDate}; ${player.suggestion.tested} tested on the team; ${player.suggestion.confidence === "high" ? (player.suggestion.basis === "imtp" ? "3+ good tries" : "3+ good tries in both") : "few tries, treat as provisional"}. Rules, not AI.`,
