@@ -33,6 +33,69 @@ describe("loadFromSpeed", () => {
     expect(s.facts[1].en).toContain("own load–speed line: 3 sets at 3 weights");
   });
 
+  describe("his own slope from two weights (2026-12-08)", () => {
+    // 120 kg in March (0.753 / 0.855 / 0.849 → median 0.849), 100 kg in April (median 1.021): he loses 0.0086 m/s
+    // per kg, the squad 0.005.
+    const two: SpeedSet[] = [
+      ...[0.753, 0.855, 0.849].map((v) => ({ playerId: "i", date: "2026-03-13", loadKg: 120, meanV: v })),
+      ...[1.021, 1.052, 1.014].map((v) => ({ playerId: "i", date: "2026-04-07", loadKg: 100, meanV: v })),
+    ];
+    it("two weights: his last set moved by HIS speed-per-kg, not the squad's", () => {
+      const m = buildLoadSpeedModel(two, -0.005)!;
+      expect(m.method).toBe("own_slope");
+      expect(m.slope).toBeCloseTo(-0.0086, 4);
+      expect(m.own).toEqual({ lightKg: 100, lightV: 1.021, heavyKg: 120, heavyV: 0.849 });
+      // Goal zone 0.80–0.90 → aim 0.85: 100 + (1.021 − 0.85) / 0.0086 = 119.9 → 120 (the squad's slope said 132.5).
+      const s = suggestLoad(m, { min: 0.8, max: 0.9 }, "2026-12-08")!;
+      expect(s.kg).toBe(120);
+      expect(s.capped).toBeNull();
+      expect(s.facts[1].en).toContain("moved by your own speed-per-kg (100 kg at 1.02 m/s, 120 kg at 0.85 m/s)");
+      expect(s.facts[1].is).toContain("fært eftir þínum eigin hraða á kg (100 kg á 1,02 m/s, 120 kg á 0,85 m/s)");
+    });
+    it("a slope far from the squad's (noisy sets) is not trusted: the squad's slope moves the set", () => {
+      const flat: SpeedSet[] = [{ playerId: "f", date: "2026-03-05", loadKg: 40, meanV: 0.935 }, { playerId: "f", date: "2026-03-05", loadKg: 50, meanV: 0.93 }];
+      expect(buildLoadSpeedModel(flat, -0.0065)?.method).toBe("last_set");
+      const steep: SpeedSet[] = [{ playerId: "s", date: "2026-03-05", loadKg: 100, meanV: 1.1 }, { playerId: "s", date: "2026-03-05", loadKg: 120, meanV: 0.8 }];
+      expect(buildLoadSpeedModel(steep, -0.005)?.method).toBe("last_set"); // 0.015 per kg = 3× the squad
+    });
+    it("two weights closer than 10% give no slope of his own", () => {
+      const close: SpeedSet[] = [{ playerId: "c", date: "2026-03-05", loadKg: 100, meanV: 0.9 }, { playerId: "c", date: "2026-03-05", loadKg: 105, meanV: 0.86 }];
+      expect(buildLoadSpeedModel(close, -0.005)?.method).toBe("last_set");
+      expect(buildLoadSpeedModel(close, null)).toBeNull();
+    });
+    it("with no squad slope his own two weights still give a weight (before: nothing)", () => {
+      const m = buildLoadSpeedModel(two, null);
+      expect(m?.method).toBe("own_slope");
+      expect(suggestLoad(m, { min: 0.8, max: 0.9 }, "2026-12-08")!.kg).toBe(120);
+    });
+    it("3+ weights on a scattered line (r² under 0.5) also use his own lightest-to-heaviest slope", () => {
+      const scattered: SpeedSet[] = [
+        { playerId: "a", date: "2026-03-13", loadKg: 100, meanV: 1.018 }, { playerId: "a", date: "2026-03-13", loadKg: 120, meanV: 0.821 }, { playerId: "a", date: "2026-03-13", loadKg: 120, meanV: 0.77 },
+        ...[0.842, 0.732, 0.857, 0.771, 0.819, 0.909].map((v) => ({ playerId: "a", date: "2026-04-07", loadKg: 130, meanV: v })),
+      ];
+      const m = buildLoadSpeedModel(scattered, -0.005)!;
+      expect(m.method).toBe("own_slope");
+      expect(m.own).toEqual({ lightKg: 100, lightV: 1.018, heavyKg: 130, heavyV: 0.831 });
+    });
+  });
+
+  it("rounding never passes a guard: down at the 10% ceiling, up at the 80% floor", () => {
+    // Heaviest 120 → ceiling 132. Raw 131.9 used to round to 132.5; now 130.
+    const m = buildLoadSpeedModel([{ playerId: "r", date: "2026-04-07", loadKg: 120, meanV: 0.9195 }], -0.005)!;
+    const up = suggestLoad(m, { min: 0.8, max: 0.92 }, "2026-04-08")!; // aim 0.86 → 120 + 0.0595/0.005 = 131.9
+    expect(up.kg).toBe(130);
+    expect(up.capped).toBeNull();
+    // Far past the ceiling: 132 → 130, and it says it was held.
+    const far = suggestLoad(m, { min: 0.55, max: 0.8 }, "2026-04-08")!;
+    expect(far.kg).toBe(130);
+    expect(far.capped).toBe("high");
+    // Floor: lightest 110 → 88; the weight rounds UP to 90, never under the floor.
+    const light = buildLoadSpeedModel([{ playerId: "l", date: "2026-04-07", loadKg: 110, meanV: 0.6 }], -0.005)!;
+    const low = suggestLoad(light, { min: 1.0, max: 1.3 }, "2026-04-08")!;
+    expect(low.kg).toBe(90);
+    expect(low.capped).toBe("low");
+  });
+
   it("falls back to his last set moved by the squad slope, and caps at 10% above his heaviest", () => {
     const squad = [...line("a", "2026-04-01", [100, 140]), ...line("b", "2026-04-01", [80, 120]), ...line("c", "2026-04-01", [90, 110])];
     const k = squadSlope(squad)!;

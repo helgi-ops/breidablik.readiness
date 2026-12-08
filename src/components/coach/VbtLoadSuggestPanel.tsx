@@ -45,7 +45,7 @@ export default function VbtLoadSuggestPanel({ lang }: { lang: "EN" | "IS" }) {
     // Per lift: how many get a weight, and from what.
     const perLift = data.lifts.map((l) => {
       const rs = withKg.filter((r) => r.liftId === l.id);
-      return { name: l.name, n: rs.length, own: rs.filter((r) => r.model?.method === "own_line").length, last: rs.filter((r) => r.model?.method === "last_set").length };
+      return { name: l.name, n: rs.length, own: rs.filter((r) => r.model?.method === "own_line").length, slope: rs.filter((r) => r.model?.method === "own_slope").length, last: rs.filter((r) => r.model?.method === "last_set").length };
     }).filter((x) => x.n > 0);
     const liftName = new Map(data.lifts.map((l) => [l.id, l.name]));
     const latest = data.rows.reduce<string | null>((a, r) => (r.model && (!a || r.model.latestDate > a) ? r.model.latestDate : a), null);
@@ -71,8 +71,8 @@ export default function VbtLoadSuggestPanel({ lang }: { lang: "EN" | "IS" }) {
       : (isIS ? `${read.players} leikmenn fá ráðlagða þyngd úr eigin stangarhraða` : `${read.players} players get a suggested weight from their own bar speed`);
   const facts: string[] = [];
   if (read.perLift.length) facts.push(read.perLift.map((x) => isIS
-    ? `${x.name}: ${x.n} (eigin lína ${x.own} · síðasta sett ${x.last})`
-    : `${x.name}: ${x.n} (own load–speed line ${x.own} · last measured set ${x.last})`).join(" · ") + ".");
+    ? `${x.name}: ${x.n} (eigin lína ${x.own} · síðasta sett með eigin halla ${x.slope} · með halla hópsins ${x.last})`
+    : `${x.name}: ${x.n} (own load–speed line ${x.own} · last set with his own slope ${x.slope} · with the squad's slope ${x.last})`).join(" · ") + ".");
   if (read.latest) facts.push(isIS
     ? `Nýjasta mælda settið: ${read.latest}${stale ? " — talan færist sjálf þegar ný GymAware-sett koma inn." : "."}`
     : `Newest measured set: ${read.latest}${stale ? " — the weights move by themselves when new GymAware sets come in." : "."}`);
@@ -134,7 +134,7 @@ export default function VbtLoadSuggestPanel({ lang }: { lang: "EN" | "IS" }) {
                                 ) : null}
                               </td>
                               <td className="px-3 py-1.5 text-slate-500">
-                                {r.model?.method === "own_line" ? (isIS ? `eigin lína (${r.model.loads} þyngdir)` : `own line (${r.model.loads} weights)`) : r.model ? (isIS ? "síðasta sett" : "last set") : "–"}
+                                {r.model?.method === "own_line" ? (isIS ? `eigin lína (${r.model.loads} þyngdir)` : `own line (${r.model.loads} weights)`) : r.model?.method === "own_slope" ? (isIS ? "síðasta sett, eigin halli" : "last set, own slope") : r.model ? (isIS ? "síðasta sett, halli hópsins" : "last set, squad slope") : "–"}
                               </td>
                               <td className="px-3 py-1.5 tabular-nums text-slate-500">
                                 {r.model ? `${r.model.anchor.loadKg} kg @ ${r.model.anchor.meanV.toFixed(2)} m/s · ${r.model.latestDate}` : "–"}

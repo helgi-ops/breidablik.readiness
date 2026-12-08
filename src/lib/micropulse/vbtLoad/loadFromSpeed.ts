@@ -62,6 +62,10 @@ export function liftIdInText(text: string | null | undefined): string | null {
 export const OWN_LINE_WINDOW_DAYS = 90;
 export const OWN_LINE_MIN_LOADS = 3;
 export const OWN_LINE_MIN_R2 = 0.5;
+/** His own slope from two weights (2026-12-08): the lighter one at most 90% of the heavier, and the slope between
+ *  half and double the squad's (a noisy pair of sets must not set the weight). MicroPulse's guards, not from a study. */
+export const OWN_SLOPE_MIN_SPREAD = 0.1;
+export const OWN_SLOPE_VS_SQUAD: [number, number] = [0.5, 2];
 export const MAX_ABOVE_HEAVIEST = 0.1;
 export const MIN_OF_LIGHTEST = 0.8;
 export const ROUND_KG = 2.5;
@@ -70,9 +74,13 @@ export const STALE_DAYS = 56;
 export const VBT_LOAD_CITATION = "Weakley 2021 · Thompson 2021";
 
 export type LoadSpeedModel = {
-  method: "own_line" | "last_set";
+  /** own_line: his own fitted line (3+ weights). own_slope: his last set moved by his OWN speed-per-kg, read between
+   *  his lightest and heaviest weight. last_set: his last set moved by the squad's speed-per-kg. */
+  method: "own_line" | "own_slope" | "last_set";
   /** m/s per kg (negative). */
   slope: number;
+  /** own_slope only: the two weights the slope was read between (median speed at each). */
+  own?: { lightKg: number; lightV: number; heavyKg: number; heavyV: number };
   intercept: number | null;
   r2: number | null;
   anchor: { date: string; loadKg: number; meanV: number };
@@ -179,6 +187,24 @@ export function squadSlope(sets: SpeedSet[]): number | null {
   return slope < 0 ? slope : null;
 }
 
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+};
+
+/** His own speed-per-kg between his lightest and heaviest weight (median speed at each), or null: fewer than two
+ *  weights, the two too close together, or the heavier one not slower. */
+function ownTwoWeightSlope(win: SpeedSet[]): { slope: number; own: NonNullable<LoadSpeedModel["own"]> } | null {
+  const kgs = [...new Set(win.map((s) => s.loadKg))].sort((a, b) => a - b);
+  if (kgs.length < 2) return null;
+  const lightKg = kgs[0], heavyKg = kgs[kgs.length - 1];
+  if (lightKg > heavyKg * (1 - OWN_SLOPE_MIN_SPREAD)) return null;
+  const at = (kg: number) => Math.round(median(win.filter((s) => s.loadKg === kg).map((s) => s.meanV)) * 1000) / 1000;
+  const lightV = at(lightKg), heavyV = at(heavyKg);
+  const slope = (heavyV - lightV) / (heavyKg - lightKg);
+  return slope < 0 ? { slope, own: { lightKg, lightV, heavyKg, heavyV } } : null;
+}
+
 /** One player's model in one lift from his sets (any order), or null when there is nothing to read. */
 export function buildLoadSpeedModel(own: SpeedSet[], squad: number | null): LoadSpeedModel | null {
   const ok = own.filter(valid);
@@ -189,14 +215,21 @@ export function buildLoadSpeedModel(own: SpeedSet[], squad: number | null): Load
   // fresh set does not move it).
   const newestDay = win.filter((s) => s.date.slice(0, 10) === latestDate);
   const topKg = Math.max(...newestDay.map((s) => s.loadKg));
-  const vs = newestDay.filter((s) => s.loadKg === topKg).map((s) => s.meanV).sort((a, b) => a - b);
-  const mid = vs.length % 2 ? vs[(vs.length - 1) / 2] : (vs[vs.length / 2 - 1] + vs[vs.length / 2]) / 2;
+  const mid = median(newestDay.filter((s) => s.loadKg === topKg).map((s) => s.meanV));
   const anchor = { date: latestDate, loadKg: topKg, meanV: Math.round(mid * 1000) / 1000 };
   const loads = new Set(win.map((s) => s.loadKg)).size;
   const base = { sets: win.length, loads, minKg: Math.min(...win.map((s) => s.loadKg)), maxKg: Math.max(...win.map((s) => s.loadKg)), latestDate, anchor };
   const line = loads >= OWN_LINE_MIN_LOADS ? fit(win) : null;
   if (line && line.slope < 0 && line.r2 >= OWN_LINE_MIN_R2) return { method: "own_line", slope: line.slope, intercept: line.intercept, r2: line.r2, ...base };
-  if (squad != null && squad < 0) return { method: "last_set", slope: squad, intercept: null, r2: null, ...base };
+  // No usable line: his last set, moved by his OWN speed-per-kg when two of his weights give one (a player who loses
+  // speed faster than the squad would otherwise be sent too heavy), else by the squad's.
+  const hasSquad = squad != null && squad < 0;
+  const two = ownTwoWeightSlope(win);
+  if (two) {
+    const ratio = hasSquad ? two.slope / (squad as number) : null;
+    if (ratio == null || (ratio >= OWN_SLOPE_VS_SQUAD[0] && ratio <= OWN_SLOPE_VS_SQUAD[1])) return { method: "own_slope", slope: two.slope, intercept: null, r2: null, own: two.own, ...base };
+  }
+  if (hasSquad) return { method: "last_set", slope: squad as number, intercept: null, r2: null, ...base };
   return null;
 }
 
@@ -226,7 +259,11 @@ export function suggestLoad(model: LoadSpeedModel | null, zone: SpeedZone | null
   const hi = model.maxKg * (1 + MAX_ABOVE_HEAVIEST);
   const lo = model.minKg * MIN_OF_LIGHTEST;
   const capped = raw > hi ? "high" : raw < lo ? "low" : null;
-  const kg = Math.max(ROUND_KG, Math.round(Math.min(hi, Math.max(lo, raw)) / ROUND_KG) * ROUND_KG);
+  // Rounded to 2.5 kg, and never past a guard: rounding goes down at the 10% ceiling and up at the 80% floor.
+  let kg = Math.round(Math.min(hi, Math.max(lo, raw)) / ROUND_KG) * ROUND_KG;
+  if (kg > hi) kg = Math.floor(hi / ROUND_KG + 1e-9) * ROUND_KG;
+  if (kg < lo) kg = Math.ceil(lo / ROUND_KG - 1e-9) * ROUND_KG;
+  kg = Math.max(ROUND_KG, kg);
   const ageDays = Math.max(0, days(today, model.latestDate));
   const stale = ageDays > STALE_DAYS;
   const a = model.anchor;
@@ -243,6 +280,11 @@ export function suggestLoad(model: LoadSpeedModel | null, zone: SpeedZone | null
       ? {
           en: `From your own load–speed line: ${model.sets} sets at ${model.loads} weights (${dateText(model.latestDate)}); last ${a.loadKg} kg moved ${f2(a.meanV)} m/s.`,
           is: `Úr þinni eigin þyngdar- og hraðalínu: ${model.sets} sett á ${model.loads} þyngdum (${dateText(model.latestDate)}); síðast fóru ${a.loadKg} kg á ${isN(f2(a.meanV))} m/s.`,
+        }
+      : model.method === "own_slope" && model.own
+      ? {
+          en: `From your last measured set: ${a.loadKg} kg at ${f2(a.meanV)} m/s (${dateText(a.date)}), moved by your own speed-per-kg (${model.own.lightKg} kg at ${f2(model.own.lightV)} m/s, ${model.own.heavyKg} kg at ${f2(model.own.heavyV)} m/s).`,
+          is: `Úr síðasta mælda settinu þínu: ${a.loadKg} kg á ${isN(f2(a.meanV))} m/s (${dateText(a.date)}), fært eftir þínum eigin hraða á kg (${model.own.lightKg} kg á ${isN(f2(model.own.lightV))} m/s, ${model.own.heavyKg} kg á ${isN(f2(model.own.heavyV))} m/s).`,
         }
       : {
           en: `From your last measured set: ${a.loadKg} kg at ${f2(a.meanV)} m/s (${dateText(a.date)}), moved by the squad's own speed-per-kg in this lift.`,
