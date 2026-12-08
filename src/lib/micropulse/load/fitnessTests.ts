@@ -19,7 +19,7 @@ import type { Bi } from "./peakPeriod";
 export type FitnessTestType =
   | "yo_yo_ir1" | "yo_yo_ir2" | "ift_30_15" | "msft_beep" | "mas_vameval"
   | "mas_run_4min" | "mas_run_5min" | "mas_run_6min"
-  | "mas_tt_1000_shuttle" | "mas_tt_1200" | "mas_tt_1600" | "mas_tt_2000"
+  | "mas_tt_1000_shuttle" | "mas_tt_1200_shuttle" | "mas_tt_1200" | "mas_tt_1400" | "mas_tt_1600" | "mas_tt_2000"
   | "line_drill" | "suicide_17s" | "sprint_max"
   // Short sprints + 505 change of direction (2026-11-30): times in seconds, two decimals, lower is better.
   | "sprint_10m" | "sprint_30m" | "cod_505_left" | "cod_505_right";
@@ -154,12 +154,30 @@ export const FITNESS_TESTS: Record<FitnessTestType, FitnessTestDef> = {
     derive: (t) => ({ masKmh: t > 0 ? r1(trialKmh(1000, t)) : null, vo2maxEst: null }),
     citation: "Approximate MAS: average speed, no study validates a 1000 m shuttle (timed-run MAS: Berthon 1997; Bellenger 2015)",
   },
+  // 2026-12-04 (Breiðablik): 12 × 100 m end line to end line. Same honest reading as the 1000 m shuttle: the plain
+  // average speed, flagged as an approximation (no study validates it; short → reads high, 11 turns → slow it).
+  mas_tt_1200_shuttle: {
+    key: "mas_tt_1200_shuttle", unit: "s", run: { kind: "trial", metres: 1200, shuttleM: 100 }, approx: true,
+    label: { en: "1200 m with turns (12 × 100 m)", is: "1200 m með snúningum (12 × 100 m)" },
+    resultLabel: { en: "Time (min:sec)", is: "Tími (mín:sek)" },
+    hint: { en: "12 × 100 m end line to end line as fast as you can → MAS ≈ 1200 m ÷ time. An approximation: compare a player with himself, same pitch and surface each time.", is: "12 × 100 m endalína í endalínu eins hratt og þú getur → MAS ≈ 1200 m ÷ tími. Nálgun: berðu leikmann saman við sjálfan sig, sami völlur og undirlag í hvert sinn." },
+    derive: (t) => ({ masKmh: t > 0 ? r1(trialKmh(1200, t)) : null, vo2maxEst: null }),
+    citation: "Approximate MAS: average speed, no study validates a 1200 m shuttle (timed-run MAS: Berthon 1997; Bellenger 2015)",
+  },
   mas_tt_1200: {
     key: "mas_tt_1200", unit: "s", run: { kind: "trial", metres: 1200, shuttleM: null },
     label: { en: "1200 m time trial", is: "1200 m tímataka" },
     resultLabel: { en: "Time (min:sec)", is: "Tími (mín:sek)" },
     hint: { en: "1200 m on a track as fast as you can → MAS = average speed × 0.906.", is: "1200 m á braut eins hratt og þú getur → MAS = meðalhraði × 0,906." },
     derive: bellengerTrial(1200),
+    citation: BELLENGER_CITE,
+  },
+  mas_tt_1400: {
+    key: "mas_tt_1400", unit: "s", run: { kind: "trial", metres: 1400, shuttleM: null },
+    label: { en: "1400 m time trial", is: "1400 m tímataka" },
+    resultLabel: { en: "Time (min:sec)", is: "Tími (mín:sek)" },
+    hint: { en: "1400 m on a track as fast as you can → MAS = average speed × 0.930.", is: "1400 m á braut eins hratt og þú getur → MAS = meðalhraði × 0,930." },
+    derive: bellengerTrial(1400),
     citation: BELLENGER_CITE,
   },
   mas_tt_1600: {

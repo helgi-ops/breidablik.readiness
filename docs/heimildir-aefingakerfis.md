@@ -13,7 +13,7 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Í viðmótinu má smella á stutta tilvísun til að sjá fulla heimild (eða ástæðuna fyrir því að hún er óstaðfest).
 - Kóðinn: `src/lib/micropulse/references/ruleRefs.ts`. Próf passar að hver tilvísun í kóðanum sé hér.
 
-Æfingakerfið: 210 heimildir staðfestar og 5 ekki. Aðrar heimildir: 60 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 283 staðfestar og 13 ekki.
+Æfingakerfið: 210 heimildir staðfestar og 5 ekki. Aðrar heimildir: 61 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 283 staðfestar og 13 ekki.
 
 ## Heimildir
 
@@ -275,6 +275,7 @@ eru þegar taldar upp hér að ofan eru ekki endurteknar.
 - Jarosz J, Gawel D, Socha I, Ewertowska P, Wilk M, Lum D, Krzysztofik M. Acute Effects of Isometric Conditioning Activity with Different Set Volumes on Countermovement Jump Performance in Highly Trained Male Volleyball Players. Appl Sci 2025;15(5):2393. doi:10.3390/app15052393
 - Jones AM, Vanhatalo A. The 'Critical Power' Concept: Applications to Sports Performance with a Focus on Intermittent High-Intensity Exercise. Sports Med 2017;47(Suppl 1):65–78. doi:10.1007/s40279-017-0688-0 PMID 28332113
 - Ju W, Doran D, Hawkins R, Gómez-Díaz A, Martin-Garcia A, Ade J, Laws A, Evans M, Bradley P. Contextualised peak periods of play in English Premier League matches. Biol Sport 2022;39(4):973–983. doi:10.5114/biolsport.2022.112083
+- Kavanagh R, Matteotti M, Oliveira R, McDaid K, Alexander J, Harper D, Zmijewski P, Rhodes D, Morgans R. The relationship between the 1200 m shuttle test and 40 m sprint test performance and distances covered in English Premier League matches: A retrospective two season study. Biol Sport 2025;42(2):105–111. Published ahead of print 2024. doi:10.5114/biolsport.2025.142641 PMID 40182731
 - Kubo K, Kanehisa H, Fukunaga T. Effects of different duration isometric contractions on tendon elasticity in human quadriceps muscles. J Physiol 2001;536(Pt 2):649–655. doi:10.1111/j.1469-7793.2001.0649c.xd PMID 11600697
 - Kyritsis P, Bahr R, Landreau P, Miladi R, Witvrouw E. Likelihood of ACL graft rupture: not meeting six clinical discharge criteria before return to sport is associated with a four times greater risk of rupture. Br J Sports Med 2016;50(15):946–951. doi:10.1136/bjsports-2015-095908 PMID 27215935
 - Lanza MB, Balshaw TG, Folland JP. Is the joint-angle specificity of isometric resistance training real? And if so, does it have a neural basis? Eur J Appl Physiol 2019;119(11-12):2465–2476. doi:10.1007/s00421-019-04229-z PMID 31522276

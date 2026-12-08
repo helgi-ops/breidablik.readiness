@@ -5,19 +5,33 @@ import { dirname, resolve } from "node:path";
 import { buildIntervalSession, HIIT_FORMATS } from "../intervalSession";
 
 describe("buildIntervalSession", () => {
-  it("MAS 16.0, 'long' (Type 4, 105%) → 16.8 km/h, 4×4 min, ~1120 m/rep, totals", () => {
+  it("MAS 16.0, 'long' (4 × 4 at 95% MAS, 3 min rest) → 15.2 km/h, ~1013 m/rep, totals", () => {
     const s = buildIntervalSession({ masKmh: 16.0, format: "long" })!;
     expect(s).not.toBeNull();
-    expect(s.pctMas).toBe(105);
-    expect(s.speedKmh).toBe(16.8);          // 16.0 × 1.05
-    expect(s.speedMs).toBe(4.7); // stored 1-dp; exact 4.667 m/s is used internally for distance
+    expect(s.pctMas).toBe(95);
+    expect(s.speedKmh).toBe(15.2);          // 16.0 × 0.95
+    expect(s.speedMs).toBe(4.2);
     expect(s.workSec).toBe(240);
+    expect(s.restSec).toBe(180);
     expect(s.reps).toBe(4);
     expect(s.sets).toBe(1);
-    expect(s.repDistanceM).toBe(1120);      // 4.6667 m/s × 240 s
-    expect(s.totalWorkMin).toBe(16);        // 240 × 4 / 60
-    expect(s.sessionDistanceM).toBe(4480);  // 1120 × 4
-    expect(s.totalSessionMin).toBe(26);     // (240+150) × 4 / 60
+    expect(s.repDistanceM).toBe(1013);      // 4.2222 m/s × 240 s
+    expect(s.totalWorkMin).toBe(16);
+    expect(s.sessionDistanceM).toBe(4052);
+    expect(s.totalSessionMin).toBe(28);     // (240+180) × 4 / 60
+    expect(s.course).toEqual({ kind: "straight" });
+    expect(s.shuttle).toBeNull();
+  });
+
+  it("touchline to touchline (68 m): 0.7 s per turn (Kavanagh 2025), given as lengths + metres", () => {
+    const st = buildIntervalSession({ masKmh: 17.0, format: "long" })!;
+    const sh = buildIntervalSession({ masKmh: 17.0, format: "long", course: { kind: "shuttle", shuttleM: 68 } })!;
+    expect(st.repDistanceM).toBe(1080);     // 16.2 km/h × 240 s
+    expect(sh.shuttle!.turnCostM).toBe(3.2); // 0.7 s × 4.5 m/s
+    expect(sh.shuttle!.turnsPerRep).toBe(15);
+    expect(sh.repDistanceM).toBe(1032);     // 1032 + 15 × 3.15 ≤ 1080
+    expect(sh.shuttle!.lengths).toBe(15);
+    expect(sh.shuttle!.extraM).toBe(12);
   });
 
   it("'short' 15-15 → per-rep distance from 15 s work, defaults applied", () => {
@@ -48,7 +62,7 @@ describe("buildIntervalSession", () => {
     const s = buildIntervalSession({ masKmh: 16.0, format: "rsa" })!;
     expect(s.pctMas).toBe(120);            // Type 5
     expect(s.note.en).toMatch(/near-maximal/i);
-    expect(s.note.en).toMatch(/change-of-direction/i);
+    expect(s.note.en).toMatch(/turns/i); // points the coach to the shuttle course (2026-12-04)
     expect(s.workSec).toBe(6);
   });
 

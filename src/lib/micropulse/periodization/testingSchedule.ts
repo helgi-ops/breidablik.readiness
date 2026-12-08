@@ -26,7 +26,7 @@ export type TestKey = "aerobic" | "cmj" | "maxStrength" | "nordbord" | "sprint";
 export const AEROBIC_TEST_KEYS = [
   "ift_30_15", "yo_yo_ir1", "yo_yo_ir2", "msft_beep", "mas_vameval",
   "mas_run_4min", "mas_run_5min", "mas_run_6min",
-  "mas_tt_1000_shuttle", "mas_tt_1200", "mas_tt_1600", "mas_tt_2000",
+  "mas_tt_1000_shuttle", "mas_tt_1200_shuttle", "mas_tt_1200", "mas_tt_1400", "mas_tt_1600", "mas_tt_2000",
 ] as const;
 export type AerobicMode = (typeof AEROBIC_TEST_KEYS)[number];
 export const DEFAULT_AEROBIC_TEST: AerobicMode = "ift_30_15";
@@ -47,7 +47,7 @@ const AEROBIC_OUTPUT: Record<AerobicMode, AerobicOutput> = {
   ift_30_15: "vift", yo_yo_ir1: "capacity", yo_yo_ir2: "capacity",
   msft_beep: "mas", mas_vameval: "mas",
   mas_run_4min: "mas", mas_run_5min: "mas", mas_run_6min: "mas",
-  mas_tt_1000_shuttle: "mas", mas_tt_1200: "mas", mas_tt_1600: "mas", mas_tt_2000: "mas",
+  mas_tt_1000_shuttle: "mas", mas_tt_1200_shuttle: "mas", mas_tt_1200: "mas", mas_tt_1400: "mas", mas_tt_1600: "mas", mas_tt_2000: "mas",
 };
 
 export type AerobicTestOption = { key: AerobicMode; label: Bi; output: AerobicOutput; note: Bi; cite: string };

@@ -23,13 +23,13 @@ import { computeAnaerobicSpeedReserve } from "./criticalSpeed";
 export type MasSource =
   | "vameval" | "msft"
   | "run_4min" | "run_5min" | "run_6min"
-  | "tt_1000_shuttle" | "tt_1200" | "tt_1600" | "tt_2000"
+  | "tt_1000_shuttle" | "tt_1200_shuttle" | "tt_1200" | "tt_1400" | "tt_1600" | "tt_2000"
   | "vift_shrunk" | "cs_backcalc";
 export type MssSource = "sprint_test" | "gps_season_max";
 
 /** MAS sources that are a direct incremental/field test (not a shrunk or back-calculated proxy). The 1000 m
- *  shuttle is an approximation no study validates, so it is neither direct nor a proxy (→ medium). */
-const MAS_DIRECT: ReadonlySet<MasSource> = new Set<MasSource>(["vameval", "msft", "run_4min", "run_5min", "run_6min", "tt_1200", "tt_1600", "tt_2000"]);
+ *  and 1200 m shuttles are approximations no study validates, so it is neither direct nor a proxy (→ medium). */
+const MAS_DIRECT: ReadonlySet<MasSource> = new Set<MasSource>(["vameval", "msft", "run_4min", "run_5min", "run_6min", "tt_1200", "tt_1400", "tt_1600", "tt_2000"]);
 export const isDirectMasSource = (s: MasSource): boolean => MAS_DIRECT.has(s);
 /** MAS sources that are proxies — always drop confidence to low. */
 const MAS_PROXY: ReadonlySet<MasSource> = new Set<MasSource>(["vift_shrunk", "cs_backcalc"]);

@@ -59,8 +59,10 @@ describe("fitnessTests derivations", () => {
     expect(masRunEffort("mas_run_4min", 1015)).toEqual({ durationMin: 4, distanceM: 1015 });
     expect(masRunEffort("mas_tt_2000", 450)).toEqual({ durationMin: 7.5, distanceM: 2000 });
     expect(masRunEffort("mas_tt_1000_shuttle", 210)).toBeNull();
+    expect(masRunEffort("mas_tt_1200_shuttle", 270)).toBeNull();
+    expect(masRunEffort("mas_tt_1400", 300)).toEqual({ durationMin: 5, distanceM: 1400 });
     expect(masRunEffort("yo_yo_ir1", 2000)).toBeNull();
-    expect(MAS_RUN_TYPES).toEqual(["mas_run_4min", "mas_run_5min", "mas_run_6min", "mas_tt_1000_shuttle", "mas_tt_1200", "mas_tt_1600", "mas_tt_2000"]);
+    expect(MAS_RUN_TYPES).toEqual(["mas_run_4min", "mas_run_5min", "mas_run_6min", "mas_tt_1000_shuttle", "mas_tt_1200_shuttle", "mas_tt_1200", "mas_tt_1400", "mas_tt_1600", "mas_tt_2000"]);
   });
 
   it("Yo-Yo IR1 distance → VO₂max (Bangsbo), no MAS", () => {
@@ -99,7 +101,7 @@ describe("fitnessTests derivations", () => {
   });
 
   it("every registered type has a unit and bilingual labels", () => {
-    expect(FITNESS_TEST_TYPES.length).toBe(19);
+    expect(FITNESS_TEST_TYPES.length).toBe(21);
     for (const t of FITNESS_TEST_TYPES) {
       const def = FITNESS_TESTS[t];
       expect(def.unit).toBeTruthy();

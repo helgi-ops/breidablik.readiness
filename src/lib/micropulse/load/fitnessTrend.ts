@@ -42,7 +42,7 @@ export interface FitnessTrendRead {
 // Field-test scale (5% SWC) vs the tighter MAS/speed scale (3%).
 const FIELD_TYPES = new Set(["yo_yo_ir1", "yo_yo_ir2", "msft_beep"]);
 // Time-based tests where a LOWER value is the better result (orient dir to performance).
-const LOWER_IS_BETTER = new Set(["line_drill", "suicide_17s", "mas_tt_1000_shuttle", "mas_tt_1200", "mas_tt_1600", "mas_tt_2000",
+const LOWER_IS_BETTER = new Set(["line_drill", "suicide_17s", "mas_tt_1000_shuttle", "mas_tt_1200_shuttle", "mas_tt_1200", "mas_tt_1400", "mas_tt_1600", "mas_tt_2000",
   "sprint_10m", "sprint_30m", "cod_505_left", "cod_505_right"]);
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);

@@ -24,7 +24,9 @@ export function masSourceLabel(source: MasSource): { label: Bi; estimated: boole
     case "run_5min": return { label: FITNESS_TESTS.mas_run_5min.label, estimated: false };
     case "run_6min": return { label: FITNESS_TESTS.mas_run_6min.label, estimated: false };
     case "tt_1000_shuttle": return { label: FITNESS_TESTS.mas_tt_1000_shuttle.label, estimated: true }; // average speed, not validated
+    case "tt_1200_shuttle": return { label: FITNESS_TESTS.mas_tt_1200_shuttle.label, estimated: true }; // average speed, not validated
     case "tt_1200": return { label: FITNESS_TESTS.mas_tt_1200.label, estimated: false };
+    case "tt_1400": return { label: FITNESS_TESTS.mas_tt_1400.label, estimated: false };
     case "tt_1600": return { label: FITNESS_TESTS.mas_tt_1600.label, estimated: false };
     case "tt_2000": return { label: FITNESS_TESTS.mas_tt_2000.label, estimated: false };
     case "vift_shrunk": return { label: FITNESS_TESTS.ift_30_15.label, estimated: true };

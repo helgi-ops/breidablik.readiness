@@ -28,6 +28,9 @@ export default function IntervalSessionCard({ players, playerId }: { players: Ar
   const [format, setFormat] = React.useState<HiitFormatId>("long");
   const [reps, setReps] = React.useState<string>("");
   const [restSec, setRestSec] = React.useState<string>("");
+  // Course (2026-12-04): straight (loop / track) or shuttles between two lines, e.g. touchline to touchline 68 m.
+  const [shuttleOn, setShuttleOn] = React.useState(false);
+  const [shuttleM, setShuttleM] = React.useState<string>("68");
 
   React.useEffect(() => { if (!playerId && !selInternal && players.length) setSelInternal(players[0].id); }, [players, selInternal, playerId]);
 
@@ -46,7 +49,8 @@ export default function IntervalSessionCard({ players, playerId }: { players: Ar
   const session = React.useMemo(() => buildIntervalSession({
     masKmh: mas?.kmh ?? null, masConfidence: mas?.confidence,
     format, overrides: { reps: reps ? Number(reps) : undefined, restSec: restSec ? Number(restSec) : undefined },
-  }), [mas, format, reps, restSec]);
+    course: shuttleOn && Number(shuttleM) >= 10 ? { kind: "shuttle", shuttleM: Number(shuttleM) } : { kind: "straight" },
+  }), [mas, format, reps, restSec, shuttleOn, shuttleM]);
 
   const mmss = (sec: number) => (sec >= 60 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : `${sec}s`);
 
@@ -98,6 +102,13 @@ export default function IntervalSessionCard({ players, playerId }: { players: Ar
             <div className="rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2">
               <div className="text-[10px] uppercase tracking-wide text-slate-400">{is ? "Á endurtekningu" : "Per rep"}</div>
               <div className="text-[15px] font-bold tabular-nums text-slate-900">{session.repDistanceM} <span className="text-[11px] font-normal text-slate-400">m · {mmss(session.workSec)}</span></div>
+              {session.shuttle ? (
+                <div className="text-[11px] tabular-nums text-slate-600">
+                  {is
+                    ? `${session.shuttle.lengths} lengdir${session.shuttle.extraM ? ` + ${session.shuttle.extraM} m` : ""} · ${session.shuttle.turnsPerRep} snúningar`
+                    : `${session.shuttle.lengths} lengths${session.shuttle.extraM ? ` + ${session.shuttle.extraM} m` : ""} · ${session.shuttle.turnsPerRep} turns`}
+                </div>
+              ) : null}
             </div>
             <div className="rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2">
               <div className="text-[10px] uppercase tracking-wide text-slate-400">{is ? "Uppbygging" : "Structure"}</div>
@@ -118,6 +129,21 @@ export default function IntervalSessionCard({ players, playerId }: { players: Ar
             {!HIIT_FORMATS[format].continuous ? (
               <label className="text-[11px] text-slate-500">{is ? "Hvíld (s)" : "Rest (s)"}
                 <input value={restSec} onChange={(e) => setRestSec(e.target.value)} inputMode="numeric" placeholder={String(HIIT_FORMATS[format].restSec)}
+                  className="mt-0.5 block w-20 rounded border border-slate-300 px-2 py-1 text-[13px] tabular-nums" />
+              </label>
+            ) : null}
+            {!HIIT_FORMATS[format].continuous ? (
+              <label className="text-[11px] text-slate-500">{is ? "Braut" : "Course"}
+                <select value={shuttleOn ? "shuttle" : "straight"} onChange={(e) => setShuttleOn(e.target.value === "shuttle")}
+                  className="mt-0.5 block rounded border border-slate-300 px-2 py-1 text-[13px]">
+                  <option value="straight">{is ? "Beint (hringur)" : "Straight (loop)"}</option>
+                  <option value="shuttle">{is ? "Fram og til baka" : "Shuttles"}</option>
+                </select>
+              </label>
+            ) : null}
+            {shuttleOn && !HIIT_FORMATS[format].continuous ? (
+              <label className="text-[11px] text-slate-500">{is ? "Lengd (m)" : "Length (m)"}
+                <input value={shuttleM} onChange={(e) => setShuttleM(e.target.value)} inputMode="numeric" placeholder="68"
                   className="mt-0.5 block w-20 rounded border border-slate-300 px-2 py-1 text-[13px] tabular-nums" />
               </label>
             ) : null}

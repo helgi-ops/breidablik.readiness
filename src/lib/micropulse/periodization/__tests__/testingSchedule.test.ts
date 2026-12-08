@@ -142,7 +142,7 @@ describe("every test can be scheduled (2026-11-30)", () => {
   });
 
   it("the table's check constraint allows exactly SCHEDULE_KEYS", () => {
-    const sql = readFileSync(path.join(process.cwd(), "supabase/migrations/20261130150000_coach_test_schedule_all_tests.sql"), "utf8");
+    const sql = readFileSync(path.join(process.cwd(), "supabase/migrations/20261208080000_coach_test_schedule_1200_shuttle_1400.sql"), "utf8");
     const inList = sql.match(/check \(test_key in \(([^)]*)\)\)/)![1];
     expect(inList.split(",").map((x) => x.trim().replace(/'/g, ""))).toEqual(SCHEDULE_KEYS);
   });
