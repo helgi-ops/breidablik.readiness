@@ -1,7 +1,8 @@
 /**
  * One-leg swap options on the main two-leg lift (the coach's call, 2026-12-08): the main lift stays the team's two-leg
- * lift; the player may swap it that day for a one-leg lift from the team's list, with the one-leg lift's own dose,
- * checked against the day rules. On the phone as swap options, on the gym TV as "or one leg".
+ * lift; the player may swap it that day for a one-leg lift from the team's list, checked against the day rules. The week
+ * rule's reps carry to it on each side (the coach's call, 2026-12-08). On the phone as swap options, on the gym TV as
+ * "or one leg".
  */
 import { describe, expect, it } from "vitest";
 import { buildStrengthSession } from "..";
@@ -36,7 +37,7 @@ const withMain = (s: StrengthSession, f: (ex: PrescribedExercise) => PrescribedE
 const cardOf = (s: StrengthSession, id: string) => strengthSessionToTodayStructure(s, "EN").flatMap((b) => b.items).find((i) => i.exerciseId === id)!;
 
 describe("one-leg options on the main two-leg lift", () => {
-  it("the main lift stays the team's two-leg lift; the options are the team's one-leg list in the coach's order, with their own dose", () => {
+  it("the main lift stays the team's two-leg lift; the options are the team's one-leg list in the coach's order, with the week rule's reps on each side", () => {
     const s = md4();
     const main = mainOf(s);
     expect(main.exerciseId).toBe("ex_trap_bar_dl");
@@ -44,22 +45,30 @@ describe("one-leg options on the main two-leg lift", () => {
     expect(opts.map((o) => o.id)).toEqual(["ex_bulgarian_ss", "ex_b_stance_rdl", "ex_single_leg_rdl"]);
     expect(opts).toHaveLength(ONE_LEG_SWAP_MAX);
     expect(opts.every((o) => !o.mine)).toBe(true);
-    // The split squat's own MD-4 dose (8 each side at RPE 8), in the spot's rest; the trap bar's "3" never lands on it.
-    expect(opts[0].dose).toMatchObject({ sets: 3, reps: "8 each side", intensity: "RPE 8", rest: main.dose.rest });
-    expect(opts[2].dose).toMatchObject({ reps: "6 each side", intensity: "RPE 7" });
-    // Never more sets than the one-leg lift's own dose, never more than the spot's.
-    expect(opts.every((o) => o.dose.sets <= main.dose.sets && o.dose.sets <= 3)).toBe(true);
+    // The week rule set the trap bar (MD-4 in season: 9 heavy reps, 3 × 3): each leg does those reps, never the
+    // library's 3 × 8. The split squat keeps the day rule's own range (0.41–0.50 m/s, 70–80% of max); the others carry
+    // the trap bar's % of max. The cluster pauses stay with the trap bar.
+    expect(main.dose).toMatchObject({ sets: 3, reps: "3", weekRule: true });
+    expect(opts[0].dose).toMatchObject({ sets: 3, reps: "3 each side", intensity: "≈ 70–80% 1RM · 0.41–0.5 m/s", speedZone: { min: 0.41, max: 0.5 }, rest: main.dose.rest, intraRepRestSec: null, velocityLossCap: 15 });
+    expect(opts[2].dose).toMatchObject({ sets: 3, reps: "3 each side", intensity: "≈ 65–80% 1RM" });
+    expect(opts[2].dose.speedZone).toBeUndefined();
+    expect(opts.every((o) => !/cluster/i.test(o.dose.cue ?? ""))).toBe(true);
+    // Each leg: the same heavy reps as the two-leg lift.
+    expect(opts.every((o) => o.dose.sets * parseInt(o.dose.reps, 10) === main.dose.sets * parseInt(main.dose.reps, 10))).toBe(true);
     // Other exercises get none.
     const other = s.blocks.flatMap((b) => b.exercises).find((e) => e.exerciseId !== main.exerciseId)!;
     expect(oneLegOptionsFor(s, other)).toEqual([]);
   });
 
-  it("the phone: two-leg options first (the slot's dose), then the one-leg options with their own dose", () => {
+  it("the phone: two-leg options first (the slot's dose), then the one-leg options with the week rule's reps on each side", () => {
     const s = md4();
     const card = cardOf(s, "ex_trap_bar_dl");
     expect(card.alternatives?.map((a) => a.id)).toEqual(["ex_back_squat", "ex_front_squat", "ex_hip_thrust", "ex_bulgarian_ss", "ex_b_stance_rdl", "ex_single_leg_rdl"]);
     expect(card.alternatives?.slice(0, 3).every((a) => !a.dose)).toBe(true);
-    expect(card.alternatives?.[3].dose).toEqual({ sets: 3, reps: "8 each side", rest: card.rest, method: "RPE 8", vlCap: 15 });
+    expect(card.alternatives?.[3].dose).toEqual({
+      sets: 3, reps: "3 each side", rest: card.rest, vlCap: 15, speedZone: { min: 0.41, max: 0.5 },
+      method: "≈ 70–80% 1RM · 0.41–0.5 m/s · Bar speed 0.41–0.5 m/s: add weight if it is faster, take weight off if slower",
+    });
   });
 
   it("the player's own one-leg picks come first and read as his", () => {
@@ -100,12 +109,18 @@ describe("one-leg options on the main two-leg lift", () => {
 
   it("another day's dose is never borrowed, and the day rules set the sets", () => {
     // A back squat session read as MD-3 (the squat has no fast zone of the day): only lifts with an MD-3 dose of their
-    // own are offered, and MD-3 allows 9 loaded leg reps, so 6 each side fits once.
-    const s: StrengthSession = { ...md4({ teamPalette: { ...PALETTE, bilateral_strength: ["ex_back_squat", "ex_trap_bar_dl"] } }), mdContext: "MD-3" };
+    // own are offered. A lift the week rule did not set keeps the one-leg lift's own dose, and MD-3 allows 9 loaded leg
+    // reps, so 6 each side fits once.
+    const weekRuled: StrengthSession = { ...md4({ teamPalette: { ...PALETTE, bilateral_strength: ["ex_back_squat", "ex_trap_bar_dl"] } }), mdContext: "MD-3" };
+    const s = withMain(weekRuled, (e) => ({ ...e, dose: { ...e.dose, weekRule: undefined } }));
     expect(mainOf(s).exerciseId).toBe("ex_back_squat");
     const opts = oneLegOptionsFor(s, mainOf(s));
     expect(opts.map((o) => o.id)).toEqual(["ex_b_stance_rdl", "ex_split_squat"]);
     expect(opts.every((o) => o.dose.sets === 1 && /^6 each side/.test(o.dose.reps))).toBe(true);
+    // Set by the week rule, the same lifts take its reps on each side and the squat's % of max.
+    const ruled = oneLegOptionsFor(weekRuled, mainOf(weekRuled));
+    expect(ruled.map((o) => o.id)).toEqual(["ex_b_stance_rdl", "ex_split_squat"]);
+    expect(ruled.every((o) => o.dose.sets === 3 && o.dose.reps === "3 each side" && o.dose.intensity === "85% 1RM")).toBe(true);
     // With the option in, the day rules change nothing else in the session.
     const at = mainTwoLegLift(s)!;
     const swapped: StrengthSession = { ...s, blocks: s.blocks.map((b, bi) => (bi !== at.b ? b : { ...b, exercises: b.exercises.map((e, i) => (i === at.i ? { ...e, exerciseId: opts[0].id, category: "UNILATERAL_STRENGTH" as const, dose: opts[0].dose } : e)) })) };
@@ -228,7 +243,7 @@ describe("the gym TV", () => {
   it("shows the one-leg options under the main lift, each with its dose and the day's bar-speed zone when it has one", () => {
     const main = displayBlocks(md4(), "EN").flatMap((b) => b.items).find((i) => i.main)!;
     expect(main.name).toBe("Trap-bar deadlift");
-    expect(main.oneLeg.map((o) => [o.name, o.dose])).toEqual([["Bulgarian split squat", "3 × 8 each side"], ["B-stance RDL", "3 × 8 each side"], ["Single-leg RDL", "3 × 6 each side"]]);
+    expect(main.oneLeg.map((o) => [o.name, o.dose])).toEqual([["Bulgarian split squat", "3 × 3 each side"], ["B-stance RDL", "3 × 3 each side"], ["Single-leg RDL", "3 × 3 each side"]]);
     expect(main.oneLeg[0].zone).toMatch(/0\.41.*0\.5/);
     expect(main.oneLeg[1].zone).toBeNull();
     expect(displayBlocks(md4(), "EN").flatMap((b) => b.items).filter((i) => !i.main).every((i) => i.oneLeg.length === 0)).toBe(true);
