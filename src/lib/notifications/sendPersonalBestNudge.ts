@@ -9,8 +9,9 @@ import "server-only";
  *   4. Push to opted-in players who have an active subscription, then stamp
  *      push_notified_at so nobody is pinged twice.
  *
- * Opt-in only (player_notification_preferences.personal_best = true; off by
- * default). Mirrors sendDailyNudge's send / token-cleanup machinery.
+ * Gated on player_notification_preferences.personal_best = true. On for every
+ * player since 2026-12-08 (migration 20261208170000 + insert trigger); a player
+ * can turn it off in the app. Mirrors sendDailyNudge's send / token-cleanup machinery.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
