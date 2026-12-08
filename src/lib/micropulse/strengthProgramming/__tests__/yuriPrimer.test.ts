@@ -1,6 +1,7 @@
 /**
  * The Yuri primer (the coach's rule, 2026-12-06): on from the team's power list; first in the session for an
- * acceleration goal on MD-4 / MD-3 (pre-/off-season) and for everyone on MD-1 (light). Never fills a spot, never a pick.
+ * acceleration goal on MD-4 / MD-3 (pre-/off-season, 3 × 4) and for everyone else on every gym day but MD+1 (light
+ * 2 × 3, since 2026-12-08). Never fills a spot, never a pick.
  */
 import { describe, expect, it } from "vitest";
 import { buildStrengthSession } from "..";
@@ -61,11 +62,22 @@ describe("Yuri primer", () => {
     expect(yuri(buildStrengthSession(snap({ verdict: "RECOVERY" })))).toBeUndefined();
   });
 
-  it("MD-4 / MD-3 without an acceleration goal: none", () => {
-    for (const md of ["MD-4", "MD-3"] as MdContext[]) {
-      expect(yuri(buildStrengthSession(snap({ mdContext: md, seasonPhase: "preseason" })))).toBeUndefined();
-      expect(yuri(buildStrengthSession(snap({ mdContext: md, seasonPhase: "preseason", goalPlanGym: { ...ACCEL, quality: "top_speed" } })))).toBeUndefined();
+  it("every other gym day, without an acceleration goal: the light 2 × 3 first after the warm-up (2026-12-08)", () => {
+    for (const md of ["MD-5", "MD-4", "MD-3", "MD-2", "MD+2", "MD+3", "MD+4"] as MdContext[]) {
+      for (const over of [{}, { goalPlanGym: { ...ACCEL, quality: "top_speed" as const } }]) {
+        const s = buildStrengthSession(snap({ mdContext: md, seasonPhase: "preseason", ...over }));
+        if (!s?.blocks.length) continue; // a day the template leaves empty
+        expect(firstWorking(s)!.id, md).toBe("yuri-primer");
+        expect(yuri(s)!.dose, md).toMatchObject({ sets: 2, reps: "3 each leg", intensity: "Light band, fast drive", rest: "30s" });
+        expect(lines(s)[0].triggerEN).toBe(`${md}: the Yuri primer for everyone (the team list has it)`);
+        expect(lines(s)[0].actionEN).toMatch(/^Yuri first, 2 × 3 each leg with a light band: the day's primer/);
+      }
     }
+  });
+
+  it("MD+1 (the recovery day): none", () => {
+    expect(yuri(buildStrengthSession(snap({ mdContext: "MD+1", seasonPhase: "preseason" })))).toBeUndefined();
+    expect(yuri(buildStrengthSession(snap({ mdContext: "MD+1", seasonPhase: "preseason", goalPlanGym: ACCEL })))).toBeUndefined();
   });
 
   it("acceleration goal, pre-season, MD-4 and MD-3: first, 3 × 4 each leg with a band or cable", () => {
@@ -77,13 +89,15 @@ describe("Yuri primer", () => {
     }
   });
 
-  it("acceleration goal in season (the plan pauses): none on MD-4", () => {
-    expect(yuri(buildStrengthSession(snap({ mdContext: "MD-4", seasonPhase: "inseason", goalPlanGym: ACCEL })))).toBeUndefined();
+  it("acceleration goal in season (the plan pauses): the light 2 × 3 like everyone on MD-4, not the goal's 3 × 4", () => {
+    expect(yuri(buildStrengthSession(snap({ mdContext: "MD-4", seasonPhase: "inseason", goalPlanGym: ACCEL })))!.dose).toMatchObject({ sets: 2, reps: "3 each leg" });
   });
 
   it("never fills another exercise's spot and is never a player pick", () => {
     const s = buildStrengthSession(snap({ mdContext: "MD-3", seasonPhase: "preseason" }))!;
-    expect(yuri(s)).toBeUndefined();
+    const without = buildStrengthSession(snap({ mdContext: "MD-3", seasonPhase: "preseason", teamPalette: PALETTE }))!;
+    // Added as its own block: every other exercise is the same as without the Yuri.
+    expect(all(s).filter((e) => e.exerciseId !== YURI_ID).map((e) => e.exerciseId).sort()).toEqual(all(without).map((e) => e.exerciseId).sort());
     expect(pickPool("power_explosive", WITH_YURI)).toEqual(["ex_box_jump", "ex_depth_jump"]);
     expect(pickableSlots({ power_explosive: [YURI_ID, "ex_box_jump"] })).not.toContain("power_explosive");
     // The coach finds it in the power list.

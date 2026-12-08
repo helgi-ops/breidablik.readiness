@@ -68,6 +68,7 @@ import { applyNewExerciseIntro } from "./newExercise";
 import { applyCmjDose } from "./cmjDose";
 import { applyTestAddons } from "./testAddons";
 import { applyYuriPrimer } from "./yuriPrimer";
+import { orderPrimerPowerStrength } from "./sessionOrder";
 import { asymmetryReviewAudit, asymmetrySwapAllowed, confirmedNote } from "./asymmetryReview";
 import { applyScreenHeavySlot, screenWarmupBlock } from "./screenRules";
 import { applyStrengthEmphasis } from "./strengthFirstRule";
@@ -611,7 +612,9 @@ export function buildStrengthSession(
   const core = (snap: PlayerStrengthSnapshot, keep: boolean) => {
     const built = buildStrengthSessionCore(snap, coachOverrides, opts, keep);
     // A new exercise is learnt light first (brief §6): into the MD-4 / light-week warm-up, else held back.
-    return applyNewExerciseIntro(isBasketball ? built : enforceDayRules(applyCmjDose(built, snap.cmjTest)), snap);
+    const intro = applyNewExerciseIntro(isBasketball ? built : enforceDayRules(applyCmjDose(built, snap.cmjTest)), snap);
+    // Last: primer first, then power, then strength (sessionOrder.ts, 2026-12-08). Only moves, never adds or trims.
+    return isBasketball ? intro : orderPrimerPowerStrength(intro);
   };
   const s0 = core(snapIn, false);
   // The MD-4 time trim (brief §6) cuts whole exercises from a long green day; a yellow day (fewer sets) could then keep
@@ -995,8 +998,8 @@ function buildStrengthSessionCore(
   // NordBord / ForceFrame tests: one extra Nordic (MD-4) / Copenhagen (MD-3) set, after the goal so the week's cap
   // sees the goal's set (brief §4b).
   audit.push(...applyTestAddons(tmpl.blocks, snap));
-  // The Yuri primer (2026-12-06): first in the session for an acceleration goal on MD-4 / MD-3 and for everyone on MD-1,
-  // when the team list has it. After the goal (which it does not touch), before the coach's swaps (coach's last word).
+  // The Yuri primer (2026-12-06; every gym day but MD+1 since 2026-12-08): 3 × 4 for an acceleration goal on MD-4 /
+  // MD-3, else the light 2 × 3 for everyone, when the team list has it. After the goal (which it does not touch), before the coach's swaps (coach's last word).
   if (!isBasketball) audit.push(...applyYuriPrimer(tmpl.blocks, individualised ? snap : { ...snap, goalPlanGym: undefined }, (id) => safetyRulesOut(id, trace)));
 
   if (noMatchKind) {

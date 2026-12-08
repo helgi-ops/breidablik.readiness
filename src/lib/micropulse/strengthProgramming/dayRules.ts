@@ -619,7 +619,7 @@ export type TimeRole = "warmup" | "coach" | "prevention" | "A" | "B1" | "B2" | "
 
 /** Injury prevention (with the §4b test add-ons on them): always applies, never trimmed for time. */
 export const PREVENTION_IDS: ReadonlySet<string> = new Set(["ex_nordic_curl", "ex_copenhagen"]);
-const STRENGTH_CATS = new Set<ExerciseCategory>(["COMPOUND_STRENGTH", "UNILATERAL_STRENGTH", "POSTERIOR_CHAIN", "ISOMETRIC_MAX"]);
+export const STRENGTH_CATS = new Set<ExerciseCategory>(["COMPOUND_STRENGTH", "UNILATERAL_STRENGTH", "POSTERIOR_CHAIN", "ISOMETRIC_MAX"]);
 
 /**
  * Roles in session order: the warm-up, a coach's own swap and the injury-prevention work are never trimmed for time;

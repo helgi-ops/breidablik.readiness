@@ -61,12 +61,14 @@ Styrktaræfing dagsins er byggð í `buildStrengthSession` (`SP/index.ts`), í �
     - „skilað til baka“-sett;
     - skammtur nálægt leik endurskrifaður fyrir lyftuna sem er komin í plássið;
     - +1 sett frá markmiði og frá NordBord/ForceFrame;
-    - Yuri virkjun fremst (`YURI_PRIMER`), ef hún er á lista liðsins.
+    - Yuri virkjun fremst (`YURI_PRIMER`), ef hún er á lista liðsins (alla æfingadaga nema MD+1 frá 8. des. 2026).
 11. **Skiptingar þjálfarans** (`COACH_OVERRIDE_APPLIED`): koma á eftir vélinni.
 12. **Upphitun:** leiðréttingaræfingar og jafnvægisupphitun fara fremst.
 13. **Hoppapróf (CMJ):** niðurskurður ef stökkprófið er undir bilinu.
 14. **Dagsreglurnar** (`enforceDayRules`): þær skera eingöngu niður.
 15. **Nýjar æfingar:** kynntar fyrst létt.
+15b. **Röð æfinga** (`SESSION_ORDER`, frá 8. des. 2026): virkjun fremst á eftir upphitun, svo kraftur (power), svo
+    styrkur. Færir eingöngu til, bætir aldrei við, tekur ekkert út og breytir engum skammti. Keyrir síðast.
 16. **Ekki grænn dagur:**
     - það sem græna útgáfan missti vegna tíma fer líka af gula deginum;
     - gulur dagur er aldrei meiri vinna en grænn (`STRUCTURE_READINESS_DOWNGRADE_SKIPPED`).
@@ -348,9 +350,10 @@ Eftirtöldum ákvörðunum má breyta:
 | `TIME_BUDGET_TRIM` | Sjá kafla 2 | Regla þjálfarans |
 | **`NEW_EXERCISE_INTRO`** / **`NEW_EXERCISE_HELD`** | Æfing sem ekki hefur verið skráð í 120 daga fer í upphitun á MD-4 eða í hvíldarviku: **2 × 5 við RPE 4–5, 1 mín hvíld**. Aðra daga er henni sleppt. Lyfta vikureglunnar (þung á MD-4/MD-3, hröð á MD-2/MD-1) heldur sér: 2 auðveld sett í upphitun og svo vinnusettin. **Óvirk þar til leikmenn skrá sett** (taflan er tóm) | MicroPulse-regla; McHugh 2003 |
 | `GOAL_PRIORITY` | Eitt aðalmarkmið (kafli 7) | — |
-| **`YURI_PRIMER`** (frá 6. des. 2026) | Kveikt með því að setja Yuri (lárétt mjaðmaýting standandi) á kraftlista liðsins. Fer **fremst á æfinguna**, á eftir upphitun: (1) **hröðunarmarkmið** á undirbúnings-/utan tímabils, MD-4/MD-3 (og dagar byggðir eins og MD-4): **3 × 4 á hvorn fót** með teygju eða kapli, 60 s hvíld; (2) **allir á MD-1**: **2 × 3 á hvorn fót** með léttri teygju, 30 s hvíld (tæknileg virkjun, ekki contrast). Gulur dagur −1 sett; rauður/hald: engin. Kemur aldrei í stað annarrar æfingar og er aldrei val leikmanns. Telst ekki í hlöðnum endurtekningum eða snertingum og er aldrei skorin vegna tíma. Öryggisregla (aftanlæri, nári) tekur hana út. Leikmaður sem hefur skráð sett en aldrei Yuri lærir hana fyrst í upphitun á MD-4 (`NEW_EXERCISE_INTRO`) og fær hana ekki á MD-3/MD-1 fyrr | Regla þjálfarans. Engar rannsóknir á Yuri sjálfri; óbeinn stuðningur: Hicks 2020; Lin 2026 (bráð áhrif hip thrust á sprett, við fleiri sett og ≥4 mín hvíld). Skammtar og dagar eru MicroPulse-regla |
+| **`YURI_PRIMER`** (frá 6. des. 2026) | Kveikt með því að setja Yuri (lárétt mjaðmaýting standandi) á kraftlista liðsins. Fer **fremst á æfinguna**, á eftir upphitun: (1) **hröðunarmarkmið** á undirbúnings-/utan tímabils, MD-4/MD-3 (og dagar byggðir eins og MD-4): **3 × 4 á hvorn fót** með teygju eða kapli, 60 s hvíld; (2) **allir á MD-1**: **2 × 3 á hvorn fót** með léttri teygju, 30 s hvíld (tæknileg virkjun, ekki contrast); (3) **frá 8. des. 2026: allir aðra æfingadaga** (MD-5 … MD-2, MD+2 … MD+4, OFF) sami létti skammtur, **2 × 3 á hvorn fót**, nema hröðunarmarkmið sem heldur 3 × 4 á MD-4/MD-3. **Aldrei á MD+1** (batadagur). Gulur dagur −1 sett; rauður/hald: engin. Kemur aldrei í stað annarrar æfingar og er aldrei val leikmanns. Telst ekki í hlöðnum endurtekningum eða snertingum og er aldrei skorin vegna tíma. Öryggisregla (aftanlæri, nári) tekur hana út. Leikmaður sem hefur skráð sett en aldrei Yuri lærir hana fyrst í upphitun á MD-4 (`NEW_EXERCISE_INTRO`) og fær hana ekki á MD-3/MD-1 fyrr | Regla þjálfarans. Engar rannsóknir á Yuri sjálfri; óbeinn stuðningur: Hicks 2020; Lin 2026 (bráð áhrif hip thrust á sprett, við fleiri sett og ≥4 mín hvíld). Skammtar og dagar eru MicroPulse-regla |
 | `MISSED_DAY_NOT_SHIFTED` | Misstur dagur ekki færður (kafli 1) | — |
 | Röð í contrast | Kraftur fyrst, svo styrkur. Undantekning: French contrast byrjar á þungu lyftunni | Regla þjálfarans |
+| **`SESSION_ORDER`** (frá 8. des. 2026) | Síðasta skrefið: (1) virkjunarblokkin (Yuri) fremst á eftir upphitun; (2) í venjulegri blokk fara kraftæfingar (stökk, köst, ólympískar, sprettir) á undan fyrstu styrklyftunni; (3) venjuleg kraftblokk sem kemur á eftir venjulegri styrkblokk færist upp fyrir hana. **Óbreytt eftir hönnun:** blokk með aðferð (contrast, cluster o.fl.) og hlutar sem koma á eftir henni; virkjunarblokk sniðmátsins (t.d. ísómetrísk virkjun á undan léttum stökkum á MD-2/MD-1). Færir eingöngu til; ein lína í rökstuðningi ef eitthvað færist | Regla þjálfarans (æfingauppsetning: kraftur fyrst, svo styrkur) |
 | RPE-aðlögun | Tillaga á spjaldi þjálfara (+2,5–5% eða −5%). Breytir aldrei æfingunni | Zourdos 2016; Helms 2016 |
 | Mesó-lag | Hvíldarvika: helmingur setta, líka þungu settin í vikureglunni (`WEEK_RULE_DELOAD`). Lokavika: −1 sett. Uppbygging (undirbúnings/utan tímabils): +1 sett. Undirfasi ×0,5/0,6/1/1,25 á aðra aðalvinnu. **Nordic og Copenhagen breytast aldrei.** Þungu endurtekningarnar breytast ekki í lokaviku, undirfasa eða uppbyggingu | Issurin 2010; Cuthbert 2021; Rønnestad 2011 |
 
