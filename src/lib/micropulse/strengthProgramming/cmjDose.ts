@@ -23,6 +23,12 @@ import { aggregateTrialsByTest, metricSeries, type TrialMetricRow } from "@/lib/
 import { selectCmjBaseline } from "@/lib/micropulse/vald/flagFreshness";
 import { dayCategoryOf } from "./dayRules";
 import type { AppliedAdaptation, MdContext, PrescribedExercise, SessionBlock, StrengthSession } from "./types";
+import { PHASE_NOISE_K } from "@/lib/micropulse/vald/phaseChange";
+
+/** The dose rule's noise band: Gathercole 2015's jump-height CV (5.3%) × the phase-gate multiplier = ± 7.95 pts.
+ *  Kept when the fatigue read moved to Carroll 2019's 3.2% (coach's call, 2026-12-08: the gym cuts stay as they were). */
+export const CMJ_DOSE_JUMP_CV_PCT = 5.3;
+const CMJ_DOSE_BAND_HALF_PCT = CMJ_DOSE_JUMP_CV_PCT * PHASE_NOISE_K;
 
 export const CMJ_DROP_MD3 = "CMJ_DROP_MD3";
 export const CMJ_DROP_MD2 = "CMJ_DROP_MD2";
@@ -93,7 +99,7 @@ export function readCmjTestDay(args: {
   if (baselineCm == null || baselineCm <= 0) return null;
   const hsrUnknown = args.matchHsr == null;
   // No match before the test → nothing to recover from: the noise band around 100%.
-  const band = expectedCmjBand({ matchHsr: args.matchHsr ?? 0, hoursPostMatch: args.hoursPostMatch ?? 96 });
+  const band = expectedCmjBand({ matchHsr: args.matchHsr ?? 0, hoursPostMatch: args.hoursPostMatch ?? 96, bandHalfPct: CMJ_DOSE_BAND_HALF_PCT });
   if (!band) return null;
   const pctOfBaseline = round1((jumpCm / baselineCm) * 100);
   return {

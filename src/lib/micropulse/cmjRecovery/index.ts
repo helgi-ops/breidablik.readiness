@@ -14,7 +14,9 @@
  *    ~96 h — jump recovers SLOWER than sprint (Nédélec 2012: CK 24–48 h peak,
  *    normalises 48–120 h; Silva 2018: jumping impaired at G+72 h).
  *  - Band width reflects the CMJ (jump-height) measurement CV already in
- *    vald/phaseChange.ts (Gathercole 2015), so "inside the band" = within noise.
+ *    vald/phaseChange.ts (Carroll 2019: 3.2% → ± 4.8 pts), so "inside the band" = within noise.
+ *    The CMJ dose rule (strengthProgramming/cmjDose.ts) keeps its own wider band
+ *    (Gathercole 2015: 5.3% → ± 7.95 pts) — coach's call 2026-12-08, so the gym cuts did not change.
  *
  * Descriptive only. No IO. Never moves the readiness colour. Every result carries
  * its inputs (match HSR + hours offset) so the caller can cite provenance.
@@ -27,7 +29,7 @@ const DIP_PCT_PER_100M_HSR_AT_24H = 0.5;
 /** Sanity cap so an outlier HSR can't model an implausible dip. */
 const MAX_DIP_24H_PCT = 20;
 /** Band half-width = jump-height CV × the same noise multiplier the phase gate uses. */
-const BAND_HALF_PCT = METRIC_META.jumpHeight.cvPct * PHASE_NOISE_K; // ≈ 7.95 pts
+const BAND_HALF_PCT = METRIC_META.jumpHeight.cvPct * PHASE_NOISE_K; // 3.2 × 1.5 = 4.8 pts
 
 export type RecoveryLabel = "on_track" | "slow" | "ahead";
 
@@ -53,6 +55,9 @@ export type ExpectedCmjBandInput = {
    * REPLACES the Hader literature seed (the model converges to his own history).
    */
   dip24PctOverride?: number | null;
+  /** Band half-width in % points; default = the fatigue read's (jump-height CV × PHASE_NOISE_K). The CMJ dose rule
+   *  passes its own. */
+  bandHalfPct?: number;
 };
 
 /**
@@ -72,6 +77,7 @@ export function recoveryTimeShape(hoursPostMatch: number): number {
  *  match HSR or the hour offset is missing (no fabrication). */
 export function expectedCmjBand(input: ExpectedCmjBandInput): ExpectedCmjBand | null {
   const { matchHsr, hoursPostMatch } = input;
+  const half = input.bandHalfPct != null && Number.isFinite(input.bandHalfPct) && input.bandHalfPct > 0 ? input.bandHalfPct : BAND_HALF_PCT;
   if (matchHsr == null || !Number.isFinite(matchHsr) || matchHsr < 0) return null;
   if (hoursPostMatch == null || !Number.isFinite(hoursPostMatch) || hoursPostMatch < 0) return null;
 
@@ -84,8 +90,8 @@ export function expectedCmjBand(input: ExpectedCmjBandInput): ExpectedCmjBand | 
   const expectedPct = 100 - dip;
   return {
     expectedPct,
-    lo: Math.max(0, expectedPct - BAND_HALF_PCT),
-    hi: Math.min(110, expectedPct + BAND_HALF_PCT),
+    lo: Math.max(0, expectedPct - half),
+    hi: Math.min(110, expectedPct + half),
     matchHsr,
     hoursPostMatch,
   };

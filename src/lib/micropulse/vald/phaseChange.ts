@@ -61,11 +61,13 @@ type MetricMeta = {
  * conservative (larger) of the reported intraday / interday CV. Outputs are
  * reliable (CV < ~5%); time/eccentric metrics are sensitive but noisy (CV > 5%,
  * RFD worst at ~16%). Metrics not in the sample table use a literature-informed
- * conservative value in the same class, cited to the same paper.
+ * conservative value in the same class, cited to the same paper. Exceptions:
+ * jump height (3.2%) and RSImod (5.4%) use Carroll 2019's between-session CV on
+ * force plates (coach's call, 2026-12-08).
  */
 export const METRIC_META = {
   jumpHeight: {
-    cvPct: 5.3, // JH 5.3/4.9
+    cvPct: 3.2, // between-session CV on force plates (Carroll 2019; coach, 2026-12-08). Was Gathercole 2015's 5.3/4.9.
     worse: "decrease",
     label: { en: "jump height", is: "stökkhæð" },
     worseClause: { en: "jump height is down vs usual", is: "stökkhæð er lægri en venjulega" },

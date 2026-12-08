@@ -14,7 +14,7 @@ function flatBaseline(value: number, n: number): number[] {
 }
 
 test("THE ACCEPTANCE TEST: a 10% move flags a low-CV metric but NOT a high-CV metric", () => {
-  // Jump height CV ~5.3% → threshold ~7.95% → a 10% drop is REAL.
+  // Jump height CV 3.2% (Carroll 2019) → threshold 4.8% → a 10% drop is REAL.
   const jh = classifyPhaseChange({
     metric: "jumpHeight",
     latest: 90, // −10% vs 100
@@ -53,8 +53,8 @@ test("a time metric flags when contraction time INCREASES (slower = worse)", () 
 
 test("a change that clears metric noise but not the player's wider CV is worth-watching, not real", () => {
   // Player is noisy: baseline mean 100, SD 15 → observed CV 15% (mature, n≥5).
-  // effectiveCV = max(literature 5.3, 15) = 15 → threshold 22.5%. A 10% drop
-  // clears the literature floor (7.95%) but NOT the personal floor → worth-watching.
+  // effectiveCV = max(literature 3.2, 15) = 15 → threshold 22.5%. A 10% drop
+  // clears the literature floor (4.8%) but NOT the personal floor → worth-watching.
   const noisyBaseline = [70, 85, 100, 115, 130, 100]; // mean 100, SD ~20
   const res = classifyPhaseChange({
     metric: "jumpHeight",
@@ -70,7 +70,7 @@ test("the player CV never NARROWS the floor below the literature value", () => {
   // must stay at the literature value, so a sub-literature move is still noise.
   const res = classifyPhaseChange({
     metric: "jumpHeight",
-    latest: 96, // −4% vs 100, below the 7.95% literature floor
+    latest: 96, // −4% vs 100, below the 4.8% literature floor
     baselineValues: flatBaseline(100, 8),
   });
   assert.equal(res.effectiveCvPct, METRIC_META.jumpHeight.cvPct);
