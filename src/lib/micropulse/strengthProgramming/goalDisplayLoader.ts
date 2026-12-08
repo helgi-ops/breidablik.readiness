@@ -6,6 +6,7 @@ import "server-only";
  * counted: the TV hangs in the gym, and injury status is the coach's. The rules are in `goalDisplay.ts`.
  */
 
+import { loadTeamSpeedSets } from "@/lib/micropulse/vbtLoad/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchMdContextInfo, fetchTeamContext, fetchTeamPalette } from "@/lib/micropulse/playerContext/domains";
 import { loadTeamCalendar, unavailablePlayerIds } from "@/lib/micropulse/goalPlan/todayLoader";
@@ -79,7 +80,10 @@ export async function loadGoalDisplay(sb: SupabaseClient, teamId: string, mdKey:
   const mode = normalizeSendMode(ctx.sendMode);
   const blockRule = block ? rules?.block?.[`${block.goalKey}:${block.phase}`] ?? null : null;
 
-  const display = md === "OFF" ? null : buildGoalDisplay({ lang, date, base, cal, mode, block, blockRule, players, plans, suggestions });
+  // Each player's measured sets in the lifts bar speed covers (the squad's slope needs the whole roster's).
+  // Fail-safe: no weights on the screen rather than no screen.
+  const speedSets = md === "OFF" ? undefined : await loadTeamSpeedSets(sb, roster.map((p) => p.id)).catch(() => undefined);
+  const display = md === "OFF" ? null : buildGoalDisplay({ lang, date, base, cal, mode, block, blockRule, players, plans, suggestions, speedSets });
 
   const options = TYPICAL_MDS.filter((m) => {
     const { noMatchNearby: _skip, ...rest } = base;

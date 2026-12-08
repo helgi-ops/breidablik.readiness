@@ -153,6 +153,9 @@ export function GoalDisplayView({ data, err, mdKey, isEN, onPick, onLang }: {
           <span>
             {T("Yellow day = one set fewer; the phone shows each player's own session.", "Gulur dagur = einu setti færra; síminn sýnir lotu hvers og eins.")}
             {data.notListed > 0 ? ` ${T(`${data.notListed} not listed today: their own plan in the phone.`, `${data.notListed} ekki á listanum í dag: eigin áætlun í símanum.`)}` : ""}
+            {data.display.groups.some((g) => g.blocks.some((b) => b.items.some((i) => i.loads.length || i.loadsNoNumber)))
+              ? ` ${T("Weights (kg): from each player's own bar speed (rules); * = start weight, measured more than 8 weeks ago, check it with the first set.", "Þyngdir (kg): úr eigin stangarhraða hvers leikmanns (reglur); * = upphafsþyngd, mæld fyrir meira en 8 vikum, staðfest með fyrsta setti.")}`
+              : ""}
           </span>
           <span>{T("Group: running 8-week goal, else the tests' suggestion", "Hópur: 8 vikna markmið í gangi, annars tillaga út frá prófum")}</span>
         </footer>
@@ -251,6 +254,8 @@ function GroupColumn({ g, isEN }: { g: DisplayGroup; isEN: boolean }) {
   );
 }
 
+const kgText = (kg: number, isEN: boolean) => (isEN ? String(kg) : String(kg).replace(".", ","));
+
 function ItemRow({ it, isEN }: { it: DisplayItem; isEN: boolean }) {
   return (
     <li className="leading-tight">
@@ -262,6 +267,28 @@ function ItemRow({ it, isEN }: { it: DisplayItem; isEN: boolean }) {
         {it.sets} × {it.reps}
         {it.load ? <span className="ml-2 font-[family-name:var(--font-geist-sans)] text-[14px] font-medium text-slate-400">{it.load}</span> : null}
       </div>
+      {it.loads.length || it.loadsNoNumber ? (
+        <div className="mt-0.5 text-[14px] leading-snug text-slate-300">
+          {it.loads.filter((w) => w.kind !== "last").map((w, i) => (
+            <React.Fragment key={`${w.name}-${i}`}>
+              {i > 0 ? " · " : null}
+              {w.name} <span className="font-[family-name:var(--font-display)] font-bold tabular-nums text-white">{kgText(w.kg, isEN)}{w.kind === "start" ? "*" : ""}</span>
+            </React.Fragment>
+          ))}
+          {it.loads.some((w) => w.kind !== "last") ? " kg" : null}
+          {it.loads.some((w) => w.kind === "last") ? (
+            <div className="text-[13px] text-slate-400">
+              {isEN ? "Last time: " : "Síðast: "}
+              {it.loads.filter((w) => w.kind === "last").map((w) => `${w.name} ${kgText(w.kg, isEN)}`).join(" · ")} kg
+            </div>
+          ) : null}
+          {it.loadsNoNumber ? (
+            <div className="text-[13px] text-slate-400">
+              {isEN ? `${it.loadsNoNumber} with no number yet: find the weight with the first set.` : `${it.loadsNoNumber} án tölu: finna þyngdina með fyrsta setti.`}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {it.alternatives.length ? (
         <div className="mt-0.5 text-[13px] leading-snug text-slate-400">
           {isEN ? "or " : "eða "}

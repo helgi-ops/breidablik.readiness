@@ -24,6 +24,7 @@ import { safeAlternativesFor } from "./toTodayStructure";
 import { zoneForAlternative } from "./goalPlanGym";
 import { speedZoneText } from "./weekRule";
 import { pctForZone } from "@/lib/micropulse/vbtLoad/zoneToPct";
+import { buildLoadSpeedModel, lastLifted, resolveLiftZone, squadSlope, suggestLoad, VBT_LOAD_LIFTS, type SpeedSet } from "@/lib/micropulse/vbtLoad/loadFromSpeed";
 import type { CoachBlockRule } from "./seasonPhaseStrength";
 import type { CurrentBlock } from "./resolveCurrentBlock";
 import type { SendMode } from "./sendMode";
@@ -86,7 +87,15 @@ export type GoalDisplayInput = {
   players: { id: string; name: string }[];
   plans: DisplayPlanRow[];
   suggestions: Map<string, { goal: GoalQuality }>;
+  /** The team's measured sets per lift id (`loadTeamSpeedSets`): each player's weight for the lifts bar speed covers
+   *  is read from them (2026-12-08). Absent = no weights on the screen. */
+  speedSets?: Map<string, SpeedSet[]>;
 };
+
+/** One player's weight for a lift on the gym screen. `suggested` / `start`: from his own bar speed for his speed
+ *  target today (`start` = measured more than 8 weeks ago, check with the first set); `last`: no speed target for
+ *  this lift today, so only what he lifted last time. */
+export type DisplayLoad = { name: string; kg: number; kind: "suggested" | "start" | "last" };
 
 export type DisplayItem = {
   name: string;
@@ -104,6 +113,10 @@ export type DisplayItem = {
    *  (`safeAlternativesFor`). `target`: the group's bar-speed zone in that lift and the % of max it stands for in the
    *  lift's own load–velocity line, when the main lift carries the goal's zone and the option is the same kind of lift. */
   alternatives: DisplayAlternative[];
+  /** A lift bar speed covers (trap bar, split squat, bench): each group player's weight in HIS session today, and
+   *  how many have no measured set yet (they find the weight with the first set). Empty for every other exercise. */
+  loads: DisplayLoad[];
+  loadsNoNumber: number;
 };
 /** `prep`: the warm-up / movement prep (the block's type, not its title, so both languages read it). */
 export type DisplayAlternative = { name: string; target: string | null };
@@ -149,7 +162,9 @@ function mainLiftId(session: StrengthSession | null): string | null {
   return null;
 }
 
-export function displayBlocks(session: StrengthSession | null, lang: DisplayLang): DisplayBlock[] {
+export type ItemLoads = { loads: DisplayLoad[]; noNumber: number };
+
+export function displayBlocks(session: StrengthSession | null, lang: DisplayLang, loadsFor?: (exerciseId: string) => ItemLoads | null): DisplayBlock[] {
   const isIS = lang === "IS";
   const mainId = mainLiftId(session);
   let mainSeen = false;
@@ -165,6 +180,7 @@ export function displayBlocks(session: StrengthSession | null, lang: DisplayLang
         const main = !mainSeen && ex.exerciseId === mainId;
         if (main) mainSeen = true;
         const primer = isPrimer(ex);
+        const w = loadsFor?.(ex.exerciseId) ?? null;
         return {
           // Exercise names stay in English in both languages (the coach's call, 2026-12-05).
           name: ex.nameEN || ex.nameIS,
@@ -177,6 +193,8 @@ export function displayBlocks(session: StrengthSession | null, lang: DisplayLang
           primer,
           main,
           alternatives: primer || main ? altsOf(ex) : [],
+          loads: w?.loads ?? [],
+          loadsNoNumber: w?.noNumber ?? 0,
         };
       }),
     }));
@@ -215,6 +233,18 @@ export function groupWhy(args: {
   return out.length
     ? T(`${add} in place of ${out.map(itemLine).join(", ")} ${why}.`, `${add} í stað ${out.map(itemLine).join(", ")} ${why}.`)
     : T(`${add} added ${why}.`, `${add} bætt við ${why}.`);
+}
+
+/** First names for the weights line; two players with the same first name get the next name's initial ("Anton L."). */
+export function shortNames(players: { id: string; name: string }[]): Map<string, string> {
+  const first = (n: string) => n.trim().split(/\s+/)[0] ?? "";
+  const count = new Map<string, number>();
+  for (const p of players) count.set(first(p.name), (count.get(first(p.name)) ?? 0) + 1);
+  return new Map(players.map((p) => {
+    const parts = p.name.trim().split(/\s+/);
+    const f = parts[0] ?? "";
+    return [p.id, (count.get(f) ?? 0) > 1 && parts.length > 1 ? `${f} ${parts[parts.length - 1][0]}.` : f];
+  }));
 }
 
 // ─── Build ─────────────────────────────────────────────────────────────────
@@ -260,6 +290,44 @@ export function buildGoalDisplay(input: GoalDisplayInput): GoalDisplay {
     else push("team", { id: p.id, source: "suggestion", week: null, gym: null });
   }
 
+  // Weights from bar speed: each player's own session today (his goal session, else the team session) → for every
+  // lift bar speed covers in it, the weight for HIS speed target (`resolveLiftZone`, the same read as his phone).
+  const sets = input.speedSets ?? null;
+  const short = shortNames(players);
+  type OwnLoad = { kg: number; kind: DisplayLoad["kind"] } | null;
+  const ownLoads = new Map<string, Map<string, OwnLoad>>();
+  if (sets) {
+    const slope = new Map<string, number | null>();
+    for (const id of Object.keys(VBT_LOAD_LIFTS)) slope.set(id, squadSlope(sets.get(id) ?? []));
+    for (const members of groups.values()) for (const m of members) {
+      const session = m.gym ? buildSession(input, m.gym) : teamSession;
+      const mine = new Map<string, OwnLoad>();
+      for (const b of session?.blocks ?? []) for (const ex of b.exercises) {
+        if (!VBT_LOAD_LIFTS[ex.exerciseId] || mine.has(ex.exerciseId)) continue;
+        const own = (sets.get(ex.exerciseId) ?? []).filter((x) => x.playerId === m.id);
+        const { zone, basis } = resolveLiftZone(md, ex.exerciseId, ex.dose.speedZone, ex.goalPlan?.quality, ex.dose.intensity);
+        const s = zone ? suggestLoad(buildLoadSpeedModel(own, slope.get(ex.exerciseId) ?? null), zone, date, basis?.kind === "item" ? basis.goal : null, basis) : null;
+        const last = s ? null : lastLifted(own, date);
+        mine.set(ex.exerciseId, s ? { kg: s.kg, kind: s.stale ? "start" : "suggested" } : last ? { kg: last.kg, kind: "last" } : null);
+      }
+      ownLoads.set(m.id, mine);
+    }
+  }
+  const loadsOf = (members: Member[]) => (exerciseId: string): ItemLoads | null => {
+    if (!sets || !VBT_LOAD_LIFTS[exerciseId]) return null;
+    const loads: DisplayLoad[] = [];
+    let noNumber = 0;
+    for (const m of members) {
+      const mine = ownLoads.get(m.id);
+      if (!mine?.has(exerciseId)) continue; // not in his session today
+      const w = mine.get(exerciseId);
+      if (w) loads.push({ name: short.get(m.id) ?? "", kg: w.kg, kind: w.kind });
+      else noNumber++;
+    }
+    loads.sort((a, b) => a.name.localeCompare(b.name, "is"));
+    return { loads, noNumber };
+  };
+
   const byName = (a: Member, b: Member) => (names.get(a.id) ?? "").localeCompare(names.get(b.id) ?? "", "is");
   const out: DisplayGroup[] = [];
   for (const key of ORDER) {
@@ -270,7 +338,7 @@ export function buildGoalDisplay(input: GoalDisplayInput): GoalDisplay {
     const memberOut: DisplayMember[] = shown.map((m) => ({ name: names.get(m.id) ?? "", source: key === "team" ? "none" : m.source, week: key === "team" ? null : m.week }));
     if (key === "team") {
       out.push({
-        key, label, members: memberOut, blocks: team,
+        key, label, members: memberOut, blocks: sets ? displayBlocks(teamSession, lang, loadsOf(members)) : team,
         why: T("No goal running or suggested: the team session.", "Ekkert markmið í gangi eða lagt til: liðslotan."), weekNote: null, suggestedNote: null,
       });
       continue;
@@ -282,7 +350,7 @@ export function buildGoalDisplay(input: GoalDisplayInput): GoalDisplay {
     const modal = [...weeks.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? null;
     const rep = modal == null ? null : [...running].sort(byName).find((m) => m.week === modal) ?? null;
     const session = rep ? buildSession(input, rep.gym) : teamSession;
-    const blocks = rep ? displayBlocks(session, lang) : team;
+    const blocks = rep || sets ? displayBlocks(session, lang, loadsOf(members)) : team;
     const onModal = running.filter((m) => m.week === modal).length;
     const weekNote = modal != null && weeks.size > 1
       ? T(`The session for week ${modal} (${onModal} player${onModal === 1 ? "" : "s"}); the others see their own in the phone.`,

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { buildGoalPlan } from "@/lib/micropulse/goalPlan";
 import { mdLabel } from "@/lib/micropulse/goalPlan/today";
 import type { GoalPlanInput, GoalQuality } from "@/lib/micropulse/goalPlan/types";
-import { TYPICAL_MDS, buildGoalDisplay, parseDisplayMd, typicalWeek, type GoalDisplayInput, type TypicalMd } from "../goalDisplay";
+import { TYPICAL_MDS, buildGoalDisplay, parseDisplayMd, shortNames, typicalWeek, type GoalDisplayInput, type TypicalMd } from "../goalDisplay";
 import { YURI_ID } from "../yuriPrimer";
 import type { PaletteSlots } from "../palette";
 import type { PlayerStrengthSnapshot } from "../types";
@@ -167,5 +167,49 @@ describe("main lift options carry the group's bar-speed target (2026-12-08)", ()
   it("the team session's main lift (no goal zone) lists the options without a target", () => {
     const team = d.groups.find((x) => x.key === "team")!.blocks.flatMap((b) => b.items).find((i) => i.main);
     expect(team?.alternatives.every((a) => a.target === null) ?? true).toBe(true);
+  });
+});
+
+describe("weights from bar speed on the gym screen (2026-12-08)", () => {
+  // Trap bar sets: Davíð a full own line (fresh), Eiður one old day (needs the squad slope), Cecilía + two more give
+  // the squad its slope. Anna / Bjarki: none.
+  const line = (playerId: string, date: string, k = 0) => [60, 80, 100, 120].map((kg, i) => ({ playerId, date, loadKg: kg, meanV: 1.1 - i * 0.2 + k }));
+  const speedSets = new Map([["ex_trap_bar_dl", [
+    ...line("d", "2026-12-01"), ...line("c", "2026-12-01", 0.02), ...line("x", "2026-12-01", -0.02),
+    { playerId: "e", date: "2026-04-07", loadKg: 100, meanV: 0.7 },
+  ]]]);
+  // A team whose heavy two-leg lift is the trap bar.
+  const trapBase = (md: TypicalMd) => base(md, { teamPalette: { ...PALETTE, bilateral_strength: ["ex_trap_bar_dl"] } });
+  const items = (d: ReturnType<typeof buildGoalDisplay>, key: string) => d.groups.find((g) => g.key === key)!.blocks.flatMap((b) => b.items);
+
+  it("no sets passed → no weights anywhere (the screen as before)", () => {
+    const all = buildGoalDisplay(input("MD-4")).groups.flatMap((g) => g.blocks.flatMap((b) => b.items));
+    expect(all.every((i) => i.loads.length === 0 && i.loadsNoNumber === 0)).toBe(true);
+  });
+
+  it("each player's weight under the lift in HIS session; old measurement = start weight; no sets = counted, not named", () => {
+    const d = buildGoalDisplay(input("MD-4", { speedSets, base: trapBase("MD-4") }));
+    const trap = items(d, "team").find((i) => i.name === "Trap-bar deadlift");
+    expect(trap, "the team session has the trap bar on MD-4").toBeTruthy();
+    // Davíð: own line v = 1.7 − 0.01·kg, MD-4 zone 0.55–0.80 → aim 0.675 → 102.5 kg (fresh → suggested).
+    expect(trap!.loads.find((w) => w.name === "Davíð")).toEqual({ name: "Davíð", kg: 102.5, kind: "suggested" });
+    // Eiður: one set 8 months old → start weight from his last set and the squad's slope.
+    const e = trap!.loads.find((w) => w.name === "Eiður")!;
+    expect(e.kind).toBe("start");
+    expect(e.kg).toBeGreaterThan(90);
+    // Only lifts bar speed covers carry weights.
+    expect(d.groups.flatMap((g) => g.blocks.flatMap((b) => b.items)).filter((i) => i.loads.length || i.loadsNoNumber).every((i) => ["Trap-bar deadlift", "Bulgarian split squat", "Bench press"].includes(i.name))).toBe(true);
+  });
+
+  it("a player with no measured set is counted under the lift he has today", () => {
+    const d = buildGoalDisplay(input("MD-4", { speedSets, base: trapBase("MD-4"), plans: [], suggestions: new Map() }));
+    const trap = items(d, "team").find((i) => i.name === "Trap-bar deadlift")!;
+    // Anna, Bjarki: no sets. Cecilía, Davíð, Eiður: a number.
+    expect(trap.loads.map((w) => w.name)).toEqual(["Cecilía", "Davíð", "Eiður"]);
+    expect(trap.loadsNoNumber).toBe(2);
+  });
+
+  it("short names: first name, with the last name's initial when two share it", () => {
+    expect([...shortNames([{ id: "1", name: "Anton Logi Lúðvíksson" }, { id: "2", name: "Anton Ari Einarsson" }, { id: "3", name: "Kári Jónsson" }]).values()]).toEqual(["Anton L.", "Anton E.", "Kári"]);
   });
 });
