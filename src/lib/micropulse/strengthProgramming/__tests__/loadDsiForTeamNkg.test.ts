@@ -38,7 +38,7 @@ describe("IMTP N/kg in the team read", () => {
     expect(map.get("p2")).toMatchObject({ imtpPeakForceN: 2200, imtpRelNkg: null });
   });
 
-  it("RFD 0–100 / 0–200 ms: trial mean of the same test as the peak force, else null (2026-12-04)", async () => {
+  it("RFD 0–100 / 0–200 ms: from the same test as the peak force (0–50 / 0–100 ms = mean of the two best tries), else null (2026-12-04)", async () => {
     const map = await loadDsiForTeam(sbWith([
       row("p1", "t2", "2026-11-01", "PEAK_VERTICAL_FORCE", 2500),
       row("p1", "t2", "2026-11-01", "RFD_AT_100MS", 6000),
@@ -64,7 +64,7 @@ describe("IMTP N/kg in the team read", () => {
       t(0, "RFD_AT_100MS", 3250), t(1, "RFD_AT_100MS", 11890), t(2, "RFD_AT_100MS", 670), t(3, "RFD_AT_100MS", 8880),
       t(2, "PEAK_VERTICAL_FORCE", 196, "Right"),
     ]), "team");
-    expect(map.get("p1")).toMatchObject({ imtpTrialCount: 3, imtpTrialsLeftOut: 1, imtpRelNkg: 37.6, imtpRfd100Ns: 8007 });
+    expect(map.get("p1")).toMatchObject({ imtpTrialCount: 3, imtpTrialsLeftOut: 1, imtpRelNkg: 37.6, imtpRfd100Ns: 10385 }); // early RFD: mean of the two best accepted tries (11,890 + 8,880), 2026-12-07
     expect(map.get("p1")!.imtpPeakForceN).toBeCloseTo(3063.33, 1);
   });
 });

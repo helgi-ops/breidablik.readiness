@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { squadDsiThresholds } from "../deriveDsi";
-import { IMTP_SUGGESTION_SOURCE, squadImtpThreshold, suggestGoalFromDsi, type DsiSuggestionInput } from "../goalSuggestion";
+import { IMTP_SUGGESTION_SOURCE, squadImtpThreshold, suggestGoalFromDsi, teamProfileFrom, type DsiSuggestionInput } from "../goalSuggestion";
 
 // Team ratios 0.70 … 0.95 → lower third ≈ 0.78, upper third ≈ 0.87.
 const squad = squadDsiThresholds([0.7, 0.75, 0.8, 0.82, 0.85, 0.9, 0.95])!;
@@ -29,7 +29,7 @@ describe("what DSI suggests", () => {
     expect(suggestGoalFromDsi(player(0.83), squad, today)).toBeNull();
   });
 
-  it("only ever one of the two 8-week gym goals (never a pitch goal, never a retired +1-set goal)", () => {
+  it("from the DSI alone, only one of the two 8-week gym goals (never a retired +1-set goal; Acceleration only via the fast-early-force profile, 2026-12-07)", () => {
     for (let r = 0.5; r <= 1.2; r += 0.01) {
       const g = suggestGoalFromDsi(player(r), squad, today)?.goal;
       if (g) expect(["explosive", "max_strength"]).toContain(g);
@@ -116,5 +116,53 @@ describe("wiring", () => {
     expect(player).not.toMatch(/loadDsiGoalSuggestions|dsiSuggested/);
     const store = read("src/lib/micropulse/strengthProgramming/playerPicksStore.ts");
     expect(store).toMatch(/after: \{ goal: args\.goal \}/);
+  });
+});
+
+// Goal check 2026-12-07: Breiðablik's 7 Dec tests (pull per kg, RFD 0–100 ms, jump, RSI) — the cases from the per-player report.
+describe("goal check: fast early force, middle-third profile, jump gap, borderline", () => {
+  const T = "2026-12-07";
+  const mk = (c: number, i: number, k: number, r: number, h: number, s: number): DsiSuggestionInput => ({
+    cmjPeakForceN: c, imtpPeakForceN: i, imtpRelNkg: k, imtpRfd100Ns: r, cmjJumpHeightCm: h, cmjRsiMod: s,
+    cmjTrialCount: 3, imtpTrialCount: 3, cmjTestDate: "2026-12-02", imtpTestDate: "2026-12-04",
+  });
+  const team: Record<string, DsiSuggestionInput> = {
+    viktor: mk(1740, 2663, 36.8, 2557, 41.2, 0.52), ivar: mk(2067, 3124, 37.6, 3367, 38.4, 0.46), oli: mk(1737, 2518, 36.3, 1970, 37.9, 0.53),
+    jonatan: mk(2240, 3063, 37.6, 8007, 54.5, 0.72), thorleifur: mk(2055, 2741, 32.9, 5417, 36.6, 0.49), antonAri: mk(2138, 2806, 33.2, 4597, 43.7, 0.56),
+    kristinn: mk(1964, 2539, 33.5, 2403, 41.4, 0.53), orri: mk(2013, 2583, 32.5, 3570, 37.6, 0.43), stefan: mk(2447, 3139, 32.3, 7157, 42.2, 0.55),
+    valgeir: mk(1788, 2275, 31.6, 5807, 48.3, 0.57), david: mk(2127, 2657, 34.8, 4710, 39.9, 0.5), danijel: mk(1869, 2299, 30.8, 2760, 41.4, 0.5),
+    antonLogi: mk(1933, 2335, 30.6, 6887, 42.9, 0.49), asgeir: mk(1942, 2249, 26.8, 2327, 39.4, 0.48), dagur: mk(1691, 1963, 26.9, 2710, 44.4, 0.5),
+    hlynur: mk(2166, 2528, 29.2, 4110, 40.4, 0.58), gabriel: mk(2190, 2330, 29.5, 2600, 38.6, 0.53),
+  };
+  const all = Object.values(team);
+  const sq = squadDsiThresholds(all.map((x) => x.cmjPeakForceN! / x.imtpPeakForceN!))!;
+  const im = squadImtpThreshold(all.map((x) => x.imtpRelNkg));
+  const prof = teamProfileFrom(all, T);
+  const s = (k: string) => suggestGoalFromDsi(team[k], sq, T, im, prof);
+
+  it("fast early force: already explosive → Acceleration; low jump → still Explosive", () => {
+    expect(s("jonatan")).toMatchObject({ goal: "acceleration", basis: "profile" });
+    expect(s("thorleifur")).toMatchObject({ goal: "explosive", basis: "profile" });
+    expect(s("thorleifur")?.reasonEN).toMatch(/jump/);
+  });
+  it("a slow low-DSI player keeps Explosive from the DSI", () => {
+    expect(s("viktor")).toMatchObject({ goal: "explosive", basis: "dsi" });
+  });
+  it("middle third: strong but slow → Explosive; fast but not strong → Max strength; low RSI → Explosive; strong and fast → none", () => {
+    expect(s("kristinn")).toMatchObject({ goal: "explosive", basis: "profile" });
+    expect(s("stefan")).toMatchObject({ goal: "max_strength", basis: "profile" });
+    expect(s("valgeir")).toMatchObject({ goal: "max_strength", basis: "profile" });
+    expect(s("orri")).toMatchObject({ goal: "explosive", basis: "profile" });
+    expect(s("david")).toBeNull();
+  });
+  it("borderline is flagged near the deciding line, not elsewhere", () => {
+    expect(s("antonAri")?.borderline).toBe(true); // DSI 0.76 vs cut 0.77
+    expect(s("danijel")?.borderline).toBe(true); // 30.8 vs 31.07 N/kg
+    expect(s("asgeir")?.borderline).toBeUndefined();
+    expect(s("viktor")?.borderline).toBeUndefined();
+  });
+  it("without a team profile the old behaviour holds (middle third → nothing)", () => {
+    expect(suggestGoalFromDsi(team.kristinn, sq, T, im)).toBeNull();
+    expect(suggestGoalFromDsi(team.jonatan, sq, T, im)).toMatchObject({ goal: "explosive", basis: "dsi" });
   });
 });

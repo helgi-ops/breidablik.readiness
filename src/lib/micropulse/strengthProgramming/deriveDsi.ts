@@ -43,6 +43,10 @@ export interface DsiCoverageInput {
   /** IMTP force at 100 / 200 ms into the pull (N), same test, context only (2026-12-04). */
   imtpForce100N?: number | null;
   imtpForce200N?: number | null;
+  /** CMJ jump height (cm) and RSI-mod, trial mean of the same latest jump test — the goal suggestion reads them to see a
+   *  jump gap the force ratio hides (2026-12-07). */
+  cmjJumpHeightCm?: number | null;
+  cmjRsiMod?: number | null;
 }
 
 /** "stale" = both tests on record but one is older than 12 months: no read, the same as the daily session (dsiRule). */

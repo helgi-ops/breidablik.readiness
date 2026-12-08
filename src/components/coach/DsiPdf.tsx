@@ -148,7 +148,7 @@ export function DsiDoc({ o, teamName, lang, ai }: { o: DsiOverview; teamName: st
           <Body size={8.25} mt={4}>{method2}</Body>
         </Section>
 
-        <Section title={T("The tests", "Prófin")} hint={T("Peak forces are the mean of the latest test's trials. Failed pulls (under 70 % of the best) are left out.", "Hámarkskraftur er meðaltal tilrauna í nýjasta prófi. Misheppnuðum togum (undir 70 % af besta) er sleppt.")} break>
+        <Section title={T("The tests", "Prófin")} hint={T("Peak forces are the mean of the latest test's trials; early force is the mean of the two best tries (it swings more). Failed pulls (under 70 % of the best) are left out.", "Hámarkskraftur er meðaltal tilrauna í nýjasta prófi; snemmkraftur er meðaltal tveggja bestu tilrauna (hann sveiflast meira). Misheppnuðum togum (undir 70 % af besta) er sleppt.")} break>
           <Table cols={testCols} rows={testRows} size={7.75} dense />
           <Provenance>{`${T("Evidence", "Heimildir")}: ${o.evidence}`}</Provenance>
         </Section>

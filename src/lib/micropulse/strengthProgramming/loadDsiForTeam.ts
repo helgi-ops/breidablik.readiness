@@ -13,7 +13,7 @@ import { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { BATTERY_CODES, imtpAcceptedTrialRows, imtpRejectedTrials } from "@/lib/integrations/vald/battery";
 import { squadDsiThresholds, type DsiCoverageInput, type SquadDsiThresholds } from "./deriveDsi";
-import { SUGGESTION_MAX_TEST_AGE_DAYS, suggestGoalFromDsi, type GoalSuggestion } from "./goalSuggestion";
+import { SUGGESTION_MAX_TEST_AGE_DAYS, suggestGoalFromDsi, teamProfileFrom, type GoalSuggestion } from "./goalSuggestion";
 import { relForceTeamCutoff } from "./imtpTeamThirds";
 import { dsiFreshRatios } from "./dsiRule";
 
@@ -67,7 +67,7 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
   const [cmjRows, imtpRows] = await Promise.all([
     fetchAllPages<Record<string, unknown>>((from, to) =>
       fromSince(sb.from("vald_forcedecks_results")
-        .select("microplayer_id, raw_test_id, test_timestamp, peak_force_n, is_valid, test_type")
+        .select("microplayer_id, raw_test_id, test_timestamp, peak_force_n, jump_height_cm, rsi_mod, is_valid, test_type")
         .in("microplayer_id", ids))
         .order("test_timestamp", { ascending: false })
         .order("id", { ascending: true }) // a unique tie-break: every trial of a test shares one timestamp, so without it pages overlap and drop trials
@@ -86,11 +86,12 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
   ]);
 
   // CMJ: valid + CMJ family (test_type null or ~cmj), mirror buildRtpAssessment's filter.
-  const cmj = latestTrialMean(
-    (cmjRows as Array<Record<string, unknown>>).filter((r) => r.is_valid !== false && (r.test_type == null || /cmj/i.test(String(r.test_type)))) as Array<{ microplayer_id?: string | null; raw_test_id?: string | null; test_timestamp?: string | null; peak_force_n?: number | null }>,
-    (r) => (typeof r.peak_force_n === "number" ? r.peak_force_n : null),
-    () => true,
-  );
+  type CmjRow = { microplayer_id?: string | null; raw_test_id?: string | null; test_timestamp?: string | null; peak_force_n?: number | null; jump_height_cm?: number | null; rsi_mod?: number | null };
+  const cmjValid = (cmjRows as Array<Record<string, unknown>>).filter((r) => r.is_valid !== false && (r.test_type == null || /cmj/i.test(String(r.test_type)))) as CmjRow[];
+  const cmj = latestTrialMean(cmjValid, (r) => (typeof r.peak_force_n === "number" ? r.peak_force_n : null), () => true);
+  // Jump height and RSI-mod of the same latest test (2026-12-07): the goal suggestion reads them for the jump gap.
+  const cmjHeight = latestTrialMean(cmjValid, (r) => (typeof r.jump_height_cm === "number" ? r.jump_height_cm : null), () => true);
+  const cmjRsi = latestTrialMean(cmjValid, (r) => (typeof r.rsi_mod === "number" ? r.rsi_mod : null), () => true);
   // IMTP: prefer Trial limb (fall back to Both) — match the per-player extractor.
   // Peak force and the per-kg value come in one query (2026-11-23, brief §4a): each is read from its own metric codes.
   type ImtpRow = { microplayer_id?: string | null; raw_test_id?: string | null; test_timestamp?: string | null; trial_number?: number | null; metric_code?: string | null; limb?: string | null; value?: number | null };
@@ -111,8 +112,30 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
   const imtp = trialMean(byCodes(BATTERY_CODES.imtpPeakForce));
   const imtpRel = trialMean(byCodes([IMTP_N_PER_KG]));
   // RFD 0–50 / 0–100 / 0–200 / 0–250 ms (2026-12-04, the DSI page): context only, from the same test as the peak force.
-  const rfd50 = trialMean(byCodes(IMTP_RFD_50));
-  const rfd100 = trialMean(byCodes(BATTERY_CODES.imtpRfd100));
+  // Early RFD (0–50 / 0–100 ms) swings a lot between tries (Jónatan 3,250–11,890 N/s in one test), so it is the mean of
+  // the two best accepted tries, not of all (2026-12-07, goal check; Haff 2015 / Comfort 2019 on early-RFD reliability).
+  const bestTwoMean = (rows: ImtpRow[]) => {
+    const hasTrialByTest = new Set(rows.filter((r) => r.limb === "Trial").map((r) => String(r.raw_test_id)));
+    const keep = rows.filter((r) => (hasTrialByTest.has(String(r.raw_test_id)) ? r.limb === "Trial" : r.limb === "Both"));
+    const all = latestTrialMean(keep, (r) => (typeof r.value === "number" ? r.value : null), () => true);
+    const latest = new Map<string, string>();
+    for (const r of keep) { const pid = String(r.microplayer_id ?? ""); if (pid && r.raw_test_id && !latest.has(pid)) latest.set(pid, String(r.raw_test_id)); }
+    const vals = new Map<string, number[]>();
+    for (const r of keep) {
+      const pid = String(r.microplayer_id ?? "");
+      if (typeof r.value !== "number" || !Number.isFinite(r.value) || latest.get(pid) !== String(r.raw_test_id)) continue;
+      (vals.get(pid) ?? vals.set(pid, []).get(pid)!).push(r.value);
+    }
+    for (const [pid, v] of vals) {
+      const cur = all.get(pid);
+      if (!cur || v.length < 2) continue;
+      const top = [...v].sort((a, b) => b - a).slice(0, 2);
+      all.set(pid, { ...cur, value: (top[0] + top[1]) / 2 });
+    }
+    return all;
+  };
+  const rfd50 = bestTwoMean(byCodes(IMTP_RFD_50));
+  const rfd100 = bestTwoMean(byCodes(BATTERY_CODES.imtpRfd100));
   const rfd250 = trialMean(byCodes(IMTP_RFD_250));
   const f100 = trialMean(byCodes(BATTERY_CODES.imtpForce100));
   const f200 = trialMean(byCodes(BATTERY_CODES.imtpForce200));
@@ -128,6 +151,8 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
     const i = imtp.get(id);
     out.set(id, {
       cmjPeakForceN: c?.value ?? null,
+      cmjJumpHeightCm: c && cmjHeight.get(id)?.date === c.date ? Number(cmjHeight.get(id)!.value.toFixed(1)) : null,
+      cmjRsiMod: c && cmjRsi.get(id)?.date === c.date ? Number(cmjRsi.get(id)!.value.toFixed(2)) : null,
       imtpPeakForceN: i?.value ?? null,
       cmjTrialCount: c?.trialCount ?? null,
       imtpTrialCount: i?.trialCount ?? null,
@@ -198,8 +223,10 @@ export async function loadDsiGoalSuggestions(sb: Sb, teamId: string, todayIso: s
     // session's max-strength emphasis uses (imtpTeamThirds), so the goal and the session agree.
     const imtpSquad = relForceTeamCutoff(map, todayIso);
     if (!squad && !imtpSquad) return out;
+    // The team's strength × speed spread (2026-12-07): fast-early-force exception, middle-third profile, jump gap.
+    const profile = teamProfileFrom(map.values(), todayIso);
     for (const [id, inp] of map) {
-      const s = suggestGoalFromDsi(inp, squad, todayIso, imtpSquad);
+      const s = suggestGoalFromDsi(inp, squad, todayIso, imtpSquad, profile);
       if (s) out.set(id, s);
     }
   } catch {
