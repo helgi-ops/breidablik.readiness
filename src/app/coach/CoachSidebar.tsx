@@ -916,6 +916,17 @@ export function CoachSidebar({
           >
             {lang === "IS" ? "Skjár ↗" : "TV view ↗"}
           </a>
+          {/* The gym TV by goal (2026-12-08): goal plans + strength sessions, so not for FREE clubs (freeLock.ts). */}
+          {!freeLocked && (
+            <a
+              href="/coach/display/goals"
+              target="_blank"
+              rel="noreferrer"
+              className="block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+            >
+              {lang === "IS" ? "Rækt eftir markmiði ↗" : "Gym by goal ↗"}
+            </a>
+          )}
         </div>
       </div>
 

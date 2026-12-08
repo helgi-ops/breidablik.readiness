@@ -1,0 +1,224 @@
+"use client";
+
+/**
+ * Gym TV by goal (2026-12-08): the squad in groups by 8-week goal (running plan, else the tests' suggestion, else the
+ * team session), one shared session per group, for the MD day the coach picks. Cast to the gym screen; players read
+ * their group's session from across the room.
+ *
+ * Layered read: (0) the header: team, day, MD day, "primer → power → strength · rules, not AI" → (1) per group: who,
+ * the session in order (primer marked "1 · Primer", goal lifts marked), one line on how it differs from the team
+ * session and why → (2) each player's own session (readiness, picks, safety rules) stays in the phone.
+ *
+ * URL: `?md=today|MD-4|MD-3|MD-2|MD-1|MD+2` (default today). Refreshes every 60 s while the tab is visible. Never the
+ * readiness colour: the groups are a training emphasis, not a verdict. Rules, not AI.
+ */
+
+import * as React from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useLang } from "@/lib/lang";
+import { authFetch } from "@/lib/client/authFetch";
+import type { DisplayGroup, DisplayItem, DisplayMdKey } from "@/lib/micropulse/strengthProgramming/goalDisplay";
+import type { GoalDisplayPayload } from "@/lib/micropulse/strengthProgramming/goalDisplayLoader";
+
+const REFRESH_MS = 60_000;
+const WD_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WD_IS = ["sun", "mán", "þri", "mið", "fim", "fös", "lau"];
+const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MON_IS = ["jan", "feb", "mar", "apr", "maí", "jún", "júl", "ágú", "sep", "okt", "nóv", "des"];
+
+function dayText(iso: string, isEN: boolean): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  const w = (isEN ? WD_EN : WD_IS)[d.getUTCDay()], m = (isEN ? MON_EN : MON_IS)[d.getUTCMonth()];
+  return isEN ? `${w} ${d.getUTCDate()} ${m}` : `${w} ${d.getUTCDate()}. ${m}`;
+}
+
+export default function GoalDisplayClient() {
+  const sp = useSearchParams();
+  const router = useRouter();
+  const [langRaw, setLang] = useLang();
+  const lang = langRaw === "IS" ? "IS" : "EN";
+  const isEN = lang === "EN";
+  const T = React.useCallback((en: string, is: string) => (isEN ? en : is), [isEN]);
+  const mdKey = (sp.get("md") ?? "today") as DisplayMdKey;
+  const [data, setData] = React.useState<GoalDisplayPayload | null>(null);
+  const [err, setErr] = React.useState<string | null>(null);
+  // A new read every 60 s while the tab is visible (a hidden tab reads nothing).
+  const [tick, setTick] = React.useState(0);
+  React.useEffect(() => {
+    const id = window.setInterval(() => { if (document.visibilityState === "visible") setTick((t) => t + 1); }, REFRESH_MS);
+    return () => window.clearInterval(id);
+  }, []);
+
+  React.useEffect(() => {
+    let off = false;
+    (async () => {
+      try {
+        const res = await authFetch(`/api/coach/display/goals?md=${encodeURIComponent(mdKey)}&lang=${lang}`, { cache: "no-store" });
+        const json = (await res.json().catch(() => null)) as (GoalDisplayPayload & { ok?: boolean; error?: string }) | null;
+        if (off) return;
+        if (!res.ok || !json?.ok) { setErr(json?.error ?? T("Could not read the sessions.", "Gat ekki lesið loturnar.")); return; }
+        setErr(null);
+        setData(json);
+      } catch {
+        if (!off) setErr(T("Could not read the sessions.", "Gat ekki lesið loturnar."));
+      }
+    })();
+    return () => { off = true; };
+  }, [mdKey, lang, tick, T]);
+
+  const pick = (k: DisplayMdKey) => {
+    setData(null);
+    const p = new URLSearchParams(sp.toString());
+    if (k === "today") p.delete("md"); else p.set("md", k);
+    const q = p.toString();
+    router.replace(`/coach/display/goals${q ? `?${q}` : ""}`);
+  };
+
+  return <GoalDisplayView data={data} err={err} mdKey={mdKey} isEN={isEN} onPick={pick} onLang={() => setLang(isEN ? "IS" : "EN")} />;
+}
+
+/** The screen, given the read (split out so it can be rendered without a login). */
+export function GoalDisplayView({ data, err, mdKey, isEN, onPick, onLang }: {
+  data: GoalDisplayPayload | null;
+  err: string | null;
+  mdKey: DisplayMdKey;
+  isEN: boolean;
+  onPick: (k: DisplayMdKey) => void;
+  onLang: () => void;
+}) {
+  const T = (en: string, is: string) => (isEN ? en : is);
+  const groups = data?.display?.groups ?? [];
+  const cols = groups.length <= 2 ? "lg:grid-cols-2" : groups.length === 3 ? "lg:grid-cols-3" : groups.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3 2xl:grid-cols-5";
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 px-6 py-5 text-slate-100 lg:px-10">
+      {/* (0) Header */}
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-4">
+        <div className="min-w-0">
+          <div className="text-[13px] font-semibold uppercase tracking-[0.3em] text-slate-400">
+            {data?.teamName ?? "MicroPulse"} · {T("Gym by goal", "Ræktin eftir markmiði")}
+          </div>
+          <h1 className="mt-1 font-[family-name:var(--font-display)] text-4xl font-extrabold leading-tight text-white lg:text-5xl">
+            {data ? (
+              data.md === "OFF"
+                ? T("Match day: no gym session", "Leikdagur: engin rækt")
+                : `${data.md} · ${data.typical ? T("typical week", "dæmigerð vika") : dayText(data.date, isEN)}`
+            ) : T("Loading…", "Hleð…")}
+          </h1>
+          <p className="mt-1 text-[15px] text-slate-300">
+            {data?.display?.orderLine ?? T("Primer → power → strength · rules, not AI", "Primer → power → styrkur · reglur, ekki AI")}
+            {data?.typical ? ` · ${T("match on Saturday", "leikur á laugardegi")}` : ""}
+            {data && !data.typical && data.noMatchNearby ? ` · ${T("no match near: the MD-3 default", "enginn leikur nálægt: MD-3 sjálfgefið")}` : ""}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={T("MD day", "MD-dagur")}>
+          <MdButton active={mdKey === "today"} onClick={() => onPick("today")}>
+            {T("Today", "Í dag")}{data?.todayMd && data.todayMd !== "OFF" ? ` · ${data.todayMd}` : ""}
+          </MdButton>
+          {(data?.options ?? []).map((m) => (
+            <MdButton key={m} active={mdKey === m} onClick={() => onPick(m)}>{m}</MdButton>
+          ))}
+          <button
+            type="button"
+            onClick={onLang}
+            className="ml-2 rounded-full border border-white/20 px-3 py-2 text-[13px] font-semibold text-slate-300 hover:bg-white/10"
+          >
+            {isEN ? "IS" : "EN"}
+          </button>
+        </div>
+      </header>
+
+      {err ? <p className="mt-6 text-xl text-rose-300">{err}</p> : null}
+
+      {/* (1) One column per group */}
+      {data?.display ? (
+        <main className={`mt-5 grid grid-cols-1 gap-5 md:grid-cols-2 ${cols}`}>
+          {groups.map((g) => <GroupColumn key={g.key} g={g} isEN={isEN} />)}
+        </main>
+      ) : null}
+
+      {/* (2) Footer: what the phone adds */}
+      {data?.display ? (
+        <footer className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3 text-[14px] text-slate-400">
+          <span>
+            {T("Yellow day = one set fewer; the phone shows each player's own session.", "Gulur dagur = einu setti færra; síminn sýnir lotu hvers og eins.")}
+            {data.notListed > 0 ? ` ${T(`${data.notListed} not listed today: their own plan in the phone.`, `${data.notListed} ekki á listanum í dag: eigin áætlun í símanum.`)}` : ""}
+          </span>
+          <span>{T("Group: running 8-week goal, else the tests' suggestion", "Hópur: 8 vikna markmið í gangi, annars tillaga út frá prófum")}</span>
+        </footer>
+      ) : null}
+    </div>
+  );
+}
+
+function MdButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`rounded-full px-4 py-2 font-[family-name:var(--font-display)] text-[16px] font-bold tabular-nums ${active ? "bg-primary text-primary-foreground" : "border border-white/20 text-slate-200 hover:bg-white/10"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function GroupColumn({ g, isEN }: { g: DisplayGroup; isEN: boolean }) {
+  const T = (en: string, is: string) => (isEN ? en : is);
+  let n = 0;
+  return (
+    <section className="flex min-w-0 flex-col rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+      <h2 className="font-[family-name:var(--font-display)] text-3xl font-extrabold leading-tight text-white">{g.label}</h2>
+      <ul className="mt-2 flex flex-wrap gap-1.5">
+        {g.members.map((m, i) => (
+          <li key={i} className="rounded-full bg-white/10 px-2.5 py-1 text-[15px] font-semibold text-slate-100">
+            {m.name}
+            {m.source === "plan" && m.week ? <span className="ml-1.5 text-[12px] font-medium text-slate-400">{T(`wk ${m.week}`, `vika ${m.week}`)}</span> : null}
+            {m.source === "suggestion" ? <span className="ml-1.5 text-[12px] font-medium text-slate-400">{T("suggested", "tillaga")}</span> : null}
+          </li>
+        ))}
+      </ul>
+
+      <ol className="mt-4 flex-1 space-y-3">
+        {g.blocks.length === 0 ? (
+          <li className="text-lg text-slate-400">{T("No gym session on this day.", "Engin ræktarlota þennan dag.")}</li>
+        ) : g.blocks.map((b, bi) => {
+          const prep = /warm|prep|mobil|upphit/i.test(b.title) && !b.primer;
+          if (!prep) n += 1;
+          return (
+            <li key={bi} className={`rounded-xl px-3 py-2.5 ${b.primer ? "bg-[color:var(--chart-2)]/15 ring-1 ring-[color:var(--chart-2)]/50" : "bg-white/[0.03]"}`}>
+              <div className={`text-[12px] font-bold uppercase tracking-[0.2em] ${b.primer ? "text-[color:var(--chart-2)]" : "text-slate-400"}`}>
+                {prep ? T("Warm-up", "Upphitun") : b.primer ? `${n} · Primer` : `${n} · ${b.title}`}
+              </div>
+              <ul className="mt-1 space-y-1.5">
+                {b.items.map((it, ii) => <ItemRow key={ii} it={it} isEN={isEN} />)}
+              </ul>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="mt-4 space-y-1.5 border-t border-white/10 pt-3 text-[14.5px] leading-snug text-slate-300">
+        <p>{g.why}</p>
+        {g.weekNote ? <p className="text-slate-400">{g.weekNote}</p> : null}
+        {g.suggestedNote ? <p className="text-slate-400">{g.suggestedNote}</p> : null}
+      </div>
+    </section>
+  );
+}
+
+function ItemRow({ it, isEN }: { it: DisplayItem; isEN: boolean }) {
+  return (
+    <li className="leading-tight">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="text-[19px] font-bold text-white">{it.name}</span>
+        {it.goal ? <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-primary-foreground">{isEN ? "goal" : "markmið"}</span> : null}
+      </div>
+      <div className="font-[family-name:var(--font-display)] text-[17px] font-semibold tabular-nums text-slate-200">
+        {it.sets} × {it.reps}
+        {it.load ? <span className="ml-2 font-[family-name:var(--font-geist-sans)] text-[14px] font-medium text-slate-400">{it.load}</span> : null}
+      </div>
+    </li>
+  );
+}
