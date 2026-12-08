@@ -23,6 +23,7 @@ import { PRIMER_OPTIONS, primerAlternativeDose } from "./yuriPrimer";
 import { EXERCISES_BY_ID } from "./exerciseLibrary";
 import { sessionFollowsBlock } from "./blockFit";
 import { pickPool } from "./playerPicks";
+import { oneLegOptionsFor } from "./oneLegSwap";
 import { formatVbtForPlayer, type VbtPlayerCard } from "@/lib/micropulse/vbtMethods";
 
 /** Blocks that get the coach's bar-speed method: the main barbell / loaded-jump lifts. Accessory,
@@ -40,10 +41,11 @@ export type TodayAlternative = {
   name: string;
   /** One of the player's own picks (2026-12-03). */
   mine?: true;
-  /** The dose it takes in this slot when it is not the slot's own (a primer option in the Yuri's place, 2026-12-08).
-   *  Absent = the swap keeps the slot's dose. The swap writes it on the item, and puts the swapped-away exercise
-   *  back with the dose it had. */
-  dose?: { sets: number | string; reps: string; rest?: string; method?: string };
+  /** The dose it takes in this slot when it is not the slot's own (a primer option in the Yuri's place; a one-leg lift
+   *  in the main two-leg lift's place, oneLegSwap.ts — both 2026-12-08). Absent = the swap keeps the slot's dose. The
+   *  swap writes it on the item, and puts the swapped-away exercise back with the dose it had. `vlCap` / `speedZone`
+   *  travel with the dose: they belong to the lift they were set for, never to the one that takes its place. */
+  dose?: { sets: number | string; reps: string; rest?: string; method?: string; vlCap?: number; speedZone?: { min: number; max: number | null } };
 };
 
 /**
@@ -73,18 +75,48 @@ export function safeAlternativesFor(session: StrengthSession, ex: Pick<Prescribe
   return chosen.map((a) => ({ id: a.id, name: a.nameEN || a.nameIS }));
 }
 
+type DosedItem = { sets?: number | string; reps?: string; rest?: string; method?: string; vlCap?: number; speedZone?: { min: number; max: number | null } };
+
 /** An item's dose, as an option's `dose` (to put it back after a swap with its own dose). */
-export function itemDose(item: { sets?: number | string; reps?: string; rest?: string; method?: string }): NonNullable<TodayAlternative["dose"]> {
-  return { sets: item.sets ?? "", reps: item.reps ?? "", ...(item.rest ? { rest: item.rest } : {}), ...(item.method ? { method: item.method } : {}) };
+export function itemDose(item: DosedItem): NonNullable<TodayAlternative["dose"]> {
+  return {
+    sets: item.sets ?? "", reps: item.reps ?? "",
+    ...(item.rest ? { rest: item.rest } : {}), ...(item.method ? { method: item.method } : {}),
+    ...(typeof item.vlCap === "number" ? { vlCap: item.vlCap } : {}),
+    ...(item.speedZone && typeof item.speedZone === "object" ? { speedZone: item.speedZone } : {}),
+  };
 }
 
-/** Writes an option's own dose on the item (a swap to a primer option and back). No dose = the item keeps its own. */
-export function withAlternativeDose<T extends { sets?: number | string; reps?: string; rest?: string; method?: string }>(item: T, dose: TodayAlternative["dose"]): T {
+/** Writes an option's own dose on the item (a swap to a primer option or a one-leg lift, and back). No dose = the item
+ *  keeps its own. The speed-loss cap and the bar-speed zone go with the dose, so the lift swapped away never leaves its
+ *  zone on the lift that takes its place. */
+export function withAlternativeDose<T extends DosedItem>(item: T, dose: TodayAlternative["dose"]): T {
   if (!dose) return item;
   const out: T = { ...item, sets: dose.sets, reps: dose.reps };
   if (dose.rest) out.rest = dose.rest; else delete out.rest;
   if (dose.method) out.method = dose.method; else delete out.method;
+  if (typeof dose.vlCap === "number") out.vlCap = dose.vlCap; else delete out.vlCap;
+  if (dose.speedZone) out.speedZone = dose.speedZone; else delete out.speedZone;
   return out;
+}
+
+/**
+ * The options an item carries after a swap to `to` (one implementation: the swap route and the Today card). The
+ * exercise swapped away goes first, so the player can swap back. When the option has its own dose the item leaves the
+ * slot's dose: the exercise swapped away, and every option that had no dose of its own, then carry the dose the item
+ * had — otherwise a two-leg lift taken after a one-leg one would keep the one-leg reps.
+ */
+export function alternativesAfterSwap(
+  item: DosedItem & { exerciseId?: string; name?: string; alternatives?: TodayAlternative[] },
+  to: Pick<TodayAlternative, "id" | "dose">,
+  fromName?: string,
+): TodayAlternative[] {
+  const had = to.dose ? itemDose(item) : null;
+  const rest = (item.alternatives ?? []).filter((a) => a && a.id !== to.id && a.id !== item.exerciseId);
+  return [
+    ...(item.exerciseId ? [{ id: item.exerciseId, name: fromName || item.name || item.exerciseId, ...(had ? { dose: had } : {}) }] : []),
+    ...rest.map((a) => (had && !a.dose ? { ...a, dose: had } : a)),
+  ];
 }
 
 /** One item in the Today card structure (matches blockItemToRawString in PlayerClient). */
@@ -241,6 +273,19 @@ export function strengthSessionToTodayStructure(
             ...mine.map((a) => ({ id: a.id, name: a.nameEN || a.nameIS, mine: true as const })),
             ...chosen.filter((a) => !mineIds.has(a.id)),
           ];
+          // On the main two-leg lift: one-leg lifts from the team's list (his own picks first), each with its own
+          // dose for the day, checked against the day rules (oneLegSwap.ts, the coach's call 2026-12-08).
+          for (const o of oneLegOptionsFor(session, ex)) {
+            if (alts.some((a) => a.id === o.id)) continue;
+            const method = [o.dose.intensity, o.dose.cue].filter(Boolean).join(" · ");
+            alts.push({
+              id: o.id, name: o.name, ...(o.mine ? { mine: true as const } : {}),
+              dose: {
+                sets: o.dose.sets, reps: o.dose.reps, ...(o.dose.rest ? { rest: o.dose.rest } : {}), ...(method ? { method } : {}),
+                ...(o.dose.velocityLossCap ? { vlCap: o.dose.velocityLossCap } : {}),
+              },
+            });
+          }
           if (alts.length > 0) item.alternatives = alts;
         }
         return item;

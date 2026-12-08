@@ -32,7 +32,7 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { requireAuthedPlayerId, getPlayerTeamId } from "@/lib/session-rpe/server";
 import { EXERCISES_BY_ID } from "@/lib/micropulse/strengthProgramming/exerciseLibrary";
-import { itemDose, withAlternativeDose, type TodayAlternative, type TodayStructureBlock, type TodayStructureItem } from "@/lib/micropulse/strengthProgramming/toTodayStructure";
+import { alternativesAfterSwap, itemDose, withAlternativeDose, type TodayAlternative, type TodayStructureBlock, type TodayStructureItem } from "@/lib/micropulse/strengthProgramming/toTodayStructure";
 import { normalizeSendMode } from "@/lib/micropulse/strengthProgramming/sendMode";
 import { palettePoolOf, programmeSwapOptions } from "@/lib/micropulse/strengthProgramming/programmeSwap";
 
@@ -182,10 +182,7 @@ export async function POST(req: Request) {
       fromId: fromExerciseId,
       newName: exName(toExerciseId),
       dose: toAlt?.dose,
-      alternatives: [
-        { id: fromExerciseId, name: stored.item.name || exName(fromExerciseId), ...(toAlt?.dose ? { dose: itemDose(stored.item) } : {}) },
-        ...offered.filter((a) => a.id !== toExerciseId && a.id !== fromExerciseId),
-      ],
+      alternatives: alternativesAfterSwap({ ...stored.item, alternatives: offered }, { id: toExerciseId, dose: toAlt?.dose }, stored.item.name || exName(fromExerciseId)),
       note: isIS
         ? `Þú skiptir úr ${exName(fromExerciseId)} (öruggur valkostur)`
         : `You swapped from ${exName(fromExerciseId)} (safe alternative)`,

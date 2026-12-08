@@ -675,7 +675,10 @@ export const STRENGTH_CATS = new Set<ExerciseCategory>(["COMPOUND_STRENGTH", "UN
 export function timeRoles(blocks: SessionBlock[]): TimeRole[][] {
   let b1: [number, number] | null = null;
   blocks.forEach((b, bi) => b.exercises.forEach((ex, i) => { if (!b1 && !coachOwn(ex) && isHeavyMainLift(ex)) b1 = [bi, i]; }));
-  if (!b1) blocks.forEach((b, bi) => b.exercises.forEach((ex, i) => { if (!b1 && !coachOwn(ex) && STRENGTH_CATS.has(ex.category) && !PREVENTION_IDS.has(ex.exerciseId)) b1 = [bi, i]; }));
+  // Not the day's primer (2026-12-08): IMTP is a strength-category lift that now stands first in the session, so it
+  // took this place and a main lift for more than 6 reps, or a one-leg main lift, lost its "never cut" and a set.
+  const isPrimer = (ex: PrescribedExercise) => !!ex.primer || PRIMER_ONLY_IDS.has(ex.exerciseId);
+  if (!b1) blocks.forEach((b, bi) => b.exercises.forEach((ex, i) => { if (!b1 && !coachOwn(ex) && !isPrimer(ex) && STRENGTH_CATS.has(ex.category) && !PREVENTION_IDS.has(ex.exerciseId)) b1 = [bi, i]; }));
   let b2Taken = false;
   return blocks.map((b, bi) => b.exercises.map((ex, i): TimeRole => {
     if (b.type === "PREP" || b.type === "MOBILITY" || ex.category === "MOVEMENT_PREP" || ex.category === "MOBILITY") return "warmup";

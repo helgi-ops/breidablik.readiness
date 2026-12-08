@@ -258,6 +258,8 @@ function GroupColumn({ g, isEN }: { g: DisplayGroup; isEN: boolean }) {
 const kgText = (kg: number, isEN: boolean) => (isEN ? String(kg) : String(kg).replace(".", ","));
 
 function ItemRow({ it, isEN }: { it: DisplayItem; isEN: boolean }) {
+  // One dose for every one-leg option: said once, before the names (keeps the line short on the TV).
+  const oneLegShared = it.oneLeg.length > 1 && it.oneLeg.every((o) => o.dose === it.oneLeg[0].dose) ? it.oneLeg[0].dose : null;
   return (
     <li className="leading-tight">
       <div className="flex flex-wrap items-baseline gap-x-2">
@@ -298,6 +300,21 @@ function ItemRow({ it, isEN }: { it: DisplayItem; isEN: boolean }) {
               {i > 0 ? " · " : null}
               {a.name}
               {a.target ? <span className="font-semibold tabular-nums text-slate-300"> <IntensityText text={a.target} dark /></span> : null}
+            </React.Fragment>
+          ))}
+        </div>
+      ) : null}
+      {it.oneLeg.length ? (
+        <div className="mt-0.5 text-[13px] leading-snug text-slate-400" data-testid="one-leg-options">
+          {isEN ? "or one leg" : "eða einn fótur"}
+          {oneLegShared ? <span className="font-semibold tabular-nums text-slate-300"> {oneLegShared}</span> : null}
+          {": "}
+          {it.oneLeg.map((o, i) => (
+            <React.Fragment key={o.name}>
+              {i > 0 ? " · " : null}
+              {o.name}
+              {!oneLegShared ? <span className="font-semibold tabular-nums text-slate-300"> {o.dose}</span> : null}
+              {o.zone ? <>{oneLegShared ? " " : ", "}<span className="font-semibold tabular-nums text-slate-300"><IntensityText text={o.zone} dark /></span></> : null}
             </React.Fragment>
           ))}
         </div>

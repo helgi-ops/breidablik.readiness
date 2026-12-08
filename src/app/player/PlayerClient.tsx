@@ -3265,6 +3265,7 @@ function SessionFocusScreen({
                             className="rounded-full border border-zinc-300 bg-white px-2.5 py-1 text-[12px] font-medium text-zinc-700 active:bg-zinc-100 disabled:opacity-50"
                           >
                             {alt.name}{alt.mine ? <span className="ml-1 text-[10px] font-semibold text-[#2740e6]">{isIS ? "Þitt val" : "Your pick"}</span> : null}
+                            {alt.dose?.reps ? <span className="ml-1 text-[10px] font-normal text-zinc-500">{alt.dose.sets} × {alt.dose.reps}</span> : null}
                           </button>
                         ))}
                       </div>
@@ -3595,12 +3596,14 @@ function TodaySessionCard({ structure, opts }: { structure: unknown; opts: Today
         if (String(rec?.block ?? "") !== block || !Array.isArray(rec?.items)) return b;
         const items = (rec.items as unknown[]).map((raw, i) => {
           if (i !== position) return raw;
-          const prev = raw as Record<string, unknown> & { sets?: number | string; reps?: string; rest?: string; method?: string };
+          const prev = raw as Record<string, unknown> & { sets?: number | string; reps?: string; rest?: string; method?: string; vlCap?: number; speedZone?: { min: number; max: number | null } };
           // An option with its own dose (a primer option): the item takes it, and the exercise swapped away goes back
           // in the list with the dose it had (as the server writes it).
           const prevDose = next.dose ? itemDose(prev) : null;
           const it: Record<string, unknown> = { ...withAlternativeDose(prev, next.dose) };
-          const alts = next.alternatives.map((a) => (prevDose && a.id === prev.exerciseId ? { ...a, dose: prevDose } : a));
+          // Leaving the slot's dose: every option without a dose of its own carries the dose the item had (as the
+          // server writes it, `alternativesAfterSwap`), so a later swap to it brings that dose back.
+          const alts = next.alternatives.map((a) => (prevDose && (a.id === prev.exerciseId || !a.dose) ? { ...a, dose: prevDose } : a));
           it.name = next.name;
           it.exerciseId = next.exerciseId;
           it.alternatives = alts.length ? alts : undefined;
@@ -4022,6 +4025,7 @@ function TodaySessionCard({ structure, opts }: { structure: unknown; opts: Today
                           className="rounded-full border border-zinc-300 bg-white px-2.5 py-1 text-[12px] font-medium text-zinc-700 transition hover:border-[#2740e6] hover:bg-[#eef1fe] disabled:opacity-50"
                         >
                           {alt.name}{alt.mine ? <span className="ml-1 text-[10px] font-semibold text-[#2740e6]">{isIS ? "Þitt val" : "Your pick"}</span> : null}
+                            {alt.dose?.reps ? <span className="ml-1 text-[10px] font-normal text-zinc-500">{alt.dose.sets} × {alt.dose.reps}</span> : null}
                         </button>
                       ))}
                     </div>

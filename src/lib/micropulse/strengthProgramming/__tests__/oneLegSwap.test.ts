@@ -1,0 +1,168 @@
+/**
+ * One-leg swap options on the main two-leg lift (the coach's call, 2026-12-08): the main lift stays the team's two-leg
+ * lift; the player may swap it that day for a one-leg lift from the team's list, with the one-leg lift's own dose,
+ * checked against the day rules. On the phone as swap options, on the gym TV as "or one leg".
+ */
+import { describe, expect, it } from "vitest";
+import { buildStrengthSession } from "..";
+import { ONE_LEG_SWAP_MAX, mainTwoLegLift, oneLegOptionsFor } from "../oneLegSwap";
+import { alternativesAfterSwap, strengthSessionToTodayStructure, withAlternativeDose, type TodayStructureItem } from "../toTodayStructure";
+import { displayBlocks } from "../goalDisplay";
+import { enforceDayRules } from "../dayRules";
+import type { PaletteSlots } from "../palette";
+import type { MdContext, PlayerStrengthSnapshot, PrescribedExercise, StrengthSession } from "../types";
+
+const PALETTE: PaletteSlots = {
+  isometric: ["ex_imtp_iso"],
+  upper_body: ["ex_db_bench_press"],
+  power_explosive: ["ex_box_jump", "ex_trap_bar_jump_squat"],
+  bilateral_strength: ["ex_trap_bar_dl", "ex_hip_thrust", "ex_back_squat", "ex_front_squat"],
+  unilateral_strength: ["ex_bulgarian_ss", "ex_b_stance_rdl", "ex_single_leg_rdl", "ex_reverse_lunge", "ex_split_squat"],
+};
+
+const snap = (over: Partial<PlayerStrengthSnapshot> = {}): PlayerStrengthSnapshot => ({
+  playerId: "p1", todayIso: "2026-11-17", mdContext: "MD-4" as MdContext, verdict: "FULL",
+  sprintSpeedDropPct: null, sprintExposureBand: null, codAsymmetryPct: null, decelBurdenBand: null, decelBurdenHighStreakDays: 0,
+  wellness: { sleepQuality: null, muscleSoreness: null, fatigueEnergy: null, stressMood: null, soreAreas: [] },
+  vbtDecrement: null, injuryStatus: "cleared", fosterMonotony: null, fosterStrain: null, isCongestedWeek: false,
+  teamPalette: PALETTE, seasonPhase: "inseason", ...over,
+});
+const md4 = (over: Partial<PlayerStrengthSnapshot> = {}) => buildStrengthSession(snap(over))!;
+const mainOf = (s: StrengthSession) => mainTwoLegLift(s)!.ex;
+const withMain = (s: StrengthSession, f: (ex: PrescribedExercise) => PrescribedExercise): StrengthSession => {
+  const at = mainTwoLegLift(s)!;
+  return { ...s, blocks: s.blocks.map((b, bi) => (bi !== at.b ? b : { ...b, exercises: b.exercises.map((e, i) => (i === at.i ? f(e) : e)) })) };
+};
+const cardOf = (s: StrengthSession, id: string) => strengthSessionToTodayStructure(s, "EN").flatMap((b) => b.items).find((i) => i.exerciseId === id)!;
+
+describe("one-leg options on the main two-leg lift", () => {
+  it("the main lift stays the team's two-leg lift; the options are the team's one-leg list in the coach's order, with their own dose", () => {
+    const s = md4();
+    const main = mainOf(s);
+    expect(main.exerciseId).toBe("ex_trap_bar_dl");
+    const opts = oneLegOptionsFor(s, main);
+    expect(opts.map((o) => o.id)).toEqual(["ex_bulgarian_ss", "ex_b_stance_rdl", "ex_single_leg_rdl"]);
+    expect(opts).toHaveLength(ONE_LEG_SWAP_MAX);
+    expect(opts.every((o) => !o.mine)).toBe(true);
+    // The split squat's own MD-4 dose (8 each side at RPE 8), in the spot's rest; the trap bar's "3" never lands on it.
+    expect(opts[0].dose).toMatchObject({ sets: 3, reps: "8 each side", intensity: "RPE 8", rest: main.dose.rest });
+    expect(opts[2].dose).toMatchObject({ reps: "6 each side", intensity: "RPE 7" });
+    // Never more sets than the one-leg lift's own dose, never more than the spot's.
+    expect(opts.every((o) => o.dose.sets <= main.dose.sets && o.dose.sets <= 3)).toBe(true);
+    // Other exercises get none.
+    const other = s.blocks.flatMap((b) => b.exercises).find((e) => e.exerciseId !== main.exerciseId)!;
+    expect(oneLegOptionsFor(s, other)).toEqual([]);
+  });
+
+  it("the phone: two-leg options first (the slot's dose), then the one-leg options with their own dose", () => {
+    const s = md4();
+    const card = cardOf(s, "ex_trap_bar_dl");
+    expect(card.alternatives?.map((a) => a.id)).toEqual(["ex_back_squat", "ex_front_squat", "ex_hip_thrust", "ex_bulgarian_ss", "ex_b_stance_rdl", "ex_single_leg_rdl"]);
+    expect(card.alternatives?.slice(0, 3).every((a) => !a.dose)).toBe(true);
+    expect(card.alternatives?.[3].dose).toEqual({ sets: 3, reps: "8 each side", rest: card.rest, method: "RPE 8", vlCap: 15 });
+  });
+
+  it("the player's own one-leg picks come first and read as his", () => {
+    const s = md4({ strengthSendMode: "individualised", playerExercisePicks: { unilateral_strength: ["ex_reverse_lunge", "ex_split_squat"] } } as Partial<PlayerStrengthSnapshot>);
+    const opts = oneLegOptionsFor(s, mainOf(s));
+    expect(opts.map((o) => [o.id, o.mine])).toEqual([["ex_reverse_lunge", true], ["ex_split_squat", true], ["ex_bulgarian_ss", false]]);
+    expect(cardOf(s, mainOf(s).exerciseId).alternatives?.find((a) => a.id === "ex_reverse_lunge")?.mine).toBe(true);
+  });
+
+  it("a safety rule takes an option out and the next on the list takes its place; no one-leg list, no options", () => {
+    const s = { ...md4(), blockedExerciseIds: ["ex_bulgarian_ss"] };
+    expect(oneLegOptionsFor(s, mainOf(s)).map((o) => o.id)).toEqual(["ex_b_stance_rdl", "ex_single_leg_rdl", "ex_reverse_lunge"]);
+    const none = md4({ teamPalette: { ...PALETTE, unilateral_strength: [] } });
+    expect(oneLegOptionsFor(none, mainOf(none))).toEqual([]);
+  });
+
+  it("not on a goal-plan lift, a coach's own swap, a lift with its own bar-speed zone, or the day's fast lift", () => {
+    const s = md4();
+    expect(mainTwoLegLift(withMain(s, (e) => ({ ...e, goalPlan: { quality: "max_strength", week: 2 } })))).toBeNull();
+    expect(mainTwoLegLift(withMain(s, (e) => ({ ...e, modificationReason: "Coach's swap" })))).toBeNull();
+    expect(mainTwoLegLift(withMain(s, (e) => ({ ...e, dose: { ...e.dose, speedZone: { min: 0.8, max: null } } })))).toBeNull();
+    // MD-3: the trap bar is the day's fast lift (0.80 m/s or faster): it is there for bar speed and keeps its place.
+    const md3 = buildStrengthSession(snap({ mdContext: "MD-3" }))!;
+    expect(md3.blocks.flatMap((b) => b.exercises).some((e) => e.exerciseId === "ex_trap_bar_dl")).toBe(true);
+    expect(mainTwoLegLift(md3)).toBeNull();
+    expect(cardOf(md3, "ex_trap_bar_dl").alternatives?.some((a) => a.dose)).toBe(false);
+  });
+
+  it("in a contrast round the one-leg lift stands where the heavy lift stood; the day rules set its sets", () => {
+    const s = md4({ mdStructures: { "MD-4": "french_contrast" } } as Partial<PlayerStrengthSnapshot>);
+    const at = mainTwoLegLift(s)!;
+    expect(s.blocks[at.b].type).toBe("FRENCH_CONTRAST");
+    expect(at.i).toBe(0);
+    const opts = oneLegOptionsFor(s, at.ex);
+    expect(opts.map((o) => o.id)).toEqual(["ex_bulgarian_ss", "ex_b_stance_rdl", "ex_single_leg_rdl"]);
+    // Never more sets than the round has, and the day rules (25 minutes) may take one off.
+    expect(opts.every((o) => o.dose.sets >= 1 && o.dose.sets <= at.ex.dose.sets)).toBe(true);
+  });
+
+  it("another day's dose is never borrowed, and the day rules set the sets", () => {
+    // A back squat session read as MD-3 (the squat has no fast zone of the day): only lifts with an MD-3 dose of their
+    // own are offered, and MD-3 allows 9 loaded leg reps, so 6 each side fits once.
+    const s: StrengthSession = { ...md4({ teamPalette: { ...PALETTE, bilateral_strength: ["ex_back_squat", "ex_trap_bar_dl"] } }), mdContext: "MD-3" };
+    expect(mainOf(s).exerciseId).toBe("ex_back_squat");
+    const opts = oneLegOptionsFor(s, mainOf(s));
+    expect(opts.map((o) => o.id)).toEqual(["ex_b_stance_rdl", "ex_split_squat"]);
+    expect(opts.every((o) => o.dose.sets === 1 && /^6 each side/.test(o.dose.reps))).toBe(true);
+    // With the option in, the day rules change nothing else in the session.
+    const at = mainTwoLegLift(s)!;
+    const swapped: StrengthSession = { ...s, blocks: s.blocks.map((b, bi) => (bi !== at.b ? b : { ...b, exercises: b.exercises.map((e, i) => (i === at.i ? { ...e, exerciseId: opts[0].id, category: "UNILATERAL_STRENGTH" as const, dose: opts[0].dose } : e)) })) };
+    const rest = (x: StrengthSession | null, skip: string) => (x?.blocks ?? []).flatMap((b) => b.exercises.filter((e) => e.exerciseId !== skip).map((e) => [e.exerciseId, e.dose.sets, e.dose.reps]));
+    expect(rest(enforceDayRules(swapped), opts[0].id)).toEqual(rest(enforceDayRules(s), "ex_back_squat"));
+    expect(enforceDayRules(swapped)!.blocks.flatMap((b) => b.exercises).find((e) => e.exerciseId === opts[0].id)!.dose.sets).toBe(1);
+  });
+});
+
+describe("swapping to a one-leg lift and back", () => {
+  const item: TodayStructureItem = {
+    name: "Trap-bar deadlift", exerciseId: "ex_trap_bar_dl", sets: 3, reps: "3", rest: "3 min", method: "0.55–0.8 m/s (≈ 65–80% 1RM)", vlCap: 15,
+    speedZone: { min: 0.55, max: 0.8 },
+    alternatives: [
+      { id: "ex_back_squat", name: "Back squat" },
+      { id: "ex_bulgarian_ss", name: "Bulgarian split squat", dose: { sets: 3, reps: "8 each side", rest: "3 min", method: "RPE 8", vlCap: 15 } },
+    ],
+  };
+  const swap = (it: TodayStructureItem, toId: string): TodayStructureItem => {
+    const to = it.alternatives!.find((a) => a.id === toId)!;
+    return { ...withAlternativeDose(it, to.dose), name: to.name, exerciseId: to.id, alternatives: alternativesAfterSwap(it, to) };
+  };
+
+  it("the one-leg lift takes its own dose and never the trap bar's bar-speed zone", () => {
+    const bss = swap(item, "ex_bulgarian_ss");
+    expect(bss).toMatchObject({ exerciseId: "ex_bulgarian_ss", sets: 3, reps: "8 each side", method: "RPE 8", vlCap: 15 });
+    expect(bss.speedZone).toBeUndefined();
+    // The trap bar goes back in with the dose and zone it had; the back squat now carries the slot's dose too.
+    expect(bss.alternatives?.map((a) => a.id)).toEqual(["ex_trap_bar_dl", "ex_back_squat"]);
+    expect(bss.alternatives?.[0].dose).toEqual({ sets: 3, reps: "3", rest: "3 min", method: "0.55–0.8 m/s (≈ 65–80% 1RM)", vlCap: 15, speedZone: { min: 0.55, max: 0.8 } });
+    expect(bss.alternatives?.[1].dose).toEqual(bss.alternatives?.[0].dose);
+  });
+
+  it("a two-leg lift taken after the one-leg lift gets the slot's dose back, not the one-leg reps", () => {
+    const squat = swap(swap(item, "ex_bulgarian_ss"), "ex_back_squat");
+    expect(squat).toMatchObject({ exerciseId: "ex_back_squat", sets: 3, reps: "3", speedZone: { min: 0.55, max: 0.8 } });
+    expect(squat.alternatives?.find((a) => a.id === "ex_bulgarian_ss")?.dose).toMatchObject({ reps: "8 each side", method: "RPE 8" });
+    const back = swap(squat, "ex_trap_bar_dl");
+    expect(back).toMatchObject({ exerciseId: "ex_trap_bar_dl", sets: 3, reps: "3", method: item.method, vlCap: 15, speedZone: item.speedZone });
+  });
+
+  it("a swap between two-leg lifts keeps the slot's dose and writes no dose on the options", () => {
+    const squat = swap(item, "ex_back_squat");
+    expect(squat).toMatchObject({ exerciseId: "ex_back_squat", sets: 3, reps: "3", speedZone: item.speedZone });
+    expect(squat.alternatives?.[0]).toEqual({ id: "ex_trap_bar_dl", name: "Trap-bar deadlift" });
+    expect(squat.alternatives?.[1].dose).toMatchObject({ reps: "8 each side" });
+  });
+});
+
+describe("the gym TV", () => {
+  it("shows the one-leg options under the main lift, each with its dose and the day's bar-speed zone when it has one", () => {
+    const main = displayBlocks(md4(), "EN").flatMap((b) => b.items).find((i) => i.main)!;
+    expect(main.name).toBe("Trap-bar deadlift");
+    expect(main.oneLeg.map((o) => [o.name, o.dose])).toEqual([["Bulgarian split squat", "3 × 8 each side"], ["B-stance RDL", "3 × 8 each side"], ["Single-leg RDL", "3 × 6 each side"]]);
+    expect(main.oneLeg[0].zone).toMatch(/0\.41.*0\.5/);
+    expect(main.oneLeg[1].zone).toBeNull();
+    expect(displayBlocks(md4(), "EN").flatMap((b) => b.items).filter((i) => !i.main).every((i) => i.oneLeg.length === 0)).toBe(true);
+  });
+});

@@ -170,6 +170,14 @@ describe("MD-4 — max strength + power", () => {
     expect(out.appliedAdaptations.some((a) => a.ruleId === DAY_RULE_TIME_NOTE)).toBe(false);
   });
 
+  it("the primer never takes B1: a main lift for more than 6 reps, or a one-leg main lift, is still B1 behind an IMTP primer", () => {
+    const primer = { ...ex("ex_imtp_iso", { sets: 2, reps: "3s × 1", intensity: "100% MVC", rest: "90s" }), primer: "light" as const };
+    const many = [blk("ISO_FINISH", [primer]), blk("COMPOUND", [ex("ex_back_squat", { sets: 3, reps: "8", intensity: "70% 1RM", rest: "2 min" })]), blk("UNILATERAL", [ex("ex_bulgarian_ss", { sets: 3, reps: "8 each side", intensity: "RPE 8", rest: "90s" })])];
+    expect(timeRoles(many).flat()).toEqual(["A", "B1", "B2"]);
+    const oneLeg = [blk("ISO_FINISH", [primer]), blk("UNILATERAL", [ex("ex_bulgarian_ss", { sets: 3, reps: "8 each side", intensity: "RPE 8", rest: "90s" })]), blk("ACCESSORY", [ex("ex_db_bench_press", { sets: 2, reps: "8", rest: "2 min" })])];
+    expect(timeRoles(oneLeg).flat()).toEqual(["A", "B1", "upper"]);
+  });
+
   it("the order: upper-body filler → C exercise → one set of B2; B1 untouched", () => {
     const blocks = [
       blk("COMPOUND", [ex("ex_trap_bar_dl", { sets: 4, reps: "3", intensity: "85% 1RM", rest: "4 min" })]),

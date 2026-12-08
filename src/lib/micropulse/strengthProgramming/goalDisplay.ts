@@ -21,6 +21,7 @@ import { withGoalPlanGym, type GoalPlanGym } from "./goalPlanGym";
 import { goalSeasonOf, withGoalSeason } from "./playerGoal";
 import { PRIMER_ONLY_IDS } from "./palette";
 import { safeAlternativesFor } from "./toTodayStructure";
+import { oneLegOptionsFor } from "./oneLegSwap";
 import { zoneForAlternative } from "./goalPlanGym";
 import { speedZoneText } from "./weekRule";
 import { pctForZone } from "@/lib/micropulse/vbtLoad/zoneToPct";
@@ -113,6 +114,9 @@ export type DisplayItem = {
    *  (`safeAlternativesFor`). `target`: the group's bar-speed zone in that lift and the % of max it stands for in the
    *  lift's own load–velocity line, when the main lift carries the goal's zone and the option is the same kind of lift. */
   alternatives: DisplayAlternative[];
+  /** One-leg lifts the phone offers in the main two-leg lift's place (oneLegSwap.ts, 2026-12-08): the team's list in
+   *  the coach's order (a group has no one player's picks), each with its own dose for the day. Empty elsewhere. */
+  oneLeg: DisplayOneLeg[];
   /** A lift bar speed covers (trap bar, split squat, bench): each group player's weight in HIS session today, and
    *  how many have no measured set yet (they find the weight with the first set). Empty for every other exercise. */
   loads: DisplayLoad[];
@@ -120,6 +124,8 @@ export type DisplayItem = {
 };
 /** `prep`: the warm-up / movement prep (the block's type, not its title, so both languages read it). */
 export type DisplayAlternative = { name: string; target: string | null };
+/** `dose`: "3 × 8 each side", and the day's bar-speed zone for that lift when it has one ("0.41–0.50 m/s"). */
+export type DisplayOneLeg = { name: string; dose: string; zone: string | null };
 export type DisplayBlock = { title: string; primer: boolean; prep: boolean; items: DisplayItem[] };
 /** `none`: the team session group (no goal running or suggested). */
 export type DisplayMember = { name: string; source: "plan" | "suggestion" | "none"; week: number | null };
@@ -170,6 +176,11 @@ export function displayBlocks(session: StrengthSession | null, lang: DisplayLang
   let mainSeen = false;
   const altsOf = (ex: PrescribedExercise): DisplayAlternative[] =>
     (session ? safeAlternativesFor(session, ex) : []).map((a) => ({ name: a.name, target: altTarget(ex, a.id) }));
+  const oneLegOf = (ex: PrescribedExercise): DisplayOneLeg[] =>
+    oneLegOptionsFor(session, ex).map((o) => {
+      const zone = resolveLiftZone(session?.mdContext, o.id, o.dose.speedZone, null, o.dose.intensity).zone;
+      return { name: o.name, dose: `${o.dose.sets} × ${o.dose.reps}`, zone: zone ? speedZoneText(zone) : null };
+    });
   return (session?.blocks ?? [])
     .filter((b) => b.exercises.length > 0)
     .map((b) => ({
@@ -193,6 +204,7 @@ export function displayBlocks(session: StrengthSession | null, lang: DisplayLang
           primer,
           main,
           alternatives: primer || main ? altsOf(ex) : [],
+          oneLeg: main ? oneLegOf(ex) : [],
           loads: w?.loads ?? [],
           loadsNoNumber: w?.noNumber ?? 0,
         };
