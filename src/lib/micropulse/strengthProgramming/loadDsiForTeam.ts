@@ -112,8 +112,14 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
   const imtp = trialMean(byCodes(BATTERY_CODES.imtpPeakForce));
   const imtpRel = trialMean(byCodes([IMTP_N_PER_KG]));
   // RFD 0–50 / 0–100 / 0–200 / 0–250 ms (2026-12-04, the DSI page): context only, from the same test as the peak force.
-  // Early RFD (0–50 / 0–100 ms) swings a lot between tries (Jónatan 3,250–11,890 N/s in one test), so it is the mean of
-  // the two best accepted tries, not of all (2026-12-07, goal check; Haff 2015 / Comfort 2019 on early-RFD reliability).
+  // Early RFD (0–50 / 0–100 ms) = the mean of the two best accepted tries, not of all (MicroPulse rule from our own data,
+  // 2026-12-07 goal check). Jónatan, 4 Dec 2026, three accepted pulls (the failed fourth already left out):
+  //   peak force   3,080 / 3,133 / 2,978 N    → within 5 % of each other
+  //   RFD 0–100 ms 3,250 / 11,890 / 8,880 N/s → best is 3.7× the slowest
+  //   RFD 0–50 ms  1,540 / 17,220 / 8,880 N/s → best is 11× the slowest
+  // The pulls agree on how strong he is but not on how fast he starts: one slow start pulls the all-try mean down 23 %
+  // (0–100 ms: 8,007 vs 10,385 N/s) and 29 % (0–50 ms: 9,213 vs 13,050) and could move him a third in the team.
+  // Haff 2015 found time-band RFD reliable in a lab (CV < 4 %); our field pulls are not, hence the rule.
   const bestTwoMean = (rows: ImtpRow[]) => {
     const hasTrialByTest = new Set(rows.filter((r) => r.limb === "Trial").map((r) => String(r.raw_test_id)));
     const keep = rows.filter((r) => (hasTrialByTest.has(String(r.raw_test_id)) ? r.limb === "Trial" : r.limb === "Both"));
