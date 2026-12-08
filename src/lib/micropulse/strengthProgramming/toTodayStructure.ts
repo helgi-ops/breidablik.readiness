@@ -19,7 +19,7 @@
 
 import type { StrengthSession, SessionBlock, ExerciseCategory, PrescribedExercise } from "./types";
 import { PRIMER_ONLY_IDS } from "./palette";
-import { primerAlternativeDose } from "./yuriPrimer";
+import { PRIMER_OPTIONS, primerAlternativeDose } from "./yuriPrimer";
 import { EXERCISES_BY_ID } from "./exerciseLibrary";
 import { sessionFollowsBlock } from "./blockFit";
 import { pickPool } from "./playerPicks";
@@ -49,23 +49,26 @@ export type TodayAlternative = {
 /**
  * The safe swap options for one exercise of a session: the curated `alternatives` minus what today's safety rules rule
  * out, inside the coach's team list (none at all when nothing of it is in the list; no list = the full curated list).
- * The primer options are the exception: the coach chose them for the Yuri's slot (2026-12-08), so they need no list
+ * The primer options are the exception: the coach chose them for the primer slot (2026-12-08), so they need no list
  * entry, and each carries the primer dose. Shared by the Today card and the gym TV, so both show the same options.
  */
-export function safeAlternativesFor(session: StrengthSession, ex: Pick<PrescribedExercise, "exerciseId" | "dose">): TodayAlternative[] {
+export function safeAlternativesFor(session: StrengthSession, ex: Pick<PrescribedExercise, "exerciseId" | "dose" | "primer">): TodayAlternative[] {
   const lib = EXERCISES_BY_ID.get(ex.exerciseId);
   if (!lib) return [];
-  const palettePool = new Set<string>(Object.values(session.teamPalette ?? {}).flat().filter((x): x is string => typeof x === "string"));
   const blocked = new Set<string>(session.blockedExerciseIds ?? []);
+  // The day's primer (yuriPrimer.ts): the other primer options, each with the primer dose; none already in the session.
+  if (ex.primer || PRIMER_ONLY_IDS.has(lib.id)) {
+    const inSession = new Set(session.blocks.flatMap((b) => b.exercises.map((e) => e.exerciseId)));
+    return PRIMER_OPTIONS.filter((id) => id !== lib.id && !blocked.has(id) && !inSession.has(id)).flatMap((id) => {
+      const a = EXERCISES_BY_ID.get(id);
+      const d = a ? primerAlternativeDose(id, { sets: ex.dose.sets, kind: ex.primer }) : null;
+      return a && d ? [{ id, name: a.nameEN || a.nameIS, dose: { sets: d.sets, reps: d.reps, rest: d.rest, method: d.intensity } }] : [];
+    });
+  }
+  const palettePool = new Set<string>(Object.values(session.teamPalette ?? {}).flat().filter((x): x is string => typeof x === "string"));
   const resolved = (lib.alternatives ?? [])
     .map((id) => EXERCISES_BY_ID.get(id))
     .filter((a): a is NonNullable<typeof a> => !!a && a.id !== lib.id && !blocked.has(a.id));
-  if (PRIMER_ONLY_IDS.has(lib.id)) {
-    return resolved.flatMap((a) => {
-      const d = primerAlternativeDose(a.id, ex.dose);
-      return d ? [{ id: a.id, name: a.nameEN || a.nameIS, dose: { sets: d.sets, reps: d.reps, rest: d.rest, method: d.intensity } }] : [];
-    });
-  }
   const chosen = palettePool.size ? resolved.filter((a) => palettePool.has(a.id)) : resolved;
   return chosen.map((a) => ({ id: a.id, name: a.nameEN || a.nameIS }));
 }

@@ -78,15 +78,15 @@ export function buildMd3Power(): SessionBlock[] {
         reduceForMicrodose(prescribe("ex_back_squat", "MD-3")),
         reduceForMicrodose(prescribe("ex_box_jump", "MD-3")),
         reduceForMicrodose(prescribe("ex_trap_bar_jump_squat", "MD-3")),
-        reduceForMicrodose(prescribe("ex_mb_rotational_throw", "MD-3")),
+        reduceForMicrodose(prescribe("ex_band_assisted_jump", "MD-3")),
       ], "3 min"),
       noteEN:
         "Run as ONE complex per round: heavy squat 3 reps → 30s rest → box jump 3 → " +
-        "30s → jump squat 3 → 30s → MB rotational 4/side. Then 3 min between rounds. " +
+        "30s → jump squat 3 → 30s → band-assisted jump 3. Then 3 min between rounds. " +
         "2 rounds total — strength holds on low volume while the load stays heavy (Spiering 2021).",
       noteIS:
         "Keyra sem EITT komplex per hring: þung squat 3 endur → 30s → box jump 3 → " +
-        "30s → jump squat 3 → 30s → MB snúningskast 4/hlið. Svo 3 mín milli hringja. " +
+        "30s → jump squat 3 → 30s → teygjustutt stökk 3. Svo 3 mín milli hringja. " +
         "Alls 2 hringir — styrkur helst á litlu magni meðan álagið er þungt (Spiering 2021).",
     },
 

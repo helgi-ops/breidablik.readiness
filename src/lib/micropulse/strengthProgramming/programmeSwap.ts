@@ -72,6 +72,8 @@ const SHORT_NAMES: Record<string, string> = {
   "pogo jump": "ex_pogo_hops",
   "pogo hop": "ex_pogo_hops",
   "hurdle hop": "ex_hurdle_hops",
+  "band assisted jump": "ex_band_assisted_jump",
+  "assisted jump": "ex_band_assisted_jump",
   "bench press": "ex_bb_bench_press",
   "overhead press": "ex_bb_overhead_press",
   "push press": "ex_bb_push_press",

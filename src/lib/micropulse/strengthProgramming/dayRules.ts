@@ -412,6 +412,46 @@ function trimToCap(
   return out;
 }
 
+/** The fewest reps a jump in a French contrast round keeps when the contacts cap takes reps (2026-12-08). */
+export const COMPLEX_JUMP_MIN_REPS = 2;
+
+/**
+ * Jump contacts over the cap with jumps inside a French contrast: one rep at a time off each of those jumps in turn
+ * (last first, plain rep counts only, down to COMPLEX_JUMP_MIN_REPS), so every exercise keeps the block's rounds.
+ * Whatever is still over goes to `trimToCap` (sets). Logs one line per changed exercise.
+ */
+function trimComplexJumpReps(blocks: SessionBlock[], spots: Spot[], cap: number, md: string): AppliedAdaptation[] {
+  const cur = () => spots.map((s) => blocks[s.b].exercises[s.i]);
+  let total = cur().reduce((a, ex) => a + contactsOf(ex), 0);
+  if (total <= cap) return [];
+  const start = total;
+  const inComplex = spots.filter((s) => blocks[s.b].type === "FRENCH_CONTRAST" && blocks[s.b].exercises.length > 1
+    && /^\s*\d+\s*$/.test(blocks[s.b].exercises[s.i].dose.reps)).reverse();
+  const before = cur().map((ex) => ex.dose.reps);
+  let moved = true;
+  while (total > cap && moved) {
+    moved = false;
+    for (const s of inComplex) {
+      if (total <= cap) break;
+      const ex = blocks[s.b].exercises[s.i];
+      const n = Number(ex.dose.reps.trim());
+      if (n <= COMPLEX_JUMP_MIN_REPS || ex.dose.sets <= 0) continue;
+      blocks[s.b].exercises[s.i] = { ...ex, dose: { ...ex.dose, reps: String(n - 1) } };
+      total -= ex.dose.sets;
+      moved = true;
+    }
+  }
+  const out: AppliedAdaptation[] = [];
+  spots.forEach((s, k) => {
+    const ex = blocks[s.b].exercises[s.i];
+    if (ex.dose.reps === before[k]) return;
+    out.push(trimLine(md,
+      { en: `at most ${cap} jump contacts (had ${start}); the French contrast keeps its rounds`, is: `mest ${cap} stökksnertingar (voru ${start}); French contrast heldur hringjunum` },
+      { en: `${ex.nameEN}: ${doseText(ex.dose.sets, before[k])} → ${doseText(ex.dose.sets, ex.dose.reps)}.`, is: `${ex.nameEN || ex.nameIS}: ${doseText(ex.dose.sets, before[k])} → ${doseText(ex.dose.sets, ex.dose.reps)}.` }));
+  });
+  return out;
+}
+
 /**
  * Checks a built session against its MD day's rule and trims what breaches it. Returns a new session (the input is
  * not changed) with one `DAY_RULE_TRIM` line per change, and the time note. Never adds an exercise or a set.
@@ -524,6 +564,9 @@ export function enforceDayRules(session: StrengthSession | null): StrengthSessio
     // A light loaded jump in a contrast round counts here, as jumps (isContrastJump).
     const live = spots((ex) => dayCategoryOf(ex) === "plyo" || isLoaded(dayCategoryOf(ex)))
       .filter((s) => !nearBlocks.has(s.b) && (dayCategoryOf(s.ex) === "plyo" || isContrastJump(blocks[s.b], s.ex)));
+    // In a French contrast the rounds stay whole (each exercise does the block's rounds): the jumps there lose a rep
+    // first, down to 2 a set, before any set comes off (2026-12-08, the four-part complex with an assisted jump).
+    out.push(...trimComplexJumpReps(blocks, live, cCap, md));
     out.push(...trimToCap(blocks, live, contactsOf, cCap, md, (n) => ({ en: `at most ${cCap} jump contacts (had ${n})`, is: `mest ${cCap} stökksnertingar (voru ${n})` })));
   }
   const height = rule.caps.dropHeightCm;
@@ -635,8 +678,8 @@ export function timeRoles(blocks: SessionBlock[]): TimeRole[][] {
     if (b.type === "PREP" || b.type === "MOBILITY" || ex.category === "MOVEMENT_PREP" || ex.category === "MOBILITY") return "warmup";
     if (coachOwn(ex)) return "coach";
     if (PREVENTION_IDS.has(ex.exerciseId)) return "prevention";
-    // The Yuri primer (yuriPrimer.ts) is the day's first fast work: A, never trimmed for time.
-    if (PRIMER_ONLY_IDS.has(ex.exerciseId)) return "A";
+    // The day's primer (yuriPrimer.ts: IMTP or the Yuri) is the day's first work: A, never trimmed for time.
+    if (ex.primer || PRIMER_ONLY_IDS.has(ex.exerciseId)) return "A";
     if (b1 && b1[0] === bi && b1[1] === i) return "B1";
     if (ex.category === "UPPER_BODY") return "upper";
     const c = dayCategoryOf(ex);

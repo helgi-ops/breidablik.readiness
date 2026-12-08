@@ -338,6 +338,31 @@ export const EXERCISE_LIBRARY: Exercise[] = [
     alternatives: ["ex_box_jump", "ex_broad_jump", "ex_pogo_hops"],
     evidence: "Reactive bilateral plyometric — SSC + landing control (Markovic 2007).",
   },
+  {
+    // The coach's call (2026-12-08): the last exercise of the French contrast, in place of the med-ball rotational
+    // throw. The method's fourth exercise is a fast, often assisted jump (Barra-Moura 2024); a rotational throw is not
+    // the same movement as the squat and jumps before it.
+    id: "ex_band_assisted_jump",
+    nameEN: "Band-assisted jump",
+    nameIS: "Teygjustutt stökk",
+    setup: "A long band fixed high (rack or pull-up bar) and under the hips, taking about 30% of body weight off. Max-intent countermovement jump, land soft, reset between reps.",
+    category: "PLYOMETRIC",
+    primaryChain: "POSTERIOR",
+    isUnilateral: false,
+    hasEccentricLoad: false,
+    hasMaxVelocity: true,
+    hasHinge: false,
+    isClusterCompatible: false,
+    technicalDifficulty: "low",
+    defaultDosing: {
+      "MD-4": { sets: 3, reps: "3", intensity: "Band ~30% body weight off, max intent", rest: "90s" },
+      "MD-3": { sets: 3, reps: "3", intensity: "Band ~30% body weight off, max intent", rest: "90s" },
+      "MD-2": { sets: 2, reps: "3", intensity: "Band ~30% body weight off, max intent", rest: "90s" },
+    },
+    alternatives: ["ex_pogo_hops", "ex_box_jump"],
+    contraindications: ["knee_injury", "ankle_injury"],
+    evidence: "Jump training with 30% of body weight taken off by a band raised jump height more than jumps with 30% added (9% vs 3.4% in 7 weeks; Markovic 2011). The last, fastest exercise of the French contrast (Barra-Moura 2024).",
+  },
 
   // ── BALLISTIC ──────────────────────────────────────────────────────────
   {
@@ -403,9 +428,9 @@ export const EXERCISE_LIBRARY: Exercise[] = [
       "MD-3": { sets: 3, reps: "4 each leg", intensity: "Band or cable, fast drive", rest: "60s" },
       "MD-1": { sets: 2, reps: "3 each leg", intensity: "Light band, fast drive", rest: "—" },
     },
-    // The coach's other primer options (2026-12-08): a swap on the phone and "or" on the gym TV. In Yuri's place they
-    // take a primer dose (yuriPrimer.ts `primerAlternativeDose`), never their own working dose.
-    alternatives: ["ex_db_snatch", "ex_jump_shrug", "ex_imtp_iso"],
+    // The primer slot's options (IMTP, Yuri, DB snatch, jump shrug, each with a primer dose) live in yuriPrimer.ts
+    // `PRIMER_OPTIONS`; the Yuri is never anywhere but the primer slot.
+    alternatives: [],
     contraindications: ["hamstring_injury", "groin_injury"],
     evidence: "No study has tested the Yuri itself (Cal Dietz, Triphasic). In acceleration, pointing force forward matters (Hicks 2020); a hip thrust before sprinting made the sprint faster right after (Lin 2026).",
   },
@@ -1548,7 +1573,7 @@ export const DAY_CATEGORY: Record<string, DayCategory | null> = {
   ex_yuri: null,
   // Jumps (contacts are counted from these).
   ex_box_jump: "plyo", ex_depth_jump: "plyo", ex_broad_jump: "plyo", ex_single_leg_box_jump: "plyo",
-  ex_lateral_bound: "plyo", ex_pogo_hops: "plyo", ex_hurdle_hops: "plyo",
+  ex_lateral_bound: "plyo", ex_pogo_hops: "plyo", ex_hurdle_hops: "plyo", ex_band_assisted_jump: "plyo",
   // Throws.
   ex_mb_rotational_throw: "med_ball", ex_mb_scoop_throw: "med_ball", ex_mb_slam: "med_ball", ex_mb_chest_pass: "med_ball",
   // Main lifts, two legs and one leg.

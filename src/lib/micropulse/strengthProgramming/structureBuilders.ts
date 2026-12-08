@@ -113,7 +113,9 @@ export function asComplex(exercises: PrescribedExercise[], betweenRounds: string
 const DEFAULT_COMPOUND = "ex_trap_bar_dl";
 const DEFAULT_PLYO = "ex_box_jump";
 const DEFAULT_BALLISTIC = "ex_trap_bar_jump_squat";
-const DEFAULT_MEDBALL = "ex_mb_rotational_throw";
+/** The French contrast's last, fastest exercise: an assisted jump (2026-12-08, the coach's call; was the med-ball
+ *  rotational throw, a MicroPulse variation with no study behind it). Elbadry 2019, Barra-Moura 2024, Markovic 2011. */
+const DEFAULT_ASSISTED = "ex_band_assisted_jump";
 const DEFAULT_OLYMPIC = "ex_jump_shrug"; // loaded triple-extension for the power contrast
 const DEFAULT_ISO = "ex_iso_squat_90";  // overcoming iso at long muscle length (90° knee)
 
@@ -362,12 +364,12 @@ export function buildStructuredBlocks(key: StructureKey, md: MdContext): Session
     return compact([prep, block, ...prevention]) as SessionBlock[];
   }
 
-  // french_contrast — 4-part complex + med-ball finisher.
+  // french_contrast — heavy → plyo → loaded jump → assisted jump (the method's four).
   const quad = compact([
     prescribe(DEFAULT_COMPOUND, md, { sets: 2 }),
     prescribe(DEFAULT_PLYO, md, { sets: 2 }),
     prescribe(DEFAULT_BALLISTIC, md, { sets: 2 }),
-    prescribe(DEFAULT_MEDBALL, md, { sets: 2 }),
+    prescribe(DEFAULT_ASSISTED, md, { sets: 2 }),
   ]);
   if (quad.length < 2) return null;
   const block: SessionBlock = {
@@ -377,8 +379,8 @@ export function buildStructuredBlocks(key: StructureKey, md: MdContext): Session
     type: "FRENCH_CONTRAST",
     exercises: asComplex(quad, "3 min"),
     structureId: sid,
-    noteEN: "One complex per round: heavy 3 → 30s → plyo 3 → 30s → loaded jump 3 → 30s → med-ball 4/side, then 3 min between rounds. 2-3 rounds. Classic French contrast ends with a fast (often assisted) jump; the med-ball finish is a MicroPulse variation (Cormier 2022).",
-    noteIS: "Eitt komplex per hring: þung 3 → 30s → plyo 3 → 30s → hlaðið stökk 3 → 30s → med-ball 4/hlið, svo 3 mín. milli hringja. 2-3 hringir. Klassískt French contrast endar á hröðu (oft studdu) hoppi; med-ball í lokin er útfærsla MicroPulse (Cormier 2022).",
+    noteEN: "One complex per round: heavy 3 → 30s → plyo 3 → 30s → loaded jump 3 → 30s → band-assisted jump 3, then 3 min between rounds. 2-3 rounds. The method's four: heavy, plyometric, loaded jump, then a fast assisted jump (Elbadry 2019; Barra-Moura 2024). Jumps with 30% of body weight taken off raised jump height more than loaded jumps (Markovic 2011).",
+    noteIS: "Eitt komplex per hring: þung 3 → 30s → plyo 3 → 30s → hlaðið stökk 3 → 30s → teygjustutt stökk 3, svo 3 mín. milli hringja. 2-3 hringir. Fjórar æfingar aðferðarinnar: þung, plyo, hlaðið stökk, svo hratt stutt stökk (Elbadry 2019; Barra-Moura 2024). Stökk með 30% líkamsþyngdar létt af bættu stökkhæð meira en hlaðin stökk (Markovic 2011).",
   };
   return compact([prep, block, ...prevention]) as SessionBlock[];
 }

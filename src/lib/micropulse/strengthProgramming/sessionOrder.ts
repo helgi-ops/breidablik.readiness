@@ -23,7 +23,8 @@ export const SESSION_ORDER = "SESSION_ORDER";
 export const SESSION_ORDER_SOURCE =
   "MicroPulse rule (the coach's call, 2026-12-08): primer first, then power, then strength. Contrast sets keep the heavy lift first (the method).";
 
-const isPrimer = (ex: PrescribedExercise) => PRIMER_ONLY_IDS.has(ex.exerciseId);
+/** The day's primer (yuriPrimer.ts: IMTP or the Yuri), or the Yuri anywhere. */
+const isPrimer = (ex: PrescribedExercise) => !!ex.primer || PRIMER_ONLY_IDS.has(ex.exerciseId);
 /** A fast exercise: jumps, throws, Olympic-style pulls, sprints, the primer. */
 export function isPowerExercise(ex: PrescribedExercise): boolean {
   if (isPrimer(ex)) return true;

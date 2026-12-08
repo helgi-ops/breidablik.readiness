@@ -126,6 +126,9 @@ export type PrescribedExercise = {
   isAdaptiveAddition?: boolean;
   /** The player chose this exercise from the team's list (player exercise picks, 2026-11-17). */
   playerPick?: true;
+  /** The day's primer (primer rule, yuriPrimer.ts): first after the warm-up, never trimmed for time, swappable for the
+   *  other primer options with a primer dose. `accel`: an acceleration goal's heavier primer day (MD-4 / MD-3). */
+  primer?: "accel" | "light";
   /** A new exercise for this player, shown as a light intro in the warm-up (newExercise.ts, brief §6). */
   newIntro?: true;
   /** One more set because of the player's own strength goal (lota 2, 2026-11-17). */

@@ -132,7 +132,7 @@ export type GoalDisplay = {
 
 // ─── Session → screen ─────────────────────────────────────────────────────
 
-const isPrimer = (ex: PrescribedExercise) => PRIMER_ONLY_IDS.has(ex.exerciseId);
+const isPrimer = (ex: PrescribedExercise) => !!ex.primer || PRIMER_ONLY_IDS.has(ex.exerciseId);
 
 /** An option's bar-speed target in the goal lift's place: the goal's zone and the option's own % of max for it. */
 function altTarget(ex: PrescribedExercise, altId: string): string | null {
