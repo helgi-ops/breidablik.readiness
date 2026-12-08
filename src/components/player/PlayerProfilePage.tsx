@@ -17,6 +17,7 @@ import * as React from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import ClientErrorBoundary from "@/components/util/ClientErrorBoundary";
 import PlayerIntervalSessionCard from "@/components/player/PlayerIntervalSessionCard";
+import PlayerPersonalBestCard from "@/components/player/PlayerPersonalBestCard";
 import { profileDate, RETEST_PILL, type PlayerProfile, type ProfileCard, type RetestStatus } from "@/lib/micropulse/playerProfile/buildPlayerProfile";
 
 // A test result, not a readiness colour: worse is amber (caution), never red, and the word is always shown.
@@ -58,6 +59,8 @@ export default function PlayerProfilePage() {
   }
   return (
     <div className="space-y-3">
+      {/* A recent personal best (any test, sprints too) — silent when there is none. */}
+      <ClientErrorBoundary><PlayerPersonalBestCard /></ClientErrorBoundary>
       <ProfileView profile={profile} />
       <ClientErrorBoundary><PlayerIntervalSessionCard lang="EN" /></ClientErrorBoundary>
     </div>

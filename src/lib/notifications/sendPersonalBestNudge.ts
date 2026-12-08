@@ -2,7 +2,7 @@ import "server-only";
 
 /**
  * Personal-best detection + celebratory push. A small motivation loop:
- *   1. Find players with a recent CMJ test, load their full jump history.
+ *   1. Find players with a recent test (CMJ, Nordic, IMTP, 10 m / 30 m sprint), load their full history.
  *   2. Detect a genuine jump-height PB (detectCmjPersonalBest — conservative).
  *   3. Record it in player_test_personal_bests (drives the in-app card too);
  *      the unique (player, metric, test_id) key makes re-runs idempotent.
@@ -99,6 +99,30 @@ async function detectImtp(sb: SupabaseClient, since: string, teamId: string | un
   return { candidates: ids, detected: detectAll("imtp_peak_force", bestPerTest(history, (r) => num(r.value)), now, recencyDays) };
 }
 
+/** Sprints (10 m / 30 m, 2026-12-08) from the test table: one best (fastest) time per player and test day, any
+ *  source (SmartSpeed gates or typed in). A day is the test: test_id `date:<yyyy-mm-dd>`. Lower is better. */
+async function detectSprint(sb: SupabaseClient, type: "sprint_10m" | "sprint_30m", since: string, teamId: string | undefined, now: string, recencyDays: number): Promise<{ candidates: string[]; detected: Detected[] }> {
+  let q = sb.from("player_fitness_test").select("player_id").eq("test_type", type).gte("test_date", since.slice(0, 10));
+  if (teamId) q = q.eq("team_id", teamId);
+  const { data: recent } = await q;
+  const ids = Array.from(new Set(((recent ?? []) as Row[]).map((r) => String(r.player_id ?? "")).filter(Boolean)));
+  if (!ids.length) return { candidates: [], detected: [] };
+  const history = await fetchAllPages<Row>((from, to) =>
+    sb.from("player_fitness_test").select("id, player_id, test_date, result_value")
+      .in("player_id", ids).eq("test_type", type).order("id").range(from, to));
+  const byPlayer = new Map<string, Map<string, TestBest>>();
+  for (const r of history) {
+    const pid = String(r.player_id ?? ""); const date = String(r.test_date ?? "").slice(0, 10); const v = num(r.result_value);
+    if (!pid || !date || v == null || !(v > 0)) continue;
+    const days = byPlayer.get(pid) ?? byPlayer.set(pid, new Map()).get(pid)!;
+    const prev = days.get(date);
+    // The test day's own time: noon UTC, so the recency gate counts whole days.
+    if (!prev || v < prev.value) days.set(date, { testId: `date:${date}`, at: `${date}T12:00:00.000Z`, value: v });
+  }
+  const tests = new Map<string, TestBest[]>([...byPlayer].map(([pid, days]) => [pid, [...days.values()]]));
+  return { candidates: ids, detected: detectAll(type, tests, now, recencyDays) };
+}
+
 export type PersonalBestRunResult = {
   candidates: number; detected: number; recorded: number;
   opted_in: number; attempted: number; sent: number; failed: number;
@@ -116,13 +140,15 @@ export async function runPersonalBestDetection(
 
   // 1-3. Detect PBs across all three disciplines (CMJ jump height, Nordic peak
   //       force, IMTP peak force). Each is scoped to the team when requested.
-  const [cmj, nordic, imtp] = await Promise.all([
+  const [cmj, nordic, imtp, s10, s30] = await Promise.all([
     detectCmj(sb, since, args.teamId, args.now, recencyDays),
     detectNordic(sb, since, args.teamId, args.now, recencyDays),
     detectImtp(sb, since, args.teamId, args.now, recencyDays),
+    detectSprint(sb, "sprint_10m", since, args.teamId, args.now, recencyDays),
+    detectSprint(sb, "sprint_30m", since, args.teamId, args.now, recencyDays),
   ]);
-  const detected: Detected[] = [...cmj.detected, ...nordic.detected, ...imtp.detected];
-  const candidateCount = new Set([...cmj.candidates, ...nordic.candidates, ...imtp.candidates]).size;
+  const detected: Detected[] = [...cmj.detected, ...nordic.detected, ...imtp.detected, ...s10.detected, ...s30.detected];
+  const candidateCount = new Set([...cmj.candidates, ...nordic.candidates, ...imtp.candidates, ...s10.candidates, ...s30.candidates]).size;
   if (!detected.length) return { ...zero, candidates: candidateCount };
 
   // Resolve team ids for the recorded rows.

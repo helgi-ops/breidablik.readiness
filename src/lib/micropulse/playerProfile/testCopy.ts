@@ -41,6 +41,7 @@ export type TestCopy = {
 export const TEST_COPY: Record<string, TestCopy> = {
   sprint_10m: { name: "10 m sprint", measures: "How fast you get going from a standstill: your first steps.", section: "speed", why: "acceleration" },
   sprint_30m: { name: "30 m sprint", measures: "How fast you cover a longer run, from the first step until you are close to full speed.", section: "speed", why: "top_speed" },
+  sprint_10_30m: { name: "10–30 m in your 30 m sprint", measures: "How fast you run the last 20 m of your 30 m sprint, once you are already moving: your speed, not your start.", section: "speed", why: "top_speed" },
   top_speed: { name: "Top speed", measures: "The fastest you run, measured by your GPS vest in training and matches.", section: "speed", why: "top_speed" },
   sprint_max: { name: "Top speed test", measures: "Your fastest speed in a timed flying sprint.", section: "speed", why: "top_speed" },
   cmj_height: { name: "Jump height", measures: "How high you jump from a quick dip, with your hands on your hips: the power in your legs.", section: "jump", why: "jump" },

@@ -200,6 +200,8 @@ const PB_METRIC_LABEL: Record<string, string> = {
   cmj_jump_height: "CMJ jump",
   nordic_peak_force: "Nordic",
   imtp_peak_force: "IMTP",
+  sprint_10m: "10 m sprint",
+  sprint_30m: "30 m sprint",
 };
 
 type CmjRequiredEntry = {
@@ -989,8 +991,10 @@ export default function ValdAlertsPanel({ teamId, date }: Props) {
           <div className="flex flex-wrap gap-2">
             {recentPbs.map((pb, i) => {
               const label = PB_METRIC_LABEL[pb.metric] ?? pb.metric;
-              const v = pb.value.toFixed(pb.unit === "cm" ? 1 : 0).replace(/\.0$/, "");
-              const imp = pb.improvement != null ? ` +${pb.improvement.toFixed(pb.unit === "cm" ? 1 : 0).replace(/\.0$/, "")}` : "";
+              // Times (s): two decimals, and the improvement is time taken off (faster), so "−".
+              const dec = pb.unit === "s" ? 2 : pb.unit === "cm" ? 1 : 0;
+              const v = pb.value.toFixed(dec).replace(/\.0$/, "");
+              const imp = pb.improvement != null ? ` ${pb.unit === "s" ? "−" : "+"}${pb.improvement.toFixed(dec).replace(/\.0$/, "")}` : "";
               return (
                 <span
                   key={`${pb.playerId}-${pb.metric}-${i}`}

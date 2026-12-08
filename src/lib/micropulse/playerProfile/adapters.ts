@@ -18,6 +18,8 @@ export type FitnessRow = {
   result_value: number | null;
   source: string | null;
   mas_kmh?: number | null;
+  /** On a 30 m row: the 10 m split of the same run (2026-12-08). */
+  split_10m_s?: number | null;
 };
 
 const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -67,6 +69,34 @@ export function sprintMetrics(rows: FitnessRow[], pop: PopKey): ProfileMetricInp
       change: GATE_CHANGE,
       reference: ref ? { text: `${compareToReference(latest.value, ref).replace(/^./, (c) => c.toUpperCase())}: ${ref.group}`, citation: ref.citation } : null,
       notes,
+    });
+  }
+  // The 10–30 m stretch of the same 30 m run (2026-12-08): the day's fastest 30 m with its own 10 m split. Only
+  // timed runs (a typed 30 m has no split). No reference group: none published for this stretch on its own.
+  const stretch = bestPerDay(
+    rows.filter((r) => r.test_type === "sprint_30m" && fin(r.result_value) && r.result_value > 0)
+      .map((r) => ({ date: r.test_date.slice(0, 10), value: r.result_value as number, split: fin(r.split_10m_s) && r.split_10m_s > 0 && r.split_10m_s < (r.result_value as number) ? r.split_10m_s : null })),
+    true,
+  ).filter((d) => d.split != null)
+    .map((d) => ({ date: d.date, value: Math.round((d.value - d.split!) * 1000) / 1000 }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  if (stretch.length) {
+    const kmh = Math.round((20 / stretch[0].value) * 3.6 * 10) / 10;
+    out.push({
+      copyKey: "sprint_10_30m",
+      key: "sprint_10_30m",
+      how: HOW_MEASURED.gates,
+      unit: "s",
+      decimals: 2,
+      lowerIsBetter: true,
+      history: stretch,
+      change: GATE_CHANGE,
+      reference: null,
+      notes: [
+        `Timed between the 10 m gate and the 30 m gate in the same run. Your latest is about ${kmh} km/h on average over those 20 m.`,
+        "From your fastest 30 m run of the day, so it can differ from your 10 m card, which shows your fastest 10 m of the day. Lower is faster.",
+        SPRINT_SETUP_CAVEAT,
+      ],
     });
   }
   for (const [type, side] of [["cod_505_left", "left"], ["cod_505_right", "right"]] as const) {

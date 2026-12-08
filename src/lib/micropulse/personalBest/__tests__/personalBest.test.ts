@@ -89,3 +89,23 @@ describe("copy helpers", () => {
     expect(pbCardCopy(pb, "is").headline).toContain("stökkhæð");
   });
 });
+
+describe("sprint personal bests (lower is better, 2026-12-08)", () => {
+  const S = (testId: string, at: string, value: number): TestBest => ({ testId, at, value });
+  const now = "2026-12-08T18:00:00Z";
+  it("a new fastest time by 3% or more is a PB; the improvement is the time taken off", () => {
+    const pb = detectPersonalBest("sprint_30m", [S("d1", "2026-10-01T12:00:00Z", 4.4), S("d2", "2026-11-01T12:00:00Z", 4.35), S("d3", "2026-12-08T12:00:00Z", 4.2)], { now });
+    expect(pb).toMatchObject({ metric: "sprint_30m", value: 4.2, priorBest: 4.35, improvement: 0.15, unit: "s" });
+  });
+  it("faster but inside the 3% test noise is not a PB; slower never is; a first test never is", () => {
+    expect(detectPersonalBest("sprint_10m", [S("d1", "2026-11-01T12:00:00Z", 1.75), S("d2", "2026-12-08T12:00:00Z", 1.72)], { now })).toBeNull();
+    expect(detectPersonalBest("sprint_10m", [S("d1", "2026-11-01T12:00:00Z", 1.75), S("d2", "2026-12-08T12:00:00Z", 1.8)], { now })).toBeNull();
+    expect(detectPersonalBest("sprint_10m", [S("d2", "2026-12-08T12:00:00Z", 1.6)], { now })).toBeNull();
+  });
+  it("copy says faster, with two decimals", () => {
+    const pb = detectPersonalBest("sprint_10m", [S("d1", "2026-11-01T12:00:00Z", 1.8), S("d2", "2026-12-08T12:00:00Z", 1.72)], { now })!;
+    expect(pbPushCopy(pb, "en").body).toBe("Your fastest 10 m sprint yet — 1.72 s (0.08 s faster) ⚡");
+    expect(pbPushCopy(pb, "is").body).toBe("Hraðasti 10 m spretturinn þinn — 1,72 s (0,08 s hraðari) ⚡");
+    expect(pbCardCopy(pb, "en")).toEqual({ headline: "🎉 New personal best — 1.72 s 10 m sprint", sub: "0.08 s faster than your previous best (1.80 s)." });
+  });
+});

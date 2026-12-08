@@ -45,7 +45,7 @@ async function fetchTestRows(sb: SupabaseClient, playerIds: string[]): Promise<{
   if (!playerIds.length) return { byPlayer, paddles: new Map() };
   const [fitness, cmj, imtp, nordic, ff] = await Promise.all([
     fetchAllPages<Row>((a, b) => sb.from("player_fitness_test")
-      .select("id, player_id, test_date, test_type, result_value, source, mas_kmh")
+      .select("id, player_id, test_date, test_type, result_value, source, mas_kmh, split_10m_s")
       .in("player_id", playerIds).order("id").range(a, b)),
     fetchAllPages<Row>((a, b) => sb.from("vald_forcedecks_results")
       .select("id, microplayer_id, raw_test_id, test_timestamp, test_type, jump_height_cm, rsi_mod, relative_peak_power_w_kg, is_valid")

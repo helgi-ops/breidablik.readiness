@@ -69,6 +69,7 @@ export const RETEST_LABEL: Record<RetestStatus, { en: string; is: string }> = {
 const NAME_IS: Record<string, string> = {
   sprint_10m: "10 m sprettur",
   sprint_30m: "30 m sprettur",
+  sprint_10_30m: "10–30 m (sama 30 m hlaup)",
   sprint_max: "Hámarkshraðapróf",
   cmj_height: "Stökkhæð (CMJ)",
   cmj_rsi: "Stökksnerpa (RSI)",
@@ -86,6 +87,7 @@ const NAME_EN: Record<string, string> = {
   imtp: "Pull strength (IMTP)",
   nordic: "Hamstring strength (Nordic)",
   groin: "Groin squeeze (ForceFrame)",
+  sprint_10_30m: "10–30 m (same 30 m run)",
 };
 
 function testName(m: ProfileMetricInput, lang: RetestLang): string {

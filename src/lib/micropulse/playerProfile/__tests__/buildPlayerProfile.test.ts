@@ -59,6 +59,20 @@ describe("buildProfileCard", () => {
 });
 
 describe("adapters", () => {
+  it("10–30 m card: the fastest 30 m run's own split, timed runs only, no reference group (2026-12-08)", () => {
+    const rows = [
+      { test_date: "2026-12-08", test_type: "sprint_30m", result_value: 4.2, source: "vald_smartspeed", split_10m_s: 1.78 },
+      { test_date: "2026-12-08", test_type: "sprint_10m", result_value: 1.72, source: "vald_smartspeed" },
+      { test_date: "2026-10-01", test_type: "sprint_30m", result_value: 4.3, source: "manual" },
+    ];
+    const m = sprintMetrics(rows, "male_football").find((x) => x.key === "sprint_10_30m")!;
+    expect(m.history).toEqual([{ date: "2026-12-08", value: 2.42 }]);
+    expect(m.lowerIsBetter).toBe(true);
+    expect(m.reference).toBeNull();
+    expect(m.notes?.[0]).toContain("about 29.8 km/h");
+    expect(sprintMetrics(rows.filter((r) => r.test_date === "2026-10-01"), "male_football").some((x) => x.key === "sprint_10_30m")).toBe(false);
+  });
+
   it("top speed is the 3rd-fastest GPS day and is not 'the latest test'", () => {
     const days = Array.from({ length: 12 }, (_, i) => ({ date: `2026-11-${String(10 + i).padStart(2, "0")}`, kmh: 28 + i * 0.2 }));
     const top = topSpeedMetric(days, TODAY, null)!;
