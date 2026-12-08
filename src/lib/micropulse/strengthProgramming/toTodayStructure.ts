@@ -274,7 +274,8 @@ export function strengthSessionToTodayStructure(
             ...chosen.filter((a) => !mineIds.has(a.id)),
           ];
           // On the main two-leg lift: one-leg lifts from the team's list (his own picks first), each with its own
-          // dose for the day, checked against the day rules (oneLegSwap.ts, the coach's call 2026-12-08).
+          // dose for the day — on a goal-plan lift the goal's dose, with the speed its % of max stands for in that
+          // lift — checked against the day rules (oneLegSwap.ts, the coach's calls 2026-12-08).
           for (const o of oneLegOptionsFor(session, ex)) {
             if (alts.some((a) => a.id === o.id)) continue;
             const method = [o.dose.intensity, o.dose.cue].filter(Boolean).join(" · ");
@@ -283,6 +284,7 @@ export function strengthSessionToTodayStructure(
               dose: {
                 sets: o.dose.sets, reps: o.dose.reps, ...(o.dose.rest ? { rest: o.dose.rest } : {}), ...(method ? { method } : {}),
                 ...(o.dose.velocityLossCap ? { vlCap: o.dose.velocityLossCap } : {}),
+                ...(o.dose.speedZone ? { speedZone: { min: o.dose.speedZone.min, max: o.dose.speedZone.max } } : {}),
               },
             });
           }

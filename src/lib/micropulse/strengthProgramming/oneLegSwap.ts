@@ -20,6 +20,14 @@
  * fast zone to take its place. In a contrast round the one-leg lift stands where the heavy lift stood, first in the
  * round (the engine does the same when it puts a one-leg lift there itself).
  *
+ * On a lift of the player's 8-week goal plan (2026-12-08, the coach's call) the dose is the GOAL's, not the one-leg
+ * lift's own: the goal's sets, its reps on each side, its rest and its % of max. The % carries, the bar speed does not
+ * (the same % moves at different speeds in different lifts): a one-leg lift with a load–velocity line of its own (the
+ * Bulgarian split squat, Liao 2023) gets the speed that % stands for in that lift as its zone; the others keep the %
+ * as written and have no zone. The goal's stamp stays on the item, so the goal card still reads the session as done.
+ * A goal lift with no % to carry (none written, and no line to read its zone into a %) gets no one-leg option. The
+ * week rule's light version close to the match (MD-2 / MD-1) is not a goal lift in this sense and has none.
+ *
  * The day rules are checked last here too: each option is tried in the session and run through `enforceDayRules`. It
  * is offered with the dose the day rules leave it, and only when no other exercise in the session would have to give
  * up sets or reps to make room. When that cannot be done even with one set, the option is not offered that day.
@@ -27,6 +35,8 @@
 import type { ExerciseDose, PrescribedExercise, StrengthSession } from "./types";
 import { EXERCISES_BY_ID } from "./exerciseLibrary";
 import { DAY_RULES, coachOwn, enforceDayRules } from "./dayRules";
+import { speedZoneText } from "./weekRule";
+import { pctForZone, zoneForWrittenPct } from "@/lib/micropulse/vbtLoad/zoneToPct";
 import { PRIMER_ONLY_IDS } from "./palette";
 import { pickPool } from "./playerPicks";
 
@@ -47,11 +57,11 @@ export type OneLegOption = {
 type Spot = { b: number; i: number; ex: PrescribedExercise };
 
 /**
- * The session's main two-leg lift: its first compound lift (the gym TV's "main"). Null when that lift is not the team
- * session's own to swap: part of the 8-week goal plan (the goal's dose and bar-speed zone belong to that lift), the
- * day's primer, a coach's own swap (the coach decides last), a safety rule's addition, a lift run by its own
- * bar-speed zone / the near-match dose, or the day's fast lift (the day rule's zone for it starts at 0.80 m/s or
- * faster): a one-leg lift has no zone to take its place.
+ * The session's main two-leg lift: its first compound lift (the gym TV's "main"). Null when that lift is not one to
+ * swap for a one-leg lift: the day's primer, a coach's own swap (the coach decides last), a safety rule's addition,
+ * the near-match dose, or — for the team's own lift — a lift run by a bar-speed zone of its own or the day's fast lift
+ * (the day rule's zone for it starts at 0.80 m/s or faster): a one-leg lift has no zone to take its place. A lift of
+ * the 8-week goal plan is one to swap (its % of max carries to the one-leg lift, see the file comment).
  */
 export function mainTwoLegLift(session: StrengthSession | null | undefined): Spot | null {
   if (!session) return null;
@@ -63,8 +73,10 @@ export function mainTwoLegLift(session: StrengthSession | null | undefined): Spo
       const lib = EXERCISES_BY_ID.get(ex.exerciseId);
       const dayZone = DAY_RULES[session.mdContext]?.liftZones?.find((z) => z.ids.includes(ex.exerciseId))?.zone;
       const fast = !!dayZone && dayZone.min >= FAST_FROM_MPS;
-      const own = !!lib && !lib.isUnilateral && !ex.goalPlan && !ex.primer && !PRIMER_ONLY_IDS.has(ex.exerciseId)
-        && !coachOwn(ex) && !ex.isAdaptiveAddition && !ex.dose.nearMatch && !ex.dose.speedZone && !fast && ex.dose.sets > 0;
+      const goal = !!ex.goalPlan && !ex.goalPlan.nearMatch;
+      const team = !ex.goalPlan && !ex.dose.speedZone && !fast;
+      const own = !!lib && !lib.isUnilateral && !ex.primer && !PRIMER_ONLY_IDS.has(ex.exerciseId)
+        && !coachOwn(ex) && !ex.isAdaptiveAddition && !ex.dose.nearMatch && ex.dose.sets > 0 && (goal || team);
       return own ? { b, i, ex } : null;
     }
   }
@@ -80,6 +92,39 @@ function withLift(session: StrengthSession, at: Spot, next: PrescribedExercise):
   return {
     ...session,
     blocks: session.blocks.map((b, bi) => (bi !== at.b ? b : { ...b, exercises: b.exercises.map((e, i) => (i === at.i ? next : e)) })),
+  };
+}
+
+const WRITTEN_PCT = /(?:[≈≤~]\s*)?\d+(?:[.,]\d+)?(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?\s*%\s*(?:1\s*RM|of max)/i;
+
+/** The % of max a goal lift is done at: the % written on its dose, else the % its bar-speed zone stands for in that
+ *  lift's own load–velocity line. Null when there is neither (no number rather than a guess). */
+export function goalPctText(ex: Pick<PrescribedExercise, "exerciseId" | "dose">): string | null {
+  const written = ex.dose.intensity?.match(WRITTEN_PCT)?.[0];
+  if (written) return written.replace(/\s+/g, " ").trim();
+  const p = ex.dose.speedZone ? pctForZone(ex.exerciseId, ex.dose.speedZone) : null;
+  if (!p) return null;
+  return p.lo == null ? `≤ ${p.hi}% 1RM` : p.lo === p.hi ? `≈ ${p.hi}% 1RM` : `≈ ${p.lo}–${p.hi}% 1RM`;
+}
+
+/** The goal's dose on a one-leg lift: its sets, its reps on each side, its rest, its % of max; the speed that % stands
+ *  for in the one-leg lift when that lift has a line of its own. Null when the goal lift has no % to carry. */
+function goalDoseFor(goalEx: PrescribedExercise, oneLegId: string, sets: number): ExerciseDose | null {
+  const pct = goalPctText(goalEx);
+  if (!pct) return null;
+  // An open "≤ 65%" has no two ends to read into a zone.
+  const zone = /^≤/.test(pct) ? null : zoneForWrittenPct(oneLegId, pct)?.zone ?? null;
+  const zText = zone ? speedZoneText(zone) : null;
+  // The goal's own cue without its bar-speed sentence (that speed is the two-leg lift's).
+  const planCue = (goalEx.dose.cue ?? "").split(" · ").filter((c) => c && !/^Bar speed /i.test(c)).join(" · ");
+  const cue = [planCue, zText ? `Bar speed ${zText}: add weight if it is faster, take weight off if slower` : ""].filter(Boolean).join(" · ");
+  const reps = /each (side|leg)/i.test(goalEx.dose.reps) ? goalEx.dose.reps : `${goalEx.dose.reps} each side`;
+  return {
+    sets, reps, rest: goalEx.dose.rest, intraRepRestSec: null,
+    intensity: [pct, zText].filter(Boolean).join(" · "),
+    ...(cue ? { cue } : {}),
+    ...(goalEx.dose.velocityLossCap ? { velocityLossCap: goalEx.dose.velocityLossCap } : {}),
+    ...(zone ? { speedZone: zone } : {}),
   };
 }
 
@@ -107,15 +152,19 @@ export function oneLegOptionsFor(session: StrengthSession | null | undefined, ex
     if (out.length >= ONE_LEG_SWAP_MAX) break;
     const lib = EXERCISES_BY_ID.get(id);
     if (!lib || !lib.isUnilateral || blocked.has(id) || inSession.has(id)) continue;
-    const own = lib.defaultDosing[md] ?? (sameAs ? lib.defaultDosing[sameAs] : undefined);
-    if (!own) continue;
-    for (let sets = Math.min(at.ex.dose.sets, own.sets); sets >= 1; sets--) {
+    const goal = at.ex.goalPlan;
+    const own = goal ? null : lib.defaultDosing[md] ?? (sameAs ? lib.defaultDosing[sameAs] : undefined);
+    if (!goal && !own) continue;
+    for (let sets = own ? Math.min(at.ex.dose.sets, own.sets) : at.ex.dose.sets; sets >= 1; sets--) {
+      const dose = own ? { ...at.ex.dose, sets, reps: own.reps, intensity: own.intensity, cue: own.cue } : goalDoseFor(at.ex, lib.id, sets);
+      if (!dose) break;
       const next: PrescribedExercise = {
         exerciseId: lib.id,
         nameEN: lib.nameEN,
         nameIS: lib.nameIS,
         category: lib.category,
-        dose: { ...at.ex.dose, sets, reps: own.reps, intensity: own.intensity, cue: own.cue },
+        dose,
+        ...(goal ? { goalPlan: goal } : {}),
       };
       const checked = enforceDayRules(withLift(session, at, next));
       const kept = checked?.blocks.flatMap((b) => b.exercises).find((e) => e.exerciseId === lib.id);

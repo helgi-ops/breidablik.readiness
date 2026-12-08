@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { buildStrengthSession } from "..";
-import { ONE_LEG_SWAP_MAX, mainTwoLegLift, oneLegOptionsFor } from "../oneLegSwap";
+import { ONE_LEG_SWAP_MAX, goalPctText, mainTwoLegLift, oneLegOptionsFor } from "../oneLegSwap";
 import { alternativesAfterSwap, strengthSessionToTodayStructure, withAlternativeDose, type TodayStructureItem } from "../toTodayStructure";
 import { displayBlocks } from "../goalDisplay";
 import { enforceDayRules } from "../dayRules";
@@ -76,9 +76,8 @@ describe("one-leg options on the main two-leg lift", () => {
     expect(oneLegOptionsFor(none, mainOf(none))).toEqual([]);
   });
 
-  it("not on a goal-plan lift, a coach's own swap, a lift with its own bar-speed zone, or the day's fast lift", () => {
+  it("not on a coach's own swap, a team lift with its own bar-speed zone, or the day's fast lift", () => {
     const s = md4();
-    expect(mainTwoLegLift(withMain(s, (e) => ({ ...e, goalPlan: { quality: "max_strength", week: 2 } })))).toBeNull();
     expect(mainTwoLegLift(withMain(s, (e) => ({ ...e, modificationReason: "Coach's swap" })))).toBeNull();
     expect(mainTwoLegLift(withMain(s, (e) => ({ ...e, dose: { ...e.dose, speedZone: { min: 0.8, max: null } } })))).toBeNull();
     // MD-3: the trap bar is the day's fast lift (0.80 m/s or faster): it is there for bar speed and keeps its place.
@@ -113,6 +112,75 @@ describe("one-leg options on the main two-leg lift", () => {
     const rest = (x: StrengthSession | null, skip: string) => (x?.blocks ?? []).flatMap((b) => b.exercises.filter((e) => e.exerciseId !== skip).map((e) => [e.exerciseId, e.dose.sets, e.dose.reps]));
     expect(rest(enforceDayRules(swapped), opts[0].id)).toEqual(rest(enforceDayRules(s), "ex_back_squat"));
     expect(enforceDayRules(swapped)!.blocks.flatMap((b) => b.exercises).find((e) => e.exerciseId === opts[0].id)!.dose.sets).toBe(1);
+  });
+});
+
+describe("one-leg options on a goal-plan lift (the coach's call, 2026-12-08)", () => {
+  // The explosive goal's trap bar on MD-4: 2 × 5 at 0.80–0.90 m/s, which is 55–65% of max in the trap bar (Gantois 2023).
+  const goalLift = (e: PrescribedExercise): PrescribedExercise => ({
+    ...e,
+    dose: { sets: 2, reps: "5", intensity: "≈ 55–65% 1RM · 0.8–0.9 m/s", rest: "2 min", intraRepRestSec: null, velocityLossCap: 15, speedZone: { min: 0.8, max: 0.9 }, cue: "Explosive intent · Bar speed 0.8–0.9 m/s: add weight if it is faster, take weight off if slower" },
+    goalPlan: { quality: "explosive", week: 1, slot: "A" },
+    modificationReason: "Your 8-week goal: explosive power · the goal's own dose",
+  });
+  const goalSession = () => withMain(md4(), goalLift);
+
+  it("takes the goal's dose, not the one-leg lift's own: its sets, its reps on each side, its rest, its % of max", () => {
+    const s = goalSession();
+    const main = mainOf(s);
+    expect(main.goalPlan?.quality).toBe("explosive");
+    const opts = oneLegOptionsFor(s, main);
+    expect(opts.map((o) => o.id)).toEqual(["ex_bulgarian_ss", "ex_b_stance_rdl", "ex_single_leg_rdl"]);
+    for (const o of opts) expect(o.dose).toMatchObject({ sets: 2, reps: "5 each side", rest: "2 min", velocityLossCap: 15 });
+    // The split squat has a load–velocity line of its own (Liao 2023): 55–65% of max moves at 0.54–0.63 m/s there, never
+    // at the trap bar's 0.80–0.90.
+    expect(opts[0].dose.intensity).toBe("≈ 55–65% 1RM · 0.54–0.63 m/s");
+    expect(opts[0].dose.speedZone).toEqual({ min: 0.54, max: 0.63 });
+    expect(opts[0].dose.cue).toBe("Explosive intent · Bar speed 0.54–0.63 m/s: add weight if it is faster, take weight off if slower");
+    // The others have no line: the % as written, no zone, and the goal's cue without the trap bar's speed.
+    expect(opts[1].dose.intensity).toBe("≈ 55–65% 1RM");
+    expect(opts[1].dose.speedZone).toBeUndefined();
+    expect(opts[1].dose.cue).toBe("Explosive intent");
+  });
+
+  it("the phone: the option carries its zone, and the goal's stamp stays on the item through the swap and back", () => {
+    const s = goalSession();
+    const card = cardOf(s, "ex_trap_bar_dl");
+    expect(card.goalPlan).toMatchObject({ quality: "explosive", week: 1 });
+    const bss = card.alternatives!.find((a) => a.id === "ex_bulgarian_ss")!;
+    expect(bss.dose).toMatchObject({ sets: 2, reps: "5 each side", vlCap: 15, speedZone: { min: 0.54, max: 0.63 } });
+    const swapped = { ...withAlternativeDose(card, bss.dose), name: bss.name, exerciseId: bss.id, alternatives: alternativesAfterSwap(card, bss) };
+    expect(swapped).toMatchObject({ reps: "5 each side", speedZone: { min: 0.54, max: 0.63 }, goalPlan: { quality: "explosive" } });
+    const rdl = card.alternatives!.find((a) => a.id === "ex_b_stance_rdl")!;
+    expect(withAlternativeDose(card, rdl.dose).speedZone).toBeUndefined();
+    const backTo = swapped.alternatives.find((a) => a.id === "ex_trap_bar_dl")!;
+    expect(withAlternativeDose(swapped, backTo.dose)).toMatchObject({ sets: 2, reps: "5", speedZone: { min: 0.8, max: 0.9 }, method: card.method });
+  });
+
+  it("the % comes from the written line, else from the lift's own line for its zone; with neither there is no option", () => {
+    const main = mainOf(goalSession());
+    expect(goalPctText(main)).toBe("≈ 55–65% 1RM");
+    expect(goalPctText({ ...main, dose: { ...main.dose, intensity: "0.8–0.9 m/s" } })).toBe("≈ 55–65% 1RM");
+    expect(goalPctText({ ...main, dose: { ...main.dose, intensity: "85% 1RM / RPE 8" } })).toBe("85% 1RM");
+    // A belt squat has no line, and nothing is written: no number rather than a guess.
+    const none = withMain(goalSession(), (e) => ({ ...e, exerciseId: "ex_belt_squat", dose: { ...e.dose, intensity: "0.8–0.9 m/s" } }));
+    expect(goalPctText(mainOf(none))).toBeNull();
+    expect(oneLegOptionsFor(none, mainOf(none))).toEqual([]);
+  });
+
+  it("the week rule's light version close to the match is not a goal lift to swap", () => {
+    expect(mainTwoLegLift(withMain(goalSession(), (e) => ({ ...e, goalPlan: { ...e.goalPlan!, nearMatch: true } })))).toBeNull();
+    expect(mainTwoLegLift(withMain(goalSession(), (e) => ({ ...e, dose: { ...e.dose, nearMatch: true } })))).toBeNull();
+  });
+
+  it("the gym TV shows them under the goal lift, the split squat with its own zone", () => {
+    const main = displayBlocks(goalSession(), "EN").flatMap((b) => b.items).find((i) => i.main)!;
+    expect(main.goal).toBe(true);
+    expect(main.oneLeg.map((o) => [o.name, o.dose, o.zone])).toEqual([
+      ["Bulgarian split squat", "2 × 5 each side", "0.54–0.63 m/s"],
+      ["B-stance RDL", "2 × 5 each side", null],
+      ["Single-leg RDL", "2 × 5 each side", null],
+    ]);
   });
 });
 
