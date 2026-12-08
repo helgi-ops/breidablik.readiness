@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useLang } from "@/lib/lang";
 import { authFetch } from "@/lib/client/authFetch";
 import {
-  PROFILE_LABEL, fmtS, sprintDate, vsOwnText,
+  PROFILE_LABEL, POSITION_RESEARCH, fmtS, sprintDate, vsOwnText, vsPositionText,
   type SprintDay, type SprintDayPlayer, type SprintHistoryDay, type SprintProfile,
 } from "@/lib/micropulse/sprintTesting/sprintDay";
 
@@ -158,7 +158,7 @@ export default function SprintTestingPage() {
               <span className="text-[12px] text-slate-500">{T("Click a player for their history. Click a column to sort.", "Smelltu á leikmann fyrir sögu hans. Smelltu á dálk til að raða.")}</span>
             </div>
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full min-w-[640px] text-[13.5px]">
+              <table className="w-full min-w-[760px] text-[13.5px]">
                 <thead className="border-b border-slate-200 text-[12px]">
                   <tr>
                     <th scope="col" className="px-2 py-2 text-right font-medium text-slate-500">#</th>
@@ -167,6 +167,7 @@ export default function SprintTestingPage() {
                     {th("flying", "10–30 m")}
                     {th("thirty", "30 m")}
                     <th scope="col" className="px-2 py-2 text-left font-medium text-slate-500">{T("vs own", "Miðað við eigið")}</th>
+                    <th scope="col" className="px-2 py-2 text-left font-medium text-slate-500">{T("vs position", "Miðað við stöðu")}</th>
                     <th scope="col" className="px-2 py-2 text-left font-medium text-slate-500">{T("Profile", "Snið")}</th>
                   </tr>
                 </thead>
@@ -184,6 +185,10 @@ export default function SprintTestingPage() {
                         <td className="px-2 py-2 text-right tabular-nums">{fmtS(p.flying, is)}{p.flyingKmh ? <span className="ml-1 text-[11px] text-slate-500">{String(p.flyingKmh).replace(".", is ? "," : ".")} km/h</span> : null}</td>
                         <td className="px-2 py-2 text-right font-[family-name:var(--font-display)] font-semibold tabular-nums text-slate-900">{fmtS(p.thirty, is)}</td>
                         <td className={`px-2 py-2 text-[12.5px] ${p.vsOwn.status === "best" && p.vsOwn.real ? "text-[#1c7a4a]" : p.vsOwn.real && (p.vsOwn.changePct ?? 0) > 0 ? "text-[#9a5f12]" : "text-slate-600"}`}>{vsOwnText(p.vsOwn, is)}</td>
+                        <td className={`px-2 py-2 text-[12.5px] ${p.vsPosition?.kind === "faster" ? "text-[#1c7a4a]" : p.vsPosition?.kind === "slower" ? "text-[#9a5f12]" : p.vsPosition ? "text-slate-600" : "text-slate-400"}`}
+                          title={p.vsPosition ? T(`${p.vsPosition.metric} against the median of the other ${p.vsPosition.others} ${L(p.position!.label).toLowerCase()} who ran this day (+ = slower)`, `${p.vsPosition.metric} miðað við miðgildi hinna ${p.vsPosition.others} í hópnum ${L(p.position!.label)} sem hlupu þennan dag (+ = hægari)`) : undefined}>
+                          {vsPositionText(p, is)}
+                        </td>
                         <td className="px-2 py-2">
                           {p.profile ? (
                             <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-medium ${PROFILE_TONE[p.profile.kind]}`}
@@ -195,7 +200,7 @@ export default function SprintTestingPage() {
                         </td>
                       </tr>
                       {player === p.playerId ? (
-                        <tr><td colSpan={7} className="bg-slate-50 px-3 pb-3 pt-1">
+                        <tr><td colSpan={8} className="bg-slate-50 px-3 pb-3 pt-1">
                           <History p={p} days={data?.history?.playerId === p.playerId ? data.history.days : null} is={is} />
                         </td></tr>
                       ) : null}
@@ -208,6 +213,37 @@ export default function SprintTestingPage() {
               <p className="mt-3 text-[12px] text-slate-500">{T("Not tested this day", "Ekki prófaðir þennan dag")} ({d.untested.length}): {d.untested.join(", ")}{d.untested.at(-1)?.endsWith(".") ? "" : "."}</p>
             ) : null}
           </section>
+
+          {d.byPosition.length ? (
+            <section className={`${CARD} p-4 md:p-5`}>
+              <h2 className="text-[16px] font-semibold text-slate-900">{T("By position", "Eftir leikstöðu")}</h2>
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full min-w-[480px] text-[13.5px]">
+                  <thead className="border-b border-slate-200 text-[12px] text-slate-500">
+                    <tr>
+                      <th scope="col" className="px-2 py-2 text-left font-medium">{T("Group", "Hópur")}</th>
+                      <th scope="col" className="px-2 py-2 text-right font-medium">{T("Ran", "Hlupu")}</th>
+                      <th scope="col" className="px-2 py-2 text-right font-medium">10 m</th>
+                      <th scope="col" className="px-2 py-2 text-right font-medium">10–30 m</th>
+                      <th scope="col" className="px-2 py-2 text-right font-medium">30 m</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {d.byPosition.map((g) => (
+                      <tr key={g.key}>
+                        <td className="px-2 py-2 font-medium text-slate-900">{L(g.label)}</td>
+                        <td className="px-2 py-2 text-right tabular-nums text-slate-600">{g.n}</td>
+                        <td className="px-2 py-2 text-right tabular-nums">{fmtS(g.ten, is)}</td>
+                        <td className="px-2 py-2 text-right tabular-nums">{fmtS(g.flying, is)}</td>
+                        <td className="px-2 py-2 text-right font-[family-name:var(--font-display)] font-semibold tabular-nums text-slate-900">{fmtS(g.thirty, is)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-2 text-[12px] text-slate-500">{T("Medians of the players who ran this day. Small groups move a lot with one player.", "Miðgildi þeirra sem hlupu þennan dag. Litlir hópar hreyfast mikið með einum leikmanni.")} {L(POSITION_RESEARCH)}</p>
+            </section>
+          ) : null}
 
           <details className={`${CARD} p-4 md:p-5`}>
             <summary className="cursor-pointer text-[14px] font-semibold text-slate-900">{T("Show details", "Sýna nánar")}</summary>

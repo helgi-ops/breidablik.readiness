@@ -6,7 +6,7 @@
  * tone anywhere. Styling: shared MicroPulse PDF kit (src/components/pdf/brand.tsx).
  */
 import { Document } from "@react-pdf/renderer";
-import { PROFILE_LABEL, fmtS, sprintDate, vsOwnText, type SprintDay } from "@/lib/micropulse/sprintTesting/sprintDay";
+import { POSITION_RESEARCH, PROFILE_LABEL, fmtS, sprintDate, vsOwnText, vsPositionText, type SprintDay } from "@/lib/micropulse/sprintTesting/sprintDay";
 import { Body, BrandPage, Bullets, FactRow, Section, Table, Verdict, fileSafe, renderPdfBlob, saveBlob, type Col } from "@/components/pdf/brand";
 
 // "Anton L." already ends the sentence: never print "Anton L..".
@@ -20,12 +20,13 @@ export function SprintTestingDoc({ d, teamName, lang }: { d: SprintDay; teamName
   const day = d.date ? sprintDate(d.date, is) : "";
   const cols: Col[] = [
     { label: "#", flex: 0.4, align: "right" },
-    { label: T("Player", "Leikmaður"), flex: 2.4 },
+    { label: T("Player", "Leikmaður"), flex: 2.0 },
     { label: "10 m", flex: 0.8, align: "right" },
     { label: "10–30 m", flex: 0.9, align: "right" },
     { label: "30 m", flex: 0.8, align: "right", strong: true },
-    { label: T("vs own", "Miðað við eigið"), flex: 2.2 },
-    { label: T("Profile", "Snið"), flex: 1.6 },
+    { label: T("vs own", "Miðað við eigið"), flex: 1.9 },
+    { label: T("vs position", "Miðað við stöðu"), flex: 2.0 },
+    { label: T("Profile", "Snið"), flex: 1.3 },
   ];
   const rows = d.players.map((p) => [
     p.rank.thirty != null ? String(p.rank.thirty) : "-",
@@ -34,6 +35,7 @@ export function SprintTestingDoc({ d, teamName, lang }: { d: SprintDay; teamName
     p.flying != null ? `${fmtS(p.flying, is)}` : "-",
     fmtS(p.thirty, is),
     vsOwnText(p.vsOwn, is),
+    vsPositionText(p, is),
     p.profile ? L(PROFILE_LABEL[p.profile.kind]) : "-",
   ]);
   return (
@@ -57,6 +59,23 @@ export function SprintTestingDoc({ d, teamName, lang }: { d: SprintDay; teamName
           <Table cols={cols} rows={rows} size={8.25} dense />
         </Section>
         {d.untested.length ? <Body size={8} mt={4}>{`${T("Not tested this day", "Ekki prófaðir þennan dag")} (${d.untested.length}): ${endDot(d.untested.join(", "))}`}</Body> : null}
+        {d.byPosition.length ? (
+          <Section title={T("By position", "Eftir leikstöðu")} hint={T("Medians of the players who ran this day. Small groups move a lot with one player.", "Miðgildi þeirra sem hlupu þennan dag. Litlir hópar hreyfast mikið með einum leikmanni.")} mt={6} wrap={false}>
+            <Table
+              cols={[
+                { label: T("Group", "Hópur"), flex: 2.2 },
+                { label: T("Ran", "Hlupu"), flex: 0.6, align: "right" },
+                { label: "10 m", flex: 0.8, align: "right" },
+                { label: "10–30 m", flex: 0.9, align: "right" },
+                { label: "30 m", flex: 0.8, align: "right", strong: true },
+              ]}
+              rows={d.byPosition.map((g) => [L(g.label), String(g.n), fmtS(g.ten, is), fmtS(g.flying, is), fmtS(g.thirty, is)])}
+              size={8.25}
+              dense
+            />
+            <Body size={8} mt={3}>{L(POSITION_RESEARCH)}</Body>
+          </Section>
+        ) : null}
         <Section title={T("How it is worked out", "Hvernig þetta er reiknað")}>
           <Bullets items={d.method.map(L)} size={8} />
         </Section>

@@ -68,6 +68,12 @@ readiness colour (the coach's call, 2026-12-08).
   median the same day in %; a gap of 3 points or more names the relatively weaker one ("Acceleration weaker" /
   "Speed weaker"), else "Even". The 3 borrows the test-noise mark. Shown only from 8 runners that day.
 - **Reference:** the squad medians against the one cited group in `SPRINT_REFERENCE` (men: Oleksy 2024), never a grade.
+- **Position** (MicroPulse's description, added 2026-12-08): the player's 30 m (else 10 m) against the median of the
+  OTHER players in his position group who ran that day (`positionGroup`: CB, FB, CM, attack & wide, CF, GK); shown from
+  2 others, 3% or more = faster / slower, less = "same". Plus a "By position" table of group medians. No published
+  10 / 30 m position bands exist for adult men; research gives only a pattern: in Serie A full backs and forwards had the
+  highest top speed, centre backs and central midfielders the lowest, ~4–5% apart (Manzi 2025, Sports 13:181, n = 195);
+  several studies find no positional gap at 10–30 m. Shown as that pattern, never as a target.
 
 ## One reading of results
 

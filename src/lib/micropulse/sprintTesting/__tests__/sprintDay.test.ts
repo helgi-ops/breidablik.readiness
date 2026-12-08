@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSprintDay, buildSprintHistory, median, PROFILE_MIN_RUNNERS, type SprintRow } from "../sprintDay";
+import { buildSprintDay, buildSprintHistory, median, PROFILE_MIN_RUNNERS, vsPositionText, type SprintRow } from "../sprintDay";
 
 const D = "2026-12-08";
 const run = (playerId: string, thirty: number, split10: number | null, date = D, source = "vald_smartspeed"): SprintRow[] => [
@@ -116,5 +116,53 @@ describe("buildSprintHistory", () => {
     expect(median([3, 1, 2])).toBe(2);
     expect(median([1, 2, 3, 4])).toBe(2.5);
     expect(median([])).toBeNull();
+  });
+});
+
+describe("position comparison", () => {
+  const posRoster = [
+    { id: "cb1", name: "CB one", position: "CB" },
+    { id: "cb2", name: "CB two", position: "CB" },
+    { id: "cb3", name: "CB three", position: "CB" },
+    { id: "rb", name: "Right back", position: "RB" },
+    { id: "lb", name: "Left back", position: "LB" },
+    { id: "gk", name: "Keeper", position: "GK" },
+    { id: "np", name: "No position", position: null },
+  ];
+  const rows = [
+    ...run("cb1", 4.0, 1.7), ...run("cb2", 4.3, 1.75), ...run("cb3", 4.32, 1.76),
+    ...run("rb", 4.1, 1.72), ...run("lb", 4.2, 1.74), ...run("gk", 4.5, 1.85), ...run("np", 4.2, 1.73),
+  ];
+  const d = buildSprintDay(rows, posRoster, null, "male_football", "football");
+  const by = (id: string) => d.players.find((p) => p.playerId === id)!;
+
+  it("compares with the median of the OTHER players in the group; 3% or more is faster / slower", () => {
+    // cb1 4.00 vs median(4.30, 4.32) = 4.31 → −7.2% → faster
+    expect(by("cb1").vsPosition).toEqual({ metric: "30 m", pct: -7.2, others: 2, kind: "faster" });
+    // cb2 4.30 vs median(4.00, 4.32) = 4.16 → +3.4% → slower
+    expect(by("cb2").vsPosition).toMatchObject({ pct: 3.4, kind: "slower" });
+    expect(vsPositionText(by("cb1"))).toBe("Centre backs: -7.2% (faster)");
+    expect(vsPositionText(by("cb1"), true)).toBe("Miðverðir: -7,2% (hraðari)");
+  });
+
+  it("RB and LB are one group (full backs); under 2 others → no comparison, said in words", () => {
+    expect(by("rb").position?.key).toBe("FB");
+    expect(by("rb").vsPosition).toBeNull();
+    expect(vsPositionText(by("rb"))).toBe("Full backs: too few");
+    expect(vsPositionText(by("np"))).toBe("No position");
+    expect(by("gk").vsPosition).toBeNull();
+  });
+
+  it("groups that ran, in squad order, with their medians", () => {
+    expect(d.byPosition.map((g) => [g.key, g.n, g.thirty])).toEqual([["GK", 1, 4.5], ["CB", 3, 4.3], ["FB", 2, 4.15]]);
+    expect(d.byPosition[1]).toMatchObject({ ten: 1.75, flying: 2.55 });
+  });
+
+  it("within 3% is 'same'", () => {
+    const rs = [...run("a", 4.2, 1.7), ...run("b", 4.25, 1.7), ...run("c", 4.15, 1.7)];
+    const ros = [{ id: "a", name: "A", position: "CM" }, { id: "b", name: "B", position: "DM" }, { id: "c", name: "C", position: "CM" }];
+    const p = buildSprintDay(rs, ros, null, null).players.find((x) => x.playerId === "a")!;
+    expect(p.vsPosition).toMatchObject({ kind: "same", pct: 0 });
+    expect(vsPositionText(p)).toBe("Central mids: 0% (same)");
   });
 });
