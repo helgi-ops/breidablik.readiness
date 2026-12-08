@@ -149,8 +149,9 @@ describe("buildPlayerContext → strengthView (wiring)", () => {
       teams: [{ sport: "football" }],
       // A saved phase (the stored values are preseason / inseason / playoffs / offseason).
       coach_week_setup: [{ season_phase: "inseason" }],
-      // one Catapult row carries CoD + decel-band columns (sprint stays null — no valid mv/hsr).
-      player_external_load_daily: [{ date: "2026-09-11", source: "catapult", ima_cod_left_high: 20, ima_cod_right_high: 12, decel_burden_band: "high", max_velocity: null, max_vel: null, high_speed_distance: null }],
+      // one Catapult row carries the CoD columns (sprint stays null — no valid mv/hsr). The decel band is worked out
+      // from the GPS rows against 28 days (externalLoad/decelBurden.ts, 2026-12-08); one row is too little history.
+      player_external_load_daily: [{ player_id: "p1", date: "2026-09-11", source: "catapult", ima_cod_left_high: 20, ima_cod_right_high: 12, decel_b2_3_tot_effs_gen2: 20, decelerations: 90, max_velocity: null, max_vel: null, high_speed_distance: null }],
       readiness_entries: [{ entry_date: "2026-09-11", sleep_quality: 4, muscle_soreness: 2, fatigue_energy: 3, stress_mood: 4, sore_areas: ["hamstring"], notes: null }],
       v_coach_readiness_today_v8: [{ final_color: "green", is_imputed: false }],
       player_injuries: [{ status: "injured" }],
@@ -170,8 +171,8 @@ describe("buildPlayerContext → strengthView (wiring)", () => {
     expect(snap.seasonPhase).toBe("inseason");
     expect(snap.codAsymmetryPct).toBe(40);         // |20-12|/20*100 (at least 20 cuts on one side)
     expect(snap.codWeakerSide).toBe("R");          // right side has fewer CoD
-    expect(snap.decelBurdenBand).toBe("high");
-    expect(snap.decelBurdenHighStreakDays).toBe(1);
+    expect(snap.decelBurdenBand).toBeNull();       // < 10 days of history: no band (decelBurden.test.ts covers HIGH)
+    expect(snap.decelBurdenHighStreakDays).toBe(0);
     expect(snap.wellness.sleepQuality).toBe(4);
     expect(snap.wellness.soreAreas).toContain("hamstring");
     expect(snap.fosterMonotony).not.toBeNull();    // 3 varied loads → computable

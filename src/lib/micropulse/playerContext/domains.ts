@@ -29,6 +29,10 @@ import { sanitizeMdRepsPerSet, type MdRepsPerSet } from "../strengthProgramming/
 import { activeGoal, sanitizePicks, type PlayerExercisePicks, type StrengthGoal } from "../strengthProgramming/playerPicks";
 import { normalizeSendMode, type SendMode } from "../strengthProgramming/sendMode";
 import { codTotals } from "@/lib/micropulse/codAsymmetry";
+import { CATAPULT_DAILY_LOAD_SELECT, normalizeCatapultDailyLoadRow } from "@/lib/micropulse/externalLoad/baselines";
+import { DECEL_READ_DAYS, decelBurdenFromRows } from "@/lib/micropulse/externalLoad/decelBurden";
+import type { CatapultDailyLoadRow } from "@/lib/micropulse/externalLoad/types";
+import { oneRowPerDate } from "@/lib/micropulse/load/oneRowPerDate";
 import { resolveWeekPhase } from "@/lib/micropulse/weekSetup/weekPhaseServer";
 import { CONGESTION_PAST_MIN_MINUTES, CONGESTION_SPAN_DAYS, isCongestedWeek } from "../strengthProgramming/congestion";
 
@@ -171,7 +175,6 @@ export async function fetchLedgerEmphases(sb: SupabaseClient, playerId: string):
 
 const SPRINT_SPEED_DROP_WINDOW = 28; // days
 const COD_WINDOW = 14;               // days
-const DECEL_BURDEN_HISTORY = 7;      // days to scan for HIGH streak
 const FOSTER_WINDOW = 7;             // days
 
 function startOfDayIso(daysBack: number, todayIso: string): string {
@@ -354,35 +357,33 @@ export async function fetchValdAsymmetry(
   }
 }
 
-/** Read latest decel burden band + count of consecutive HIGH days in last 7d. */
+/**
+ * Today's decel burden band + calendar days in a row of HIGH (McBurnie 2022), worked out from the GPS day rows against
+ * the player's own 28 days (`externalLoad/decelBurden.ts`), the same read as the coach's GPS card. Fixed 2026-12-08:
+ * this used to select `player_external_load_daily.decel_burden_band`, a column that never existed, so the band was
+ * always empty and the 3-day HIGH rule never fired. One query, as before; only the columns the normaliser reads (no
+ * full `raw_payload_json`).
+ */
 export async function fetchDecelBurden(
   sb: SupabaseClient,
   playerId: string,
   todayIso: string,
 ): Promise<{ band: PlayerStrengthSnapshot["decelBurdenBand"]; highStreak: number }> {
   try {
-    const startIso = startOfDayIso(DECEL_BURDEN_HISTORY - 1, todayIso);
-    const { data } = await sb
+    const { data, error } = await sb
       .from("player_external_load_daily")
-      .select("date, decel_burden_band")
+      .select(CATAPULT_DAILY_LOAD_SELECT)
+      .in("source", ["catapult", "manual", "titan", "kinexon"])
       .eq("player_id", playerId)
-      .gte("date", startIso)
+      .gte("date", startOfDayIso(DECEL_READ_DAYS, todayIso))
       .lte("date", todayIso)
-      .order("date", { ascending: false });
-    if (!data || data.length === 0) return { band: null, highStreak: 0 };
-    const rows = data as Array<{ date: string; decel_burden_band: string | null }>;
-    const latest = rows[0]?.decel_burden_band;
-    let band: PlayerStrengthSnapshot["decelBurdenBand"] = null;
-    if (latest === "low" || latest === "moderate" || latest === "elevated" || latest === "high") {
-      band = latest;
-    }
-    // Count consecutive HIGH days from most recent backward
-    let streak = 0;
-    for (const r of rows) {
-      if (r.decel_burden_band === "high") streak++;
-      else break;
-    }
-    return { band, highStreak: streak };
+      .order("date", { ascending: true });
+    if (error || !data || data.length === 0) return { band: null, highStreak: 0 };
+    // One row per date (a coach's manual entry wins over the pod reading), as every per-player load read.
+    const rows = oneRowPerDate(data as unknown as Array<Record<string, unknown> & { date: string; source?: string | null }>)
+      .map((r) => normalizeCatapultDailyLoadRow(r))
+      .filter((r): r is CatapultDailyLoadRow => r != null);
+    return decelBurdenFromRows(rows, todayIso);
   } catch {
     return { band: null, highStreak: 0 };
   }

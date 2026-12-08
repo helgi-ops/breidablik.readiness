@@ -201,7 +201,7 @@ Liturinn er notaður hér en ekki reiknaður.
 |---|---|---|---|---|
 | `INJURY_BLOCK` | Meiðsli / endurhæfing | Engin liðsæfing; endurhæfing | Samstaða um endurkomu | Virk |
 | `SORE_HAM_NORDIC_SWAP` / `_RDL_REMOVE` | Eymsli í aftanlæri | Nordic → löng ísómetrísk brú; RDL út | Mat þjálfara; Nordic: van Dyk 2019 | Virk |
-| `DECEL_BURDEN_NORDIC_REMOVE` / `_DL_SWAP` | ≥3 dagar í röð með hátt hemlunarálag | Nordic út; trap-bar DL → hip thrust | McBurnie 2022 | Virk ef gögn eru til |
+| `DECEL_BURDEN_NORDIC_REMOVE` / `_DL_SWAP` | ≥3 dagar í röð (almanaksdagar, sá síðasti í dag eða í gær) þar sem hemlunarálag æfingarinnar var HIGH miðað við 28 daga leikmannsins (GPS Band 2–3 + heildarhemlanir, `externalLoad/decelBurden.ts`, sami reikningur og GPS-spjaldið) | Nordic út; trap-bar DL → hip thrust | McBurnie 2022 | Virk frá 2026-12-08 (las áður dálk sem aldrei var til, kviknaði aldrei); þarf ≥10 GPS-daga af 28 og Band 2–3 gögn |
 | `SPRINT_DROP_MTP_SWAP` / `_PLYO_REMOVE` | Hámarkshraði **í dag** ≥7% undir eigin viðmiði | MTP → IMTP; fallhopp út | Lum & Barbosa 2019; Edouard 2018 | **Nánast óvirk:** þarf GPS dagsins fyrir æfingu |
 | `VBT_LOAD_REDUCTION` | Hraðatap ≤ −20% | Létt á aðallyftu | Pareja-Blanco 2017 | **Óvirk:** gögnin eru alltaf tóm |
 | `COD_ASYM_MAIN_LIFT_SWAP` | Ósamhverfa í stefnubreytingum ≥15% **og** þjálfari valdi „skipta“ | Þung tvífóta lyfta → búlgörsk, veikari hlið fyrst | MicroPulse-regla; engin rannsókn hefur prófað ósamhverfu í GPS-snúningum gegn meiðslum; tengsl ósamhverfu við meiðsli almennt eru óviss (Helme 2021) | Virk eftir smell þjálfara |
