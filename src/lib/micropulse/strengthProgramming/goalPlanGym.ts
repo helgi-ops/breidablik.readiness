@@ -280,6 +280,16 @@ export function goalLiftZone(quality: GoalQuality, day: GoalZoneDay, lift: GoalP
   return null;
 }
 
+/**
+ * The zone a swap option takes in a goal lift's place (the gym TV, 2026-12-08): the goal's heavy zone carries to
+ * another bar squat or trap-bar lift (the same family `goalLiftZone` gives a zone to), never to another kind of lift
+ * (a hip thrust has no zone). The % of max then comes from the option's own load–velocity line (zoneToPct.ts).
+ */
+export function zoneForAlternative(mainId: string, zone: SpeedZone | null | undefined, altId: string): SpeedZone | null {
+  if (!zone || zone.max == null) return null;
+  return SQUAT_FAMILY.has(mainId) && SQUAT_FAMILY.has(altId) ? zone : null;
+}
+
 /** Places the lifts in the session (each in the place of the matching team exercise) and writes them. */
 function mergeLifts(a: MergeArgs): Merged {
   const { blocks, later, lifts, yellow, isRuledOut, isPinned } = a;

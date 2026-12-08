@@ -141,3 +141,31 @@ describe("groups", () => {
     expect(s.groups[0].blocks.flatMap((b) => b.items).find((i) => i.primer)?.name).toMatch(/Yuri/i);
   });
 });
+
+describe("main lift options carry the group's bar-speed target (2026-12-08)", () => {
+  const plans: GoalDisplayInput["plans"] = [
+    { playerId: "a", planId: "pa", quality: "max_strength", plan: buildGoalPlan(planInput("max_strength")), startDate: START },
+    { playerId: "c", planId: "pc", quality: "explosive", plan: buildGoalPlan(planInput("explosive")), startDate: START },
+  ];
+  const d = buildGoalDisplay(input("MD-4", { plans, suggestions: new Map() }));
+  const mainOf = (k: string) => d.groups.find((x) => x.key === k)!.blocks.flatMap((b) => b.items).find((i) => i.main)!;
+  const targetOf = (k: string, name: string) => mainOf(k).alternatives.find((a) => a.name === name)?.target;
+
+  it("the same option reads each goal's own zone, and the % from the option's own load–velocity line", () => {
+    const ms = mainOf("max_strength");
+    expect(ms.load).toMatch(/0\.55–0\.65 m\/s/);
+    // Back squat at 0.55–0.65 m/s: −12.87v² − 46.31v + 116.3 → 80–85% (Sánchez-Medina 2017), not the trap bar's %.
+    expect(targetOf("max_strength", "Back squat")).toBe("0.55–0.65 m/s (≈ 80–85% 1RM)");
+    // Explosive power on MD-4: 0.80–0.90 m/s, so the same back squat is lighter.
+    expect(targetOf("explosive", "Back squat")).toBe("0.8–0.9 m/s (≈ 65–70% 1RM)");
+  });
+
+  it("another kind of lift gets no target (a hip thrust has no bar-speed zone)", () => {
+    expect(targetOf("max_strength", "Hip thrust (barbell)") ?? null).toBeNull();
+  });
+
+  it("the team session's main lift (no goal zone) lists the options without a target", () => {
+    const team = d.groups.find((x) => x.key === "team")!.blocks.flatMap((b) => b.items).find((i) => i.main);
+    expect(team?.alternatives.every((a) => a.target === null) ?? true).toBe(true);
+  });
+});

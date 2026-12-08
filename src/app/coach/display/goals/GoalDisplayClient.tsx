@@ -264,7 +264,14 @@ function ItemRow({ it, isEN }: { it: DisplayItem; isEN: boolean }) {
       </div>
       {it.alternatives.length ? (
         <div className="mt-0.5 text-[13px] leading-snug text-slate-400">
-          {isEN ? "or " : "eða "}{it.alternatives.join(" · ")}
+          {isEN ? "or " : "eða "}
+          {it.alternatives.map((a, i) => (
+            <React.Fragment key={a.name}>
+              {i > 0 ? " · " : null}
+              {a.name}
+              {a.target ? <span className="font-semibold tabular-nums text-slate-300"> {a.target}</span> : null}
+            </React.Fragment>
+          ))}
         </div>
       ) : null}
     </li>

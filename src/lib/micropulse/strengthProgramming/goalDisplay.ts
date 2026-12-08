@@ -21,6 +21,9 @@ import { withGoalPlanGym, type GoalPlanGym } from "./goalPlanGym";
 import { goalSeasonOf, withGoalSeason } from "./playerGoal";
 import { PRIMER_ONLY_IDS } from "./palette";
 import { safeAlternativesFor } from "./toTodayStructure";
+import { zoneForAlternative } from "./goalPlanGym";
+import { speedZoneText } from "./weekRule";
+import { pctForZone } from "@/lib/micropulse/vbtLoad/zoneToPct";
 import type { CoachBlockRule } from "./seasonPhaseStrength";
 import type { CurrentBlock } from "./resolveCurrentBlock";
 import type { SendMode } from "./sendMode";
@@ -97,11 +100,13 @@ export type DisplayItem = {
   primer: boolean;
   /** The session's main lift (its first heavy compound lift). */
   main: boolean;
-  /** The swap options the phone offers, by name (primer and main lift only, 2026-12-08): the same list as the phone
-   *  (`safeAlternativesFor`). */
-  alternatives: string[];
+  /** The swap options the phone offers (primer and main lift only, 2026-12-08): the same list as the phone
+   *  (`safeAlternativesFor`). `target`: the group's bar-speed zone in that lift and the % of max it stands for in the
+   *  lift's own load–velocity line, when the main lift carries the goal's zone and the option is the same kind of lift. */
+  alternatives: DisplayAlternative[];
 };
 /** `prep`: the warm-up / movement prep (the block's type, not its title, so both languages read it). */
+export type DisplayAlternative = { name: string; target: string | null };
 export type DisplayBlock = { title: string; primer: boolean; prep: boolean; items: DisplayItem[] };
 /** `none`: the team session group (no goal running or suggested). */
 export type DisplayMember = { name: string; source: "plan" | "suggestion" | "none"; week: number | null };
@@ -129,6 +134,15 @@ export type GoalDisplay = {
 
 const isPrimer = (ex: PrescribedExercise) => PRIMER_ONLY_IDS.has(ex.exerciseId);
 
+/** An option's bar-speed target in the goal lift's place: the goal's zone and the option's own % of max for it. */
+function altTarget(ex: PrescribedExercise, altId: string): string | null {
+  const zone = zoneForAlternative(ex.exerciseId, ex.dose.speedZone, altId);
+  if (!zone) return null;
+  const p = pctForZone(altId, zone);
+  const pct = !p ? "" : p.lo == null ? ` (≤ ${p.hi}% 1RM)` : p.lo === p.hi ? ` (≈ ${p.hi}% 1RM)` : ` (≈ ${p.lo}–${p.hi}% 1RM)`;
+  return `${speedZoneText(zone)}${pct}`;
+}
+
 /** The main lift: the session's first heavy compound lift (squat, trap-bar deadlift …). */
 function mainLiftId(session: StrengthSession | null): string | null {
   for (const b of session?.blocks ?? []) for (const ex of b.exercises) if (ex.category === "COMPOUND_STRENGTH") return ex.exerciseId;
@@ -139,7 +153,8 @@ export function displayBlocks(session: StrengthSession | null, lang: DisplayLang
   const isIS = lang === "IS";
   const mainId = mainLiftId(session);
   let mainSeen = false;
-  const altsOf = (ex: PrescribedExercise) => (session ? safeAlternativesFor(session, ex).map((a) => a.name) : []);
+  const altsOf = (ex: PrescribedExercise): DisplayAlternative[] =>
+    (session ? safeAlternativesFor(session, ex) : []).map((a) => ({ name: a.name, target: altTarget(ex, a.id) }));
   return (session?.blocks ?? [])
     .filter((b) => b.exercises.length > 0)
     .map((b) => ({

@@ -75,12 +75,13 @@ describe("primer options", () => {
     const s = buildStrengthSession(snap())!;
     const items = displayBlocks(s, "EN").flatMap((b) => b.items);
     const primer = items.find((i) => i.primer)!;
-    expect(primer.alternatives).toEqual(["DB snatch", "Jump shrug", "IMTP (Isometric Mid-Thigh Pull)"]);
+    expect(primer.alternatives.map((a) => a.name)).toEqual(["DB snatch", "Jump shrug", "IMTP (Isometric Mid-Thigh Pull)"]);
+    expect(primer.alternatives.every((a) => a.target === null)).toBe(true);
     const main = items.filter((i) => i.main);
     expect(main).toHaveLength(1);
     const mainEx = s.blocks.flatMap((b) => b.exercises).find((e) => e.category === "COMPOUND_STRENGTH")!;
     expect(main[0].name).toBe(mainEx.nameEN);
-    expect(main[0].alternatives).toEqual(safeAlternativesFor(s, mainEx).map((a) => a.name));
+    expect(main[0].alternatives.map((a) => a.name)).toEqual(safeAlternativesFor(s, mainEx).map((a) => a.name));
     expect(items.filter((i) => !i.primer && !i.main).every((i) => i.alternatives.length === 0)).toBe(true);
   });
 });
