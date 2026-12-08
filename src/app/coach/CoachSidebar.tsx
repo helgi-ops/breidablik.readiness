@@ -262,6 +262,8 @@ export const strengthTrainingLinks: SidebarLink[] = [
   { href: "/coach/strength-hub?tab=profiles", label: { EN: "Load-Velocity Profile", IS: "Kraft-/hraðapróf" } },
   // Players' goal requests (top speed / acceleration / braking / jump): the coach approves the 8-week add-on.
   { href: "/coach/goal-requests",             label: { EN: "Player goal requests",  IS: "Markmiðsbeiðnir leikmanna" }, badgeKey: "goals" },
+  // The gym TV by goal: here too, so the icon rail (no TV section) shows it. FREE-locked via freeLock.ts.
+  { href: "/coach/display/goals",             label: { EN: "Gym TV by goal",        IS: "Rækt eftir markmiði (skjár)" } },
 ];
 
 export const programmeLibraryLinks: SidebarLink[] = [
