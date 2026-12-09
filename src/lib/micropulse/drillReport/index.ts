@@ -128,7 +128,17 @@ export function metricsOf(r: DrillLoadRow): Metrics {
 const emptyMetrics = (): Metrics => Object.fromEntries(METRIC_KEYS.map((k) => [k, null])) as Metrics;
 const perMin = (pl: number | null, min: number | null) => (pl != null && min != null && min > 0 ? Math.round((pl / min) * 100) / 100 : null);
 
-export type DrillSet = { label: string; boutNo: number | null; players: number; m: Metrics; plPerMin: number | null; hr: HrRead | null };
+/** The metrics that read per minute (2026-12-09): totals ÷ the drill's (or set's) minutes, per player. Peaks and
+ *  minutes themselves don't. */
+export const PER_MIN_METRICS = ["pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"] as const satisfies readonly MetricKey[];
+export type PerMinMetric = (typeof PER_MIN_METRICS)[number];
+/** Decimals per minute: metres and load read in tens, counts in hundredths. */
+export const PER_MIN_DIGITS: Record<PerMinMetric, number> = { pl: 1, dist: 0, hsr: 1, sprint: 1, accel: 2, decel: 2, cod: 2, expl: 2 };
+export function perMinuteMetrics(m: Metrics): Record<PerMinMetric, number | null> {
+  return Object.fromEntries(PER_MIN_METRICS.map((k) => [k, perMin(m[k], m.min)])) as Record<PerMinMetric, number | null>;
+}
+
+export type DrillSet = { label: string; boutNo: number | null; players: number; m: Metrics; plPerMin: number | null; hr: HrRead | null; pm: Record<PerMinMetric, number | null> };
 export type StoodOut = { playerId: string; name: string; direction: "under" | "over"; ratio: number };
 export type MissedSets = { playerId: string; name: string; ran: number; of: number };
 export type UnitPlan = {
@@ -156,6 +166,8 @@ export type DrillUnit = {
   plPerMin: number | null;
   /** Explosive efforts per player per minute (null without the count or the minutes). */
   explPerMin: number | null;
+  /** Each total per player per minute (2026-12-09). */
+  pm: Record<PerMinMetric, number | null>;
   /** Share (0–100) of the squad's total for the day, per metric. */
   share: Partial<Record<MetricKey, number | null>>;
   /** Intensity (load per minute) of the last set against the first, in % (null with fewer than two sets). */
@@ -281,7 +293,7 @@ export function buildDrillReport(args: {
         const vals = [...s.byPlayer.values()].map((x) => x[k]).filter((v): v is number => v != null);
         m[k] = vals.length ? r1(PEAK.has(k) ? Math.max(...vals) : vals.reduce((a, b) => a + b, 0) / vals.length) : null;
       }
-      return { label: s.boutNo != null ? `L${s.boutNo}` : s.name, boutNo: s.boutNo, players: s.byPlayer.size, m, plPerMin: perMin(m.pl, m.min), hr: squadHr(s.hrByPlayer, hrMax) };
+      return { label: s.boutNo != null ? `L${s.boutNo}` : s.name, boutNo: s.boutNo, players: s.byPlayer.size, m, plPerMin: perMin(m.pl, m.min), hr: squadHr(s.hrByPlayer, hrMax), pm: perMinuteMetrics(m) };
     });
     const m = emptyMetrics();
     for (const k of METRIC_KEYS) {
@@ -351,7 +363,7 @@ export function buildDrillReport(args: {
     out.push({
       key: u.key, drillId: u.drillId, code: d?.drill_code ?? u.code, label, tied: !!u.drillId, warmup,
       kind: warmup ? "other" : drillKind(d?.category ?? null, label), order: u.order,
-      players: allPlayers.size, sets: setRows, m, plPerMin: perMin(m.pl, m.min), explPerMin: perMin(m.expl, m.min), share, setChangePct, plan, stoodOut, missedSets, hr: unitHr,
+      players: allPlayers.size, sets: setRows, m, plPerMin: perMin(m.pl, m.min), explPerMin: perMin(m.expl, m.min), pm: perMinuteMetrics(m), share, setChangePct, plan, stoodOut, missedSets, hr: unitHr,
     });
   }
   out.sort((a, b) => a.order - b.order);

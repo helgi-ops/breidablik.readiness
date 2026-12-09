@@ -33,6 +33,15 @@ describe("buildDrillReport", () => {
     expect(r.confidence.tiedPct).toBe(100); // warm-up left out of the tied share
   });
 
+  it("reads each total per minute for the drill and each set (per player)", () => {
+    const r = buildDrillReport({ sessionDate: "2026-12-05", rows: s04Rows([1, 2], 6), drills: [S04], plan: null, players: players(6) });
+    const u = r.units.find((x) => x.drillId === "d1")!;
+    // 2 sets × 4 min; per set per player: 40 PL, 400 m, HSR 25 m (b5 20 + b6 5), sprint 5 m, 10 accels, 10 braking, 6 turns.
+    expect(u.pm).toMatchObject({ pl: 10, dist: 100, hsr: 6.25, sprint: 1.25, accel: 2.5, decel: 2.5, cod: 1.5 });
+    expect(u.sets[0].pm.pl).toBe(10);
+    expect(u.pm.pl).toBe(u.plPerMin);
+  });
+
   it("names a change in intensity between sets at 10%, not at 9%", () => {
     const at = (last: number) => buildDrillReport({ sessionDate: "d", rows: s04Rows([1, 2], 6, (b) => (b === 2 ? last : 40)), drills: [S04], plan: null, players: players(6) });
     expect(at(36).units[0].setChangePct).toBe(-10);

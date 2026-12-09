@@ -5,7 +5,7 @@
  */
 import { BrandPage, Bullets, FactRow, Provenance, Section, Status, Table, Verdict, type Col, type Tone } from "@/components/pdf/brand";
 import type { PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
-import { METRIC_LABEL, type DrillReport, type MetricKey } from "@/lib/micropulse/drillReport";
+import { METRIC_LABEL, PER_MIN_DIGITS, PER_MIN_METRICS, type DrillReport, type MetricKey, type PerMinMetric } from "@/lib/micropulse/drillReport";
 import type { HrRead } from "@/lib/micropulse/drillReport/hr";
 
 const COLS: MetricKey[] = ["min", "pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
@@ -74,6 +74,22 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate }: { drills
     }
   }
 
+  // The same drills and sets per minute (2026-12-09): each total ÷ the drill's (or set's) minutes, per player.
+  const pmCols: Col[] = [
+    { label: "Drill / set", flex: 2.2 },
+    { label: "Minutes", width: 44, align: "right" },
+    ...PER_MIN_METRICS.map((k): Col => ({ label: `${METRIC_LABEL[k].en.replace(/ \(m\)$/, "")} / min`, flex: 1, align: "right" })),
+  ];
+  const pmCell = (pm: Record<PerMinMetric, number | null> | undefined, k: PerMinMetric) => (pm?.[k] == null ? "-" : (pm[k] as number).toFixed(PER_MIN_DIGITS[k]));
+  const pmRows: string[][] = [];
+  const pmIsSet: boolean[] = [];
+  for (const u of drills.units) {
+    pmRows.push([u.label, fmt(u.m.min, "min"), ...PER_MIN_METRICS.map((k) => pmCell(u.pm, k))]);
+    pmIsSet.push(false);
+    if (u.sets.length > 1) u.sets.forEach((s, i) => { pmRows.push([`    Set ${s.boutNo ?? i + 1}`, fmt(s.m.min, "min"), ...PER_MIN_METRICS.map((k) => pmCell(s.pm, k))]); pmIsSet.push(true); });
+  }
+  const showPm = drills.units.some((u) => PER_MIN_METRICS.some((k) => u.pm?.[k] != null));
+
   // Heart rate per drill and set — only on days with belts in the periods (recorded from 1 Dec 2026).
   const showHr = drills.units.some((u) => u.hr);
   const hrRows: string[][] = [];
@@ -111,6 +127,12 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate }: { drills
       <Section title="Each drill and set" hint="Per player: a set is the mean of the players in it; a drill adds its sets up. Share = of the squad's total over every period that day.">
         <Table cols={cols} rows={rows} size={7.75} dense rowTone={(i) => (isSet[i] ? null : "neutral")} />
       </Section>
+
+      {showPm ? (
+        <Section title="Each drill and set - per minute" hint="Each total ÷ the drill's (or set's) minutes, per player - so a short and a long drill compare fairly. Shown, not judged." wrap={false}>
+          <Table cols={pmCols} rows={pmRows} size={7.75} dense rowTone={(i) => (pmIsSet[i] ? null : "neutral")} />
+        </Section>
+      ) : null}
 
       {showHr ? (
         <Section title="Heart rate" hint="Chest belts. A set = the mean of the players with a belt; a drill weights each player's sets by minutes; high = heart-rate bands 6-8, minutes per player. Shown, not judged." wrap={false}>

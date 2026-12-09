@@ -15,7 +15,7 @@
  * Rules decide; no AI. Never the readiness colour. The PDF prints the same data (PostTrainingPagePdf).
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { useLang } from "@/lib/lang";
 import {
@@ -31,7 +31,7 @@ import type { DrillReport } from "@/lib/micropulse/drillReport";
 import type { ExplosiveSession } from "@/lib/micropulse/explosiveEfforts/session";
 import { KIND_LABEL } from "@/lib/micropulse/explosiveEfforts";
 import { hrLine } from "@/lib/micropulse/drillReport/hr";
-import { INTENSITY_KEYS, INTENSITY_LABEL, INTENSITY_UNIT, INTENSITY_WHY, fmtIntensity, type SessionIntensityBlock } from "@/lib/micropulse/load/sessionIntensity";
+import { INTENSITY_KEYS, INTENSITY_LABEL, INTENSITY_UNIT, INTENSITY_WHY, PER_MIN_KEYS, PER_MIN_LABEL, PER_MIN_WHY, fmtIntensity, fmtPerMin, type IntensityKey, type PerMinKey, type SessionIntensityBlock } from "@/lib/micropulse/load/sessionIntensity";
 import {
   DAY_TYPE_LABEL, ENOUGH_LABEL, ENOUGH_TECH, isContextOnly,
   type PlayerVerdict, type SessionEnough, type TeamVerdict,
@@ -331,6 +331,21 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
     ? { value: <>{data.rpe!.rpe}<span className="text-lg text-slate-500">/10</span></>, label: T("How hard it felt", "Hve erfitt það var"),
         sub: `${data.rpe!.n} ${data.rpe!.n === 1 ? T("response", "svar") : T("responses", "svör")}${data.rpe!.sessionLoad != null ? T(` · internal load ${fmt(data.rpe!.sessionLoad)} AU`, ` · innra álag ${fmt(data.rpe!.sessionLoad)} AU`) : ""}` }
     : { value: "—", label: T("How hard it felt", "Hve erfitt það var"), sub: T("no effort logged yet", "engin áreynsla skráð enn") });
+  const fmtPm = (v: number, d: number) => { const x = v.toFixed(d); return IS ? x.replace(".", ",") : x; };
+  // Per minute: how hard the session was minute for minute (squad median). Shown, not judged.
+  if (intensity?.median.mPerMin != null) {
+    const md = intensity.median;
+    facts.push({
+      value: <>{fmtIntensity("mPerMin", md.mPerMin, IS)}<span className="text-lg text-slate-500"> m/{T("min", "mín")}</span></>,
+      label: T("Per minute (squad median)", "Á mínútu (miðgildi hóps)"),
+      sub: [
+        md.plPerMin != null ? T(`load ${fmtIntensity("plPerMin", md.plPerMin)} / min`, `álag ${fmtIntensity("plPerMin", md.plPerMin, true)} / mín`) : null,
+        md.pm?.hsr != null ? T(`high-speed ${fmtPerMin("hsr", md.pm.hsr)} m / min`, `háhraði ${fmtPerMin("hsr", md.pm.hsr, true)} m / mín`) : null,
+        md.pm?.expl != null ? T(`explosive ${fmtPerMin("expl", md.pm.expl)} / min`, `sprengiátök ${fmtPerMin("expl", md.pm.expl, true)} / mín`) : null,
+        md.pm?.minutes != null ? T(`${md.pm.minutes} min session`, `${md.pm.minutes} mín æfing`) : null,
+      ].filter(Boolean).join(" · "),
+    });
+  }
   if (explosive?.mean != null) {
     const gamesShare = drills?.state === "ok" ? drills.units.filter((u) => u.kind !== "other").reduce((s, u) => s + (u.share.expl ?? 0), 0) : 0;
     facts.push({
@@ -444,31 +459,41 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
     ),
   });
   if (intensity?.players.length) {
-    const keys = INTENSITY_KEYS.filter((k) => intensity.players.some((p) => p[k] != null));
-    const cell = (k: (typeof keys)[number], v: number | null) => (v == null ? <span className="text-slate-400">—</span> : <>{fmtIntensity(k, v, IS)}{INTENSITY_UNIT[k] && k !== "mPerMin" ? <span className="text-slate-400"> {INTENSITY_UNIT[k]}</span> : null}</>);
+    // Columns: minutes, then everything per minute, then the session's peaks. A column without data anywhere hides.
+    type Row = SessionIntensityBlock["median"];
+    type ICol = { id: string; label: string; why: string; get: (r: Row) => number | null; show: (v: number) => ReactNode };
+    const siCol = (k: IntensityKey): ICol => ({ id: k, label: L(INTENSITY_LABEL[k]), why: L(INTENSITY_WHY[k]), get: (r) => r[k], show: (v) => <>{fmtIntensity(k, v, IS)}{INTENSITY_UNIT[k] && k !== "mPerMin" ? <span className="text-slate-400"> {INTENSITY_UNIT[k]}</span> : null}</> });
+    const pmCol = (k: PerMinKey): ICol => ({ id: `pm-${k}`, label: L(PER_MIN_LABEL[k]), why: L(PER_MIN_WHY[k]), get: (r) => r.pm?.[k] ?? null, show: (v) => fmtPerMin(k, v, IS) });
+    const order: ICol[] = [
+      pmCol("minutes"), siCol("plPerMin"), siCol("mPerMin"),
+      ...PER_MIN_KEYS.filter((k) => k !== "minutes").map(pmCol),
+      ...INTENSITY_KEYS.filter((k) => k === "maxAccel" || k === "maxDecel").map(siCol),
+    ];
+    const cols = order.filter((c) => intensity.players.some((p) => c.get(p) != null));
+    const cell = (c: ICol, r: Row) => { const v = c.get(r); return v == null ? <span className="text-slate-400">—</span> : c.show(v); };
     panels.push({
       id: "intensity",
-      title: T("Intensity — per minute and the sharpest efforts", "Ákefð — á mínútu og snörpustu átökin"),
+      title: T("Per minute — each player, and the sharpest efforts", "Á mínútu — hver leikmaður, og snörpustu átökin"),
       hint: T(`${intensity.players.length} players · highest load per minute first`, `${intensity.players.length} leikmenn · mesta álag á mínútu efst`),
       body: (
         <>
           <div className="overflow-x-auto rounded-xl border border-slate-100">
-            <table className="w-full min-w-[520px] text-[13px]">
+            <table className="w-full min-w-[720px] text-[13px]">
               <thead className="bg-slate-50 text-slate-500">
                 <tr className="text-right">
                   <th scope="col" className="px-3 py-2.5 text-left font-semibold">{T("Player", "Leikmaður")}</th>
-                  {keys.map((k) => <th key={k} scope="col" className="px-3 py-2.5 font-semibold" title={L(INTENSITY_WHY[k])}>{L(INTENSITY_LABEL[k])}</th>)}
+                  {cols.map((c) => <th key={c.id} scope="col" className="px-3 py-2.5 font-semibold" title={c.why}>{c.label}</th>)}
                 </tr>
               </thead>
               <tbody>
                 <tr className="border-t border-slate-100 bg-slate-50/60 text-right tabular-nums">
                   <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-semibold text-slate-600">{T("Squad median", "Miðgildi hóps")}</th>
-                  {keys.map((k) => <td key={k} className="whitespace-nowrap px-3 py-2 font-semibold text-slate-600">{cell(k, intensity.median[k])}</td>)}
+                  {cols.map((c) => <td key={c.id} className="whitespace-nowrap px-3 py-2 font-semibold text-slate-600">{cell(c, intensity.median)}</td>)}
                 </tr>
                 {intensity.players.map((p) => (
                   <tr key={p.playerId} className="border-t border-slate-100 text-right tabular-nums">
                     <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-semibold text-slate-800">{p.name}</th>
-                    {keys.map((k) => <td key={k} className="whitespace-nowrap px-3 py-2 text-slate-800">{cell(k, p[k])}</td>)}
+                    {cols.map((c) => <td key={c.id} className="whitespace-nowrap px-3 py-2 text-slate-800">{cell(c, p)}</td>)}
                   </tr>
                 ))}
               </tbody>
@@ -476,8 +501,8 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
           </div>
           <p className="mt-2 text-xs text-slate-500">
             {T(
-              "Shown, not judged. Load and metres per minute = how hard the session was minute for minute, whatever its length. Top accel/decel = the sharpest speed-up and braking of the session (m/s²). From Catapult.",
-              "Sýnt, ekki metið. Álag og metrar á mínútu = hve krefjandi æfingin var mínútu fyrir mínútu, óháð lengd. Mesta hröðun/hemlun = snarpasta hraðaaukning og hemlun æfingarinnar (m/s²). Úr Catapult.",
+              "Shown, not judged. Per minute = the session total ÷ his minutes, so a long and a short session compare fairly. Minutes come from Catapult's own per-minute figures (distance ÷ metres per minute). Explosive efforts per minute = Catapult's B2-3 rate, as on the OpenField chart. Top accel/decel = the sharpest speed-up and braking of the session (m/s²). From Catapult.",
+              "Sýnt, ekki metið. Á mínútu = heildartala æfingar ÷ mínútur hans, svo löng og stutt æfing berast sanngjarnt saman. Mínúturnar koma úr eigin á-mínútu-tölum Catapult (vegalengd ÷ metrar á mínútu). Sprengiátök á mínútu = B2-3 hlutfall Catapult, eins og á grafinu í OpenField. Mesta hröðun/hemlun = snarpasta hraðaaukning og hemlun æfingarinnar (m/s²). Úr Catapult.",
             )}
           </p>
         </>
@@ -648,7 +673,7 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
                   <li key={u.key} className="space-y-1.5">
                     <div className="flex flex-wrap justify-between gap-2 text-sm">
                       <span><span aria-hidden="true" className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ backgroundColor: colorOf.get(u.key) }} />{u.kind !== "other" && <span className="mr-1.5 inline-block rounded bg-[#e6e9fc] px-1.5 py-0.5 align-[1px] text-[11px] font-bold text-[#2740e6]">{L(KIND_LABEL[u.kind])}</span>}<span className={`font-semibold ${u.tied ? "text-slate-900" : "italic text-slate-600"}`}>{u.label}</span>
-                        <span className="text-slate-500"> · {u.m.min == null ? "—" : Math.round(u.m.min)} {T("min", "mín")}{u.sets.length > 1 ? ` · ${u.sets.length} ${T("sets", "sett")}` : ""}{!u.tied ? ` · ${T("not tied to a drill", "ekki tengt æfingu")}` : ""}{u.m.expl != null && u.m.expl > 0 ? ` · ${fmt1(u.m.expl)} ${T("explosive", "sprengiátök")}${u.explPerMin != null ? ` (${u.explPerMin.toFixed(2)}/${T("min", "mín")})` : ""}` : ""}</span></span>
+                        <span className="text-slate-500"> · {u.m.min == null ? "—" : Math.round(u.m.min)} {T("min", "mín")}{u.sets.length > 1 ? ` · ${u.sets.length} ${T("sets", "sett")}` : ""}{!u.tied ? ` · ${T("not tied to a drill", "ekki tengt æfingu")}` : ""}{u.pm?.dist != null ? ` · ${fmtPm(u.pm.dist, 0)} m/${T("min", "mín")}` : ""}{u.pm?.pl != null ? ` · ${fmtPm(u.pm.pl, 1)} ${T("load/min", "álag/mín")}` : ""}{u.m.expl != null && u.m.expl > 0 ? ` · ${fmt1(u.m.expl)} ${T("explosive", "sprengiátök")}${u.explPerMin != null ? ` (${u.explPerMin.toFixed(2)}/${T("min", "mín")})` : ""}` : ""}</span></span>
                       <span className="font-display font-bold tabular-nums text-slate-900">{u.share.pl == null ? "—" : `${Math.round(u.share.pl)}%`}</span>
                     </div>
                     <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">

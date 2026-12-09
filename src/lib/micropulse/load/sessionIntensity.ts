@@ -21,8 +21,12 @@ export const INTENSITY_COLS =
 export type IntensityKey = "plPerMin" | "mPerMin" | "maxAccel" | "maxDecel";
 export type SessionIntensity = Record<IntensityKey, number | null>;
 export const INTENSITY_KEYS: IntensityKey[] = ["plPerMin", "mPerMin", "maxAccel", "maxDecel"];
-/** A session's intensity per player plus the squad median (post-training report + PDF). */
-export type SessionIntensityBlock = { players: Array<{ playerId: string; name: string } & SessionIntensity>; median: SessionIntensity };
+/** A session's intensity per player plus the squad median (post-training report + PDF). `pm` = the main
+ *  variables per minute (2026-12-09), optional so older callers keep working. */
+export type SessionIntensityBlock = {
+  players: Array<{ playerId: string; name: string } & SessionIntensity & { pm?: PerMinute }>;
+  median: SessionIntensity & { pm?: PerMinute };
+};
 
 const pos = (v: unknown): number | null => {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
@@ -96,4 +100,71 @@ export function medianOf(xs: Array<number | null | undefined>): number | null {
   if (!v.length) return null;
   const m = Math.floor(v.length / 2);
   return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+}
+
+// ── The main variables per minute (2026-12-09) ──────────────────────────────────────────────────────────────────
+//
+// The minutes come from what Catapult already sent, so every synced day works without a re-sync:
+//   distance ÷ Catapult's metres per minute → else Player Load ÷ Catapult's load per minute → else the minutes on
+//   the pitch (hand-entered / uploaded days). Outside 10–300 min = no reading (a broken row, not a session).
+// Each variable is then its session total ÷ those minutes, except explosive efforts, where Catapult's own
+// B2-B3 per minute is used when sent (it is the number on the OpenField chart).
+// Shown, never judged.
+
+export type PerMinKey = "minutes" | "hsr" | "sprint" | "accel" | "decel" | "cod" | "expl";
+export type PerMinute = Record<PerMinKey, number | null>;
+export const PER_MIN_KEYS: PerMinKey[] = ["minutes", "hsr", "sprint", "accel", "decel", "cod", "expl"];
+
+/** The session's length in minutes, read from Catapult's own per-minute figures (see above). */
+export function sessionMinutes(r: Record<string, unknown>): number | null {
+  const dist = pos(r.total_distance), mpm = pos(r.meterage_per_minute);
+  const pl = pos(r.total_player_load), plpm = pos(r.player_load_per_minute);
+  const m = (dist != null && mpm != null ? dist / mpm : null) ?? (pl != null && plpm != null ? pl / plpm : null) ?? pos(r.session_duration_minutes);
+  return m != null && m >= 10 && m <= 300 ? m : null;
+}
+
+/** Session totals the caller already reads (same definitions as the drill table: HSR = speed bands 5 + 6). */
+export type PerMinTotals = { hsr?: number | null; sprint?: number | null; accel?: number | null; decel?: number | null; cod?: number | null; expl?: number | null; explPerMin?: number | null };
+
+export function perMinuteOf(r: Record<string, unknown>, t: PerMinTotals): PerMinute {
+  const mins = sessionMinutes(r);
+  const per = (v: number | null | undefined, d: number) => (v == null || mins == null || v < 0 ? null : round(v / mins, d));
+  const catExpl = t.explPerMin != null && t.explPerMin > 0 ? round(t.explPerMin, 2) : null;
+  return {
+    minutes: round(mins, 0),
+    hsr: per(t.hsr, 1),
+    sprint: per(t.sprint, 1),
+    accel: per(t.accel, 2),
+    decel: per(t.decel, 2),
+    cod: per(t.cod, 2),
+    expl: catExpl ?? per(t.expl, 2),
+  };
+}
+
+export const PER_MIN_LABEL: Record<PerMinKey, Bi> = {
+  minutes: { en: "Minutes", is: "Mínútur" },
+  hsr: { en: "High-speed m / min", is: "Háhraði m / mín" },
+  sprint: { en: "Sprint m / min", is: "Sprettir m / mín" },
+  accel: { en: "Accels / min", is: "Hraðaaukn. / mín" },
+  decel: { en: "Braking / min", is: "Hemlanir / mín" },
+  cod: { en: "Turns / min", is: "Stefnubr. / mín" },
+  expl: { en: "Explosive / min", is: "Sprengiátök / mín" },
+};
+
+export const PER_MIN_WHY: Record<PerMinKey, Bi> = {
+  minutes: { en: "How long the session was for him (from Catapult's own per-minute figures).", is: "Hve löng æfingin var hjá honum (úr eigin á-mínútu-tölum Catapult)." },
+  hsr: { en: "High-speed running (speed bands 5 + 6) per minute of the session.", is: "Háhraðahlaup (hraðabönd 5 + 6) á hverja mínútu æfingarinnar." },
+  sprint: { en: "Sprint distance (speed band 6) per minute of the session.", is: "Sprettvegalengd (hraðaband 6) á hverja mínútu æfingarinnar." },
+  accel: { en: "Hard accelerations (inertial count) per minute.", is: "Snarpar hraðaaukningar (hreyfiskynjari) á mínútu." },
+  decel: { en: "Hard braking (inertial count) per minute.", is: "Snarpar hemlanir (hreyfiskynjari) á mínútu." },
+  cod: { en: "Changes of direction, left + right (inertial count) per minute.", is: "Stefnubreytingar, vinstri + hægri (hreyfiskynjari) á mínútu." },
+  expl: { en: "Explosive efforts B2-3 per minute — the number on OpenField's chart.", is: "Sprengiátök B2-3 á mínútu — talan á grafinu í OpenField." },
+};
+
+const PM_DIGITS: Record<PerMinKey, number> = { minutes: 0, hsr: 1, sprint: 1, accel: 2, decel: 2, cod: 2, expl: 2 };
+
+export function fmtPerMin(k: PerMinKey, v: number | null | undefined, is = false): string {
+  if (v == null) return "–";
+  const s = v.toFixed(PM_DIGITS[k]);
+  return is ? s.replace(".", ",") : s;
 }

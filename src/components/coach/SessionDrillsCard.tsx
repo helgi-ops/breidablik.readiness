@@ -7,11 +7,11 @@
  * behind "Show details". Shown, not judged (drillReport engine) — never the readiness colour.
  */
 
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import ShowDetails from "@/components/common/ShowDetails";
 import { useLang } from "@/lib/lang";
 import type { PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
-import { METRIC_LABEL, type DrillReport, type MetricKey } from "@/lib/micropulse/drillReport";
+import { METRIC_LABEL, PER_MIN_DIGITS, PER_MIN_METRICS, type DrillReport, type MetricKey, type Metrics, type PerMinMetric } from "@/lib/micropulse/drillReport";
 import type { HrRead } from "@/lib/micropulse/drillReport/hr";
 
 type Bi = { en: string; is: string };
@@ -49,6 +49,8 @@ function HrCells({ hr, cls, IS }: { hr: HrRead | null; cls: string; IS: boolean 
 export default function SessionDrillsCard({ drills, bare = false }: { drills: DrillReport | null | undefined; bare?: boolean }) {
   const [lang] = useLang();
   const IS = lang === "IS";
+  // Totals or per minute (2026-12-09): per minute = each total ÷ the drill's (or set's) minutes, per player.
+  const [perMinView, setPerMinView] = useState(false);
   const L = (b: Bi) => (IS ? b.is : b.en);
   if (!drills) return null;
 
@@ -72,17 +74,36 @@ export default function SessionDrillsCard({ drills, bare = false }: { drills: Dr
   const missed = drills.units.flatMap((u) => u.missedSets.map((m) => ({ ...m, drill: u.label })));
   // Heart-rate columns only on days with belts in the periods (recorded from 1 Dec 2026).
   const showHr = drills.units.some((u) => u.hr);
+  const isPm = (k: MetricKey): k is PerMinMetric => (PER_MIN_METRICS as readonly MetricKey[]).includes(k);
+  const cellOf = (m: Metrics, pm: Record<PerMinMetric, number | null> | undefined, k: MetricKey) => {
+    if (!perMinView || !isPm(k)) return fmt(m[k], k, IS);
+    const v = pm?.[k];
+    if (v == null) return "—";
+    const x = v.toFixed(PER_MIN_DIGITS[k]);
+    return IS ? x.replace(".", ",") : x;
+  };
+  const headOf = (k: MetricKey) => (perMinView && isPm(k) ? `${L(METRIC_LABEL[k]).replace(/ \(m\)$/, "")} ${L({ en: "/ min", is: "/ mín" })}` : L(METRIC_LABEL[k]));
 
   const details = (
         <div className={`space-y-4 ${bare ? "" : "p-3"}`}>
+          <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+            <span className="text-slate-500">{L({ en: "Show", is: "Sýna" })}:</span>
+            <div role="group" aria-label={L({ en: "Totals or per minute", is: "Samtals eða á mínútu" })} className="inline-flex overflow-hidden rounded-md border border-slate-200">
+              {[{ pm: false, label: L({ en: "Totals", is: "Samtals" }) }, { pm: true, label: L({ en: "Per minute", is: "Á mínútu" }) }].map((o) => (
+                <button key={String(o.pm)} type="button" aria-pressed={perMinView === o.pm} onClick={() => setPerMinView(o.pm)}
+                  className={`px-2.5 py-1 font-semibold ${perMinView === o.pm ? "bg-[#2740e6] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}>{o.label}</button>
+              ))}
+            </div>
+            {perMinView && <span className="text-slate-400">{L({ en: "Each total ÷ the drill's minutes, per player — fair across short and long drills.", is: "Hver heildartala ÷ mínútur æfingarinnar, á leikmann — sanngjarnt milli stuttra og langra æfinga." })}</span>}
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-[11.5px]">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-slate-500">
                   <th className="py-1 pr-2 font-medium">{L({ en: "Drill / set", is: "Æfing / sett" })}</th>
                   <th className="py-1 pr-2 text-right font-medium">{L({ en: "Players", is: "Leikm." })}</th>
-                  {COLS.map((k) => <th key={k} className="py-1 pr-2 text-right font-medium">{L(METRIC_LABEL[k])}</th>)}
-                  <th className="py-1 pr-2 text-right font-medium" title={L({ en: "Player Load per minute", is: "Player Load á mínútu" })}>{L({ en: "PL/min", is: "PL/mín" })}</th>
+                  {COLS.map((k) => <th key={k} className="py-1 pr-2 text-right font-medium">{headOf(k)}</th>)}
+                  {!perMinView && <th className="py-1 pr-2 text-right font-medium" title={L({ en: "Player Load per minute", is: "Player Load á mínútu" })}>{L({ en: "PL/min", is: "PL/mín" })}</th>}
                   <th className="py-1 pr-2 text-right font-medium">{L({ en: "Share of PL", is: "Hlutur PL" })}</th>
                   {showHr && (
                     <>
@@ -100,8 +121,8 @@ export default function SessionDrillsCard({ drills, bare = false }: { drills: Dr
                     <tr className="border-b border-slate-100 font-semibold text-slate-800">
                       <td className="py-1 pr-2">{u.label}{!u.tied && <span className="ml-1 text-[10px] font-normal text-slate-400">{L({ en: "(not tied to a drill)", is: "(ekki tengt æfingu)" })}</span>}</td>
                       <td className="py-1 pr-2 text-right tabular-nums">{u.players}</td>
-                      {COLS.map((k) => <td key={k} className="py-1 pr-2 text-right tabular-nums">{fmt(u.m[k], k, IS)}</td>)}
-                      <td className="py-1 pr-2 text-right tabular-nums">{u.plPerMin == null ? "—" : u.plPerMin.toFixed(1)}</td>
+                      {COLS.map((k) => <td key={k} className="py-1 pr-2 text-right tabular-nums">{cellOf(u.m, u.pm, k)}</td>)}
+                      {!perMinView && <td className="py-1 pr-2 text-right tabular-nums">{u.plPerMin == null ? "—" : u.plPerMin.toFixed(1)}</td>}
                       <td className="py-1 pr-2 text-right tabular-nums">{u.share.pl == null ? "—" : `${Math.round(u.share.pl)}%`}</td>
                       {showHr && <HrCells hr={u.hr} cls="py-1 pr-2" IS={IS} />}
                     </tr>
@@ -109,8 +130,8 @@ export default function SessionDrillsCard({ drills, bare = false }: { drills: Dr
                       <tr key={`${u.key}-${i}`} className="text-slate-500">
                         <td className="py-0.5 pl-4 pr-2">{L({ en: "Set", is: "Sett" })} {s.boutNo ?? i + 1}</td>
                         <td className="py-0.5 pr-2 text-right tabular-nums">{s.players}</td>
-                        {COLS.map((k) => <td key={k} className="py-0.5 pr-2 text-right tabular-nums">{fmt(s.m[k], k, IS)}</td>)}
-                        <td className="py-0.5 pr-2 text-right tabular-nums">{s.plPerMin == null ? "—" : s.plPerMin.toFixed(1)}</td>
+                        {COLS.map((k) => <td key={k} className="py-0.5 pr-2 text-right tabular-nums">{cellOf(s.m, s.pm, k)}</td>)}
+                        {!perMinView && <td className="py-0.5 pr-2 text-right tabular-nums">{s.plPerMin == null ? "—" : s.plPerMin.toFixed(1)}</td>}
                         <td className="py-0.5 pr-2 text-right" />
                         {showHr && <HrCells hr={s.hr} cls="py-0.5 pr-2" IS={IS} />}
                       </tr>

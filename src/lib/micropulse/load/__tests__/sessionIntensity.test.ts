@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtIntensity, hasIntensity, intensityOf, medianOf } from "../sessionIntensity";
+import { fmtIntensity, fmtPerMin, hasIntensity, intensityOf, medianOf, perMinuteOf, sessionMinutes } from "../sessionIntensity";
 
 describe("sessionIntensity (2026-12-09)", () => {
   it("a synced Catapult day: its own per-minute values and peaks", () => {
@@ -28,5 +28,30 @@ describe("sessionIntensity (2026-12-09)", () => {
     expect(fmtIntensity("mPerMin", 116, false)).toBe("116");
     expect(fmtIntensity("plPerMin", null)).toBe("–");
     expect(medianOf([3, null, 1, 2, 10])).toBe(2.5);
+  });
+});
+
+describe("per minute (2026-12-09)", () => {
+  it("session minutes: distance ÷ Catapult's metres per minute first", () => {
+    expect(sessionMinutes({ total_distance: 7200, meterage_per_minute: 120, total_player_load: 600, player_load_per_minute: 12 })).toBe(60);
+  });
+  it("then Player Load ÷ load per minute, then minutes on the pitch", () => {
+    expect(sessionMinutes({ total_player_load: 600, player_load_per_minute: 10 })).toBe(60);
+    expect(sessionMinutes({ session_duration_minutes: 75 })).toBe(75);
+  });
+  it("outside 10–300 min is no reading", () => {
+    expect(sessionMinutes({ total_distance: 500, meterage_per_minute: 100 })).toBeNull();
+    expect(sessionMinutes({ session_duration_minutes: 400 })).toBeNull();
+  });
+  it("totals ÷ minutes; Catapult's explosive per minute wins over the count ÷ minutes", () => {
+    const r = { total_distance: 6000, meterage_per_minute: 100 }; // 60 min
+    const pm = perMinuteOf(r, { hsr: 300, sprint: 60, accel: 30, decel: 42, cod: 18, expl: 120, explPerMin: 2.07 });
+    expect(pm).toEqual({ minutes: 60, hsr: 5, sprint: 1, accel: 0.5, decel: 0.7, cod: 0.3, expl: 2.07 });
+    expect(perMinuteOf(r, { expl: 120 }).expl).toBe(2);
+    expect(perMinuteOf({}, { hsr: 300 }).hsr).toBeNull();
+  });
+  it("formats with a decimal comma in Icelandic", () => {
+    expect(fmtPerMin("accel", 0.5, true)).toBe("0,50");
+    expect(fmtPerMin("hsr", 5, false)).toBe("5.0");
   });
 });
