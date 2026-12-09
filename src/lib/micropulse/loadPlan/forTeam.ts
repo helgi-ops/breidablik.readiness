@@ -54,6 +54,34 @@ export function intentToMd(intentRaw: string | null | undefined): { mdDay: strin
   return { mdDay: null, dayType: null, focus: null };
 }
 
+/**
+ * The MD label the Micro cycle (Week setup grid) shows for a day: the calendar distance to the nearest match IN
+ * THAT WEEK (MD-x before it, MD+x after it, MD on it), null in a week without a match. Mirrors WeekSetupView's
+ * mdLabelForDay, so every reader of the microcycle names the day the way the coach sees it. The day's intent
+ * (FORCE / VELOCITY / …) is what is trained; this is where the day sits — they differ when the coach moves a
+ * session type off its usual slot (e.g. VELOCITY on a Wednesday before a Saturday game = MD-3, not MD-2).
+ */
+export function calendarMdLabel(weekStart: string, idx: number, matchDates: string[]): string | null {
+  const weekEnd = addDaysISO(weekStart, 6);
+  const inWeek = [...new Set(matchDates.filter((d) => d >= weekStart && d <= weekEnd))].sort();
+  if (!inWeek.length) return null;
+  const day = addDaysISO(weekStart, idx);
+  const diff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+  if (inWeek.includes(day)) return "MD";
+  const next = inWeek.find((m) => m > day);
+  if (next) return `MD-${diff(day, next)}`;
+  const prev = [...inWeek].reverse().find((m) => m < day);
+  return prev ? `MD+${diff(prev, day)}` : null;
+}
+
+/** The team's fixtures (match_schedule, the canonical store) between two dates. */
+async function matchDatesBetween(sb: SupabaseClient, teamId: string, from: string, to: string): Promise<string[]> {
+  try {
+    const { data } = await sb.from("match_schedule").select("match_date").eq("team_id", teamId).gte("match_date", from).lte("match_date", to);
+    return ((data ?? []) as Array<{ match_date: string | null }>).map((r) => String(r.match_date ?? "").slice(0, 10)).filter(Boolean);
+  } catch { return []; }
+}
+
 /** Monday of the session week (UTC) + weekday index (Mon=0..Sun=6). */
 function weekStartAndIdx(sessionDate: string): { weekStart: string; idx: number } {
   const sd = new Date(sessionDate + "T00:00:00Z");
@@ -79,7 +107,16 @@ export async function resolveMdContext(
       .eq("team_id", teamId).eq("week_start_date", weekStart).maybeSingle();
     const intents = (cws as { no_match_intents: string[] | null } | null)?.no_match_intents;
     const intent = Array.isArray(intents) && intents.length === 7 ? intents[idx] : null;
-    if (intent) { const m = intentToMd(intent); if (m.mdDay || m.dayType) out = m; }
+    if (intent) {
+      const m = intentToMd(intent);
+      // In a match week the day's MD is where it sits on the calendar (as the Micro cycle shows it); the intent
+      // stays the focus. OFF / GAME keep their own meaning.
+      if (m.mdDay && m.dayType == null) {
+        const cal = calendarMdLabel(weekStart, idx, await matchDatesBetween(sb, teamId, weekStart, addDaysISO(weekStart, 6)));
+        if (cal && cal !== "MD") m.mdDay = cal;
+      }
+      if (m.mdDay || m.dayType) out = m;
+    }
   } catch { /* fall through to legacy */ }
 
   if (!out.mdDay && !out.dayType) {
@@ -111,12 +148,16 @@ export async function sameMdDayDates(
     .from("coach_week_setup").select("week_start_date, no_match_intents")
     .eq("team_id", teamId).gte("week_start_date", addDaysISO(since, -7)).lte("week_start_date", sessionDate);
   const out: string[] = [];
+  // Same reading as resolveMdContext: in a match week the calendar MD, otherwise the intent's.
+  const matches = await matchDatesBetween(sb, teamId, addDaysISO(since, -7), addDaysISO(sessionDate, 7));
   for (const r of (rows ?? []) as Array<{ week_start_date: string | null; no_match_intents: string[] | null }>) {
     const ws = r.week_start_date;
     const intents = r.no_match_intents;
     if (!ws || !Array.isArray(intents) || intents.length !== 7) continue;
     for (let idx = 0; idx < 7; idx++) {
-      if (intentToMd(intents[idx]).mdDay !== mdLabel) continue;
+      const m = intentToMd(intents[idx]);
+      const cal = m.mdDay && m.dayType == null ? calendarMdLabel(ws, idx, matches) : null;
+      if ((cal && cal !== "MD" ? cal : m.mdDay) !== mdLabel) continue;
       const d = addDaysISO(ws, idx);
       if (d >= since && d < sessionDate) out.push(d);
     }
