@@ -4,6 +4,7 @@
  * Paginates past Supabase's 1000-row cap (a squad's months of rows exceed it).
  */
 
+import { oneRowPerDate } from "@/lib/micropulse/load/oneRowPerDate";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { computeSignalPack, weeklyMonotony, type SignalPack, type Voice } from "./index";
 import { buildWearableRecoveryInput } from "./wearableRecovery";
@@ -57,7 +58,7 @@ export async function loadTeamSignalPack(sb: SupabaseClient, teamId: string, asO
 
   const [rpe, gps, injuries, wellness, cmj, wearable] = await Promise.all([
     fetchAll<Record<string, unknown>>((f, t) => sb.from("session_rpe_entries").select("player_id, session_date, session_load").eq("team_id", teamId).gte("session_date", loadSince).lte("session_date", asOf).order("session_date").range(f, t)),
-    fetchAll<Record<string, unknown>>((f, t) => sb.from("player_external_load_daily").select("player_id, date, decelerations, high_speed_distance").eq("team_id", teamId).gte("date", loadSince).lte("date", asOf).order("date").range(f, t)),
+    fetchAll<Record<string, unknown>>((f, t) => sb.from("player_external_load_daily").select("player_id, date, source, decelerations, high_speed_distance").eq("team_id", teamId).gte("date", loadSince).lte("date", asOf).order("date").range(f, t)),
     fetchAll<Record<string, unknown>>((f, t) => sb.from("player_injuries").select("player_id, injury_date, actual_return_date, body_part").in("player_id", ids).order("injury_date", { ascending: false }).range(f, t)),
     fetchAll<Record<string, unknown>>((f, t) => sb.from("readiness_entries").select("player_id, entry_date, sleep_quality").in("player_id", ids).gte("entry_date", addISO(asOf, -WELLNESS_DAYS)).lte("entry_date", asOf).order("entry_date").range(f, t)),
     fetchAll<Record<string, unknown>>((f, t) => sb.from("vald_forcedecks_results").select("microplayer_id, jump_height_cm, asymmetry_percent, test_timestamp").in("microplayer_id", ids).gte("test_timestamp", `${addISO(asOf, -CMJ_DAYS)}T00:00:00`).lte("test_timestamp", `${asOf}T23:59:59`).not("jump_height_cm", "is", null).order("test_timestamp").range(f, t)),
@@ -80,7 +81,7 @@ export async function loadPlayerSignalPack(sb: SupabaseClient, teamId: string, p
   const isBball = (await resolveTeamSport(sb, teamId)) === "basketball";
   const [rpeRes, gpsRes, injRes, wellRes, cmjRes, wearRes] = await Promise.all([
     sb.from("session_rpe_entries").select("player_id, session_date, session_load").eq("player_id", playerId).gte("session_date", loadSince).lte("session_date", asOf),
-    isBball ? Promise.resolve({ data: [] }) : sb.from("player_external_load_daily").select("player_id, date, decelerations, high_speed_distance").eq("player_id", playerId).gte("date", loadSince).lte("date", asOf),
+    isBball ? Promise.resolve({ data: [] }) : sb.from("player_external_load_daily").select("player_id, date, source, decelerations, high_speed_distance").eq("player_id", playerId).gte("date", loadSince).lte("date", asOf),
     sb.from("player_injuries").select("player_id, injury_date, actual_return_date, body_part").eq("player_id", playerId).order("injury_date", { ascending: false }).limit(1),
     sb.from("readiness_entries").select("player_id, entry_date, sleep_quality").eq("player_id", playerId).gte("entry_date", addISO(asOf, -WELLNESS_DAYS)).lte("entry_date", asOf),
     isBball ? Promise.resolve({ data: [] }) : sb.from("vald_forcedecks_results").select("microplayer_id, jump_height_cm, asymmetry_percent, test_timestamp").eq("microplayer_id", playerId).gte("test_timestamp", `${addISO(asOf, -CMJ_DAYS)}T00:00:00`).lte("test_timestamp", `${asOf}T23:59:59`).not("jump_height_cm", "is", null),
@@ -112,6 +113,11 @@ function buildMaps(rpe: Record<string, unknown>[], gps: Record<string, unknown>[
   const loadBy = new Map<string, Map<string, number>>();
   for (const r of rpe) { const pid = String(r.player_id ?? ""); const d = String(r.session_date ?? "").slice(0, 10); const v = num(r.session_load); if (!pid || !d || v == null) continue; let m = loadBy.get(pid); if (!m) { m = new Map(); loadBy.set(pid, m); } m.set(d, (m.get(d) ?? 0) + v); }
   const decelBy = new Map<string, Map<string, number>>(); const hsrBy = new Map<string, Map<string, number>>();
+  // One row per player-date before the series: a coach's manual correction wins over the pod (the plain map.set
+  // kept whichever source came last).
+  const gpsBy = new Map<string, Array<Record<string, unknown> & { date: string; source: string | null }>>();
+  for (const r of gps) { const pid = String(r.player_id ?? ""); if (!pid) continue; const a = gpsBy.get(pid) ?? []; a.push({ ...r, date: String(r.date ?? "").slice(0, 10), source: r.source == null ? null : String(r.source) }); gpsBy.set(pid, a); }
+  gps = [...gpsBy.values()].flatMap((rows) => oneRowPerDate(rows));
   for (const r of gps) { const pid = String(r.player_id ?? ""); const d = String(r.date ?? "").slice(0, 10); if (!pid || !d) continue; const dc = num(r.decelerations); const hs = num(r.high_speed_distance); if (dc != null) { let m = decelBy.get(pid); if (!m) { m = new Map(); decelBy.set(pid, m); } m.set(d, dc); } if (hs != null) { let m = hsrBy.get(pid); if (!m) { m = new Map(); hsrBy.set(pid, m); } m.set(d, hs); } }
   const injuryBy = new Map<string, { injury_date: string; actual_return_date: string | null; body_part: string | null }>();
   for (const r of injuries) { const pid = String(r.player_id ?? ""); if (!pid || injuryBy.has(pid)) continue; injuryBy.set(pid, { injury_date: String(r.injury_date ?? "").slice(0, 10), actual_return_date: r.actual_return_date ? String(r.actual_return_date).slice(0, 10) : null, body_part: (r.body_part as string | null) ?? null }); }

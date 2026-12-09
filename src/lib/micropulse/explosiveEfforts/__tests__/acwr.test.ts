@@ -29,7 +29,7 @@ describe("explosiveFromRow (B2-B3, 2026-12-09)", () => {
 
 describe("computeExplosiveTrend", () => {
   it("is in line for a steady player", () => {
-    const t = computeExplosiveTrend(series(56, 20), TODAY);
+    const t = computeExplosiveTrend(series(63, 20), TODAY);
     expect(t.state).toBe("ok");
     expect(t.band).toBe("in_line");
     expect(t.ratio!).toBeGreaterThan(0.9);
@@ -37,7 +37,7 @@ describe("computeExplosiveTrend", () => {
     expect(t.counterfactual).toBeNull();
   });
   it("flags a sharp jump with a counterfactual", () => {
-    const t = computeExplosiveTrend(series(56, 10, { days: 7, v: 40 }), TODAY);
+    const t = computeExplosiveTrend(series(63, 10, { days: 7, v: 40 }), TODAY);
     expect(t.band).toBe("spike");
     expect(t.counterfactual?.en).toMatch(/in line/);
     expect(t.weekPct!).toBeGreaterThan(100);
@@ -48,6 +48,15 @@ describe("computeExplosiveTrend", () => {
     expect(t.state).toBe("building");
     expect(t.sessionDays28).toBeLessThan(MIN_SESSION_DAYS);
     expect(t.ratio).toBeNull();
+  });
+  it("a gap in the explosive count on days he trained is not a break (session days come from his load rows)", () => {
+    const m = series(63, 20);
+    const sessions = new Set(m.keys());
+    for (let i = 14; i < 32; i += 2) m.delete(day(i)); // 18 days without the count, but he trained
+    const withSessions = computeExplosiveTrend(m, TODAY, new Set(), sessions);
+    const without = computeExplosiveTrend(m, TODAY);
+    expect(withSessions.state).toBe("ok");
+    expect(without.ratio).toBe(withSessions.ratio);
   });
   it("is stale when there was no session this week", () => {
     const m = new Map<string, number>();

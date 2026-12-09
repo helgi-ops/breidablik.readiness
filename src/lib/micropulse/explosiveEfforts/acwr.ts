@@ -1,10 +1,10 @@
 /**
  * Explosive efforts — a player's recent weeks against his usual weeks (acute:chronic) and this week against last week.
  *
- * Same lens as the other ACWR signals (`signalPack/ewmaAcwr`): EWMA 7-day acute ÷ EWMA 28-day chronic on the daily
- * explosive-efforts count, rest days = 0 (Williams 2017 for EWMA; Gabbett 2016 for the 0.8–1.3 / 1.5 lines). It
- * describes how sharply the count has changed against the player's own norm — a load-change size, NOT an injury
- * predictor (Impellizzeri 2020). Shown with words, never the readiness colour.
+ * The band is the ONE load-spike engine's (lib/micropulse/spike, metric "explosive"): this week's daily mean ÷ his
+ * EWMA-28 ending the day before (uncoupled, seeded with the first week; rest days = 0), lines 0.8 / 1.3 / 1.5, and a
+ * spike only when the week is also beyond his own week-to-week swing (Williams 2017; Lolli 2019; Gabbett 2016). A
+ * load-change size, NOT an injury predictor (Impellizzeri 2020). Shown with words, never the readiness colour.
  *
  * The count is OpenField's "Explosive Efforts B2-3" (since 2026-12-09): B2 (IMA medium) + B3 (IMA high) accel +
  * decel + CoD left + right. Catapult's `explosive_efforts` alone is B3 only; B2 and B2-B3 arrive as their own
@@ -17,7 +17,7 @@
  * Pure; no IO.
  */
 import type { Bi } from "@/lib/micropulse/sessionEnough";
-import { ewmaAcwr } from "@/lib/micropulse/signalPack/ewmaAcwr";
+import { computeMetricSpike, LOW_RATIO, RISING_RATIO, SPIKE_RATIO, MIN_SESSION_DAYS as SPIKE_MIN_SESSION_DAYS, SERIES_DAYS as SPIKE_SERIES_DAYS, type SpikeDay } from "@/lib/micropulse/spike";
 
 export type ExplosiveSourceRow = {
   /** Catapult's Explosive Efforts — band 3 only. */
@@ -61,15 +61,12 @@ export function explosiveFromRow(r: ExplosiveSourceRow): { value: number; b2: nu
   return { value, b2, b3, rebuilt: b3Direct == null || b2Direct == null };
 }
 
-export const ACUTE_SPAN = 7;
-export const CHRONIC_SPAN = 28;
-/** Session days in the last 28 needed before the ratio is shown (same bar as the Player Load ACWR). */
-export const MIN_SESSION_DAYS = 8;
-/** Days fed into the EWMA so the 28-day average has settled (≈ 2 × the chronic span). */
-export const SERIES_DAYS = 56;
-export const RISING_AT = 1.3;
-export const SPIKE_AT = 1.5;
-export const LOW_AT = 0.8;
+/** One threshold set — the spike engine's (lib/micropulse/spike). */
+export const MIN_SESSION_DAYS = SPIKE_MIN_SESSION_DAYS;
+export const SERIES_DAYS = SPIKE_SERIES_DAYS;
+export const RISING_AT = RISING_RATIO;
+export const SPIKE_AT = SPIKE_RATIO;
+export const LOW_AT = LOW_RATIO;
 /** Week-to-week change needs at least this many session days in the previous week. */
 export const MIN_PREV_WEEK_SESSIONS = 2;
 
@@ -77,7 +74,7 @@ export type ExplosiveTrendBand = "low" | "in_line" | "rising" | "spike";
 
 export type ExplosiveTrend = {
   state: "ok" | "building" | "stale" | "no_data";
-  /** EWMA acute (per day), chronic (per day), ratio. */
+  /** Acute (this week's daily mean), chronic (EWMA-28 per day, ending the day before the week), ratio. */
   acute: number | null;
   chronic: number | null;
   ratio: number | null;
@@ -92,8 +89,12 @@ export type ExplosiveTrend = {
   weekPrevSessions: number;
   /** % change this week vs the week before; null when the week before had too few sessions. */
   weekPct: number | null;
-  /** For a rising/spike band: the per-day level that would bring it back to the in-line line. */
+  /** For a rising/spike band: the week total that would bring it back to the in-line line. */
   counterfactual: Bi | null;
+  /** Rising past 1.5× but still inside his own usual week-to-week swing (the engine's "rising, inside his swing"). */
+  withinOwnSwing?: boolean;
+  /** His usual week-to-week swing (± % of his mean week). */
+  usualSwingPct?: number | null;
 };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -112,9 +113,8 @@ export function bandOfRatio(ratio: number | null): ExplosiveTrendBand | null {
  * One player's trend. `byDate` = his daily explosive count (two sessions on a day already added up), keyed YYYY-MM-DD.
  * `rebuilt` = dates whose count was rebuilt from the IMA parts (provenance only — never changes the maths).
  */
-export function computeExplosiveTrend(byDate: Map<string, number>, today: string, rebuilt: Set<string> = new Set()): ExplosiveTrend {
+export function computeExplosiveTrend(byDate: Map<string, number>, today: string, rebuilt: Set<string> = new Set(), sessionDates?: Set<string>): ExplosiveTrend {
   const dates = Array.from({ length: SERIES_DAYS }, (_, i) => shift(today, i - (SERIES_DAYS - 1)));
-  const daily = dates.map((d) => byDate.get(d) ?? 0);
   const last28 = dates.slice(-28);
   const sessionDays28 = last28.filter((d) => (byDate.get(d) ?? 0) > 0).length;
   const rebuiltDays28 = last28.filter((d) => (byDate.get(d) ?? 0) > 0 && rebuilt.has(d)).length;
@@ -130,25 +130,31 @@ export function computeExplosiveTrend(byDate: Map<string, number>, today: string
   const anyData = dates.some((d) => (byDate.get(d) ?? 0) > 0);
   if (!anyData) return { state: "no_data", acute: null, chronic: null, ratio: null, band: null, counterfactual: null, ...base };
 
-  const { acute, chronic, ratio } = ewmaAcwr(daily, ACUTE_SPAN, CHRONIC_SPAN);
-  const shown = { acute: acute == null ? null : r1(acute), chronic: chronic == null ? null : r1(chronic) };
-  if (sessionDays28 < MIN_SESSION_DAYS || ratio == null) {
-    return { state: "building", ...shown, ratio: null, band: null, counterfactual: null, ...base };
+  // The one spike engine on his explosive series. `sessionDates` = every day he had a load row, so a session without
+  // an explosive count is still a session (otherwise a data gap would read as a break).
+  const days: SpikeDay[] = dates
+    .filter((d) => byDate.has(d) || sessionDates?.has(d))
+    .map((d) => ({ date: d, session: sessionDates?.has(d) ?? undefined, values: { explosive: byDate.get(d) ?? null } }));
+  const ms = computeMetricSpike(days, "explosive", today);
+  const shown = { acute: ms.acute == null ? null : r1(ms.acute), chronic: ms.chronic == null ? null : r1(ms.chronic) };
+  const swing = { withinOwnSwing: ms.withinOwnSwing, usualSwingPct: ms.usualSwingPct };
+  if (ms.band === "building" || ms.ratio == null) {
+    return { state: "building", ...shown, ratio: null, band: null, counterfactual: null, ...base, ...swing };
   }
   if (weekNowSessions === 0) {
     // No session this week: the ratio would only say "he rested" — shown as stale, not as a band.
-    return { state: "stale", ...shown, ratio: Math.round(ratio * 100) / 100, band: null, counterfactual: null, ...base };
+    return { state: "stale", ...shown, ratio: ms.ratio, band: null, counterfactual: null, ...base, ...swing };
   }
-  const band = bandOfRatio(ratio);
+  const band: ExplosiveTrendBand = ms.band;
   let counterfactual: Bi | null = null;
-  if ((band === "rising" || band === "spike") && chronic != null) {
-    const target = r1(RISING_AT * chronic);
+  if ((band === "rising" || band === "spike") && ms.clearsAtWeekTotal != null) {
+    const target = Math.round(ms.clearsAtWeekTotal);
     counterfactual = {
-      en: `At ${ratio.toFixed(2)}× his 4-week norm → ${band === "spike" ? "sharp jump" : "rising fast"}. Had his recent days averaged ≤${target} a day (now ${r1(acute ?? 0)}), it would read "in line" (≤${RISING_AT.toFixed(1)}×).`,
-      is: `${ratio.toFixed(2).replace(".", ",")}× 4-vikna venju → ${band === "spike" ? "snöggt stökk" : "hraður vöxtur"}. Hefðu síðustu dagar verið ≤${String(target).replace(".", ",")} á dag (nú ${String(r1(acute ?? 0)).replace(".", ",")}), væri það „í takt“ (≤${RISING_AT.toFixed(1).replace(".", ",")}×).`,
+      en: `At ${ms.ratio.toFixed(2)}× his usual → ${band === "spike" ? "sharp jump" : "rising fast"}. Had this week been ≤${target} explosive efforts (it was ${Math.round(weekNow)}), it would read "in line" (≤${RISING_AT}×).`,
+      is: `${ms.ratio.toFixed(2).replace(".", ",")}× venjulegt → ${band === "spike" ? "snöggt stökk" : "hraður vöxtur"}. Hefði vikan verið ≤${target} sprengiátök (var ${Math.round(weekNow)}), læsi hún „í takt“ (≤${String(RISING_AT).replace(".", ",")}×).`,
     };
   }
-  return { state: "ok", ...shown, ratio: Math.round(ratio * 100) / 100, band, counterfactual, ...base };
+  return { state: "ok", ...shown, ratio: ms.ratio, band, counterfactual, ...base, ...swing };
 }
 
 export const TREND_WORD: Record<ExplosiveTrendBand, Bi> = {
@@ -159,8 +165,8 @@ export const TREND_WORD: Record<ExplosiveTrendBand, Bi> = {
 };
 
 export const TREND_METHOD: Bi = {
-  en: `Recent vs usual weeks (acute:chronic): a 7-day weighted average of his daily explosive efforts ÷ a 28-day weighted average (EWMA; rest days count as 0). Shown once he has ${MIN_SESSION_DAYS} session days in the last 28. Under 0.8× = well below his usual weeks; 0.8–1.3× = in line; above 1.3× = rising fast; 1.5× or more = sharp jump. These lines are the common load-change lines, not an injury prediction — a ratio only says how big the change is. Week vs week = this 7 days against the 7 before (needs ${MIN_PREV_WEEK_SESSIONS}+ sessions the week before). Before 1 Dec 2026 the count is rebuilt from its four parts (IMA Accel High + Decel High + CoD Left High + CoD Right High), which equal Catapult's count exactly.`,
-  is: `Nýlegar vs venjulegar vikur (bráð:langvinnt): 7 daga vegið meðaltal daglegra sprengiátaka ÷ 28 daga vegið meðaltal (EWMA; hvíldardagar teljast 0). Sýnt þegar hann á ${MIN_SESSION_DAYS} æfingadaga á síðustu 28. Undir 0,8× = vel undir venjulegum vikum; 0,8–1,3× = í takt; yfir 1,3× = hraður vöxtur; 1,5× eða meira = snöggt stökk. Þetta eru algengu álagsbreytingarmörkin, ekki spá um meiðsli — hlutfallið segir aðeins hve stór breytingin er. Vika vs viku = síðustu 7 dagar á móti 7 dögunum á undan (þarf ${MIN_PREV_WEEK_SESSIONS}+ æfingar vikuna á undan). Fyrir 1. des 2026 er talningin endurbyggð úr fjórum hlutum sínum (IMA Accel High + Decel High + CoD Left High + CoD Right High), sem jafngilda talningu Catapult nákvæmlega.`,
+  en: `Recent vs usual weeks: this week's daily average of his explosive efforts ÷ his 28-day weighted average that ends the day before the week (EWMA, seeded with his first week; rest days count as 0). Shown once he has ${MIN_SESSION_DAYS} session days in the last 28. Under 0.8× = well below his usual weeks; 0.8–1.3× = in line; above 1.3× = rising fast; 1.5× or more = sharp jump — but only when the week is also beyond his own usual week-to-week swing (otherwise "rising, inside his usual swing"). These lines are the common load-change lines, not an injury prediction — a ratio only says how big the change is. Week vs week = this 7 days against the 7 before (needs ${MIN_PREV_WEEK_SESSIONS}+ sessions the week before). The count is Explosive Efforts B2-B3 (B2 + B3); before 9 Dec 2026 it is rebuilt from its eight IMA parts (accel, decel, CoD left, CoD right — medium and high), which equal Catapult's count exactly.`,
+  is: `Nýlegar vs venjulegar vikur: daglegt meðaltal sprengiátaka í vikunni ÷ 28 daga vegið meðaltal sem endar daginn fyrir vikuna (EWMA, byrjar á fyrstu viku hans; hvíldardagar teljast 0). Sýnt þegar hann á ${MIN_SESSION_DAYS} æfingadaga á síðustu 28. Undir 0,8× = vel undir venjulegum vikum; 0,8–1,3× = í takt; yfir 1,3× = hraður vöxtur; 1,5× eða meira = snöggt stökk — en aðeins þegar vikan er líka umfram hans eigin vikusveiflu (annars „á uppleið, innan venjulegrar sveiflu“). Þetta eru algengu álagsbreytingarmörkin, ekki spá um meiðsli — hlutfallið segir aðeins hve stór breytingin er. Vika vs viku = síðustu 7 dagar á móti 7 dögunum á undan (þarf ${MIN_PREV_WEEK_SESSIONS}+ æfingar vikuna á undan). Talningin er Explosive Efforts B2-B3 (B2 + B3); fyrir 9. des 2026 er hún endurbyggð úr átta IMA-hlutum sínum (hröðun, hemlun, stefnubreyting vinstri, hægri — miðlungs og há), sem jafngilda talningu Catapult nákvæmlega.`,
 };
 
 export const TREND_CITATIONS = [

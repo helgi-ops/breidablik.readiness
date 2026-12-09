@@ -2,11 +2,11 @@
  * Load-monitor prehab flags — a RISK FLAG, not a quality deficit. The load monitor
  * flags a prehab PRIORITY (keep robustness / prehab up), it does not add a specific
  * corrective. Two signals: a prior-injury flag (the strongest modifiable re-injury
- * risk factor) and a load-spike flag (ACWR). Descriptive / advisory — never the
+ * risk factor) and a load-spike flag (the one load-spike engine, lib/micropulse/spike). Descriptive / advisory — never the
  * readiness colour; used for load-management, not injury prediction. Server-only.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { computePlayerLoadAcwr, buildAcwrDriverFlag, formatAcwrReason } from "@/lib/micropulse/playerLoadAcwr";
+import { loadTeamSpikes } from "@/lib/micropulse/spike/loader";
 import type { PrehabFlag } from "./reconcile";
 
 export async function loadPrehabFlags(sb: SupabaseClient, playerId: string): Promise<PrehabFlag[]> {
@@ -37,31 +37,26 @@ export async function loadPrehabFlags(sb: SupabaseClient, playerId: string): Pro
     }
   } catch { /* no injuries table row — skip */ }
 
-  // Load spike — ACWR climbing faster than the 28-day base.
+  // Load spike — the one engine: this week ≥ 1.5× his usual AND beyond his own week-to-week swing. Reads all
+  // sources deduped per date (a manual correction wins — the old read summed nothing but kept whichever row came).
   try {
-    const since = new Date(Date.now() - 35 * 86_400_000).toISOString().slice(0, 10);
-    const { data } = await sb
-      .from("player_external_load_daily")
-      .select("date, total_player_load")
-      .eq("player_id", playerId)
-      .gte("date", since)
-      .order("date", { ascending: true });
-    const rows = ((data ?? []) as Array<{ date: string; total_player_load: number | null }>).map((r) => ({ date: r.date, load: r.total_player_load }));
-    if (rows.length) {
-      const flag = buildAcwrDriverFlag(computePlayerLoadAcwr(rows, today));
-      if (flag) {
-        const reason = formatAcwrReason(flag);
+    const { data: pl } = await sb.from("players").select("team_id").eq("id", playerId).maybeSingle();
+    const teamId = (pl as { team_id?: string | null } | null)?.team_id ?? null;
+    if (teamId) {
+      const r = await loadTeamSpikes(sb, teamId, today, { playerIds: [playerId] });
+      const sp = r.players[0]?.spike;
+      if (sp && sp.band === "spike") {
         flags.push({
           key: "load_spike",
           label: { en: "Load spike — prehab priority", is: "Álagstoppur — prehab forgangur" },
-          detail: { en: reason, is: reason },
-          severity: flag.severity === "high" ? "priority" : "watch",
+          detail: { en: sp.headline.en, is: sp.headline.is },
+          severity: sp.confidence === "low" || sp.returnFromBreak ? "watch" : "priority",
           source: "load",
-          evidence: "ACWR spike = a bigger jump than recent weeks built up to (Gabbett; Impellizzeri 2020) — a robustness/prehab priority, never an injury prediction.",
+          evidence: "A load spike = a bigger jump than his recent weeks built up to AND beyond his own usual swing (Gabbett 2016; Williams 2017; Impellizzeri 2020) — a robustness/prehab priority, never an injury prediction.",
         });
       }
     }
-  } catch { /* no load table rows — skip */ }
+  } catch { /* no load rows — skip */ }
 
   return flags;
 }

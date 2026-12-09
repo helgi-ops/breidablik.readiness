@@ -46,6 +46,7 @@ import "server-only";
  * READ-ONLY / ADVISORY — never reads-as or writes the readiness colour. Service-role read (tokenless → cron-safe).
  */
 
+import { RISING_RATIO } from "@/lib/micropulse/spike";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchRows } from "./loader";
 import { longRunsOf } from "./index";
@@ -58,7 +59,7 @@ const ACUTE_DAYS = 7;
 /** Acute ÷ chronic at or below this = "well below his usual" (deficit). */
 export const DEFICIT_RATIO = 0.5;
 /** Acute ÷ chronic at or above this enters the spike side (the derive grades ≥1.5 as strong). */
-export const SPIKE_WATCH_RATIO = 1.3;
+export const SPIKE_WATCH_RATIO = RISING_RATIO; // one threshold set — lib/micropulse/spike
 /** A deficit needs this many measured days in the acute window — he was there, he ran little. */
 export const DEFICIT_MIN_PRESENT_DAYS = 2;
 /** The chip is off on Today — see the replay in the header. `evaluateTeamLongRunLoad` still runs for the validation script. */

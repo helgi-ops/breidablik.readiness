@@ -31,6 +31,8 @@ export type SpikeDay = {
   isMatch?: boolean;
   /** Imputed/estimated day (away, national team). Counted, but lowers confidence. */
   estimated?: boolean;
+  /** A session day even when none of the listed metrics has a value (a caller reading one metric only). */
+  session?: boolean;
   values: Partial<Record<SpikeMetric, number | null>>;
 };
 
@@ -142,7 +144,7 @@ function dailySeries(days: SpikeDay[], metric: SpikeMetric, today: string, n: nu
     const raw = row?.values[metric];
     const v = raw != null && Number.isFinite(raw) ? Number(raw) : 0;
     // A session day = the player has a row with any load that day (a 0-sprint training is still a session).
-    const session = !!row && Object.values(row.values).some((x) => x != null && Number(x) > 0);
+    const session = !!row && (row.session === true || Object.values(row.values).some((x) => x != null && Number(x) > 0));
     out.push({ date, v, observed: session, has: raw != null && Number.isFinite(raw), isMatch: !!row?.isMatch });
   }
   return out;

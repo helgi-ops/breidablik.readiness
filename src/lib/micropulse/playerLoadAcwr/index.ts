@@ -30,6 +30,8 @@
  *     from injury? Br J Sports Med 2016;50(8):471-475.
  */
 
+import { LOW_RATIO, RISING_RATIO, SPIKE_RATIO } from "@/lib/micropulse/spike";
+
 export type AcwrBand =
   | "INSUFFICIENT_DATA"
   | "UNDERTRAIN"
@@ -70,9 +72,11 @@ const ACUTE_DAYS = 7;
 const CHRONIC_DAYS = 28;
 const MIN_CHRONIC_DAYS_OBSERVED = 8;
 
-const BAND_UNDERTRAIN_MAX = 0.8;
-const BAND_SAFE_MAX = 1.3;
-const BAND_WATCH_MAX = 1.5;
+// One threshold set — the load-spike engine's (lib/micropulse/spike). Pages that show a SPIKE verdict read that
+// engine; this ratio stays for the pages that show the PlayerLoad ACWR number itself (pl-acwr, build-up).
+const BAND_UNDERTRAIN_MAX = LOW_RATIO;
+const BAND_SAFE_MAX = RISING_RATIO;
+const BAND_WATCH_MAX = SPIKE_RATIO;
 
 export function bandFromRatio(ratio: number | null): AcwrBand {
   if (ratio == null || !Number.isFinite(ratio)) return "INSUFFICIENT_DATA";

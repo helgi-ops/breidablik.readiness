@@ -26,7 +26,7 @@ import {
   type AvailabilityInput,
   type InjuryStatus,
 } from "@/lib/micropulse/availabilityBoard";
-import { loadPlayerLoadAcwrBatch } from "@/lib/micropulse/playerLoadAcwr/loader";
+import { loadTeamSpikes } from "@/lib/micropulse/spike/loader";
 
 type AuthProfile = { role: string | null; team_id: string | null };
 
@@ -188,16 +188,18 @@ export async function GET(req: Request) {
       acwrByPlayer.set(pid, extractAcwr(r.training_modifier));
     }
 
-    // Fallback for players with no readiness-derived ACWR — notably check-in-less
-    // GPS/Kinexon teams, which never write a training_modifier. Use the external-
-    // load ACWR off total_player_load (vendor-neutral, so it reads Kinexon's
-    // Accumulated Acceleration Load too). Keeps the load advisory alive for them.
+    // Fallback for players with no readiness-derived ACWR — notably check-in-less GPS/Kinexon teams, which never
+    // write a training_modifier: the ONE load-spike engine on their external load (vendor-neutral PlayerLoad, HSR,
+    // sprint, decels, explosive). It decides the spike (≥ 1.5× AND beyond his own swing) and its headline is the words.
     const needExternalAcwr = roster.filter((p) => acwrByPlayer.get(p.id) == null).map((p) => p.id);
+    const gpsSpikeByPlayer = new Map<string, { spike: boolean; headline: { EN: string; IS: string } }>();
     if (needExternalAcwr.length) {
-      const extAcwr = await loadPlayerLoadAcwrBatch(sb, { playerIds: needExternalAcwr, todayIso: date });
-      for (const pid of needExternalAcwr) {
-        const ratio = extAcwr.get(pid)?.ratio ?? null;
-        if (ratio != null) acwrByPlayer.set(pid, ratio);
+      const ext = await loadTeamSpikes(sb, teamId, date, { playerIds: needExternalAcwr }).catch(() => null);
+      for (const x of ext?.players ?? []) {
+        if (x.spike.band === "building") continue;
+        const pl = x.spike.metrics.find((m) => m.metric === "player_load")?.ratio ?? null;
+        if (pl != null) acwrByPlayer.set(x.playerId, pl);
+        gpsSpikeByPlayer.set(x.playerId, { spike: x.spike.band === "spike", headline: { EN: x.spike.headline.en, IS: x.spike.headline.is } });
       }
     }
 
@@ -219,6 +221,7 @@ export async function GET(req: Request) {
         minutesLast7: mins?.minutes ?? 0,
         matchesLast7: mins?.matches ?? 0,
         acwr: acwrByPlayer.get(p.id) ?? null,
+        gpsSpike: gpsSpikeByPlayer.get(p.id) ?? null,
       };
     });
 

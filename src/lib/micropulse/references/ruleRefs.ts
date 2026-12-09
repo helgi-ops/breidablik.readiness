@@ -309,6 +309,11 @@ const SHORT_ALIASES: Record<string, string> = {
  * the coach decides whether to replace it. Never resolved by guessing.
  */
 export const UNRESOLVED_SHORTS: Record<string, { en: string; is: string }> = {
+  // Load-spike engine (2026-12-09).
+  "Bok 2026": {
+    en: "Cited by the load-spike engine for how much one player's match running varies from match to match (14–89 %). Not yet pinned to one paper — the full reference is still to come from the brief's author, so it backs a design choice (judge a spike from several sessions), never a number shown to a coach.",
+    is: "Vísað í af álagsspike-vélinni um hve mikið hlaup eins leikmanns sveiflast milli leikja (14–89 %). Ekki enn fest við eina grein — full heimild á eftir að koma frá höfundi briefsins, svo hún styður aðeins hönnunarval (meta stökk út frá mörgum æfingum), aldrei tölu sem þjálfari sér.",
+  },
   // Lot A (app citations, 2026-11-24).
   "Sideris 2026": {
     en: "\"Breaking Down the Brakes\" (maximal 5-m deceleration, lab study of 4 people), Sport Performance & Science Reports #325, 2026. SPSR is not indexed by PubMed or Crossref, so it was not checked against a record; it is used only as mechanism context, never for a number or an injury claim.",

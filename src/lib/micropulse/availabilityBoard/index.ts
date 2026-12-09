@@ -31,6 +31,8 @@
  * recent norm*, not an injury "sweet spot").
  */
 
+import { SPIKE_RATIO } from "@/lib/micropulse/spike";
+
 export type ReadinessColor = "green" | "yellow" | "red" | "gray";
 
 /** Latest player_injuries.status. null = no injury record (fully cleared). */
@@ -63,6 +65,12 @@ export type AvailabilityInput = {
   matchesLast7: number;
   /** ACWR from the readiness training_modifier, if present. Load-spike signal. */
   acwr: number | null;
+  /**
+   * The load-spike engine's verdict (lib/micropulse/spike) when the ratio came from GPS: `spike` only when the jump
+   * is also beyond his own usual swing. When present it decides the spike; a readiness-derived (sRPE) ACWR keeps the
+   * 1.5 line.
+   */
+  gpsSpike?: { spike: boolean; headline: Bilingual } | null;
 };
 
 export type AvailabilityInjury = {
@@ -108,7 +116,7 @@ export type AvailabilityBoard = {
 const CONGESTION_MATCHES_7D = 2;
 /** ACWR at/above this is an unfamiliar spike vs the player's own recent norm
  *  (Gabbett 2016; its link to injury is disputed, Impellizzeri 2020) — a reason to manage, framed as spike-size, not "risk". */
-const ACWR_SPIKE = 1.5;
+const ACWR_SPIKE = SPIKE_RATIO; // one threshold set — lib/micropulse/spike
 
 function readinessLabel(c: ReadinessColor): Bilingual {
   switch (c) {
@@ -130,7 +138,7 @@ function injuryStatusLabel(s: AvailabilityInjury["status"]): Bilingual {
 /** Build the load advisory shared by every tier (null when nothing notable). */
 function buildLoadNote(inp: AvailabilityInput): Bilingual | null {
   const congested = inp.matchesLast7 >= CONGESTION_MATCHES_7D;
-  const spike = inp.acwr != null && inp.acwr >= ACWR_SPIKE;
+  const spike = inp.gpsSpike ? inp.gpsSpike.spike : inp.acwr != null && inp.acwr >= ACWR_SPIKE;
   if (!congested && !spike) return null;
   const parts: { EN: string; IS: string }[] = [];
   if (congested) {
@@ -139,7 +147,9 @@ function buildLoadNote(inp: AvailabilityInput): Bilingual | null {
       IS: `${inp.matchesLast7} leikir / ${Math.round(inp.minutesLast7)} mín síðustu 7 daga`,
     });
   }
-  if (spike) {
+  if (spike && inp.gpsSpike) {
+    parts.push({ EN: inp.gpsSpike.headline.EN.replace(/\.$/, ""), IS: inp.gpsSpike.headline.IS.replace(/\.$/, "") });
+  } else if (spike) {
     parts.push({
       EN: `load ${inp.acwr!.toFixed(2)}× his recent norm`,
       IS: `álag ${inp.acwr!.toFixed(2)}× miðað við hans vana`,

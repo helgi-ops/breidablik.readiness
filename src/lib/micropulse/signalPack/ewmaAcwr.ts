@@ -9,14 +9,15 @@
  */
 
 import { coverageConfidence, type Bi, type SignalContributor, type Voice } from "./types";
+import { seededEwma, LOW_RATIO, RISING_RATIO, SPIKE_RATIO } from "@/lib/micropulse/spike";
 
-/** EWMA at the last point of a daily series (oldest → newest). λ = 2/(span+1). Null if empty. */
+/**
+ * EWMA at the last point of a daily series (oldest → newest). λ = 2/(span+1). Null if empty.
+ * Seeded with the mean of the first week, not day 1 — day 1 is often a rest-day 0, which dragged the chronic down
+ * and inflated every ratio (same seed as the load-spike engine, lib/micropulse/spike).
+ */
 export function ewma(daily: number[], span: number): number | null {
-  if (!daily.length) return null;
-  const alpha = 2 / (span + 1);
-  let e = daily[0];
-  for (let i = 1; i < daily.length; i++) e = alpha * daily[i] + (1 - alpha) * e;
-  return e;
+  return seededEwma(daily, span);
 }
 
 export interface EwmaAcwr {
@@ -26,10 +27,16 @@ export interface EwmaAcwr {
   ratio: number | null;
 }
 
-/** EWMA acute:chronic from a 0-filled daily load series (rest days count as 0). */
+/**
+ * Acute:chronic from a 0-filled daily load series (rest days count as 0), the load-spike engine's way: acute = the
+ * last `acuteSpan` days' daily mean; chronic = seeded EWMA-`chronicSpan` that ends the day BEFORE the acute window
+ * (uncoupled — Lolli 2019; Williams 2017 for the EWMA).
+ */
 export function ewmaAcwr(daily: number[], acuteSpan = 7, chronicSpan = 28): EwmaAcwr {
-  const acute = ewma(daily, acuteSpan);
-  const chronic = ewma(daily, chronicSpan);
+  if (daily.length <= acuteSpan) return { acute: null, chronic: null, ratio: null };
+  const recent = daily.slice(-acuteSpan);
+  const acute = recent.reduce((a, b) => a + b, 0) / recent.length;
+  const chronic = ewma(daily.slice(0, -acuteSpan), chronicSpan);
   const ratio = acute != null && chronic != null && chronic > 0 ? acute / chronic : null;
   return { acute, chronic, ratio };
 }
@@ -61,8 +68,9 @@ const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
  */
 export function acwrContributor(input: AcwrContributorInput): SignalContributor | null {
   const { key, metric, acwr, coverageDays, citation } = input;
-  const flagAt = input.flagAt ?? 1.5;
-  const clearAt = input.clearAt ?? 1.3;
+  // One threshold set — the load-spike engine's (lib/micropulse/spike).
+  const flagAt = input.flagAt ?? SPIKE_RATIO;
+  const clearAt = input.clearAt ?? RISING_RATIO;
   if (acwr.ratio == null) return null;
   const r = acwr.ratio;
   const flagged = r >= flagAt;
@@ -77,7 +85,7 @@ export function acwrContributor(input: AcwrContributorInput): SignalContributor 
     ? player
       ? { en: `Your ${metricEn} is running ${rx} your recent norm — a sharp spike.`, is: `${cap(metricIs)} þitt er ${rx} nýlegri venju þinni — snöggt stökk.` }
       : { en: `His ${metricEn} is running ${rx} his recent norm — a sharp spike.`, is: `${cap(metricIs)} hans er ${rx} nýlega venju — snöggt stökk.` }
-    : r <= 0.85
+    : r < LOW_RATIO
       ? player
         ? { en: `Your ${metricEn} is well below your recent norm (${rx}).`, is: `${cap(metricIs)} þitt er vel undir nýlegri venju þinni (${rx}).` }
         : { en: `His ${metricEn} is well below his recent norm (${rx}).`, is: `${cap(metricIs)} hans er vel undir nýlegri venju (${rx}).` }

@@ -16,6 +16,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { computeRobustnessWatch, type RobustnessWatch } from "./index";
 import { loadPlayerSignalPack } from "@/lib/micropulse/signalPack/loader";
 import { ewmaAcwr } from "@/lib/micropulse/signalPack";
+import { RISING_RATIO, SPIKE_RATIO } from "@/lib/micropulse/spike";
 import { loadCmjFatigue } from "@/lib/micropulse/cmjFatigue/loader";
 import { computePlayerTrend, type DailyZ } from "@/lib/micropulse/playerTrendForecast";
 import { buildInjuryRiskDecision, type InjuryRiskInput } from "@/lib/micropulse/injuryRisk";
@@ -151,8 +152,9 @@ export async function loadRobustnessWatch(
   for (let i = LOAD_DAYS - 1; i >= 0; i--) { const d = addISO(asOf, -i); decelDaily.push(decelBy.get(d) ?? 0); hsrDaily.push(hsrBy.get(d) ?? 0); }
   const decelAcwr = ewmaAcwr(decelDaily).ratio;
   const hsrAcwr = ewmaAcwr(hsrDaily).ratio;
-  const gpsSpike = (decelAcwr != null && decelAcwr >= 1.5) || (hsrAcwr != null && hsrAcwr >= 1.5);
-  const hasLoadSpike = (acwr != null && acwr >= 1.3) || gpsSpike;
+  // One threshold set — the load-spike engine's (lib/micropulse/spike).
+  const gpsSpike = (decelAcwr != null && decelAcwr >= SPIKE_RATIO) || (hsrAcwr != null && hsrAcwr >= SPIKE_RATIO);
+  const hasLoadSpike = (acwr != null && acwr >= RISING_RATIO) || gpsSpike;
 
   // Mechanical personal-z signals (null until the re-sync lands the columns).
   const asymVals = inNorm.map(asymmetryValue).filter((v): v is number => v != null);

@@ -8,6 +8,7 @@
  * becomes it. Rules decide; no AI. Bilingual EN/IS. IO-free / serialisable.
  */
 
+import { SPIKE_RATIO } from "@/lib/micropulse/spike";
 import { DAY_TYPE_LABEL, ENOUGH_LABEL, ENOUGH_UNIT, sessionOutliers, type SessionEnough } from "@/lib/micropulse/sessionEnough";
 import { QUALITY_LABEL } from "@/lib/micropulse/goalPlan/common";
 import { retestWhen, type GoalTestDue } from "@/lib/micropulse/goalPlan/testsDue";
@@ -1428,7 +1429,7 @@ export type LongRunLoadLite = {
 const LONG_RUN_HREF = "/coach/ima-intelligence";
 const LONG_RUN_LABEL: Bi = { en: "Long runs vs usual", is: "Löng hlaup vs venja" };
 /** A real per-player spike chip starts at 1.5 (1.3–1.5 only counts toward the team cluster). */
-const LONG_RUN_STRONG_RATIO = 1.5;
+const LONG_RUN_STRONG_RATIO = SPIKE_RATIO; // one threshold set — lib/micropulse/spike
 const isLongRunSpike = (r: LongRunLoadLite) => r.direction === "spike";
 const isStrongLongRunSpike = (r: LongRunLoadLite) => isLongRunSpike(r) && r.ratio >= LONG_RUN_STRONG_RATIO;
 /** The squad as a whole at or below this share of its usual = a collective light week, not individual deficits. */

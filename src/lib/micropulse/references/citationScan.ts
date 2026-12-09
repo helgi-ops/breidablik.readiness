@@ -89,6 +89,8 @@ export const APP_CITATION_SOURCES = [
   "src/lib/micropulse/readinessOutlook",
   "src/lib/micropulse/intensityVerdict",
   "src/lib/micropulse/loadVerdict",
+  "src/lib/micropulse/spike",
+  "src/components/coach/PlayerLoadSpike.tsx",
   "src/lib/micropulse/sprintSpeedDrop",
   "src/lib/micropulse/sprintExposure",
   "src/lib/micropulse/nearMaxExposure",

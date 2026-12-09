@@ -1,9 +1,11 @@
 import type { DecisionState, SessionMode } from "./types";
+import { LOW_RATIO, RISING_RATIO, SPIKE_RATIO } from "@/lib/micropulse/spike";
 
 export const DECISION_THRESHOLDS = {
-  ACWR_HIGH: 1.5,
-  ACWR_ELEVATED: 1.3,
-  ACWR_LOW_DROP: 0.8,
+  // One threshold set — the load-spike engine's lines (lib/micropulse/spike; Gabbett 2016).
+  ACWR_HIGH: SPIKE_RATIO,
+  ACWR_ELEVATED: RISING_RATIO,
+  ACWR_LOW_DROP: LOW_RATIO,
 
   LOAD_SPIKE_HIGH: 0.3,
   LOAD_SPIKE_MODERATE: 0.2,

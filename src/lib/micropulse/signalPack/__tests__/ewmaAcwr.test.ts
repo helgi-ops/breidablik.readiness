@@ -5,8 +5,16 @@ import { ewma, ewmaAcwr, acwrContributor } from "../ewmaAcwr";
 test("ewma: empty → null; constant → constant; short span reacts faster", () => {
   assert.equal(ewma([], 7), null);
   assert.equal(ewma([5, 5, 5], 7), 5);
-  const spike = [0, 0, 0, 0, 0, 0, 100];
+  const spike = [0, 0, 0, 0, 0, 0, 0, 100];
   assert.ok(ewma(spike, 7)! > ewma(spike, 28)!);
+});
+
+test("ewma is seeded with the first week's mean, not day 1 (a rest-day 0 used to inflate every ratio)", () => {
+  assert.ok(Math.abs(ewma([0, 100, 100, 100, 100, 100, 100], 28)! - 600 / 7) < 1e-9);
+  // Uncoupled: a heavy last week does not sit inside its own chronic base.
+  const r = ewmaAcwr([...new Array(28).fill(100), ...new Array(7).fill(200)]);
+  assert.equal(r.chronic, 100);
+  assert.equal(r.ratio, 2);
 });
 
 test("ewmaAcwr: ratio null without a chronic base; >1 after a ramp", () => {

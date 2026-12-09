@@ -56,7 +56,7 @@ export function computeSignalPack(inp: SignalPackInput): SignalPack {
   const voice = inp.voice ?? "coach";
   const contributors = [
     acwrContributor({ key: "load_acwr", metric: { en: "training load", is: "æfingaálag" }, acwr: ewmaAcwr(inp.load.daily), coverageDays: inp.load.coverageDays, citation: "Williams 2017 · Majumdar 2022", voice }),
-    acwrContributor({ key: "decel_acwr", metric: { en: "deceleration load", is: "hemlunar-álag" }, acwr: ewmaAcwr(inp.decel.daily), coverageDays: inp.decel.coverageDays, flagAt: 1.5, clearAt: 1.3, citation: "Saberisani 2025", voice }),
+    acwrContributor({ key: "decel_acwr", metric: { en: "deceleration load", is: "hemlunar-álag" }, acwr: ewmaAcwr(inp.decel.daily), coverageDays: inp.decel.coverageDays, citation: "Saberisani 2025", voice }),
     acwrContributor({ key: "hsr_acwr", metric: { en: "high-speed running", is: "háhraðahlaup" }, acwr: ewmaAcwr(inp.hsr.daily), coverageDays: inp.hsr.coverageDays, citation: "Saberisani 2025", voice }),
     monotonyContributor({ weekLoads: inp.weekLoads, monotonyNorm: inp.monotonyNorm, coverageDays: inp.monotonyCoverageDays, voice }),
     injuryRecencyContributor({ ...inp.injury, today: inp.today, voice }),
