@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarMdLabel } from "../forTeam";
+import { calendarMdLabel, intentToMd } from "../forTeam";
 import { planSessionLoad } from "@/lib/micropulse/plannedSessionLoad";
 
 describe("calendarMdLabel (the Micro cycle's MD for a day)", () => {
@@ -22,5 +22,11 @@ describe("calendarMdLabel (the Micro cycle's MD for a day)", () => {
   it("planSessionLoad names the day by the MD it is given", () => {
     const p = planSessionLoad({ mdDay: "MD-3", dayType: null, focus: "VELOCITY" });
     expect(p.mdLabel ?? "MD-3").toBe("MD-3");
+  });
+  it("FORCE_LIGHT is MD-5 (Force (light) in Week setup), a mechanical day", () => {
+    expect(intentToMd("FORCE_LIGHT")).toEqual({ mdDay: "MD-5", dayType: null, focus: "FORCE_LIGHT" });
+    const p = planSessionLoad({ mdDay: "MD-5", dayType: null, focus: "FORCE_LIGHT" });
+    expect(p.applicable).toBe(true);
+    expect(p.loadType).toBe("mechanical");
   });
 });

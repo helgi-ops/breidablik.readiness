@@ -41,7 +41,7 @@ function addDaysISO(iso: string, n: number) {
 
 // Canonical Week-setup intent → MD mapping (matches the Week setup dropdown).
 const MD_OF: Record<string, string> = {
-  FORCE: "MD-4", NEURAL_VELOCITY: "MD-3", VELOCITY: "MD-2", POLISH_CALM: "MD-2", ACTIVATION: "MD-1",
+  FORCE_LIGHT: "MD-5", FORCE: "MD-4", NEURAL_VELOCITY: "MD-3", VELOCITY: "MD-2", POLISH_CALM: "MD-2", ACTIVATION: "MD-1",
 };
 
 /** A Week-setup intent token → MD context (mdDay / dayType / focus). */
