@@ -21,7 +21,7 @@ import { longRunLoadMetres } from "@/lib/micropulse/longRuns";
 import { loadDrillReport } from "@/lib/micropulse/drillReport/loader";
 import { buildLoadPlanForTeam } from "@/lib/micropulse/loadPlan/forTeam";
 import { loadExplosiveSession } from "@/lib/micropulse/explosiveEfforts/session";
-import { INTENSITY_COLS, INTENSITY_KEYS, PER_MIN_COLS, PER_MIN_KEYS, hasIntensity, intensityOf, medianOf, perMinuteFromRow, type PerMinute, type SessionIntensity } from "@/lib/micropulse/load/sessionIntensity";
+import { INTENSITY_COLS, PER_MIN_COLS, buildSessionIntensityBlock } from "@/lib/micropulse/load/sessionIntensity";
 
 export const runtime = "nodejs";
 
@@ -72,13 +72,9 @@ export async function GET(req: NextRequest) {
   const actualById = new Map<string, ActualKpis>();
   // Per-minute intensity + the session's sharpest acceleration / deceleration (shown, not judged).
   const nameOf = new Map((players ?? []).map((p) => [String((p as { id: string }).id), String((p as { full_name: string | null }).full_name ?? "—").trim()]));
-  const intensityPlayers: Array<{ playerId: string; name: string } & SessionIntensity & { pm: PerMinute }> = [];
+  const intensity = buildSessionIntensityBlock((gpsRows ?? []) as unknown as Array<Record<string, unknown>>, (id) => nameOf.get(id) ?? "—");
   for (const r of (gpsRows ?? []) as unknown as Array<Record<string, unknown>>) {
-    const si = intensityOf(r);
     const cod = imaCodTotal(r);
-    // The main variables per minute (same definitions as the drill table: HSR = speed bands 5 + 6).
-    const pm = perMinuteFromRow(r);
-    if (hasIntensity(si)) intensityPlayers.push({ playerId: String(r.player_id), name: nameOf.get(String(r.player_id)) ?? "—", ...si, pm });
     actualById.set(String(r.player_id), {
       totalDistance: num(r.total_distance), playerLoad: num(r.total_player_load),
       // HSR/Sprint fall back to the Lite columns; efforts = combined Gen2 count (Lite/Core).
@@ -141,16 +137,6 @@ export async function GET(req: NextRequest) {
     ? { rpe: avg(rpes.map((r) => r.rpe)), sessionLoad: avg(rpes.map((r) => r.session_load)), durationMin: avg(rpes.map((r) => r.duration_minutes)), n: rpes.length }
     : null;
 
-  intensityPlayers.sort((a, b) => (b.plPerMin ?? -1) - (a.plPerMin ?? -1) || a.name.localeCompare(b.name));
-  const intensity = intensityPlayers.length
-    ? {
-        players: intensityPlayers,
-        median: {
-          ...(Object.fromEntries(INTENSITY_KEYS.map((k) => [k, medianOf(intensityPlayers.map((p) => p[k]))])) as SessionIntensity),
-          pm: Object.fromEntries(PER_MIN_KEYS.map((k) => [k, medianOf(intensityPlayers.map((p) => p.pm[k]))])) as PerMinute,
-        },
-      }
-    : null;
 
   return NextResponse.json({ ok: true, sessionDate, teamName, plannedVsActual, rpe, playersCaptured: actualById.size, enough, drills, explosive, intensity });
 }

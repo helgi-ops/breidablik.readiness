@@ -21,6 +21,7 @@ import type { ImaPlayerDay } from "@/lib/micropulse/imaDayProfile";
 import { PVA_KPIS, PVA_LABEL, type PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
 import { SessionEnoughPdfPage, SessionEnoughPdfSummary } from "@/components/coach/SessionEnoughPdf";
 import { SessionDrillsPdfPage } from "@/components/coach/SessionDrillsPdf";
+import { SessionIntensityPdfPage, perMinuteFact } from "@/components/coach/SessionIntensityPdf";
 import type {
   ReadinessRiskReportData,
   ReadinessRiskReportPlayer,
@@ -376,6 +377,8 @@ function PostTrainingReportDocument({ data }: { data: PostTrainingReportData }) 
       sub: `${data.rpeTeamAvg != null ? `${rpeScoreLabel(data.rpeTeamAvg)} · ` : ""}${data.rpeSubmissionCount}/${data.players.length} submitted`,
     },
   ];
+  const pmFact = perMinuteFact(data.intensity);
+  if (pmFact) facts.push(pmFact);
   if (rttReturning.length > 0) {
     facts.push({
       value: String(rttReturning.length),
@@ -626,6 +629,9 @@ function PostTrainingReportDocument({ data }: { data: PostTrainingReportData }) 
 
       {/* ══ The drills — where the load came from, each drill and each set (needs Catapult periods) ══ */}
       <SessionDrillsPdfPage drills={data.drills} teamName={data.teamName} sessionDate={data.sessionDate} />
+
+      {/* ══ Per minute — every main variable per player (same page as the Post-Training page PDF) ══ */}
+      <SessionIntensityPdfPage intensity={data.intensity} pageProps={pageProps} />
 
       {/* ══ External Load — GPS ══ */}
       <BrandPage {...pageProps}>

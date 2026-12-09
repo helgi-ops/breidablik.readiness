@@ -16,7 +16,8 @@ import type { DrillReport } from "@/lib/micropulse/drillReport";
 import type { ExplosiveSession } from "@/lib/micropulse/explosiveEfforts/session";
 import { SessionEnoughPdfPage, SessionEnoughPdfSummary } from "@/components/coach/SessionEnoughPdf";
 import { HeartRatePdfSection, SessionDrillsPdfPage } from "@/components/coach/SessionDrillsPdf";
-import { INTENSITY_KEYS, INTENSITY_LABEL, INTENSITY_UNIT, PER_MIN_KEYS, PER_MIN_LABEL, fmtIntensity, fmtPerMin, type IntensityKey, type PerMinKey, type SessionIntensityBlock } from "@/lib/micropulse/load/sessionIntensity";
+import type { SessionIntensityBlock } from "@/lib/micropulse/load/sessionIntensity";
+import { SessionIntensityPdfPage, perMinuteFact } from "@/components/coach/SessionIntensityPdf";
 
 export type PostTrainingPagePdfData = {
   sessionDate: string;
@@ -63,6 +64,8 @@ function PostTrainingPageDocument({ d }: { d: PostTrainingPagePdfData }) {
   if (hasPlan && pl) facts.push({ value: pl.pctOfPlan == null ? "-" : `${pl.pctOfPlan}%`, label: "Player Load vs plan", sub: `${fmt(pl.actual)} of ${fmt(pl.planned)} planned · ${WORD[pl.status]}`, tone: TONE_OF[pl.status] });
   facts.push({ value: d.rpe?.rpe != null ? `${d.rpe.rpe}/10` : "-", label: "How hard it felt", sub: d.rpe ? `${d.rpe.n} ${d.rpe.n === 1 ? "response" : "responses"}${d.rpe.sessionLoad != null ? ` · internal load ${fmt(d.rpe.sessionLoad)} AU` : ""}` : "no effort logged" });
   facts.push({ value: `${captured}/${squad}`, label: d.gpsClub ? "Players with GPS" : "Players with data" });
+  const pmFact = perMinuteFact(d.intensity);
+  if (pmFact) facts.push(pmFact);
   if (d.explosive?.mean != null) facts.push({ value: String(d.explosive.mean), label: "Explosive efforts per player", sub: [d.explosive.pctOfUsual != null ? `${d.explosive.pctOfUsual}% of a usual training day (${d.explosive.usual})` : `usual day builds from 3 sessions (${d.explosive.usualSessions} so far)`, d.explosive.b2 != null && d.explosive.b3 != null ? `B2 ${d.explosive.b2} · B3 ${d.explosive.b3}` : null].filter(Boolean).join(" · "), tone: "cobalt" });
   if (returning.length) facts.push({ value: String(returning.length), label: "Return-to-training", sub: over.length ? `${over.length} over the ramp (${over.map((p) => p.name).join(", ")})` : "all within the ramp", tone: over.length ? "red" : "rtp" });
 
@@ -163,29 +166,7 @@ function PostTrainingPageDocument({ d }: { d: PostTrainingPagePdfData }) {
         </BrandPage>
       ) : null}
 
-      {d.intensity?.players.length ? (() => {
-        const it = d.intensity!;
-        // Same columns as the card: minutes, everything per minute, then the session's peaks.
-        type Row = SessionIntensityBlock["median"];
-        type PCol = { label: string; get: (r: Row) => string | null };
-        const si = (k: IntensityKey): PCol => ({ label: INTENSITY_LABEL[k].en, get: (r) => (r[k] == null ? null : `${fmtIntensity(k, r[k] as number)}${INTENSITY_UNIT[k] && k !== "mPerMin" ? ` ${INTENSITY_UNIT[k]}` : ""}`) });
-        const pm = (k: PerMinKey): PCol => ({ label: PER_MIN_LABEL[k].en, get: (r) => (r.pm?.[k] == null ? null : fmtPerMin(k, r.pm[k])) });
-        const order: PCol[] = [pm("minutes"), si("plPerMin"), si("mPerMin"), ...PER_MIN_KEYS.filter((k) => k !== "minutes").map(pm), ...INTENSITY_KEYS.filter((k) => k === "maxAccel" || k === "maxDecel").map(si)];
-        const pcols = order.filter((c) => it.players.some((p) => c.get(p) != null));
-        return (
-          <BrandPage {...pageProps}>
-            <Section title="Per minute - each player, and the sharpest efforts" hint="Shown, not judged. Highest load per minute first.">
-              <Table
-                cols={[{ label: "Player", flex: 1.5 }, ...pcols.map((c): Col => ({ label: c.label, flex: 1, align: "right" }))]}
-                rows={[["Squad median", ...pcols.map((c) => c.get(it.median) ?? "-")], ...it.players.map((p) => [p.name, ...pcols.map((c) => c.get(p) ?? "-")])]}
-                size={7.5}
-                dense
-              />
-              <Provenance>Per minute = the session total ÷ his minutes (minutes from Catapult: distance ÷ metres per minute), so a long and a short session compare fairly. Explosive per minute = the B2-3 rate Catapult sends, as on the OpenField chart. Top accel/decel = the sharpest speed-up and braking of the session, m/s². From Catapult (player_load_per_minute, meterage_per_minute, max effort acceleration/deceleration).</Provenance>
-            </Section>
-          </BrandPage>
-        );
-      })() : null}
+      <SessionIntensityPdfPage intensity={d.intensity} pageProps={pageProps} />
 
       <SessionEnoughPdfPage enough={d.enough} teamName={team} sessionDate={d.sessionDate} />
       <SessionDrillsPdfPage drills={d.drills} teamName={team} sessionDate={d.sessionDate} />

@@ -193,3 +193,28 @@ export function perMinuteFromRow(r: Record<string, unknown>): PerMinute {
     explPerMin: val(r.explosive_efforts_b2_b3_per_min),
   });
 }
+
+/** One session's intensity block (per player + squad median) from that day's rows — the post-training page, its
+ *  PDF and the dashboard's post-training PDF all build it here. One row per player (the first with a reading),
+ *  highest load per minute first. Rows need INTENSITY_COLS + PER_MIN_COLS. */
+export function buildSessionIntensityBlock(rows: Array<Record<string, unknown>>, nameOf: (playerId: string) => string): SessionIntensityBlock | null {
+  const seen = new Set<string>();
+  const players: SessionIntensityBlock["players"] = [];
+  for (const r of rows) {
+    const id = String(r.player_id);
+    if (seen.has(id)) continue;
+    const si = intensityOf(r);
+    if (!hasIntensity(si)) continue;
+    seen.add(id);
+    players.push({ playerId: id, name: nameOf(id), ...si, pm: perMinuteFromRow(r) });
+  }
+  if (!players.length) return null;
+  players.sort((a, b) => (b.plPerMin ?? -1) - (a.plPerMin ?? -1) || a.name.localeCompare(b.name));
+  return {
+    players,
+    median: {
+      ...(Object.fromEntries(INTENSITY_KEYS.map((k) => [k, medianOf(players.map((p) => p[k]))])) as SessionIntensity),
+      pm: Object.fromEntries(PER_MIN_KEYS.map((k) => [k, medianOf(players.map((p) => p.pm?.[k] ?? null))])) as PerMinute,
+    },
+  };
+}

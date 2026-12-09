@@ -55,3 +55,20 @@ describe("per minute (2026-12-09)", () => {
     expect(fmtPerMin("hsr", 5, false)).toBe("5.0");
   });
 });
+
+describe("buildSessionIntensityBlock", () => {
+  it("one row per player, highest load per minute first, squad median incl. per minute", async () => {
+    const { buildSessionIntensityBlock } = await import("../sessionIntensity");
+    const rows = [
+      { player_id: "a", total_distance: 6000, meterage_per_minute: 100, player_load_per_minute: 9, velocity_band5_total_distance: 300 },
+      { player_id: "b", total_distance: 6000, meterage_per_minute: 120, player_load_per_minute: 11, velocity_band5_total_distance: 500 },
+      { player_id: "a", total_distance: 1, meterage_per_minute: 1, player_load_per_minute: 99 }, // a second row for a is ignored
+      { player_id: "c" }, // no reading
+    ];
+    const b = buildSessionIntensityBlock(rows, (id) => `P ${id}`)!;
+    expect(b.players.map((p) => p.playerId)).toEqual(["b", "a"]);
+    expect(b.median.plPerMin).toBe(10);
+    expect(b.median.pm?.minutes).toBe(55); // 60 and 50 min
+    expect(buildSessionIntensityBlock([{ player_id: "x" }], () => "x")).toBeNull();
+  });
+});

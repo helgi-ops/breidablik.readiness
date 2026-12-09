@@ -194,7 +194,7 @@ import {
 import { usePlan } from "@/lib/micropulse/product";
 import UpgradeWall from "@/components/micropulse/UpgradeWall";
 import { EXCLUDE_PREV_CLUB_OR } from "@/lib/micropulse/load/previousClub";
-import { INTENSITY_LABEL, INTENSITY_WHY, PER_MIN_LABEL, PER_MIN_WHY, fmtIntensity, fmtPerMin, hasIntensity, intensityOf, perMinuteFromRow, type PerMinKey, type PerMinute, type SessionIntensity } from "@/lib/micropulse/load/sessionIntensity";
+import { INTENSITY_COLS, INTENSITY_LABEL, INTENSITY_WHY, PER_MIN_COLS, PER_MIN_LABEL, PER_MIN_WHY, buildSessionIntensityBlock, fmtIntensity, fmtPerMin, hasIntensity, intensityOf, perMinuteFromRow, type PerMinKey, type PerMinute, type SessionIntensity, type SessionIntensityBlock } from "@/lib/micropulse/load/sessionIntensity";
 import { EXPLOSIVE_DAY_COLS, explosiveFromRow } from "@/lib/micropulse/explosiveEfforts/acwr";
 
 /** -----------------------------
@@ -430,6 +430,8 @@ export type PostTrainingReportData = {
   enough?: SessionEnough | null;
   /** The drills — load per drill and per set from the Catapult periods (null without periods). */
   drills?: DrillReport | null;
+  /** Every main variable per minute per player + squad median (same reading as the Post-Training page). */
+  intensity?: SessionIntensityBlock | null;
   /** Load explainability — team metrics today vs the recent norm and the
    *  peak-load (≈ match) day, the player distribution, and per-player spikes. */
   loadSummary: {
@@ -6089,7 +6091,7 @@ export default function CoachPage() {
       // Fetch only columns that actually exist in player_external_load_daily
       const { data: loadRows, error: loadErr } = await supabase
         .from("player_external_load_daily")
-        .select("player_id, date, total_distance, velocity_band5_total_distance, velocity_band6_total_distance, accel_b2_3_tot_effs_gen2, tot_as, decel_b2_3_tot_effs_gen2, tot_ds, total_player_load, player_load_per_minute, max_vel, ima_fr_band58_total_distance, ima_accel, ima_decel, jumps, ima_cod_left_high, ima_cod_left_medium, ima_cod_left_low, ima_cod_right_high, ima_cod_right_medium, ima_cod_right_low")
+        .select("player_id, date, total_distance, velocity_band5_total_distance, velocity_band6_total_distance, accel_b2_3_tot_effs_gen2, tot_as, decel_b2_3_tot_effs_gen2, tot_ds, total_player_load, player_load_per_minute, max_vel, ima_fr_band58_total_distance, ima_accel, ima_decel, jumps, ima_cod_left_high, ima_cod_left_medium, ima_cod_left_low, ima_cod_right_high, ima_cod_right_medium, ima_cod_right_low, " + INTENSITY_COLS + ", " + PER_MIN_COLS)
         .in("source", ["catapult", "manual", "titan", "kinexon"])
         .in("player_id", playerIds)
         .gte("date", chronicStart)
@@ -6419,7 +6421,7 @@ export default function CoachPage() {
               imaAccel: number | null; imaDecel: number | null; imaCod: number | null; jumps: number | null;
             }>();
             const z = (v: unknown) => num(v) ?? 0;
-            for (const r of (loadRows ?? []) as Array<Record<string, unknown>>) {
+            for (const r of (loadRows ?? []) as unknown as Array<Record<string, unknown>>) {
               if (String(r.date) !== sessionDate) continue;
               const cod = z(r.ima_cod_left_high) + z(r.ima_cod_left_medium) + z(r.ima_cod_left_low) +
                 z(r.ima_cod_right_high) + z(r.ima_cod_right_medium) + z(r.ima_cod_right_low);
@@ -6508,6 +6510,11 @@ export default function CoachPage() {
         rttSummary,
         enough,
         drills,
+        // Per minute — the session day's rows, the same builder as the Post-Training page.
+        intensity: buildSessionIntensityBlock(
+          ((loadRows ?? []) as unknown as Array<Record<string, unknown>>).filter((r) => String(r.date ?? "").slice(0, 10) === sessionDate),
+          (id) => String((playerData as Array<Record<string, unknown>>).find((p) => String(p.id) === id)?.full_name ?? "—").trim(),
+        ),
       };
 
       if (reportPlayers.length === 0) {
