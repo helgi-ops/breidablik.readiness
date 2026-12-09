@@ -5,22 +5,23 @@
  * plain-language load verdict for the team + per-player exceptions, by feeding
  * the existing signal libs' outputs into the pure `loadVerdict` synthesis.
  *
- * REUSES (does not duplicate / does not modify): `computePlayerLoadAcwr`
- * (primary band driver), `computeFosterMetrics` (monotony), and the pure
- * `computeLoadVerdict`. Braking / HSR / HID / metabolic are expressed as a
+ * The BAND comes from the one load-spike engine (`loadTeamSpikes`, lib/micropulse/spike) — this
+ * week vs his own EWMA-28 base and his own week-to-week swing. `computeFosterMetrics` (monotony)
+ * and the pure `computeLoadVerdict` add tiles and words. Braking / HSR / HID / metabolic are expressed as a
  * recent-peak-vs-28-day-baseline z (no existing lib returns those in z form).
  * Coach/staff only (same auth pattern as ksi-report).
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
-import { computePlayerLoadAcwr, type DailyLoad } from "@/lib/micropulse/playerLoadAcwr";
 import { computeFosterMetrics } from "@/lib/micropulse/foster";
 import { computeLoadVerdict, type LoadVerdictInput, type LoadVerdict } from "@/lib/micropulse/loadVerdict";
 import { resolveCapabilities } from "@/lib/micropulse/interpretation/resolveCapabilities";
 import { DIMENSIONS } from "@/lib/micropulse/interpretation/registry";
 import { computeIntensityVerdict, type IntensityVerdict } from "@/lib/micropulse/intensityVerdict";
 import { oneRowPerDate } from "@/lib/micropulse/load/oneRowPerDate";
+import { loadTeamSpikes } from "@/lib/micropulse/spike/loader";
+import { SPIKE_CITATIONS, type PlayerSpike } from "@/lib/micropulse/spike";
 import { verifiedUserForToken } from "@/lib/notifications/auth";
 
 export const runtime = "nodejs";
@@ -70,6 +71,23 @@ function monotonyFor(rows: Row[], end: string): number | null {
   return computeFosterMetrics(loads).monotony;
 }
 
+/** All external-load sources (vendor-neutral), paged past PostgREST's 1000-row cap (was `.limit(8000)`, unpaged). */
+async function readLoadPaged(sb: ReturnType<typeof getSupabase>, teamId: string, from: string, to: string) {
+  const out: Array<Record<string, unknown>> = [];
+  for (let off = 0; off < 50_000; off += 1000) {
+    const { data, error } = await sb.from("player_external_load_daily")
+      // catapult (football GPS), titan (basketball IMU), kinexon, wimu, manual overrides — deduped per player-date
+      // below (manual wins). Sources without a column simply read null.
+      .select("player_id, date, source, total_player_load, decelerations, accelerations, high_speed_distance, total_distance, metabolic_power, player_load_per_minute, high_metabolic_load_distance_m, ima_accel, ima_decel, ima_total")
+      .eq("team_id", teamId).gte("date", from).lte("date", to)
+      .order("player_id").order("date").range(off, off + 999);
+    if (error) throw new Error(error.message);
+    out.push(...((data ?? []) as Array<Record<string, unknown>>));
+    if ((data ?? []).length < 1000) break;
+  }
+  return out;
+}
+
 const SEVERITY: Record<LoadVerdict["band"], number> = { SPIKING: 3, BUILDING: 2, UNDER: 1, SUSTAINABLE: 0 };
 
 export async function GET(req: NextRequest) {
@@ -82,16 +100,10 @@ export async function GET(req: NextRequest) {
   const date = dateParam && isIso(dateParam) ? dateParam : new Date().toISOString().slice(0, 10);
   const from = addDays(date, -34);
 
-  const [playersRes, loadRes, caps] = await Promise.all([
+  const [playersRes, loadRows, spikes, caps] = await Promise.all([
     supabase.from("players").select("id, full_name").eq("team_id", teamId).eq("is_active", true),
-    supabase.from("player_external_load_daily")
-      // All external-load sources (vendor-neutral): catapult (football GPS),
-      // titan (basketball indoor IMU), kinexon (coming), wimu, manual overrides.
-      // Deduped to one row per player-date below (manual wins). The engine
-      // tolerates the columns a source doesn't carry (e.g. Titan has only
-      // PlayerLoad → ACWR from PlayerLoad; GPS/decel/IMA simply read null).
-      .select("player_id, date, source, total_player_load, decelerations, accelerations, high_speed_distance, total_distance, metabolic_power, player_load_per_minute, high_metabolic_load_distance_m, ima_accel, ima_decel, ima_total")
-      .eq("team_id", teamId).gte("date", from).lte("date", date).limit(8000),
+    readLoadPaged(supabase, teamId, from, date),
+    loadTeamSpikes(supabase, teamId, date).catch(() => null),
     // Capability-driven confidence: which of the 5 interpretation dimensions this
     // club's signals actually support over the window (data, not tier). Same engine
     // for every tier; lower tiers simply cover fewer dimensions (shown honestly).
@@ -101,7 +113,7 @@ export async function GET(req: NextRequest) {
 
   const players = (playersRes.data ?? []) as Array<{ id: string; full_name: string | null }>;
   const byPlayer = new Map<string, Row[]>();
-  for (const r of (loadRes.data ?? []) as Array<Record<string, unknown>>) {
+  for (const r of loadRows) {
     const id = String(r.player_id);
     if (!byPlayer.has(id)) byPlayer.set(id, []);
     byPlayer.get(id)!.push({ date: String(r.date), source: r.source == null ? null : String(r.source), pl: num(r.total_player_load), decel: num(r.decelerations), accel: num(r.accelerations), hsr: num(r.high_speed_distance), dist: num(r.total_distance), metabolic: num(r.metabolic_power), plPerMin: num(r.player_load_per_minute), hml: num(r.high_metabolic_load_distance_m), imaAccel: num(r.ima_accel), imaDecel: num(r.ima_decel), imaTotal: num(r.ima_total) });
@@ -120,13 +132,15 @@ export async function GET(req: NextRequest) {
     loadProfile: "eccentric" | "concentric" | "balanced" | null;
     ima: { accel: SZ; decel: SZ; total: SZ };
   };
-  const perPlayer: Array<{ player_id: string; name: string; verdict: LoadVerdict; intensity: IntensityVerdict; figures: PlayerFigures; signals: PlayerSignals }> = [];
+  const perPlayer: Array<{ player_id: string; name: string; verdict: LoadVerdict; intensity: IntensityVerdict; figures: PlayerFigures; signals: PlayerSignals; spike: PlayerSpike | null }> = [];
+  const spikeBy = new Map((spikes?.players ?? []).map((x) => [x.playerId, x.spike]));
+  const squadReturn = spikes?.summary.squadReturn ?? null;
   for (const p of players) {
     // One row per player-date across sources (manual correction wins), then sort.
     const rows = oneRowPerDate(byPlayer.get(p.id) ?? []).sort((a, b) => a.date.localeCompare(b.date));
     if (!rows.length) continue;
-    const acwrPayload = computePlayerLoadAcwr(rows.map((r): DailyLoad => ({ date: r.date, load: r.pl })), date);
-    if (acwrPayload.daysObserved === 0) continue; // no real sessions in window — skip
+    const spike: PlayerSpike | null = spikeBy.get(p.id) ?? null;
+    if (!rows.some((r) => (r.pl ?? 0) > 0 || (r.dist ?? 0) > 0)) continue; // no real sessions in window — skip
 
     const thisMono = monotonyFor(rows, date);
     const lastMono = monotonyFor(rows, addDays(date, -7));
@@ -137,7 +151,7 @@ export async function GET(req: NextRequest) {
 
     const input: LoadVerdictInput = {
       subject: { name: (p.full_name ?? "—").trim().split(" ")[0] },
-      acwr: { ratio: acwrPayload.ratio, band: acwrPayload.band, daysObserved: acwrPayload.daysObserved },
+      spike,
       braking, hsr, hid, metabolic,
       monotony: { monotony: thisMono, strain: null, rising: thisMono != null && lastMono != null && thisMono > lastMono },
     };
@@ -166,7 +180,8 @@ export async function GET(req: NextRequest) {
       ? Math.round(((hsrNow - hsrMean) / hsrMean) * 100)
       : null;
     const figures: PlayerFigures = {
-      acwr: acwrPayload.ratio,
+      // "Load vs his usual" — the spike engine's PlayerLoad ratio (this week ÷ his EWMA-28), the one ratio in the app.
+      acwr: spike?.metrics.find((m) => m.metric === "player_load")?.ratio ?? null,
       bodyLoad: recentRow?.pl ?? null,
       hsr: hsrNow,
       hsrDeltaPct,
@@ -195,30 +210,33 @@ export async function GET(req: NextRequest) {
       },
     };
 
-    perPlayer.push({ player_id: p.id, name: (p.full_name ?? "—").trim(), verdict: computeLoadVerdict(input), intensity, figures, signals });
+    perPlayer.push({ player_id: p.id, name: (p.full_name ?? "—").trim(), verdict: computeLoadVerdict(input), intensity, figures, signals, spike });
   }
 
   // ── Team verdict: squad-level band + named per-player exceptions ──
   const n = perPlayer.length || 1;
   const counts = { SPIKING: 0, BUILDING: 0, UNDER: 0, SUSTAINABLE: 0 } as Record<LoadVerdict["band"], number>;
   for (const p of perPlayer) counts[p.verdict.band]++;
+  // Back-after-a-break squad: the squad line covers those players, so only the ones beyond it are exceptions.
+  const coveredBySquadLine = (p: (typeof perPlayer)[number]) => !!squadReturn && !!p.spike?.returnFromBreak;
   const exceptions = perPlayer
-    .filter((p) => p.verdict.band !== "SUSTAINABLE")
+    .filter((p) => p.verdict.band !== "SUSTAINABLE" && !coveredBySquadLine(p))
     .sort((a, b) => SEVERITY[b.verdict.band] - SEVERITY[a.verdict.band]);
 
-  // Squad band: a band the squad collectively sits in (≥25% of players), else sustainable.
+  // Squad band: back after a break → BUILDING (a build-up, one line); else a band ≥ 25 % of the squad sits in.
   let teamBand: LoadVerdict["band"] = "SUSTAINABLE";
-  for (const b of ["SPIKING", "BUILDING", "UNDER"] as const) { if (counts[b] / n >= 0.25) { teamBand = b; break; } }
+  if (squadReturn) teamBand = "BUILDING";
+  else for (const b of ["SPIKING", "BUILDING", "UNDER"] as const) { if (counts[b] / n >= 0.25) { teamBand = b; break; } }
 
-  const spiking = perPlayer.filter((p) => p.verdict.band === "SPIKING");
-  const topDriver = spiking[0]?.verdict.drivers[0]?.plain ?? null;
-  const names = spiking.map((p) => p.name.split(" ")[0]);
-  const teamSentence = {
-    EN: `Squad load is ${teamBand.toLowerCase()} this week${spiking.length ? `; ${spiking.length} player${spiking.length > 1 ? "s" : ""} carrying ${topDriver?.EN ?? "elevated load"} — ${names.join(", ")}` : ""}.`,
-    IS: `Álag liðsins er ${teamBand === "SPIKING" ? "að rjúka upp" : teamBand === "BUILDING" ? "að byggjast upp" : teamBand === "UNDER" ? "undir grunnlínu" : "sjálfbært"} þessa viku${spiking.length ? `; ${spiking.length} leikm. með ${topDriver?.IS ?? "hækkað álag"} — ${names.join(", ")}` : ""}.`,
-  };
+  // The team sentence is the spike engine's team summary (one wording source).
+  const sum = spikes?.summary;
+  const teamSentence = sum
+    ? { EN: sum.headline.en, IS: sum.headline.is }
+    : { EN: "No load-spike reading for the squad today.", IS: "Engin álagsspike-mæling fyrir liðið í dag." };
   const avgCoverage = perPlayer.length ? Math.round((perPlayer.reduce((s, p) => s + p.verdict.confidence.coverage, 0) / perPlayer.length) * 100) / 100 : 0;
-  const minBaseline = perPlayer.length ? Math.min(...perPlayer.map((p) => p.verdict.confidence.baselineDays)) : 0;
+  // Baseline maturity over the players the engine could judge (a new signing still "building" doesn't sink the squad).
+  const judged = perPlayer.filter((p) => p.spike && p.spike.band !== "building");
+  const minBaseline = judged.length ? Math.min(...judged.map((p) => p.verdict.confidence.baselineDays)) : 0;
 
   // Confidence is now capability-driven: dimensionsCovered/5 + baseline maturity
   // (docs/interpretation-architecture.md, step 4). A Core club covering 4/5
@@ -273,7 +291,9 @@ export async function GET(req: NextRequest) {
         dimensions: caps.dimensions,      // best metric chosen per dimension (drill-down)
       },
       intensity: teamIntensity,           // work-rate-vs-own-usual tile (Task B)
+      squadReturn,                        // back after a break → one squad line (spike engine)
     },
+    citations: SPIKE_CITATIONS,
     exceptions,
     players: perPlayer.sort((a, b) => SEVERITY[b.verdict.band] - SEVERITY[a.verdict.band] || a.name.localeCompare(b.name, "is")),
   });

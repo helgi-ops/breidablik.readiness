@@ -24,7 +24,7 @@ import {
   deriveFitnessTrendSignal, deriveBodyCompSignal, deriveSpeedZonesSignal,
   derivePositionFitnessSignal, deriveStrength1rmSignal, deriveStrengthPhaseSignal,
   deriveCccGateTeamSignal, derivePlayerCccGateSignals,
-  deriveLoadAcwrTeamSignal, derivePlayerLoadAcwrSignals,
+  deriveLoadSpikeTeamSignal, derivePlayerLoadSpikeSignals,
   deriveSprintDropTeamSignal, derivePlayerSprintDropSignals,
   deriveStrideFatigueTeamSignal, derivePlayerStrideFatigueSignals,
   deriveLongRunLoadTeamSignal, derivePlayerLongRunLoadSignals,
@@ -43,7 +43,7 @@ import { loadTeamWearableRecovery } from "@/lib/micropulse/wearableRecovery/team
 import { loadTeamHrLoadSignals } from "@/lib/micropulse/hrLoad/signalLoad";
 import { loadTeamRecoveryWatch } from "@/lib/micropulse/recoveryWatch/teamLoad";
 import { loadTeamCccGateSignals } from "@/lib/micropulse/ccc/signalLoad";
-import { loadTeamLoadAcwrSignals } from "@/lib/micropulse/playerLoadAcwr/signalLoad";
+import { loadTeamLoadSpikeSignal } from "@/lib/micropulse/spike/signalLoad";
 import { loadTeamSprintDropSignals } from "@/lib/micropulse/sprintSpeedDrop/signalLoad";
 import { loadTeamStrideFatigueSignals } from "@/lib/micropulse/strideLength/signalLoad";
 import { loadTeamLongRunLoadSignals } from "@/lib/micropulse/longRuns/signalLoad";
@@ -80,7 +80,7 @@ export async function computeTeamSignals(sb: SupabaseClient, teamId: string, tod
     loadTeamStrength1rmLite(sb, teamId).catch(() => []),
     loadTeamStrengthPhaseLite(sb, teamId).catch(() => ({ phase: null, needBodyComp: 0, total: 0, weeksToOpener: null })),
     loadTeamCccGateSignals(sb, teamId).catch(() => []),
-    loadTeamLoadAcwrSignals(sb, teamId, today).catch(() => []),
+    loadTeamLoadSpikeSignal(sb, teamId, today).catch(() => ({ players: [], squadReturn: null, headline: { en: "", is: "" } })),
     loadTeamSprintDropSignals(sb, teamId, today).catch(() => []),
     loadTeamStrideFatigueSignals(sb, teamId, today).catch(() => []),
     loadSessionEnoughForSignal(sb, teamId, today).catch(() => null),
@@ -93,8 +93,8 @@ export async function computeTeamSignals(sb: SupabaseClient, teamId: string, tod
   const strength1rm = deriveStrength1rmSignal(strengthLite);
   const strengthPhase = deriveStrengthPhaseSignal(strengthPhaseLite);
 
-  const loadAcwr = deriveLoadAcwrTeamSignal(acwrReads);
-  const loadAcwrPlayers = derivePlayerLoadAcwrSignals(acwrReads);
+  const loadAcwr = deriveLoadSpikeTeamSignal(acwrReads);
+  const loadAcwrPlayers = derivePlayerLoadSpikeSignals(acwrReads);
   const sprintDrop = deriveSprintDropTeamSignal(sprintDropReads);
   const sprintDropPlayers = derivePlayerSprintDropSignals(sprintDropReads);
   const strideFatigue = deriveStrideFatigueTeamSignal(strideFatigueReads);

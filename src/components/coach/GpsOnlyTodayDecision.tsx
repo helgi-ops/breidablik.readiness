@@ -143,9 +143,10 @@ function fmtInt(n: number | null): string {
   if (n == null || !Number.isFinite(n)) return "—";
   return Math.round(n).toLocaleString("is-IS");
 }
+/** This week's load ÷ his usual (the spike engine's PlayerLoad ratio). Above 3 reads "> 3×" (base near zero after a break). */
 function fmtAcwr(n: number | null): string {
   if (n == null || !Number.isFinite(n)) return "—";
-  return n.toFixed(2);
+  return n > 3 ? "> 3×" : `${n.toFixed(2)}×`;
 }
 function fmtHsr(f: LoadVerdictResponse["players"][number]["figures"]): string | null {
   if (f.hsrDeltaPct != null && Number.isFinite(f.hsrDeltaPct)) {
@@ -342,7 +343,7 @@ export function GpsOnlyLoadSummary({ data, lang, isKinexon = false }: { data: Lo
           const style = BAND_STYLE[band];
           const driver = p.verdict.drivers?.[0]?.plain?.[lang === "IS" ? "IS" : "EN"] ?? L(lang, "stable load", "stöðugt álag");
           const acwr = fmtAcwr(p.figures.acwr);
-          const driverLine = `ACWR ${acwr} · ${driver}`;
+          const driverLine = `${L(lang, "Load", "Álag")} ${acwr} · ${driver}`;
           const hsr = fmtHsr(p.figures);
           return (
             <button
@@ -395,8 +396,8 @@ export function GpsOnlyLoadSummary({ data, lang, isKinexon = false }: { data: Lo
                   {L(lang, "Body load", "Líkamsálag")}{isKinexon ? <span className="ml-0.5 text-slate-400">ⓘ</span> : null}
                   <b className="mt-0.5 block font-archivo text-[15px] normal-case tracking-normal text-[#14181c]">{fmtInt(p.figures.bodyLoad)}</b>
                 </div>
-                <div className="text-[10.5px] uppercase tracking-wide text-slate-500">
-                  ACWR
+                <div className="text-[10.5px] uppercase tracking-wide text-slate-500" title={L(lang, "This week vs his usual week (EWMA-28)", "Þessi vika vs hans venjulega viku (EWMA-28)")}>
+                  {L(lang, "Vs usual", "Vs venja")}
                   <b className="mt-0.5 block font-archivo text-[15px] normal-case tracking-normal text-[#14181c]">{acwr}</b>
                 </div>
                 {hsr ? (
@@ -596,8 +597,8 @@ export function GpsOnlyLoadDetailModal({ player, uf, lang, isKinexon = false, on
             {L(lang, "Body load", "Líkamsálag")}{isKinexon ? <span className="ml-0.5 text-slate-400">ⓘ</span> : null}
             <b className="mt-0.5 block font-archivo text-lg normal-case tracking-normal text-[#14181c]">{fmtInt(player.figures.bodyLoad)}</b>
           </div>
-          <div className="text-[10.5px] uppercase tracking-wide text-slate-500">
-            ACWR
+          <div className="text-[10.5px] uppercase tracking-wide text-slate-500" title={L(lang, "This week vs his usual week (EWMA-28)", "Þessi vika vs hans venjulega viku (EWMA-28)")}>
+            {L(lang, "Vs usual", "Vs venja")}
             <b className="mt-0.5 block font-archivo text-lg normal-case tracking-normal text-[#14181c]">{fmtAcwr(player.figures.acwr)}</b>
           </div>
           {hsr ? (

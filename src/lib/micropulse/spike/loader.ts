@@ -74,10 +74,12 @@ async function loadRows(sb: SupabaseClient, playerIds: string[], from: string, t
 
 export type TeamSpikeResult = { date: string; players: SpikePlayer[]; summary: SpikeTeamSummary };
 
-/** Spike verdicts for a team's active players on `date` (default: today). */
-export async function loadTeamSpikes(sb: SupabaseClient, teamId: string, date: string): Promise<TeamSpikeResult> {
+/** Spike verdicts for a team's active players on `date` (optionally only `playerIds`, e.g. the player drawer). */
+export async function loadTeamSpikes(sb: SupabaseClient, teamId: string, date: string, opts: { playerIds?: string[] } = {}): Promise<TeamSpikeResult> {
   const from = addDays(date, -(SERIES_DAYS - 1));
-  const { data: roster, error } = await sb.from("players").select("id, full_name").eq("team_id", teamId).eq("is_active", true);
+  let q = sb.from("players").select("id, full_name").eq("team_id", teamId).eq("is_active", true);
+  if (opts.playerIds?.length) q = q.in("id", opts.playerIds);
+  const { data: roster, error } = await q;
   if (error) throw new Error(error.message);
   const players = (roster ?? []) as Array<{ id: string; full_name: string | null }>;
   if (!players.length) return { date, players: [], summary: summarizeTeamSpikes([]) };

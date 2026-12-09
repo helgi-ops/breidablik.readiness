@@ -6,13 +6,13 @@ import {
   deriveFitnessTrendSignal, deriveBodyCompSignal, deriveSpeedZonesSignal,
   derivePositionFitnessSignal, deriveStrength1rmSignal, deriveStrengthPhaseSignal,
   deriveCccGateTeamSignal, derivePlayerCccGateSignals,
-  deriveLoadAcwrTeamSignal, derivePlayerLoadAcwrSignals,
+  deriveLoadSpikeTeamSignal, derivePlayerLoadSpikeSignals,
   deriveSprintDropTeamSignal, derivePlayerSprintDropSignals,
   deriveStrideFatigueTeamSignal, derivePlayerStrideFatigueSignals,
   deriveLongRunLoadTeamSignal, derivePlayerLongRunLoadSignals,
   deriveNearMaxTeamSignal, derivePlayerNearMaxSignals, dropDueWhereSprintSuppressed,
   type FitnessTrendLite, type BodyCompLite, type SpeedZonesLite,
-  type PositionFitnessLite, type CccGateReadLite, type LoadAcwrLite, type SprintDropLite,
+  type PositionFitnessLite, type CccGateReadLite, type LoadSpikeLite, type LoadSpikeTeamRead, type SprintDropLite,
   type StrideFatigueLite, type LongRunLoadLite, type NearMaxLite,
 } from "../index";
 
@@ -149,54 +149,49 @@ describe("derivePlayerCccGateSignals (attention-row enrichment)", () => {
   });
 });
 
-const acwr = (over: Partial<LoadAcwrLite> = {}): LoadAcwrLite =>
-  ({ playerId: "p1", name: "Jón Þór", ratio: 1.6, band: "RISK", severity: "concern", acuteMean: 520, chronicMean: 325, daysObserved: 20, estimatedDays: 0, awayDays: 0, stale: false, ...over });
+const sp = (over: Partial<LoadSpikeLite> = {}): LoadSpikeLite =>
+  ({ playerId: "p1", name: "Jón Þór", band: "spike", headline: { en: "Load spike: high-speed running jumped beyond his normal range this week — high-speed running 2.1× his usual.", is: "Álagsspike" }, counterfactual: { en: "If his high-speed running this week had been ≤ 1500 (it was 2400), it would read in line.", is: "Ef …" }, confidence: "high", estimatedShare: 0, ...over });
+const read = (players: LoadSpikeLite[], squadReturn: LoadSpikeTeamRead["squadReturn"] = null): LoadSpikeTeamRead =>
+  ({ players, squadReturn, headline: { en: squadReturn ? `The squad is back after ${squadReturn.daysOff} days off — the next 3–4 weeks are a build-up.` : "", is: "" } });
 
-describe("deriveLoadAcwrTeamSignal (external-load spike)", () => {
-  it("no flagged player → steady (the loader only hands over WATCH/RISK, so [] = quiet)", () => {
-    expect(deriveLoadAcwrTeamSignal([]).level).toBe("steady");
+describe("deriveLoadSpikeTeamSignal (the one spike engine)", () => {
+  it("nobody flagged → steady", () => expect(deriveLoadSpikeTeamSignal(read([])).level).toBe("steady"));
+  it("a lone rising player stays steady at team level (over-flagging guard)", () => {
+    expect(deriveLoadSpikeTeamSignal(read([sp({ band: "rising" })])).level).toBe("steady");
   });
-  it("a stale window is dropped — never fires a spike on an empty acute window", () => {
-    expect(deriveLoadAcwrTeamSignal([acwr({ stale: true })]).level).toBe("steady");
-  });
-  it("a lone WATCH-band climb stays steady at team level (over-flagging guard)", () => {
-    expect(deriveLoadAcwrTeamSignal([acwr({ band: "WATCH", severity: "watch", ratio: 1.35 })]).level).toBe("steady");
-  });
-  it("a clean RISK spike → elevated, cited, decel href, beside the colour", () => {
-    const s = deriveLoadAcwrTeamSignal([acwr()]);
+  it("a trusted spike → elevated, cited, decel href, beside the colour", () => {
+    const s = deriveLoadSpikeTeamSignal(read([sp()]));
     expect(s.level).toBe("elevated");
     expect(s.engine).toBe("load_acwr");
     expect(s.href).toBe("/coach/decel-intelligence");
-    expect(s.why.en[0]).toMatch(/sharp load spike/i);
+    expect(s.why.en[0]).toMatch(/1 with a load spike beyond their own usual swing: Jón/);
     expect(s.counterfactual?.en).toMatch(/Gabbett 2016/);
     expect(s.counterfactual?.en.toLowerCase()).toMatch(/never the readiness colour/);
   });
-  it("a RISK spike resting ≥½ on estimated/away never escalates past watch + loses confidence (#2.2-aware)", () => {
-    const s = deriveLoadAcwrTeamSignal([acwr({ daysObserved: 10, estimatedDays: 6, awayDays: 0 })]);
-    expect(s.level).toBe("watch");
-    expect(s.confidence).toBe("low");
-    expect(s.why.en.join(" ")).toMatch(/estimated/);
+  it("a spike resting on estimated / away days, or a thin base, never escalates past watch", () => {
+    expect(deriveLoadSpikeTeamSignal(read([sp({ estimatedShare: 0.6 })])).level).toBe("watch");
+    expect(deriveLoadSpikeTeamSignal(read([sp({ confidence: "low" })])).level).toBe("watch");
   });
-  it("two WATCH-band climbs → watch cluster", () => {
-    const s = deriveLoadAcwrTeamSignal([acwr({ band: "WATCH", severity: "watch", ratio: 1.35 }), acwr({ playerId: "p2", name: "Ari", band: "WATCH", severity: "watch", ratio: 1.4 })]);
+  it("squad back after a break → ONE squad line at watch, nobody listed", () => {
+    const s = deriveLoadSpikeTeamSignal(read([], { daysOff: 37, players: 14 }));
     expect(s.level).toBe("watch");
+    expect(s.why.en).toEqual(["The squad is back after 37 days off — the next 3–4 weeks are a build-up."]);
   });
 });
 
-describe("derivePlayerLoadAcwrSignals (attention-row enrichment)", () => {
-  it("one chip per clean RISK spike; WATCH-band and stale are skipped", () => {
-    const rows = derivePlayerLoadAcwrSignals([acwr(), acwr({ playerId: "p2", band: "WATCH", severity: "watch", ratio: 1.35 }), acwr({ playerId: "p3", stale: true })]);
+describe("derivePlayerLoadSpikeSignals (attention-row enrichment)", () => {
+  it("one chip per spike; rising is skipped; the engine's headline + counterfactual ride along", () => {
+    const rows = derivePlayerLoadSpikeSignals(read([sp(), sp({ playerId: "p2", band: "rising" })]));
     expect(rows).toHaveLength(1);
-    expect(rows[0].playerId).toBe("p1");
     expect(rows[0].signal.level).toBe("elevated");
-    expect(rows[0].signal.why.en[0]).toMatch(/ACWR 1\.60/);
-    expect(rows[0].signal.href).toBe("/coach/decel-intelligence");
+    expect(rows[0].signal.why.en[0]).toMatch(/^Load spike: high-speed running/);
+    expect(rows[0].signal.counterfactual?.en).toMatch(/would read in line/);
   });
-  it("a diluted RISK spike drops to watch + low confidence with a provenance note", () => {
-    const rows = derivePlayerLoadAcwrSignals([acwr({ daysObserved: 8, estimatedDays: 5 })]);
+  it("an untrusted spike drops to watch + low confidence with a provenance note", () => {
+    const rows = derivePlayerLoadSpikeSignals(read([sp({ estimatedShare: 0.5 })]));
     expect(rows[0].signal.level).toBe("watch");
     expect(rows[0].signal.confidence).toBe("low");
-    expect(rows[0].signal.why.en.join(" ")).toMatch(/5 estimated of 8 days/);
+    expect(rows[0].signal.why.en.join(" ")).toMatch(/50% of his last 28 days are estimated/);
   });
 });
 

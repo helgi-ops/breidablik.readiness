@@ -24,6 +24,7 @@ import { useEffect } from "react";
 import { PlayerSummaryCard } from "@/components/coach/PlayerSummaryCard";
 import RobustnessChip from "@/components/coach/RobustnessChip";
 import PlayerSessionIntensity from "@/components/coach/PlayerSessionIntensity";
+import PlayerLoadSpike from "@/components/coach/PlayerLoadSpike";
 
 export type DrawerColor = "GREEN" | "YELLOW" | "RED" | "GRAY";
 
@@ -335,6 +336,9 @@ export default function PlayerDecisionDrawer({ lang, open, data, onClose, onShow
         ) : null}
 
         {/* Last session's intensity (per minute + sharpest accel/decel) beside his usual — shown, not judged. */}
+        {/* Load spike — the one engine, a labelled load signal beside the colour (headline → facts → details). */}
+        {!basicOnly && <PlayerLoadSpike playerId={data.playerId} lang={lang} />}
+
         {!basicOnly && <PlayerSessionIntensity playerId={data.playerId} lang={lang} />}
 
         {/* AI summary — the plain-language synthesis (drivers + load + trajectory

@@ -1011,133 +1011,87 @@ export function derivePlayerCccGateSignals(reads: CccGateReadLite[]): PlayerSign
   }));
 }
 
-// ── external-load ACWR spike → "acute load climbing above the base" signal ────
+// ── load spike (the one engine, lib/micropulse/spike) → "jumped beyond his own usual" signal ────
 /**
- * One flagged player's external Player-Load ACWR, minimised for the chip. The
- * loader only hands over players the driver flag already fired on (band WATCH /
- * RISK) — so this list IS the flagged set. Provenance (estimated / away / stale)
- * rides along so the chip can be #2.2-aware: never cry "spike" on a window that
- * rests on fills or on carried-over old load.
+ * One player's load-spike verdict, minimised for the chip. The loader hands over only players the engine calls
+ * "spike" or "rising" — and, when the squad is back after a break, only those BEYOND the squad line.
  */
-export type LoadAcwrLite = {
+export type LoadSpikeLite = {
   playerId: string;
   name: string;
-  ratio: number;
-  band: "WATCH" | "RISK";
-  severity: "watch" | "concern" | "high";
-  acuteMean: number;
-  chronicMean: number;
-  /** Observed (real-session) days in the 28-day window. */
-  daysObserved: number;
-  /** Of those, how many are pod-forgot estimates / away-camp measurements. */
-  estimatedDays: number;
-  awayDays: number;
-  /** Acute 7-day window has no observed session — the ratio rests on old load. */
-  stale: boolean;
+  band: "spike" | "rising";
+  headline: Bi;
+  counterfactual: Bi | null;
+  confidence: "low" | "medium" | "high";
+  /** Share of the last 28 days that are estimated / away days (lowers trust). */
+  estimatedShare: number;
+};
+export type LoadSpikeTeamRead = {
+  players: LoadSpikeLite[];
+  /** ≥ 50 % of judged players back after a break → one squad line, not a list. */
+  squadReturn: { daysOff: number; players: number } | null;
+  headline: Bi;
 };
 
-const LOAD_ACWR_HREF = "/coach/decel-intelligence";
-const LOAD_ACWR_LABEL: Bi = { en: "Load spike (ACWR)", is: "Álagstopp (ACWR)" };
-/** A spike is "strong" (a real per-player chip) at the RISK band (ratio ≥ 1.5). */
-const isStrongAcwr = (r: LoadAcwrLite) => r.severity === "concern" || r.severity === "high";
-/** The ratio rests substantially on non-device numbers → down-weight, don't escalate. */
-const isAcwrDiluted = (r: LoadAcwrLite) => r.daysObserved > 0 && (r.estimatedDays + r.awayDays) >= r.daysObserved / 2;
-
-/** Provenance suffix for the why when the window includes fills / away load. */
-function acwrProvenanceNote(r: LoadAcwrLite): Bi | null {
-  const soft = r.estimatedDays + r.awayDays;
-  if (soft === 0) return null;
-  const parts: { en: string; is: string }[] = [];
-  if (r.estimatedDays > 0) parts.push({ en: `${r.estimatedDays} estimated`, is: `${r.estimatedDays} áætluð` });
-  if (r.awayDays > 0) parts.push({ en: `${r.awayDays} away-camp`, is: `${r.awayDays} úr landsliðs-ferð` });
-  const joinedEn = parts.map((p) => p.en).join(" + ");
-  const joinedIs = parts.map((p) => p.is).join(" + ");
-  return {
-    en: `${joinedEn} of ${r.daysObserved} days — read with care`,
-    is: `${joinedIs} af ${r.daysObserved} dögum — lestu með varúð`,
-  };
-}
+const LOAD_SPIKE_HREF = "/coach/decel-intelligence";
+const LOAD_SPIKE_LABEL: Bi = { en: "Load spike", is: "Álagsstökk" };
+const LOAD_SPIKE_WHY: Bi = {
+  en: "This week vs his own usual (EWMA-28, Williams 2017; uncoupled, Lolli 2019) AND vs his own week-to-week swing — a spike only when both say so (Gabbett 2016 lines 1.3 / 1.5). The SIZE of a jump, not an injury predictor (Impellizzeri 2020). Spread high-speed running over the next sessions if it fits the plan; advisory, never the readiness colour.",
+  is: "Þessi vika vs hans venjulega (EWMA-28, Williams 2017; ótengt, Lolli 2019) OG vs hans eigin vikusveiflu — stökk aðeins þegar hvort tveggja segir það (Gabbett 2016, línur 1,3 / 1,5). STÆRÐ stökks, ekki meiðslaspá (Impellizzeri 2020). Dreifðu háhraðahlaupi á næstu æfingar ef það passar plani; til leiðbeiningar, aldrei readiness-liturinn.",
+};
+/** Trusted enough to escalate: not a thin base and not resting on estimated / away days. */
+const spikeTrusted = (r: LoadSpikeLite) => r.confidence !== "low" && r.estimatedShare < 0.5;
+const nameList = (rs: LoadSpikeLite[]) => {
+  const names = rs.map((r) => r.name.split(" ")[0]).slice(0, 3);
+  return names.join(", ") + (rs.length > names.length ? ` +${rs.length - names.length}` : "");
+};
 
 /**
- * Team-level external-load ACWR chip. Conservative like robustness/wearable: a
- * clean RISK-band spike or a ≥3 cluster → elevated; a couple of flags → watch; a
- * lone WATCH-band climb stays steady at team level. #2.2-aware on two axes:
- *  • `stale` windows are dropped entirely (acute 7-day empty → the ratio is an
- *    artifact of old load carried in the chronic base, not a spike today);
- *  • a window ≥½ estimated/away never escalates to elevated and loses confidence.
- * ACWR is a spike-SIZE descriptor (Gabbett 2016), not an injury predictor
- * (Impellizzeri 2020) — advisory, beside the readiness colour, never it.
+ * Team chip. Back after a break → ONE squad line at watch (a build-up, not 20 alarms). Otherwise a trusted spike →
+ * elevated; any spike or ≥ 2 rising → watch; a lone "rising" stays steady (over-flagging guard).
  */
-export function deriveLoadAcwrTeamSignal(reads: LoadAcwrLite[]): CoachSignal {
-  const base: CoachSignal = { engine: "load_acwr", level: "steady", label: LOAD_ACWR_LABEL, why: { en: [], is: [] }, confidence: null, counterfactual: null, href: LOAD_ACWR_HREF };
-  const flagged = reads.filter((r) => !r.stale);
-  if (flagged.length === 0) return base;
-
-  const strong = flagged.filter(isStrongAcwr);
-  const strongClean = strong.filter((r) => !isAcwrDiluted(r));
-  const level: SignalLevel = strongClean.length > 0 || flagged.length >= 3 ? "elevated"
-    : strong.length > 0 || flagged.length === 2 ? "watch"
+export function deriveLoadSpikeTeamSignal(read: LoadSpikeTeamRead): CoachSignal {
+  const base: CoachSignal = { engine: "load_acwr", level: "steady", label: LOAD_SPIKE_LABEL, why: { en: [], is: [] }, confidence: null, counterfactual: null, href: LOAD_SPIKE_HREF };
+  const spikes = read.players.filter((r) => r.band === "spike");
+  const rising = read.players.filter((r) => r.band === "rising");
+  const level: SignalLevel = spikes.some(spikeTrusted) ? "elevated"
+    : read.squadReturn || spikes.length > 0 || rising.length >= 2 ? "watch"
     : "steady";
   if (level === "steady") return base;
-
-  const lead = strong.length ? strong : flagged;
-  const names = lead.map((r) => r.name.split(" ")[0]).slice(0, 3);
-  const more = lead.length - names.length;
-  const nameList = names.join(", ") + (more > 0 ? ` +${more}` : "");
-  const anyClean = flagged.some((r) => !isAcwrDiluted(r));
-  const conf: CoachSignal["confidence"] = anyClean && flagged.some((r) => r.daysObserved >= 14) ? "high" : anyClean ? "moderate" : "low";
-  const diluted = flagged.filter(isAcwrDiluted);
-
-  return {
-    ...base, level, confidence: conf,
-    why: {
-      en: [strong.length
-        ? `${strong.length} with a sharp load spike (ACWR ≥ 1.5): ${nameList}`
-        : `${flagged.length} with acute load climbing above the 28-day base (ACWR > 1.3): ${nameList}`,
-        ...(diluted.length ? [`${diluted.length} of these rest partly on estimated / away-camp days`] : [])],
-      is: [strong.length
-        ? `${strong.length} með snarpt álagstopp (ACWR ≥ 1,5): ${nameList}`
-        : `${flagged.length} með bráðaálag yfir 28-daga grunni (ACWR > 1,3): ${nameList}`,
-        ...(diluted.length ? [`${diluted.length} þeirra byggja að hluta á áætluðum / landsliðs-dögum`] : [])],
-    },
-    counterfactual: {
-      en: "Acute:chronic external-load ratio vs the 28-day base (Gabbett 2016; Hulin 2014) — a spike-SIZE descriptor, not an injury predictor (Impellizzeri 2020). Lighten the next session's high-speed running if it fits the plan; advisory, never the readiness colour.",
-      is: "Bráða:krónískt álagshlutfall vs 28-daga grunn (Gabbett 2016; Hulin 2014) — lýsir STÆRÐ topps, ekki meiðsla-spá (Impellizzeri 2020). Minnkaðu háhraðahlaup næstu æfingar ef það passar við áætlun; til leiðbeiningar, aldrei readiness-liturinn.",
-    },
-  };
+  const en: string[] = [], is: string[] = [];
+  if (read.squadReturn) { en.push(read.headline.en); is.push(read.headline.is); }
+  if (spikes.length) {
+    en.push(`${spikes.length} with a load spike beyond their own usual swing: ${nameList(spikes)}`);
+    is.push(`${spikes.length} með álagsstökk umfram eigin sveiflu: ${nameList(spikes)}`);
+  }
+  if (rising.length) {
+    en.push(`${rising.length} rising — watch the next sessions: ${nameList(rising)}`);
+    is.push(`${rising.length} á uppleið — fylgstu með næstu æfingum: ${nameList(rising)}`);
+  }
+  const all = read.players;
+  const confidence: CoachSignal["confidence"] = all.some((r) => r.confidence === "high") ? "high" : all.some(spikeTrusted) || read.squadReturn ? "moderate" : "low";
+  return { ...base, level, confidence, why: { en, is }, counterfactual: LOAD_SPIKE_WHY };
 }
 
-/**
- * Per-player ACWR chips for the attention rows — one per clean RISK-band spike
- * (concern / high, not stale). A WATCH-band climb (1.3–1.5) is common after a
- * hard week, so it is deliberately NOT a per-player chip (it only ever counts
- * toward the team cluster) — the over-flagging lesson. A diluted window drops to
- * `watch` + low confidence rather than `elevated`.
- */
-export function derivePlayerLoadAcwrSignals(reads: LoadAcwrLite[]): PlayerSignal[] {
-  return reads
-    .filter((r) => !r.stale && isStrongAcwr(r))
+/** One chip per player with a SPIKE (not "rising" — that only counts toward the team line). Untrusted → watch + low. */
+export function derivePlayerLoadSpikeSignals(read: LoadSpikeTeamRead): PlayerSignal[] {
+  return read.players
+    .filter((r) => r.band === "spike")
     .map((r) => {
-      const diluted = isAcwrDiluted(r);
-      const a = Math.round(r.acuteMean);
-      const c = Math.round(r.chronicMean);
-      const note = acwrProvenanceNote(r);
+      const trusted = spikeTrusted(r);
       return {
         playerId: r.playerId,
         signal: {
           engine: "load_acwr" as const,
-          level: (diluted ? "watch" : "elevated") as SignalLevel,
-          label: LOAD_ACWR_LABEL,
+          level: (trusted ? "elevated" : "watch") as SignalLevel,
+          label: LOAD_SPIKE_LABEL,
           why: {
-            en: [`Load spike — ACWR ${r.ratio.toFixed(2)} (7d ${a} vs 28d ${c})`, ...(note ? [note.en] : [])],
-            is: [`Álagstopp — ACWR ${r.ratio.toFixed(2)} (7d ${a} vs 28d ${c})`, ...(note ? [note.is] : [])],
+            en: [r.headline.en, ...(r.estimatedShare >= 0.25 ? [`${Math.round(r.estimatedShare * 100)}% of his last 28 days are estimated / away — read with care`] : [])],
+            is: [r.headline.is, ...(r.estimatedShare >= 0.25 ? [`${Math.round(r.estimatedShare * 100)}% síðustu 28 daga eru áætlaðir / úr ferð — lestu með varúð`] : [])],
           },
-          confidence: diluted ? "low" : r.daysObserved >= 14 ? "high" : "moderate",
-          counterfactual: {
-            en: "His acute load has jumped above his own 28-day base — a spike-size descriptor (Gabbett 2016), not an injury verdict. Consider lighter high-speed running next session; advisory, never the readiness colour.",
-            is: "Bráðaálag hans hefur hoppað yfir eigin 28-daga grunn — lýsing á stærð topps (Gabbett 2016), ekki meiðsla-dómur. Íhugaðu léttara háhraðahlaup næstu æfingu; til leiðbeiningar, aldrei readiness-liturinn.",
-          },
-          href: LOAD_ACWR_HREF,
+          confidence: (!trusted ? "low" : r.confidence === "high" ? "high" : "moderate") as CoachSignal["confidence"],
+          counterfactual: r.counterfactual ?? LOAD_SPIKE_WHY,
+          href: LOAD_SPIKE_HREF,
         },
       };
     });
