@@ -29,7 +29,7 @@ import { buildLoadSpeedModel, lastLifted, resolveLiftZone, squadSlope, suggestLo
 import type { CoachBlockRule } from "./seasonPhaseStrength";
 import type { CurrentBlock } from "./resolveCurrentBlock";
 import type { SendMode } from "./sendMode";
-import type { MdContext, PlayerStrengthSnapshot, PrescribedExercise, StrengthSession } from "./types";
+import type { MdContext, PlayerStrengthSnapshot, PrescribedExercise, SessionBlock, StrengthSession } from "./types";
 import { QUALITY_LABEL } from "@/lib/micropulse/goalPlan/common";
 import { goalPlanGymFor } from "@/lib/micropulse/goalPlan/gymForSession";
 import { addDays, mondayOf, planWeekOn, type TeamCalendar } from "@/lib/micropulse/goalPlan/today";
@@ -105,6 +105,9 @@ export type DisplayItem = {
   /** A dose written as one line ("10 + 5 each side"), shown instead of sets × reps (the activation menu's items). */
   dose?: string | null;
   rest: string | null;
+  /** The rest as the screen says it ("rest 90 s" / "hvíld 90 sek"). In a block done in rounds the rests are said once
+   *  on the block (`DisplayBlock.rounds`), so the round's exercises carry none. */
+  restText?: string | null;
   load: string | null;
   cue: string | null;
   /** From the player's 8-week goal plan. */
@@ -128,7 +131,9 @@ export type DisplayItem = {
 export type DisplayAlternative = { name: string; target: string | null };
 /** `dose`: "3 × 8 each side", and the day's bar-speed zone for that lift when it has one ("0.41–0.50 m/s"). */
 export type DisplayOneLeg = { name: string; dose: string; zone: string | null };
-export type DisplayBlock = { title: string; primer: boolean; prep: boolean; items: DisplayItem[] };
+/** `rounds`: a block done in rounds (French contrast, contrast, power contrast) — how many, the rest between its
+ *  exercises and between rounds, in one line ("3 rounds · 30 s between exercises · 3 min between rounds"). */
+export type DisplayBlock = { title: string; primer: boolean; prep: boolean; items: DisplayItem[]; rounds?: string | null };
 /** `none`: the team session group (no goal running or suggested). */
 export type DisplayMember = { name: string; source: "plan" | "suggestion" | "none"; week: number | null };
 export type DisplayGroup = {
@@ -175,6 +180,38 @@ function mainLiftId(session: StrengthSession | null): string | null {
 
 export type ItemLoads = { loads: DisplayLoad[]; noNumber: number };
 
+/** A rest as the screen says it: "30s" → "30 s", "2-3 min" → "2–3 min"; Icelandic "sek" / "mín". Null when empty. */
+export function restSpoken(raw: string | null | undefined, lang: DisplayLang): string | null {
+  const r = (raw ?? "").trim();
+  if (!r) return null;
+  const t = r.replace(/\s*-\s*/g, "–").replace(/(\d)\s*(s|sec|secs)\b/gi, "$1 s").replace(/(\d)\s*(min|mins)\b/gi, "$1 min");
+  return lang === "IS" ? t.replace(/(\d) s\b/g, "$1 sek").replace(/(\d) min\b/g, "$1 mín").replace(/\./g, ",") : t;
+}
+
+/**
+ * A block done in rounds (type FRENCH_CONTRAST: French contrast, contrast pair, power contrast, iso PAP): each
+ * exercise in the round rests the same short step before the next one, and the round's last exercise carries the
+ * rest between rounds (structureBuilders.ts `asComplex`). Said once on the block. The round ends at the first
+ * exercise whose rest differs from the step; an exercise after it (e.g. a goal plan's added lift) is done after the
+ * rounds and keeps its own rest. `end` = index of the round's last exercise; -1 = not done in rounds.
+ */
+function roundsOf(b: SessionBlock, lang: DisplayLang): { line: string | null; end: number } {
+  if (b.type !== "FRENCH_CONTRAST" || b.exercises.length < 2) return { line: null, end: -1 };
+  const isIS = lang === "IS";
+  const restOf = (i: number) => restSpoken(b.exercises[i].dose.rest, lang);
+  const step = restOf(0);
+  let end = b.exercises.findIndex((_, i) => i > 0 && restOf(i) !== step);
+  if (end < 0) end = b.exercises.length - 1;
+  const between = restOf(end);
+  const rounds = Math.max(...b.exercises.slice(0, end + 1).map((e) => e.dose.sets || 0));
+  const parts = [
+    rounds > 0 ? (isIS ? `${rounds} ${rounds === 1 ? "hringur" : "hringir"}` : `${rounds} round${rounds === 1 ? "" : "s"}`) : null,
+    step ? (isIS ? `${step} milli æfinga` : `${step} between exercises`) : null,
+    between ? (isIS ? `${between} milli hringja` : `${between} between rounds`) : null,
+  ].filter(Boolean);
+  return parts.length ? { line: parts.join(" · "), end } : { line: null, end: -1 };
+}
+
 export function displayBlocks(session: StrengthSession | null, lang: DisplayLang, loadsFor?: (exerciseId: string) => ItemLoads | null): DisplayBlock[] {
   const isIS = lang === "IS";
   const mainId = mainLiftId(session);
@@ -188,11 +225,19 @@ export function displayBlocks(session: StrengthSession | null, lang: DisplayLang
     });
   return (session?.blocks ?? [])
     .filter((b) => b.exercises.length > 0)
-    .map((b) => ({
+    .map((b) => {
+      const r = roundsOf(b, lang);
+      const prep = (b.type === "PREP" || b.type === "MOBILITY") && !b.exercises.every(isPrimer);
+      return {
       title: (isIS ? b.titleIS : b.titleEN) || b.titleEN || b.titleIS || "Block",
       primer: b.exercises.every(isPrimer),
-      prep: (b.type === "PREP" || b.type === "MOBILITY") && !b.exercises.every(isPrimer),
-      items: b.exercises.map((ex) => {
+      prep,
+      rounds: r.line,
+      items: b.exercises.map((ex, xi) => {
+        const rest = restSpoken(ex.dose.rest, lang);
+        // In rounds the rests are said once on the block. The warm-up says no rests (it keeps moving); every other
+        // exercise, and one done after the rounds, says its own.
+        const restText = !rest || prep || xi <= r.end ? null : isIS ? `hvíld ${rest}` : `rest ${rest}`;
         const main = !mainSeen && ex.exerciseId === mainId;
         if (main) mainSeen = true;
         const primer = isPrimer(ex);
@@ -203,6 +248,7 @@ export function displayBlocks(session: StrengthSession | null, lang: DisplayLang
           sets: ex.dose.sets,
           reps: ex.dose.reps,
           rest: ex.dose.rest || null,
+          restText,
           load: ex.dose.intensity || null,
           cue: ex.dose.cue || null,
           goal: !!ex.goalPlan,
@@ -214,7 +260,8 @@ export function displayBlocks(session: StrengthSession | null, lang: DisplayLang
           loadsNoNumber: w?.noNumber ?? 0,
         };
       }),
-    }));
+      };
+    });
 }
 
 /**

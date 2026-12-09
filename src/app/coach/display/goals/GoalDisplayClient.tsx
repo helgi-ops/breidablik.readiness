@@ -238,6 +238,7 @@ function SharedBand({ blocks, label, isEN, numbered = false }: { blocks: Display
           return (
             <div key={bi} className={`min-w-0 rounded-xl px-3 py-2 ${b.primer ? "bg-[color:var(--chart-2)]/15 ring-1 ring-[color:var(--chart-2)]/50" : "bg-white/[0.03]"} ${b.prep ? "flex-[3_1_0%]" : "flex-[1_1_0%]"}`}>
               <div className={`text-[12px] font-bold uppercase tracking-[0.2em] ${b.primer ? "text-[color:var(--chart-2)]" : "text-slate-400"}`}>{title}</div>
+              <RoundsLine text={b.rounds} />
               <ul className="mt-1 flex flex-wrap gap-x-8 gap-y-1.5">
                 {b.items.map((it, ii) => <ItemRow key={ii} it={it} isEN={isEN} />)}
               </ul>
@@ -276,6 +277,7 @@ function GroupColumn({ g, isEN, startAt = 0 }: { g: DisplayGroup; isEN: boolean;
               <div className={`text-[12px] font-bold uppercase tracking-[0.2em] ${b.primer ? "text-[color:var(--chart-2)]" : "text-slate-400"}`}>
                 {prep ? T("Warm-up", "Upphitun") : b.primer ? `${n} · Primer` : `${n} · ${b.title}`}
               </div>
+              <RoundsLine text={b.rounds} />
               <ul className="mt-1 space-y-1.5">
                 {b.items.map((it, ii) => <ItemRow key={ii} it={it} isEN={isEN} />)}
               </ul>
@@ -295,6 +297,12 @@ function GroupColumn({ g, isEN, startAt = 0 }: { g: DisplayGroup; isEN: boolean;
 
 const kgText = (kg: number, isEN: boolean) => (isEN ? String(kg) : String(kg).replace(".", ","));
 
+/** How a block done in rounds runs: rounds, the rest between its exercises and between rounds. */
+function RoundsLine({ text }: { text?: string | null }) {
+  if (!text) return null;
+  return <div className="mt-0.5 text-[15px] font-semibold text-amber-300">⏱ {text}</div>;
+}
+
 function ItemRow({ it, isEN }: { it: DisplayItem; isEN: boolean }) {
   // One dose for every one-leg option: said once, before the names (keeps the line short on the TV).
   const oneLegShared = it.oneLeg.length > 1 && it.oneLeg.every((o) => o.dose === it.oneLeg[0].dose) ? it.oneLeg[0].dose : null;
@@ -307,6 +315,7 @@ function ItemRow({ it, isEN }: { it: DisplayItem; isEN: boolean }) {
       <div className="font-[family-name:var(--font-display)] text-[17px] font-semibold tabular-nums text-slate-200">
         {it.dose ?? `${it.sets} × ${it.reps}`}
         {it.load ? <span className="ml-2 font-[family-name:var(--font-geist-sans)] text-[14px] font-medium text-slate-400"><IntensityText text={it.load} dark /></span> : null}
+        {it.restText ? <span className="ml-2 font-[family-name:var(--font-geist-sans)] text-[14px] font-semibold text-amber-300">⏱ {it.restText}</span> : null}
       </div>
       {it.loads.length || it.loadsNoNumber ? (
         <div className="mt-0.5 text-[14px] leading-snug text-slate-300">
