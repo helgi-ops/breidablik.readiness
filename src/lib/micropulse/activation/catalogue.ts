@@ -18,6 +18,8 @@ export type ActivationExercise = {
   videoOf?: string;
   /** The clip shows a base version of the exercise, not the exact variation. */
   videoApprox?: boolean;
+  /** Also listed in the warm-up on the "Gym by goal" TV (the coach's call, 2026-12-09: the core exercises). */
+  tvWarmUp?: boolean;
 };
 
 export type ActivationRegion = {
@@ -30,6 +32,8 @@ export type ActivationRegion = {
 
 export type ActivationMenu = {
   slug: string;
+  /** The team the menu belongs to (the gym TV reads the menu by team). */
+  teamId: string;
   teamName: string;
   logo: string | null;
   title: Bi;
@@ -42,6 +46,7 @@ const x = (en: string, is: string): Bi => ({ en, is });
 
 export const BREIDABLIK_ACTIVATION: ActivationMenu = {
   slug: "breidablik",
+  teamId: "94b52a06-0b83-48da-8664-639ec3486a0c",
   teamName: "Breiðablik",
   logo: "/breidablik-ubk-vector-logo.png",
   title: x("Activation before training", "Virkjun fyrir æfingu"),
@@ -116,9 +121,9 @@ export const BREIDABLIK_ACTIVATION: ActivationMenu = {
       id: "trunk", title: x("Trunk", "Bolur"), pick: x("All exercises", "Allar æfingar"),
       research: "Oliva-Lozano & Muyor 2020",
       exercises: [
-        { name: x("Pallof press + reactive", "Pallof press + viðbragð"), dose: x("10 + 5", "10 + 5"), videoOf: "Pallof Press" },
-        { name: x("Overhead side plank + reactive", "Hliðarplanki, hendi upp + viðbragð"), dose: x("10 + 5 each side", "10 + 5 á hlið"), videoOf: "Side Plank", videoApprox: true },
-        { name: x("Overhead plank", "Planki, hendur upp"), dose: x("10 + 5", "10 + 5"), videoOf: "Plank", videoApprox: true },
+        { name: x("Pallof press + reactive", "Pallof press + viðbragð"), dose: x("10 + 5", "10 + 5"), videoOf: "Pallof Press", tvWarmUp: true },
+        { name: x("Overhead side plank + reactive", "Hliðarplanki, hendi upp + viðbragð"), dose: x("10 + 5 each side", "10 + 5 á hlið"), videoOf: "Side Plank", videoApprox: true, tvWarmUp: true },
+        { name: x("Overhead plank", "Planki, hendur upp"), dose: x("10 + 5", "10 + 5"), videoOf: "Plank", videoApprox: true, tvWarmUp: true },
         { name: x("Med-ball oblique throw (+ lateral step)", "Boltakast á ská (+ hliðarskref)"), dose: x("5 throws each side", "5 köst á hlið"), videoOf: "Medicine Ball Rotational Throw", videoApprox: true },
       ],
     },
@@ -156,6 +161,16 @@ const MENUS: Record<string, ActivationMenu> = { breidablik: BREIDABLIK_ACTIVATIO
 
 export function activationMenu(slug: string): ActivationMenu | null {
   return MENUS[slug.toLowerCase()] ?? null;
+}
+
+/** The team's activation menu, by team id (null when the team has none). */
+export function activationMenuForTeam(teamId: string): ActivationMenu | null {
+  return Object.values(MENUS).find((m) => m.teamId === teamId) ?? null;
+}
+
+/** The menu's exercises also listed in the gym TV's warm-up (`tvWarmUp`), in the menu's order. */
+export function tvWarmUpExercises(menu: ActivationMenu): ActivationExercise[] {
+  return menu.regions.flatMap((r) => r.exercises.filter((e) => e.tvWarmUp));
 }
 
 /** Every library name the menu needs a clip for (one query). */

@@ -102,6 +102,8 @@ export type DisplayItem = {
   name: string;
   sets: number | string;
   reps: string;
+  /** A dose written as one line ("10 + 5 each side"), shown instead of sets × reps (the activation menu's items). */
+  dose?: string | null;
   rest: string | null;
   load: string | null;
   cue: string | null;
@@ -210,6 +212,27 @@ export function displayBlocks(session: StrengthSession | null, lang: DisplayLang
         };
       }),
     }));
+}
+
+/**
+ * The team's activation exercises the coach wants in every group's warm-up on the TV (2026-12-09: the core exercises,
+ * activation/catalogue.ts `tvWarmUp`): added after the group's own warm-up items, or as a warm-up of their own at the
+ * top when the group's session has none. Exercise names in English (the coach's call, 2026-12-05); the dose in the
+ * screen's language, as the activation menu writes it. Pure; never changes a player's session.
+ */
+export function withWarmUpExtras(display: GoalDisplay, extras: { name: string; dose: string }[], lang: DisplayLang): GoalDisplay {
+  if (!extras.length) return display;
+  const items: DisplayItem[] = extras.map((e) => ({
+    name: e.name, sets: "", reps: "", dose: e.dose, rest: null, load: null, cue: null,
+    goal: false, primer: false, main: false, alternatives: [], oneLeg: [], loads: [], loadsNoNumber: 0,
+  }));
+  const add = (blocks: DisplayBlock[]): DisplayBlock[] => {
+    if (!blocks.length) return blocks;
+    const at = blocks.findIndex((b) => b.prep);
+    if (at < 0) return [{ title: lang === "IS" ? "Upphitun" : "Warm-up", primer: false, prep: true, items }, ...blocks];
+    return blocks.map((b, i) => (i === at ? { ...b, items: [...b.items, ...items.filter((x) => !b.items.some((y) => y.name === x.name))] } : b));
+  };
+  return { ...display, groups: display.groups.map((g) => ({ ...g, blocks: add(g.blocks) })) };
 }
 
 const itemLine = (i: DisplayItem) => `${i.name} ${i.sets} × ${i.reps}${i.load ? ` @ ${i.load}` : ""}`;

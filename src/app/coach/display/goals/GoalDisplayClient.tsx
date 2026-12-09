@@ -267,7 +267,7 @@ function ItemRow({ it, isEN }: { it: DisplayItem; isEN: boolean }) {
         {it.goal ? <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-primary-foreground">{isEN ? "goal" : "markmið"}</span> : null}
       </div>
       <div className="font-[family-name:var(--font-display)] text-[17px] font-semibold tabular-nums text-slate-200">
-        {it.sets} × {it.reps}
+        {it.dose ?? `${it.sets} × ${it.reps}`}
         {it.load ? <span className="ml-2 font-[family-name:var(--font-geist-sans)] text-[14px] font-medium text-slate-400"><IntensityText text={it.load} dark /></span> : null}
       </div>
       {it.loads.length || it.loadsNoNumber ? (
