@@ -647,6 +647,7 @@ export default function CatapultUploadPage() {
                             <th className="py-1 pr-2">Sprettur</th>
                             <th className="py-1 pr-2">Hröð/heml</th>
                             <th className="py-1 pr-2">Mín</th>
+                            <th className="py-1 pr-2" title="Vegalengd deilt með mínútum á vellinum">m/mín</th>
                             <th className="py-1">Hám hraði</th>
                           </tr>
                         </thead>
@@ -660,6 +661,7 @@ export default function CatapultUploadPage() {
                               <td className="py-1 pr-2 tabular-nums">{Math.round(d.distanceZ6)} m</td>
                               <td className="py-1 pr-2 tabular-nums">{d.accelerations}/{d.decelerations}</td>
                               <td className="py-1 pr-2 tabular-nums">{Math.round(d.minutes)}</td>
+                              <td className="py-1 pr-2 tabular-nums">{d.minutes > 0 ? Math.round(d.totalDistance / d.minutes) : "—"}</td>
                               <td className="py-1 tabular-nums">{d.maxSpeed.toFixed(1)}</td>
                             </tr>
                           ))}
