@@ -16,108 +16,12 @@
 
 import * as React from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { INTENSITY_KEYS, INTENSITY_LABEL, INTENSITY_WHY, PER_MIN_KEYS, PER_MIN_LABEL, PER_MIN_WHY, fmtIntensity, fmtPerMin, intensityOf, perMinuteFromRow, type IntensityKey, type PerMinKey } from "@/lib/micropulse/load/sessionIntensity";
+import { buildSquadIntensity, buildSquadLoad, type Metric, type SquadLoadPlayer, type SquadLoadSnapshot as Snapshot } from "@/lib/micropulse/load/squadLoad";
 
-export type SquadLoadPlayer = {
-  id: string;
-  name: string;
-  position: string;
-  history: Array<Record<string, unknown>>;
-};
+export type { SquadLoadPlayer };
 
-type Snapshot = { a7: string; c28: string; acwr: number | null };
-type Row = { name: string; position: string; snapshots: Snapshot[] };
 
-type Metric = {
-  key: string;
-  label: string;
-  shortLabel: string;
-  aliases: string[];
-  digits: number;
-};
 
-// Football metric set for FULL Catapult plans (MicroPulse's choice, not from a paper — includes
-// B2-3 explosive-effort columns + Tot Accels/Decels for high-fidelity
-// load discrimination).
-const FOOTBALL_METRICS_FULL: Metric[] = [
-  { key: "totalDistance",              label: "Total Distance (m)",         shortLabel: "Total Dist",  aliases: ["totalDistance", "total_distance"],                                                                    digits: 0 },
-  { key: "velocityBand5TotalDistance", label: "Vel Band 5 Dist (m)",        shortLabel: "Vel B5 Dist", aliases: ["velocityBand5TotalDistance", "velocity_band5_total_distance"],                                         digits: 0 },
-  { key: "velocityBand6TotalDistance", label: "Vel Band 6 Dist (m)",        shortLabel: "Vel B6 Dist", aliases: ["velocityBand6TotalDistance", "velocity_band6_total_distance"],                                         digits: 0 },
-  { key: "accelBand2to3Efforts",       label: "Accel B2-3 Efforts (Gen 2)", shortLabel: "Accel B2-3",  aliases: ["accelBand2to3Efforts", "accel_band2to3_efforts", "accel_b2_3_tot_effs_gen2", "accelB23TotEffsGen2"],  digits: 0 },
-  { key: "totalAccelerations",         label: "Tot Accels (#)",             shortLabel: "Tot Accels",  aliases: ["totalAccelerations", "total_accelerations", "tot_as", "totAs"],                                       digits: 0 },
-  { key: "decelBand2to3Efforts",       label: "Decel B2-3 Efforts (Gen 2)", shortLabel: "Decel B2-3",  aliases: ["decelBand2to3Efforts", "decel_band2to3_efforts", "decel_b2_3_tot_effs_gen2", "decelB23TotEffsGen2"],  digits: 0 },
-  { key: "totalDecelerations",         label: "Tot Decels (#)",             shortLabel: "Tot Decels",  aliases: ["totalDecelerations", "total_decelerations", "tot_ds", "totDs"],                                       digits: 0 },
-];
-
-// Football metric set for LITE Catapult plans — drops B2-3 efforts and
-// Tot Accels/Decels (those columns aren't exposed on Lite plans). Adds
-// HSR Distance, Sprint Distance, Sprint Efforts and Max Velocity instead
-// — running measures tied to leg injuries in observational studies (Malone 2017, Malone 2018) and the Buchheit
-// 2019 hamstring-injury literature when accel/decel data isn't available.
-const FOOTBALL_METRICS_LITE: Metric[] = [
-  { key: "totalDistance",              label: "Total Distance (m)",     shortLabel: "Total Dist",  aliases: ["totalDistance", "total_distance"],                                                              digits: 0 },
-  { key: "highSpeedDistance",          label: "HSR Distance (m)",       shortLabel: "HSR Dist",    aliases: ["highSpeedDistance", "high_speed_distance", "hir_dist"],                                          digits: 0 },
-  { key: "velocityBand5TotalDistance", label: "Vel Band 5 Dist (m)",    shortLabel: "Vel B5 Dist", aliases: ["velocityBand5TotalDistance", "velocity_band5_total_distance"],                                   digits: 0 },
-  // On Lite the separate "sprint_distance" field is usually 0 (no sprint
-  // threshold configured); the V6 top-speed band IS the sprint distance, so we
-  // surface it under the familiar "Sprint Distance" label and drop the empty one.
-  { key: "velocityBand6TotalDistance", label: "Sprint Distance (m)",    shortLabel: "Sprint Dist", aliases: ["velocityBand6TotalDistance", "velocity_band6_total_distance"],                                   digits: 0 },
-  { key: "sprintEfforts",              label: "Sprint Efforts (#)",     shortLabel: "Sprint Eff",  aliases: ["velocity_band6_total_efforts_gen2", "velocityBand6TotalEffortsGen2", "sprintEfforts"],            digits: 0 },
-  // Player Load — the classic acute:chronic workload metric (Gabbett); a far
-  // better fit for the 7d/28d/ACWR view than a peak like max velocity.
-  { key: "totalPlayerLoad",            label: "Player Load",            shortLabel: "Player Load", aliases: ["totalPlayerLoad", "total_player_load"],                                                         digits: 0 },
-  // High Metabolic Load Distance — the high-intensity-running signal Core/Lite
-  // plans DO expose (di Prampero-derived); the Lite stand-in for metabolic power.
-  { key: "hmld",                       label: "High Metabolic Load Dist (m)", shortLabel: "HML",   aliases: ["high_metabolic_load_distance_m", "highMetabolicLoadDistanceM", "hmld"],                          digits: 0 },
-];
-
-const BASKETBALL_METRICS: Metric[] = [
-  { key: "totalPlayerLoad",     label: "Player Load",          shortLabel: "Player Load", aliases: ["totalPlayerLoad", "total_player_load"],                          digits: 1 },
-  { key: "playerLoadPerMinute", label: "Player Load / min",    shortLabel: "PL/min",      aliases: ["playerLoadPerMinute", "player_load_per_minute"],                 digits: 2 },
-  { key: "imaCod",              label: "Changes of Direction", shortLabel: "IMA COD",     aliases: ["imaCod", "ima_cod", "cod_events"],                               digits: 0 },
-  { key: "imaAccel",            label: "IMA Accelerations",    shortLabel: "IMA Accels",  aliases: ["imaAccel", "ima_accel"],                                         digits: 0 },
-  { key: "imaDecel",            label: "IMA Decelerations",    shortLabel: "IMA Decels",  aliases: ["imaDecel", "ima_decel"],                                         digits: 0 },
-  { key: "totalDistance",       label: "Total Distance (m)",   shortLabel: "Total Dist",  aliases: ["totalDistance", "total_distance"],                               digits: 0 },
-  { key: "maxVel",              label: "Max Velocity (km/h)",  shortLabel: "Max Vel",     aliases: ["maxVel", "max_vel", "max_velocity"],                             digits: 1 },
-];
-
-function getVal(row: Record<string, unknown>, aliases: string[]): number | null {
-  for (const alias of aliases) {
-    const v = row[alias];
-    if (typeof v === "number" && Number.isFinite(v)) return v;
-  }
-  return null;
-}
-
-function avg(vals: number[]): number | null {
-  if (!vals.length) return null;
-  return vals.reduce((s, v) => s + v, 0) / vals.length;
-}
-
-function dateMinusDays(dateStr: string, days: number): string {
-  const d = new Date(`${dateStr}T00:00:00.000Z`);
-  d.setUTCDate(d.getUTCDate() - days);
-  return d.toISOString().slice(0, 10);
-}
-
-function computeSnapshot(history: Array<Record<string, unknown>>, refDate: string, aliases: string[], digits: number) {
-  const acuteStart = dateMinusDays(refDate, 6);
-  const chronicStart = dateMinusDays(refDate, 27);
-  const dated = history.filter((r) => typeof r.date === "string");
-  const acuteVals = dated
-    .filter((r) => String(r.date) >= acuteStart && String(r.date) <= refDate)
-    .map((r) => getVal(r, aliases))
-    .filter((v): v is number => v != null);
-  const chronicVals = dated
-    .filter((r) => String(r.date) >= chronicStart && String(r.date) <= refDate)
-    .map((r) => getVal(r, aliases))
-    .filter((v): v is number => v != null);
-  const a7 = avg(acuteVals);
-  const c28 = avg(chronicVals);
-  const acwr = a7 != null && c28 != null && c28 > 0 ? a7 / c28 : null;
-  const fmt = (n: number | null) => n == null ? "—" : n.toFixed(digits);
-  return { a7: fmt(a7), c28: fmt(c28), acwr };
-}
 
 function acwrColor(v: number | null): string {
   if (v == null) return "text-slate-400";
@@ -228,32 +132,9 @@ export default function SquadLoadTable({
   const IS = lang === "IS";
   const [openIdx, setOpenIdx] = React.useState<number | null>(null);
 
-  const allMetrics = sport === "basketball"
-    ? BASKETBALL_METRICS
-    : (catapultDataTier === "lite" ? FOOTBALL_METRICS_LITE : FOOTBALL_METRICS_FULL);
-  const allRows: Row[] = players.map((p) => ({
-    name: p.name,
-    position: p.position,
-    snapshots: allMetrics.map((m) => computeSnapshot(p.history, date, m.aliases, m.digits)),
-  }));
-  // Capability-aware: drop columns the club has no data for anywhere (every
-  // player reads "—"), so Lite/Core teams don't see a wall of empty columns —
-  // they just see the metrics they actually have. Falls back to the full set
-  // only if literally nothing has data (so the table still renders its shape).
-  const keep = allMetrics.map((_, i) => allRows.some((r) => r.snapshots[i].a7 !== "—" || r.snapshots[i].c28 !== "—"));
-  const anyKept = keep.some(Boolean);
-  const metrics = anyKept ? allMetrics.filter((_, i) => keep[i]) : allMetrics;
-  const rows: Row[] = anyKept ? allRows.map((r) => ({ ...r, snapshots: r.snapshots.filter((_, i) => keep[i]) })) : allRows;
+  // One reading with the Quadrant PDF (squadLoad.ts): 7d / 28d / ACWR per metric, empty columns dropped, sharp jumps.
+  const { metrics, rows, spikes } = buildSquadLoad(players, date, sport, catapultDataTier);
   const noData = rows.length === 0;
-
-  // Layer 0/1 — surface the sharp jumps so a non-S&C coach gets the verdict
-  // without reading the grid. ACWR = this week's load vs his own recent norm;
-  // >1.5 = sharp jump (unfamiliar load), 1.3–1.5 = elevated. Framed as spike
-  // size vs his usual — never an injury-risk score (Impellizzeri 2020).
-  const spikes = rows
-    .flatMap((r, ri) => r.snapshots.map((s, si) => ({ ri, name: r.name, position: r.position, metric: metrics[si]?.shortLabel ?? "", acwr: s.acwr })))
-    .filter((x): x is { ri: number; name: string; position: string; metric: string; acwr: number } => x.acwr != null && x.acwr > 1.3)
-    .sort((a, b) => b.acwr - a.acwr);
   const highCount = spikes.filter((s) => s.acwr > 1.5).length;
   const SPIKE_CAP = 6;
   const shownSpikes = spikes.slice(0, SPIKE_CAP);
@@ -269,32 +150,9 @@ export default function SquadLoadTable({
 
   const active = openIdx != null ? rows[openIdx] : null;
 
-  // Intensity per session (load / metres / high-speed / sprint / accels / braking / turns / explosive per minute,
-  // sharpest accel / decel): the mean of his sessions in the last 7 and 28 days. No ACWR — a per-minute figure or a
-  // peak is not a load to build up, so it stays out of the jump chips above. Shown, not judged.
-  type SiCol = { id: string; label: string; why: string; get: (s: { si: ReturnType<typeof intensityOf>; pm: ReturnType<typeof perMinuteFromRow> }) => number | null; fmt: (v: number | null) => string };
-  const siCol = (k: IntensityKey): SiCol => ({
-    id: k, label: `${IS ? INTENSITY_LABEL[k].is : INTENSITY_LABEL[k].en}${k === "maxAccel" || k === "maxDecel" ? " (m/s²)" : ""}`,
-    why: IS ? INTENSITY_WHY[k].is : INTENSITY_WHY[k].en, get: (s) => s.si[k], fmt: (v) => fmtIntensity(k, v, IS),
-  });
-  const pmCol = (k: PerMinKey): SiCol => ({
-    id: `pm-${k}`, label: IS ? PER_MIN_LABEL[k].is : PER_MIN_LABEL[k].en,
-    why: IS ? PER_MIN_WHY[k].is : PER_MIN_WHY[k].en, get: (s) => s.pm[k], fmt: (v) => fmtPerMin(k, v, IS),
-  });
-  const siOrder: SiCol[] = [
-    siCol("plPerMin"), siCol("mPerMin"),
-    ...PER_MIN_KEYS.filter((k) => k !== "minutes").map(pmCol),
-    ...INTENSITY_KEYS.filter((k) => k === "maxAccel" || k === "maxDecel").map(siCol),
-  ];
-  const siAcute = dateMinusDays(date, 6), siChronic = dateMinusDays(date, 27);
-  const siRows = players.map((p) => {
-    const ses = p.history
-      .filter((r) => typeof r.date === "string" && String(r.date) >= siChronic && String(r.date) <= date)
-      .map((r) => ({ date: String(r.date), si: intensityOf(r), pm: perMinuteFromRow(r) }));
-    const mean = (c: SiCol, from: string) => avg(ses.filter((x) => x.date >= from).map((x) => c.get(x)).filter((v): v is number => v != null));
-    return { name: p.name, position: p.position, v: siOrder.map((c) => ({ id: c.id, a7: mean(c, siAcute), c28: mean(c, siChronic) })) };
-  }).filter((r) => r.v.some((x) => x.a7 != null || x.c28 != null));
-  const siCols = siOrder.filter((c) => siRows.some((r) => r.v.some((x) => x.id === c.id && (x.a7 != null || x.c28 != null))));
+  // Intensity per session, 7-day · 28-day means (shared with the Quadrant PDF — squadLoad.ts). No ACWR: a per-minute
+  // figure or a peak is not a load to build up. Shown, not judged.
+  const { cols: siCols, rows: siRows } = buildSquadIntensity(players, date);
 
   return (
     <Card>
@@ -437,8 +295,8 @@ export default function SquadLoadTable({
                     <tr className="border-b border-slate-200 text-xs text-slate-500">
                       <th className="py-2 pr-3 text-left font-semibold">{IS ? "Leikmaður" : "Player"}</th>
                       {siCols.map((c) => (
-                        <th key={c.id} title={c.why} className="px-3 py-2 text-right font-semibold whitespace-nowrap">
-                          {c.label}
+                        <th key={c.id} title={IS ? c.why.is : c.why.en} className="px-3 py-2 text-right font-semibold whitespace-nowrap">
+                          {IS ? c.label.is : c.label.en}
                         </th>
                       ))}
                     </tr>
@@ -454,8 +312,8 @@ export default function SquadLoadTable({
                           const x = r.v.find((y) => y.id === c.id)!;
                           return (
                             <td key={c.id} className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">
-                              <span className="font-semibold text-slate-800">{c.fmt(x.a7)}</span>
-                              <span className="text-slate-400"> · {c.fmt(x.c28)}</span>
+                              <span className="font-semibold text-slate-800">{c.fmt(x.a7, IS)}</span>
+                              <span className="text-slate-400"> · {c.fmt(x.c28, IS)}</span>
                             </td>
                           );
                         })}

@@ -23,6 +23,8 @@ import { getSupabaseClient } from "@/lib/supabaseClient";
 import { QuadrantChart, type QuadrantPoint } from "@/components/coach/QuadrantChart";
 import SquadLoadTable, { type SquadLoadPlayer } from "@/components/coach/SquadLoadTable";
 import { PER_MIN_COLS } from "@/lib/micropulse/load/sessionIntensity";
+import { quadrantZones } from "@/lib/micropulse/load/quadrantZones";
+import { Download } from "lucide-react";
 import VerdictBanner from "@/components/coach/VerdictBanner";
 import { useLang, type Lang } from "@/lib/lang";
 import PagePurpose from "@/components/coach/PagePurpose";
@@ -361,23 +363,9 @@ export default function CoachQuadrantPage() {
   }
 
   // Quadrant counts for the summary bar
-  const counts = React.useMemo(() => {
-    if (points.length === 0) return { risk: 0, decoupled: 0, peak: 0, low: 0 };
-    const xs = points.map(p => p.externalLoad).sort((a, b) => a - b);
-    const ys = points.map(p => p.internalCost).sort((a, b) => a - b);
-    const xMed = xs.length % 2 ? xs[(xs.length - 1) / 2] : (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2;
-    const yMed = ys.length % 2 ? ys[(ys.length - 1) / 2] : (ys[ys.length / 2 - 1] + ys[ys.length / 2]) / 2;
-    let risk = 0, decoupled = 0, peak = 0, low = 0;
-    for (const p of points) {
-      const hi_x = p.externalLoad >= xMed;
-      const hi_y = p.internalCost >= yMed;
-      if (hi_x && hi_y) risk++;
-      else if (!hi_x && hi_y) decoupled++;
-      else if (hi_x && !hi_y) peak++;
-      else low++;
-    }
-    return { risk, decoupled, peak, low };
-  }, [points]);
+  // One median split for the counts, the banner and the PDF (quadrantZones.ts).
+  const zones = React.useMemo(() => quadrantZones(points), [points]);
+  const counts = zones.counts;
 
   // ── Plain-language verdict inputs (rules, not AI; principle #1) ──────────
   // Recompute the injury-risk + under-stimulated players (with names) so the
@@ -387,25 +375,20 @@ export default function CoachQuadrantPage() {
     if (points.length === 0) {
       return { riskPlayers: [] as QuadrantPoint[], lowCount: 0, anyAcwr: false };
     }
-    const xs = points.map(p => p.externalLoad).sort((a, b) => a - b);
-    const ys = points.map(p => p.internalCost).sort((a, b) => a - b);
-    const xMed = xs.length % 2 ? xs[(xs.length - 1) / 2] : (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2;
-    const yMed = ys.length % 2 ? ys[(ys.length - 1) / 2] : (ys[ys.length / 2 - 1] + ys[ys.length / 2]) / 2;
     const riskPlayers: QuadrantPoint[] = [];
     let lowCount = 0;
     let anyAcwr = false;
     for (const p of points) {
       if (p.acwr != null) anyAcwr = true;
-      const hi_x = p.externalLoad >= xMed;
-      const hi_y = p.internalCost >= yMed;
-      if (hi_x && hi_y) riskPlayers.push(p);
-      else if (!hi_x && !hi_y) lowCount++;
+      const z = zones.zoneOf.get(p.playerId);
+      if (z === "risk") riskPlayers.push(p);
+      else if (z === "low") lowCount++;
     }
     // Within the injury-risk zone, surface the highest acute:chronic ratio first
     // (the player whose recent work most outpaces their baseline).
     riskPlayers.sort((a, b) => (b.acwr ?? 0) - (a.acwr ?? 0));
     return { riskPlayers, lowCount, anyAcwr };
-  }, [points]);
+  }, [points, zones]);
 
   // First name only for compact, readable driver chips / sentence.
   const firstName = (full: string) => full.trim().split(/\s+/)[0] || full;
@@ -481,6 +464,26 @@ export default function CoachQuadrantPage() {
 
   const isLite = catapultDataTier !== "full";
 
+  // PDF of this page — same data as on screen (no second fetch), English like every PDF export.
+  const [pdfBusy, setPdfBusy] = React.useState(false);
+  const downloadPdf = async () => {
+    setPdfBusy(true);
+    try {
+      const { downloadQuadrantPdf } = await import("@/components/coach/QuadrantPdf");
+      const day = squadLoadDate || new Date().toISOString().slice(0, 10);
+      await downloadQuadrantPdf({
+        teamName: teamLabel,
+        date: day,
+        windowDays,
+        points: points.map((p) => ({ playerId: p.playerId, name: p.name, externalLoad: p.externalLoad, internalCost: p.internalCost, acwr: p.acwr ?? null })),
+        verdict: { tone: banner.tone, sentence: banner.sentence.EN, subtitle: banner.subtitle.EN, confidence: `${banner.confidence.level} confidence · ${points.length} players · ${points.filter((p) => p.acwr != null).length} with a ${windowDays}d/28d baseline` },
+        squad: squadLoadPlayers.length ? { players: squadLoadPlayers, date: day, sport: teamSport, tier: catapultDataTier } : null,
+      });
+    } catch (e) {
+      console.warn("Quadrant PDF failed:", e);
+    } finally { setPdfBusy(false); }
+  };
+
   return (
     <div className="mx-auto max-w-6xl space-y-4 px-4 py-6">
       {/* ── Plain-language verdict banner (explainability-first) ──────────
@@ -543,7 +546,19 @@ export default function CoachQuadrantPage() {
             {computedAt && <> · {qt("updated", lang)} {computedAt}</>}
           </p>
         </div>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap items-center gap-1">
+          {!loading && !error && points.length > 0 && (
+            <button
+              type="button"
+              onClick={() => void downloadPdf()}
+              disabled={pdfBusy}
+              title={lang === "IS" ? "Sækja þessa síðu sem PDF (sömu gögn og á skjánum)" : "Download this page as a PDF (same data as on screen)"}
+              className="mr-2 inline-flex items-center gap-1.5 rounded-md bg-[#2740e6] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#1f33b8] disabled:opacity-60"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              {pdfBusy ? (lang === "IS" ? "Bý til…" : "Generating…") : (lang === "IS" ? "Sækja PDF" : "Download PDF")}
+            </button>
+          )}
           {([7, 14, 28] as Window[]).map((d) => (
             <button
               key={d}
