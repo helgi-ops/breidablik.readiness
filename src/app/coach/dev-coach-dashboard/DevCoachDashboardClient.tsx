@@ -194,6 +194,7 @@ import {
 import { usePlan } from "@/lib/micropulse/product";
 import UpgradeWall from "@/components/micropulse/UpgradeWall";
 import { EXCLUDE_PREV_CLUB_OR } from "@/lib/micropulse/load/previousClub";
+import { gpsVerdictOf } from "@/lib/micropulse/load/gpsVerdict";
 import { INTENSITY_COLS, INTENSITY_LABEL, INTENSITY_WHY, PER_MIN_COLS, PER_MIN_LABEL, PER_MIN_WHY, buildSessionIntensityBlock, fmtIntensity, fmtPerMin, hasIntensity, intensityOf, perMinuteFromRow, type PerMinKey, type PerMinute, type SessionIntensity, type SessionIntensityBlock } from "@/lib/micropulse/load/sessionIntensity";
 import { EXPLOSIVE_DAY_COLS, explosiveFromRow } from "@/lib/micropulse/explosiveEfforts/acwr";
 
@@ -1687,6 +1688,7 @@ export default function CoachPage() {
     player_id: string; full_name: string; missing_checkin: boolean; missing_rpe: boolean;
   }>>([]);
   const [pdfPostDownloading, setPdfPostDownloading] = useState(false);
+  const [gpsPdfBusy, setGpsPdfBusy] = useState(false);
   const [pdfPreDownloading, setPdfPreDownloading] = useState(false);
   // Rest-day choice for the Pre-Session report — shared (via localStorage) with
   // the /coach/load-plan page, keyed by the selected day.
@@ -10416,6 +10418,64 @@ export default function CoachPage() {
         const gpsRatio = gpsTodayAvg != null && gpsNormAvg != null && gpsNormAvg > 0 ? gpsTodayAvg / gpsNormAvg : null;
         const gpsTopMovers = todaySorted.slice(0, 4).map((r) => r.name.split(" ")[0]);
 
+        // ── PDF of this day: the same rows, verdict and per-minute reading as the tab (GpsDataPdf.tsx). ──
+        async function downloadGpsPdf() {
+          setGpsPdfBusy(true);
+          try {
+            type R = (typeof todayPlayerRows)[number];
+            type PC = { label: string; get: (r: R) => number | null; d?: number };
+            const cols: PC[] = isTitan ? [
+              { label: "Load Index", get: (r) => r.playerLoad, d: 1 }, { label: "Jumps", get: (r) => r.jumps }, { label: "Impacts", get: (r) => r.impacts },
+              { label: "Settled", get: (r) => r.mpSettled }, { label: "Low", get: (r) => r.mpLow }, { label: "Mid", get: (r) => r.mpMid }, { label: "High", get: (r) => r.mpHigh },
+            ] : isBasketball ? [
+              { label: "Player Load", get: (r) => r.playerLoad, d: 1 }, { label: "PL / min", get: (r) => r.playerLoadPerMin, d: 2 },
+              { label: isKinexon ? "CoD" : "IMA COD", get: (r) => r.imaCod }, { label: isKinexon ? "Accels" : "IMA Accels", get: (r) => r.imaAccel },
+              { label: isKinexon ? "Decels" : "IMA Decels", get: (r) => r.imaDecel }, { label: "Jumps", get: (r) => r.jumps },
+              { label: "Avg HR", get: (r) => r.avgHr }, { label: "Max HR", get: (r) => r.maxHr },
+            ] : [
+              { label: "Total dist (m)", get: (r) => r.totalDist }, { label: "High-speed (m)", get: (r) => (r.hsDist > 0 ? r.hsDist : null) },
+              ...(showExpl ? [{ label: "Explosive B2-3", get: (r: R) => r.expl?.value ?? null }, { label: "B2", get: (r: R) => r.expl?.b2 ?? null }, { label: "B3", get: (r: R) => r.expl?.b3 ?? null }] : []),
+              { label: "Accels", get: (r) => r.totAccels }, { label: "Decels", get: (r) => r.totDecels },
+              isLiteGps ? { label: "Sprint efforts", get: (r) => r.sprintEff } : { label: "Accel B2-3", get: (r) => r.accelB23 },
+              isLiteGps ? { label: "HML (m)", get: (r) => r.hml } : { label: "Decel B2-3", get: (r) => r.decelB23 },
+              { label: "Avg HR", get: (r) => r.avgHr }, { label: "Max HR", get: (r) => r.maxHr },
+            ];
+            const shown = cols.filter((c) => todayPlayerRows.some((r) => c.get(r) != null));
+            const f = (v: number | null, d = 0) => (v == null || !Number.isFinite(v) ? "-" : d ? v.toFixed(d) : Math.round(v).toLocaleString("en-US"));
+            const v = gpsVerdictOf({ isBasketball, dateLabel: gpsDate, tracked: todayPlayerRows.length, rosterCount: gpsAllPlayers.length, primaryLabel: isBasketball ? { EN: "Player Load", IS: "Player Load" } : { EN: "total distance", IS: "heildar vegalengd" }, todayAvg: gpsTodayAvg, ratio: gpsRatio, topMovers: gpsTopMovers }, false);
+            const tiles = isTitan
+              ? [{ label: "Load Index", value: f(tAvgPlayerLoad, 1), unit: "squad avg" }, { label: "Jumps", value: f(tAvgJumps), unit: "squad avg" }, { label: "Impacts", value: f(tAvgImpacts), unit: "squad avg" }]
+              : isBasketball
+                ? [{ label: "Player Load", value: f(tAvgPlayerLoad, 1), unit: "squad avg" }, { label: "PL / min", value: f(tAvgPlPerMin, 2), unit: "squad avg" }, { label: isKinexon ? "Changes of direction" : "IMA COD", value: f(tAvgImaCod), unit: "squad avg" }]
+                : [{ label: "Total distance", value: `${f(tAvgDist)} m`, unit: "squad avg" }, { label: "High-speed distance", value: `${f(tAvgHs)} m`, unit: isLiteGps ? "squad avg" : "squad avg (bands 5 + 6)" },
+                   isLiteGps ? { label: "Sprint efforts", value: f(squadAvgToday(todayPlayerRows.map((r) => r.sprintEff))), unit: "squad avg" } : { label: "Accel / Decel B2-3", value: `${f(tAvgAccB)} / ${f(tAvgDecB)}`, unit: "squad avg" }];
+            const names = new Map(gpsAllPlayers.map((pl) => [pl.id, pl.name]));
+            const dayRows = gpsAllPlayers.flatMap((pl) => pl.history.filter((r) => String(r.date ?? "").slice(0, 10) === gpsDate)) as Array<Record<string, unknown>>;
+            const { downloadGpsDataPdf } = await import("@/components/coach/GpsDataPdf");
+            await downloadGpsDataPdf({
+              teamName: String(rowsWithAdaptive[0]?.team ?? "Team"),
+              date: gpsDate,
+              dateLabel: `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(`${gpsDate}T00:00:00Z`).getUTCDay()]} ${gpsDate}`,
+              source: isTitan ? "Titan (indoor IMU)" : isKinexon ? "Kinexon (indoor positioning)" : isBasketball ? "Player Load · Catapult" : "GPS · Catapult",
+              tracked: todayPlayerRows.length,
+              rosterCount: gpsAllPlayers.length,
+              verdict: v,
+              tiles,
+              table: {
+                cols: shown.map((c) => c.label),
+                avg: shown.map((c) => f(squadAvgToday(todayPlayerRows.map((r) => c.get(r))), c.d)),
+                rows: todaySorted.map((r) => ({ name: r.name, position: r.position, cells: shown.map((c) => f(c.get(r), c.d)) })),
+              },
+              intensity: isTitan ? null : buildSessionIntensityBlock(dayRows, (id) => names.get(id) ?? "-"),
+            });
+          } catch (e) {
+            console.error("GPS PDF failed:", e);
+            alert(lang === "IS" ? "Gat ekki búið til PDF." : "Could not create the PDF.");
+          } finally {
+            setGpsPdfBusy(false);
+          }
+        }
+
         return (
           <div className="space-y-4">
 
@@ -10447,6 +10507,17 @@ export default function CoachPage() {
                 />
               </div>
               <div className="flex items-center gap-3">
+                {todayPlayerRows.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={downloadGpsPdf}
+                    disabled={gpsPdfBusy}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {gpsPdfBusy ? (lang === "IS" ? "Bý til…" : "Generating…") : (lang === "IS" ? "Sækja PDF" : "Download PDF")}
+                  </button>
+                )}
                 <span className="text-sm font-semibold text-slate-800">{gpsDateLabel}</span>
                 {!isViewingToday && (
                   <button

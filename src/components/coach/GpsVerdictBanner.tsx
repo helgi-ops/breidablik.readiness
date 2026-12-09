@@ -15,26 +15,12 @@
 
 import { useLang } from "@/lib/lang";
 import ShowDetails from "@/components/common/ShowDetails";
-import VerdictBanner, { type VerdictTone, type VerdictDriver } from "@/components/coach/VerdictBanner";
+import VerdictBanner, { type VerdictDriver } from "@/components/coach/VerdictBanner";
+import { gpsVerdictOf, type GpsVerdictInput } from "@/lib/micropulse/load/gpsVerdict";
+
+export type { GpsVerdictInput };
 
 type Bi = { EN: string; IS: string };
-
-export type GpsVerdictInput = {
-  isBasketball: boolean;
-  dateLabel: string;
-  /** Players with a GPS row for the viewed date. */
-  tracked: number;
-  /** Active roster size — the coverage denominator. */
-  rosterCount: number;
-  /** Plain name of the primary metric being judged. */
-  primaryLabel: Bi;
-  /** Today's squad average of the primary metric (null = no data). */
-  todayAvg: number | null;
-  /** todayAvg ÷ the team's recent 28-day norm (null = not enough history). */
-  ratio: number | null;
-  /** Top movers by the primary metric today (first names). */
-  topMovers: string[];
-};
 
 const footballTiles: { title: Bi; body: Bi }[] = [
   { title: { EN: "Total distance", IS: "Heildar vegalengd" }, body: { EN: "Metres covered in the session — the raw volume.", IS: "Metrar farnir í lotunni — hrátt magn." } },
@@ -59,7 +45,7 @@ export default function GpsVerdictBanner(props: GpsVerdictInput) {
   const [lang] = useLang();
   const IS = lang === "IS";
   const pick = (b: Bi) => (IS ? b.IS : b.EN);
-  const { isBasketball, dateLabel, tracked, rosterCount, primaryLabel, todayAvg, ratio, topMovers } = props;
+  const { isBasketball, tracked, rosterCount, primaryLabel, todayAvg, topMovers } = props;
 
   const covNote = { EN: `${tracked} of ${rosterCount} tracked`, IS: `${tracked} af ${rosterCount} mælt` };
   const drivers: VerdictDriver[] = topMovers.slice(0, 4).map((n) => ({
@@ -67,40 +53,7 @@ export default function GpsVerdictBanner(props: GpsVerdictInput) {
     tip: { EN: "Most external load in the session", IS: "Mest ytra álag í lotunni" },
   }));
 
-  // Indoor (basketball) has no GPS — the day is a movement/IMA day, not a "GPS day".
-  const dayNoun = (): string => (isBasketball ? (IS ? "hreyfidagur" : "movement day") : (IS ? "GPS-dagur" : "GPS day"));
-  const verdict: { tone: VerdictTone; sentence: Bi; subtitle?: Bi; action?: Bi } = (() => {
-    if (tracked === 0) {
-      return isBasketball
-        ? { tone: "neutral", sentence: { EN: `No movement session for ${dateLabel} — appears when a Catapult session syncs.`, IS: `Engin hreyfi-lota fyrir ${dateLabel} — birtist þegar Catapult-lota samstillist.` }, action: { EN: "Pick another date, or check the unit was worn.", IS: "Veldu annan dag, eða athugaðu að einingin hafi verið borin." } }
-        : { tone: "neutral", sentence: { EN: `No GPS session for ${dateLabel} — appears when a Catapult session syncs.`, IS: `Engin GPS-lota fyrir ${dateLabel} — birtist þegar Catapult-lota samstillist.` }, action: { EN: "Pick another date, or check the unit was worn and GPS-locked.", IS: "Veldu annan dag, eða athugaðu að einingin hafi verið borin og GPS-læst." } };
-    }
-    const primary = pick(primaryLabel).toLowerCase();
-    const dn = dayNoun();
-    if (ratio == null) {
-      return { tone: "neutral", sentence: { EN: `Session logged for ${tracked} player${tracked > 1 ? "s" : ""} — not enough history yet to compare to the norm.`, IS: `Lota skráð fyrir ${tracked} leikm. — ekki næg saga enn til að bera við venjuna.` }, subtitle: { EN: "Coverage varies — indoor and no-lock rows show as no-data.", IS: "Þekja er breytileg — innandyra og læsingar-lausar raðir sýnast sem engin-gögn." } };
-    }
-    if (ratio >= 1.5) {
-      return {
-        tone: "watch",
-        sentence: { EN: `A heavy ${dn} — the squad's ${primary} is ${ratio.toFixed(1)}× its recent norm.`, IS: `Þungur ${dn} — ${primary} liðsins er ${ratio.toFixed(1)}× nýlega venju.` },
-        subtitle: { EN: "A workload-change flag, not an injury prediction.", IS: "Merki um álagsbreytingu, ekki meiðsla-spá." },
-        action: { EN: "Fine if it was planned (a match or peak session). If not, plan recovery in and watch tomorrow's load.", IS: "Í lagi ef það var planað (leikur eða topp-lota). Annars skipuleggðu endurheimt og fylgstu með álagi morgundagsins." },
-      };
-    }
-    if (ratio <= 0.5) {
-      return {
-        tone: "good",
-        sentence: { EN: `A light ${dn} — ${primary} is ${ratio.toFixed(1)}× the recent norm.`, IS: `Léttur ${dn} — ${primary} er ${ratio.toFixed(1)}× nýlega venju.` },
-        action: { EN: "Expected on a recovery or tactical day. Nothing to action.", IS: "Væntanlegt á endurheimtar- eða taktískum degi. Ekkert að aðhafast." },
-      };
-    }
-    return {
-      tone: "good",
-      sentence: { EN: `A typical ${dn} — ${primary} is in line with the recent norm (${ratio.toFixed(1)}×).`, IS: `Dæmigerður ${dn} — ${primary} í takt við nýlega venju (${ratio.toFixed(1)}×).` },
-      action: { EN: "Nothing unusual — external load is in range.", IS: "Ekkert óvenjulegt — ytra álag í jafnvægi." },
-    };
-  })();
+  const verdict = gpsVerdictOf(props, IS);
 
   const tiles = [...(isBasketball ? basketballTiles : footballTiles), ...sharedTiles];
 
