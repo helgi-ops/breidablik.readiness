@@ -12,6 +12,9 @@
  * Shown, never judged: these feed no verdict and no rule.
  */
 
+import { imaCodTotal } from "@/lib/micropulse/catapultCapability";
+import { EXPLOSIVE_DAY_COLS, explosiveFromRow } from "@/lib/micropulse/explosiveEfforts/acwr";
+
 export type Bi = { en: string; is: string };
 
 /** The columns `intensityOf` reads from player_external_load_daily. */
@@ -167,4 +170,26 @@ export function fmtPerMin(k: PerMinKey, v: number | null | undefined, is = false
   if (v == null) return "–";
   const s = v.toFixed(PM_DIGITS[k]);
   return is ? s.replace(".", ",") : s;
+}
+
+/** The columns `perMinuteFromRow` reads from player_external_load_daily (on top of INTENSITY_COLS). */
+export const PER_MIN_COLS =
+  "velocity_band5_total_distance, velocity_band6_total_distance, ima_accel, ima_decel, ima_cod_left_high, ima_cod_left_medium, ima_cod_left_low, ima_cod_right_high, ima_cod_right_medium, ima_cod_right_low, explosive_efforts_b2_b3_per_min, " + EXPLOSIVE_DAY_COLS;
+
+const val = (v: unknown): number | null => { if (v == null || v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
+
+/** The main variables per minute straight from one day's row (needs INTENSITY_COLS + PER_MIN_COLS). The one reading
+ *  the post-training report, the Today drawer and the Quadrant squad table share. HSR = speed bands 5 + 6, sprint =
+ *  band 6, accels / braking / turns = inertial counts, explosive = B2-3 (Catapult's own rate when sent). */
+export function perMinuteFromRow(r: Record<string, unknown>): PerMinute {
+  const b5 = val(r.velocity_band5_total_distance), b6 = val(r.velocity_band6_total_distance);
+  return perMinuteOf(r, {
+    hsr: b5 == null && b6 == null ? null : (b5 ?? 0) + (b6 ?? 0),
+    sprint: b6,
+    accel: val(r.ima_accel),
+    decel: val(r.ima_decel),
+    cod: imaCodTotal(r),
+    expl: explosiveFromRow(r)?.value ?? null,
+    explPerMin: val(r.explosive_efforts_b2_b3_per_min),
+  });
 }

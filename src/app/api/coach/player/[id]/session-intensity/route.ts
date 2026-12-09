@@ -1,7 +1,8 @@
 /**
  * GET /api/coach/player/[id]/session-intensity
  *   → the player's latest GPS session (today or before): load per minute, metres per minute, the sharpest
- *     acceleration and deceleration — beside his usual (median of his sessions in the 28 days before it).
+ *     acceleration and deceleration, and the other main variables per minute (high-speed, sprint, accels,
+ *     braking, turns, explosive B2-3; `pm`) — beside his usual (median of his sessions in the 28 days before it).
  *
  * Shown, never judged: no verdict, no colour, no rule reads it. Same reading as the post-training report
  * (`intensityOf`), so the drawer and the report show the same numbers for the same day.
@@ -10,7 +11,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabaseServer";
 import { requireCoachAccessForTeam } from "@/lib/session-rpe/server";
-import { INTENSITY_COLS, INTENSITY_KEYS, hasIntensity, intensityOf, medianOf, type SessionIntensity } from "@/lib/micropulse/load/sessionIntensity";
+import { INTENSITY_COLS, INTENSITY_KEYS, PER_MIN_COLS, PER_MIN_KEYS, hasIntensity, intensityOf, medianOf, perMinuteFromRow, type PerMinute, type SessionIntensity } from "@/lib/micropulse/load/sessionIntensity";
 
 export const runtime = "nodejs";
 
@@ -37,7 +38,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   since.setUTCDate(since.getUTCDate() - 60);
   const { data, error } = await sb
     .from("player_external_load_daily")
-    .select(`date, is_previous_club, ${INTENSITY_COLS}`)
+    .select(`date, is_previous_club, ${INTENSITY_COLS}, ${PER_MIN_COLS}`)
     .eq("player_id", playerId)
     .gte("date", since.toISOString().slice(0, 10))
     .lte("date", today)
@@ -47,7 +48,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   const days = ((data ?? []) as unknown as Array<Record<string, unknown>>)
     .filter((r) => r.is_previous_club !== true) // a previous club's sessions are not his usual here
-    .map((r) => ({ date: String(r.date).slice(0, 10), si: intensityOf(r) }))
+    .map((r) => ({ date: String(r.date).slice(0, 10), si: intensityOf(r), pm: perMinuteFromRow(r) }))
     .filter((d) => hasIntensity(d.si));
   if (!days.length) return NextResponse.json({ ok: true, latest: null, usual: null, usualSessions: 0 });
 
@@ -57,8 +58,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const fromIso = from.toISOString().slice(0, 10);
   const before = days.filter((d) => d.date < latest.date && d.date >= fromIso);
   const usual = before.length
-    ? (Object.fromEntries(INTENSITY_KEYS.map((k) => [k, medianOf(before.map((d) => d.si[k]))])) as SessionIntensity)
+    ? {
+        ...(Object.fromEntries(INTENSITY_KEYS.map((k) => [k, medianOf(before.map((d) => d.si[k]))])) as SessionIntensity),
+        pm: Object.fromEntries(PER_MIN_KEYS.map((k) => [k, medianOf(before.map((d) => d.pm[k]))])) as PerMinute,
+      }
     : null;
 
-  return NextResponse.json({ ok: true, latest: { date: latest.date, ...latest.si }, usual, usualSessions: before.length });
+  return NextResponse.json({ ok: true, latest: { date: latest.date, ...latest.si, pm: latest.pm }, usual, usualSessions: before.length });
 }

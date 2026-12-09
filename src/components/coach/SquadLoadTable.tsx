@@ -16,7 +16,7 @@
 
 import * as React from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { INTENSITY_KEYS, INTENSITY_LABEL, INTENSITY_WHY, fmtIntensity, intensityOf, type IntensityKey } from "@/lib/micropulse/load/sessionIntensity";
+import { INTENSITY_KEYS, INTENSITY_LABEL, INTENSITY_WHY, PER_MIN_KEYS, PER_MIN_LABEL, PER_MIN_WHY, fmtIntensity, fmtPerMin, intensityOf, perMinuteFromRow, type IntensityKey, type PerMinKey } from "@/lib/micropulse/load/sessionIntensity";
 
 export type SquadLoadPlayer = {
   id: string;
@@ -269,18 +269,32 @@ export default function SquadLoadTable({
 
   const active = openIdx != null ? rows[openIdx] : null;
 
-  // Intensity per session (load / metres per minute, sharpest accel / decel): the mean of his sessions in the last
-  // 7 and 28 days. No ACWR — a per-minute figure or a peak is not a load to build up, so it stays out of the
-  // jump chips above. Shown, not judged.
+  // Intensity per session (load / metres / high-speed / sprint / accels / braking / turns / explosive per minute,
+  // sharpest accel / decel): the mean of his sessions in the last 7 and 28 days. No ACWR — a per-minute figure or a
+  // peak is not a load to build up, so it stays out of the jump chips above. Shown, not judged.
+  type SiCol = { id: string; label: string; why: string; get: (s: { si: ReturnType<typeof intensityOf>; pm: ReturnType<typeof perMinuteFromRow> }) => number | null; fmt: (v: number | null) => string };
+  const siCol = (k: IntensityKey): SiCol => ({
+    id: k, label: `${IS ? INTENSITY_LABEL[k].is : INTENSITY_LABEL[k].en}${k === "maxAccel" || k === "maxDecel" ? " (m/s²)" : ""}`,
+    why: IS ? INTENSITY_WHY[k].is : INTENSITY_WHY[k].en, get: (s) => s.si[k], fmt: (v) => fmtIntensity(k, v, IS),
+  });
+  const pmCol = (k: PerMinKey): SiCol => ({
+    id: `pm-${k}`, label: IS ? PER_MIN_LABEL[k].is : PER_MIN_LABEL[k].en,
+    why: IS ? PER_MIN_WHY[k].is : PER_MIN_WHY[k].en, get: (s) => s.pm[k], fmt: (v) => fmtPerMin(k, v, IS),
+  });
+  const siOrder: SiCol[] = [
+    siCol("plPerMin"), siCol("mPerMin"),
+    ...PER_MIN_KEYS.filter((k) => k !== "minutes").map(pmCol),
+    ...INTENSITY_KEYS.filter((k) => k === "maxAccel" || k === "maxDecel").map(siCol),
+  ];
   const siAcute = dateMinusDays(date, 6), siChronic = dateMinusDays(date, 27);
   const siRows = players.map((p) => {
     const ses = p.history
       .filter((r) => typeof r.date === "string" && String(r.date) >= siChronic && String(r.date) <= date)
-      .map((r) => ({ date: String(r.date), si: intensityOf(r) }));
-    const mean = (k: IntensityKey, from: string) => avg(ses.filter((x) => x.date >= from).map((x) => x.si[k]).filter((v): v is number => v != null));
-    return { name: p.name, position: p.position, v: INTENSITY_KEYS.map((k) => ({ k, a7: mean(k, siAcute), c28: mean(k, siChronic) })) };
+      .map((r) => ({ date: String(r.date), si: intensityOf(r), pm: perMinuteFromRow(r) }));
+    const mean = (c: SiCol, from: string) => avg(ses.filter((x) => x.date >= from).map((x) => c.get(x)).filter((v): v is number => v != null));
+    return { name: p.name, position: p.position, v: siOrder.map((c) => ({ id: c.id, a7: mean(c, siAcute), c28: mean(c, siChronic) })) };
   }).filter((r) => r.v.some((x) => x.a7 != null || x.c28 != null));
-  const siKeys = INTENSITY_KEYS.filter((k) => siRows.some((r) => r.v.some((x) => x.k === k && (x.a7 != null || x.c28 != null))));
+  const siCols = siOrder.filter((c) => siRows.some((r) => r.v.some((x) => x.id === c.id && (x.a7 != null || x.c28 != null))));
 
   return (
     <Card>
@@ -407,24 +421,24 @@ export default function SquadLoadTable({
               </tbody>
             </table>
           </div>
-          {siRows.length > 0 && siKeys.length > 0 && (
+          {siRows.length > 0 && siCols.length > 0 && (
             <div className="border-t border-slate-200 px-4 py-4 sm:px-6">
               <div className="text-sm font-semibold text-slate-800">
                 {IS ? "Ákefð á æfingu — síðustu 7 dagar · 28 dagar" : "Session intensity — last 7 days · 28 days"}
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
                 {IS
-                  ? "Meðaltal æfinga hans. Sýnt, ekki metið — ekkert ACWR hér: álag á mínútu og snörpustu átök eru ekki álag sem byggist upp."
-                  : "The mean of his sessions. Shown, not judged — no ACWR here: a per-minute figure or a peak is not a load that builds up."}
+                  ? "Meðaltal æfinga hans, 7 dagar · 28 dagar. Á mínútu = heildartala æfingar ÷ mínútur hans. Sýnt, ekki metið — ekkert ACWR hér: tala á mínútu og snörpustu átök eru ekki álag sem byggist upp."
+                  : "The mean of his sessions, 7 days · 28 days. Per minute = the session total ÷ his minutes. Shown, not judged — no ACWR here: a per-minute figure or a peak is not a load that builds up."}
               </p>
               <div className="mt-2 overflow-x-auto">
-                <table className="w-full min-w-[560px] text-sm">
+                <table className="w-full min-w-[900px] text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 text-xs text-slate-500">
                       <th className="py-2 pr-3 text-left font-semibold">{IS ? "Leikmaður" : "Player"}</th>
-                      {siKeys.map((k) => (
-                        <th key={k} title={IS ? INTENSITY_WHY[k].is : INTENSITY_WHY[k].en} className="px-3 py-2 text-right font-semibold whitespace-nowrap">
-                          {IS ? INTENSITY_LABEL[k].is : INTENSITY_LABEL[k].en}{k === "maxAccel" || k === "maxDecel" ? " (m/s²)" : ""}
+                      {siCols.map((c) => (
+                        <th key={c.id} title={c.why} className="px-3 py-2 text-right font-semibold whitespace-nowrap">
+                          {c.label}
                         </th>
                       ))}
                     </tr>
@@ -436,12 +450,12 @@ export default function SquadLoadTable({
                           <div className="font-medium text-slate-900">{r.name}</div>
                           <div className="text-[11px] text-slate-400">{r.position}</div>
                         </td>
-                        {siKeys.map((k) => {
-                          const x = r.v.find((y) => y.k === k)!;
+                        {siCols.map((c) => {
+                          const x = r.v.find((y) => y.id === c.id)!;
                           return (
-                            <td key={k} className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">
-                              <span className="font-semibold text-slate-800">{fmtIntensity(k, x.a7, IS)}</span>
-                              <span className="text-slate-400"> · {fmtIntensity(k, x.c28, IS)}</span>
+                            <td key={c.id} className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">
+                              <span className="font-semibold text-slate-800">{c.fmt(x.a7)}</span>
+                              <span className="text-slate-400"> · {c.fmt(x.c28)}</span>
                             </td>
                           );
                         })}

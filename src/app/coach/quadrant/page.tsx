@@ -22,6 +22,7 @@ import Link from "next/link";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { QuadrantChart, type QuadrantPoint } from "@/components/coach/QuadrantChart";
 import SquadLoadTable, { type SquadLoadPlayer } from "@/components/coach/SquadLoadTable";
+import { PER_MIN_COLS } from "@/lib/micropulse/load/sessionIntensity";
 import VerdictBanner from "@/components/coach/VerdictBanner";
 import { useLang, type Lang } from "@/lib/lang";
 import PagePurpose from "@/components/coach/PagePurpose";
@@ -171,7 +172,7 @@ export default function CoachQuadrantPage() {
       const playerIds = (roster as Array<{ id: string }>).map((r) => String(r.id));
       const { data: loadData } = await sb
         .from("player_external_load_daily")
-        .select("player_id, date, total_distance, high_speed_distance, sprint_distance, high_metabolic_load_distance_m, velocity_band5_total_distance, velocity_band6_total_distance, velocity_band6_total_efforts_gen2, accel_b2_3_tot_effs_gen2, tot_as, decel_b2_3_tot_effs_gen2, tot_ds, total_player_load, player_load_per_minute, max_vel, ima_accel, ima_decel, ima_cod, meterage_per_minute, session_duration_minutes, max_acceleration, max_deceleration")
+        .select("player_id, date, total_distance, high_speed_distance, sprint_distance, high_metabolic_load_distance_m, velocity_band5_total_distance, velocity_band6_total_distance, velocity_band6_total_efforts_gen2, accel_b2_3_tot_effs_gen2, tot_as, decel_b2_3_tot_effs_gen2, tot_ds, total_player_load, player_load_per_minute, max_vel, ima_accel, ima_decel, ima_cod, meterage_per_minute, session_duration_minutes, max_acceleration, max_deceleration, " + PER_MIN_COLS)
         .in("source", ["catapult", "manual", "titan", "kinexon"])
         .in("player_id", playerIds)
         .gte("date", startDate)
@@ -179,7 +180,7 @@ export default function CoachQuadrantPage() {
         .order("date");
       if (!alive) return;
       const byPlayer = new Map<string, Array<Record<string, unknown>>>();
-      for (const row of (loadData ?? []) as Array<Record<string, unknown>>) {
+      for (const row of (loadData ?? []) as unknown as Array<Record<string, unknown>>) {
         const pid = String(row.player_id);
         const list = byPlayer.get(pid) ?? [];
         list.push(row);
