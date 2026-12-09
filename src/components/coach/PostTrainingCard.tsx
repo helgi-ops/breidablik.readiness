@@ -31,6 +31,7 @@ import type { DrillReport } from "@/lib/micropulse/drillReport";
 import type { ExplosiveSession } from "@/lib/micropulse/explosiveEfforts/session";
 import { KIND_LABEL } from "@/lib/micropulse/explosiveEfforts";
 import { hrLine } from "@/lib/micropulse/drillReport/hr";
+import { INTENSITY_KEYS, INTENSITY_LABEL, INTENSITY_UNIT, INTENSITY_WHY, fmtIntensity, type SessionIntensityBlock } from "@/lib/micropulse/load/sessionIntensity";
 import {
   DAY_TYPE_LABEL, ENOUGH_LABEL, ENOUGH_TECH, isContextOnly,
   type PlayerVerdict, type SessionEnough, type TeamVerdict,
@@ -57,6 +58,7 @@ type Resp = {
   enough?: SessionEnough | null;
   drills?: DrillReport | null;
   explosive?: ExplosiveSession | null;
+  intensity?: SessionIntensityBlock | null;
   error?: string;
 };
 type Tone = "green" | "amber" | "red" | "rtp" | "cobalt" | "neutral";
@@ -167,6 +169,7 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
   const enough = data?.enough ?? null;
   const drills = data?.drills ?? null;
   const explosive = data?.explosive ?? null;
+  const intensity = data?.intensity ?? null;
   const avail = useMemo(() => new Set(pva?.availableKpis ?? PVA_KPIS), [pva]);
   // The ~4 headline metrics (capability-aware) — also the PDF's per-player columns.
   const headKpis = (["totalDistance", "playerLoad", "hsr", "efforts", "ima", "sprint", "imaAccel", "imaDecel", "imaCod", "jumps", "impacts"] as const)
@@ -180,7 +183,7 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
       const { downloadPostTrainingPagePdf } = await import("@/components/coach/PostTrainingPagePdf");
       await downloadPostTrainingPagePdf({
         sessionDate: data.sessionDate, teamName: data.teamName, plannedVsActual: data.plannedVsActual, rpe: data.rpe,
-        playersCaptured: data.playersCaptured, enough, drills, rtt, headKpis: [...headKpis], gpsClub, explosive,
+        playersCaptured: data.playersCaptured, enough, drills, rtt, headKpis: [...headKpis], gpsClub, explosive, intensity,
       });
     } catch (e) {
       console.warn("Post-training PDF failed:", e);
@@ -437,6 +440,47 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
       </>
     ),
   });
+  if (intensity?.players.length) {
+    const keys = INTENSITY_KEYS.filter((k) => intensity.players.some((p) => p[k] != null));
+    const cell = (k: (typeof keys)[number], v: number | null) => (v == null ? <span className="text-slate-400">—</span> : <>{fmtIntensity(k, v, IS)}{INTENSITY_UNIT[k] && k !== "mPerMin" ? <span className="text-slate-400"> {INTENSITY_UNIT[k]}</span> : null}</>);
+    panels.push({
+      id: "intensity",
+      title: T("Intensity — per minute and the sharpest efforts", "Ákefð — á mínútu og snörpustu átökin"),
+      hint: T(`${intensity.players.length} players · highest load per minute first`, `${intensity.players.length} leikmenn · mesta álag á mínútu efst`),
+      body: (
+        <>
+          <div className="overflow-x-auto rounded-xl border border-slate-100">
+            <table className="w-full min-w-[520px] text-[13px]">
+              <thead className="bg-slate-50 text-slate-500">
+                <tr className="text-right">
+                  <th scope="col" className="px-3 py-2.5 text-left font-semibold">{T("Player", "Leikmaður")}</th>
+                  {keys.map((k) => <th key={k} scope="col" className="px-3 py-2.5 font-semibold" title={L(INTENSITY_WHY[k])}>{L(INTENSITY_LABEL[k])}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="border-t border-slate-100 bg-slate-50/60 text-right tabular-nums">
+                  <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-semibold text-slate-600">{T("Squad median", "Miðgildi hóps")}</th>
+                  {keys.map((k) => <td key={k} className="whitespace-nowrap px-3 py-2 font-semibold text-slate-600">{cell(k, intensity.median[k])}</td>)}
+                </tr>
+                {intensity.players.map((p) => (
+                  <tr key={p.playerId} className="border-t border-slate-100 text-right tabular-nums">
+                    <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-semibold text-slate-800">{p.name}</th>
+                    {keys.map((k) => <td key={k} className="whitespace-nowrap px-3 py-2 text-slate-800">{cell(k, p[k])}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">
+            {T(
+              "Shown, not judged. Load and metres per minute = how hard the session was minute for minute, whatever its length. Top accel/decel = the sharpest speed-up and braking of the session (m/s²). From Catapult.",
+              "Sýnt, ekki metið. Álag og metrar á mínútu = hve krefjandi æfingin var mínútu fyrir mínútu, óháð lengd. Mesta hröðun/hemlun = snarpasta hraðaaukning og hemlun æfingarinnar (m/s²). Úr Catapult.",
+            )}
+          </p>
+        </>
+      ),
+    });
+  }
   if (hasPlan) panels.push({
     id: "team",
     title: T("All metrics — team plan vs actual", "Allar mælingar — áætlun liðs vs raun"),

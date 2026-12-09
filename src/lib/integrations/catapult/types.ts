@@ -33,6 +33,12 @@ export type CatapultSessionMetric = {
   velocityBand6TotalEffortsGen2?: number | null;
   hirDist?: number | null;
   maxVel?: number | null;
+  // Peak acceleration / deceleration of the session, m/s² (deceleration as a positive number). 2026-12-09.
+  maxAcceleration?: number | null;
+  maxDeceleration?: number | null;
+  // Metres per minute (Catapult meterage_per_minute) and the activity length it is over (not stored). 2026-12-09.
+  meteragePerMinute?: number | null;
+  activityMinutes?: number | null;
   accelB23TotEffsGen2?: number | null;
   totAs?: number | null;
   decelB23TotEffsGen2?: number | null;
@@ -263,6 +269,9 @@ export type NormalizedExternalLoad = {
     velocityBand6TotalEffortsGen2?: number | null;
     hirDist?: number | null;
     maxVel?: number | null;
+    maxAcceleration?: number | null;
+    maxDeceleration?: number | null;
+    meteragePerMinute?: number | null;
     accelB23TotEffsGen2?: number | null;
     totAs?: number | null;
     decelB23TotEffsGen2?: number | null;

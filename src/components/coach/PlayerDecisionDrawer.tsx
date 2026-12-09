@@ -23,6 +23,7 @@
 import { useEffect } from "react";
 import { PlayerSummaryCard } from "@/components/coach/PlayerSummaryCard";
 import RobustnessChip from "@/components/coach/RobustnessChip";
+import PlayerSessionIntensity from "@/components/coach/PlayerSessionIntensity";
 
 export type DrawerColor = "GREEN" | "YELLOW" | "RED" | "GRAY";
 
@@ -332,6 +333,9 @@ export default function PlayerDecisionDrawer({ lang, open, data, onClose, onShow
             <p className="mt-1 text-sm leading-relaxed text-zinc-800">{data.counterfactual.description}</p>
           </div>
         ) : null}
+
+        {/* Last session's intensity (per minute + sharpest accel/decel) beside his usual — shown, not judged. */}
+        {!basicOnly && <PlayerSessionIntensity playerId={data.playerId} lang={lang} />}
 
         {/* AI summary — the plain-language synthesis (drivers + load + trajectory
             + pattern) that otherwise lives in the Daily Briefing / S&C modal.

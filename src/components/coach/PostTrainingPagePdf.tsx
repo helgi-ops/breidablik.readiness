@@ -16,6 +16,7 @@ import type { DrillReport } from "@/lib/micropulse/drillReport";
 import type { ExplosiveSession } from "@/lib/micropulse/explosiveEfforts/session";
 import { SessionEnoughPdfPage, SessionEnoughPdfSummary } from "@/components/coach/SessionEnoughPdf";
 import { HeartRatePdfSection, SessionDrillsPdfPage } from "@/components/coach/SessionDrillsPdf";
+import { INTENSITY_KEYS, INTENSITY_LABEL, INTENSITY_UNIT, fmtIntensity, type SessionIntensityBlock } from "@/lib/micropulse/load/sessionIntensity";
 
 export type PostTrainingPagePdfData = {
   sessionDate: string;
@@ -34,6 +35,8 @@ export type PostTrainingPagePdfData = {
   gpsClub: boolean;
   /** Catapult Explosive Efforts for the session (null = not sent). */
   explosive?: ExplosiveSession | null;
+  /** Per-minute intensity + the sharpest acceleration / deceleration per player (shown, not judged). */
+  intensity?: SessionIntensityBlock | null;
 };
 
 const TONE_OF: Record<PvaStatus, Tone> = { on: "green", over: "amber", under: "amber", well_over: "red", well_under: "red", na: "neutral" };
@@ -159,6 +162,25 @@ function PostTrainingPageDocument({ d }: { d: PostTrainingPagePdfData }) {
           ) : null}
         </BrandPage>
       ) : null}
+
+      {d.intensity?.players.length ? (() => {
+        const it = d.intensity!;
+        const keys = INTENSITY_KEYS.filter((k) => it.players.some((p) => p[k] != null));
+        const v = (k: (typeof keys)[number], x: number | null) => (x == null ? "-" : `${fmtIntensity(k, x)}${INTENSITY_UNIT[k] && k !== "mPerMin" ? ` ${INTENSITY_UNIT[k]}` : ""}`);
+        return (
+          <BrandPage {...pageProps}>
+            <Section title="Intensity - per minute and the sharpest efforts" hint="Shown, not judged. Highest load per minute first.">
+              <Table
+                cols={[{ label: "Player", flex: 1.5 }, ...keys.map((k): Col => ({ label: INTENSITY_LABEL[k].en, flex: 1, align: "right" }))]}
+                rows={[["Squad median", ...keys.map((k) => v(k, it.median[k]))], ...it.players.map((p) => [p.name, ...keys.map((k) => v(k, p[k]))])]}
+                size={8}
+                dense
+              />
+              <Provenance>Load and metres per minute = how hard the session was minute for minute, whatever its length. Top accel/decel = the sharpest speed-up and braking of the session, m/s². From Catapult (player_load_per_minute, meterage_per_minute, max effort acceleration/deceleration).</Provenance>
+            </Section>
+          </BrandPage>
+        );
+      })() : null}
 
       <SessionEnoughPdfPage enough={d.enough} teamName={team} sessionDate={d.sessionDate} />
       <SessionDrillsPdfPage drills={d.drills} teamName={team} sessionDate={d.sessionDate} />

@@ -1161,6 +1161,15 @@ export function normalizeCatapultActivityStats(args: { activityId?: string | nul
       ),
       hirDist: extractMetric(flattenedRecord, ["hir_dist"]),
       maxVel: clampMaxVelocityKmh(extractMetric(flattenedRecord, ["max_vel"])),
+      // Session peaks, m/s². Catapult sends the deceleration negative; stored as a positive size like the CSV path.
+      maxAcceleration: plausiblePeakAccel(extractMetric(flattenedRecord, ["max_effort_acceleration", "max_acceleration"])),
+      maxDeceleration: plausiblePeakAccel(extractMetric(flattenedRecord, ["max_effort_deceleration", "max_deceleration"])),
+      // Metres per minute as Catapult reports it, and the activity length behind it (total_duration, seconds → minutes;
+      // verified 2026-12-09: total_distance / (total_duration / 60) = meterage_per_minute). The length is the same for
+      // every athlete in the activity, bench included, so it is NOT written to session_duration_minutes (read as time on
+      // pitch on match days); it only weights two sessions on one day.
+      meteragePerMinute: positiveOrNull(extractMetric(flattenedRecord, ["meterage_per_minute", "metres_per_minute", "meters_per_minute"])),
+      activityMinutes: (() => { const s = positiveOrNull(extractMetric(flattenedRecord, ["total_duration", "field_time"])); return s != null ? s / 60 : null; })(),
       accelB23TotEffsGen2: toInteger(
         extractMetric(flattenedRecord, [
           "gen2_acceleration_band7plus_total_effort_count",
@@ -1517,6 +1526,17 @@ function sumNullable(a: number | null | undefined, b: number | null | undefined)
   return (a ?? 0) + (b ?? 0);
 }
 
+/** A session peak acceleration/deceleration as a positive m/s²; null when absent or outside 0.5–15 (a glitch). */
+function plausiblePeakAccel(v: number | null): number | null {
+  if (v == null || !Number.isFinite(v)) return null;
+  const a = Math.abs(v);
+  return a >= 0.5 && a <= 15 ? Math.round(a * 100) / 100 : null;
+}
+
+function positiveOrNull(v: number | null): number | null {
+  return v != null && Number.isFinite(v) && v > 0 ? v : null;
+}
+
 function maxNullable(a: number | null | undefined, b: number | null | undefined): number | null {
   if (a == null && b == null) return null;
   return Math.max(a ?? Number.NEGATIVE_INFINITY, b ?? Number.NEGATIVE_INFINITY);
@@ -1557,6 +1577,8 @@ export function aggregateCatapultMetrics(metrics: CatapultSessionMetric[]): Cata
     current.velocityBand6TotalEffortsGen2 = sumNullable(current.velocityBand6TotalEffortsGen2, metric.velocityBand6TotalEffortsGen2);
     current.hirDist = sumNullable(current.hirDist, metric.hirDist);
     current.maxVel = maxNullable(current.maxVel, metric.maxVel);
+    current.maxAcceleration = maxNullable(current.maxAcceleration, metric.maxAcceleration);
+    current.maxDeceleration = maxNullable(current.maxDeceleration, metric.maxDeceleration);
     current.accelB23TotEffsGen2 = sumNullable(current.accelB23TotEffsGen2, metric.accelB23TotEffsGen2);
     current.totAs = sumNullable(current.totAs, metric.totAs);
     current.decelB23TotEffsGen2 = sumNullable(current.decelB23TotEffsGen2, metric.decelB23TotEffsGen2);
@@ -1654,6 +1676,17 @@ export function aggregateCatapultMetrics(metrics: CatapultSessionMetric[]): Cata
     current.pctAvgHeartRate = maxNullable(current.pctAvgHeartRate, metric.pctAvgHeartRate);
     // Session duration: sum across activities
     current.durationMinutes = sumNullable(current.durationMinutes, metric.durationMinutes);
+    // Two sessions in one day: per-minute values over the whole day (summed totals above / summed minutes) when both
+    // lengths are known, else the higher of the two (the old rule).
+    if (current.activityMinutes != null && metric.activityMinutes != null) {
+      const mins = current.activityMinutes + metric.activityMinutes;
+      if (mins > 0 && current.totalDistance > 0) current.meteragePerMinute = Math.round((current.totalDistance / mins) * 100) / 100;
+      if (mins > 0 && (current.totalPlayerLoad ?? 0) > 0) current.playerLoadPerMinute = Math.round((current.totalPlayerLoad! / mins) * 100) / 100;
+      current.activityMinutes = mins;
+    } else {
+      current.meteragePerMinute = maxNullable(current.meteragePerMinute, metric.meteragePerMinute);
+      current.activityMinutes = sumNullable(current.activityMinutes, metric.activityMinutes);
+    }
     // IMA Free Running 8 bands: stride counts + load sum, stride rate takes max
     for (let band = 1; band <= 8; band++) {
       const sk = `imaFrBand${band}StrideCount` as const;
@@ -1705,6 +1738,9 @@ export function toNormalizedExternalLoad(metric: CatapultSessionMetric, playerId
       velocityBand6TotalEffortsGen2: metric.velocityBand6TotalEffortsGen2 ?? null,
       hirDist: metric.hirDist ?? null,
       maxVel: metric.maxVel ?? null,
+      maxAcceleration: metric.maxAcceleration ?? null,
+      maxDeceleration: metric.maxDeceleration ?? null,
+      meteragePerMinute: metric.meteragePerMinute ?? null,
       accelB23TotEffsGen2: metric.accelB23TotEffsGen2 ?? null,
       totAs: metric.totAs ?? null,
       decelB23TotEffsGen2: metric.decelB23TotEffsGen2 ?? null,

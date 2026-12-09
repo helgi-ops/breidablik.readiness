@@ -21,6 +21,7 @@ import { longRunLoadMetres } from "@/lib/micropulse/longRuns";
 import { loadDrillReport } from "@/lib/micropulse/drillReport/loader";
 import { buildLoadPlanForTeam } from "@/lib/micropulse/loadPlan/forTeam";
 import { loadExplosiveSession } from "@/lib/micropulse/explosiveEfforts/session";
+import { INTENSITY_COLS, INTENSITY_KEYS, hasIntensity, intensityOf, medianOf, type SessionIntensity } from "@/lib/micropulse/load/sessionIntensity";
 
 export const runtime = "nodejs";
 
@@ -65,11 +66,16 @@ export async function GET(req: NextRequest) {
   // Actual KPIs per player for that session date.
   const { data: gpsRows } = await sb
     .from("player_external_load_daily")
-    .select("player_id, total_distance, total_player_load, velocity_band5_total_distance, velocity_band6_total_distance, accel_b2_3_tot_effs_gen2, decel_b2_3_tot_effs_gen2, ima_fr_band58_total_distance, ima_fr_ge18_mp_total_distance, high_speed_distance, sprint_distance, accel_decel_efforts, ima_accel, ima_decel, jumps, impacts, ima_cod_left_high, ima_cod_left_medium, ima_cod_left_low, ima_cod_right_high, ima_cod_right_medium, ima_cod_right_low")
+    .select("player_id, total_distance, total_player_load, velocity_band5_total_distance, velocity_band6_total_distance, accel_b2_3_tot_effs_gen2, decel_b2_3_tot_effs_gen2, ima_fr_band58_total_distance, ima_fr_ge18_mp_total_distance, high_speed_distance, sprint_distance, accel_decel_efforts, ima_accel, ima_decel, jumps, impacts, ima_cod_left_high, ima_cod_left_medium, ima_cod_left_low, ima_cod_right_high, ima_cod_right_medium, ima_cod_right_low, " + INTENSITY_COLS)
     .in("player_id", playerIds)
     .eq("date", sessionDate);
   const actualById = new Map<string, ActualKpis>();
-  for (const r of (gpsRows ?? []) as Array<Record<string, unknown>>) {
+  // Per-minute intensity + the session's sharpest acceleration / deceleration (shown, not judged).
+  const nameOf = new Map((players ?? []).map((p) => [String((p as { id: string }).id), String((p as { full_name: string | null }).full_name ?? "—").trim()]));
+  const intensityPlayers: Array<{ playerId: string; name: string } & SessionIntensity> = [];
+  for (const r of (gpsRows ?? []) as unknown as Array<Record<string, unknown>>) {
+    const si = intensityOf(r);
+    if (hasIntensity(si)) intensityPlayers.push({ playerId: String(r.player_id), name: nameOf.get(String(r.player_id)) ?? "—", ...si });
     const cod = imaCodTotal(r);
     actualById.set(String(r.player_id), {
       totalDistance: num(r.total_distance), playerLoad: num(r.total_player_load),
@@ -133,5 +139,10 @@ export async function GET(req: NextRequest) {
     ? { rpe: avg(rpes.map((r) => r.rpe)), sessionLoad: avg(rpes.map((r) => r.session_load)), durationMin: avg(rpes.map((r) => r.duration_minutes)), n: rpes.length }
     : null;
 
-  return NextResponse.json({ ok: true, sessionDate, teamName, plannedVsActual, rpe, playersCaptured: actualById.size, enough, drills, explosive });
+  intensityPlayers.sort((a, b) => (b.plPerMin ?? -1) - (a.plPerMin ?? -1) || a.name.localeCompare(b.name));
+  const intensity = intensityPlayers.length
+    ? { players: intensityPlayers, median: Object.fromEntries(INTENSITY_KEYS.map((k) => [k, medianOf(intensityPlayers.map((p) => p[k]))])) as SessionIntensity }
+    : null;
+
+  return NextResponse.json({ ok: true, sessionDate, teamName, plannedVsActual, rpe, playersCaptured: actualById.size, enough, drills, explosive, intensity });
 }
