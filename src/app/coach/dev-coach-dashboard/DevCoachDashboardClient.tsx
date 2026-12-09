@@ -195,7 +195,7 @@ import { usePlan } from "@/lib/micropulse/product";
 import UpgradeWall from "@/components/micropulse/UpgradeWall";
 import { EXCLUDE_PREV_CLUB_OR } from "@/lib/micropulse/load/previousClub";
 import { gpsVerdictOf } from "@/lib/micropulse/load/gpsVerdict";
-import { INTENSITY_COLS, INTENSITY_LABEL, INTENSITY_WHY, PER_MIN_COLS, PER_MIN_LABEL, PER_MIN_WHY, buildSessionIntensityBlock, fmtIntensity, fmtPerMin, hasIntensity, intensityOf, perMinuteFromRow, type PerMinKey, type PerMinute, type SessionIntensity, type SessionIntensityBlock } from "@/lib/micropulse/load/sessionIntensity";
+import { INTENSITY_COLS, INTENSITY_LABEL, INTENSITY_WHY, PER_MIN_COLS, PER_MIN_LABEL, PER_MIN_WHY, buildSessionIntensityBlock, fmtIntensity, latestVsUsual, type LatestVsUsual, fmtPerMin, hasIntensity, intensityOf, perMinuteFromRow, type PerMinKey, type PerMinute, type SessionIntensity, type SessionIntensityBlock } from "@/lib/micropulse/load/sessionIntensity";
 import { EXPLOSIVE_DAY_COLS, explosiveFromRow } from "@/lib/micropulse/explosiveEfforts/acwr";
 
 /** -----------------------------
@@ -339,6 +339,9 @@ type DecisionConfidence = {
 
 export type ReadinessRiskReportPlayer = {
   name: string;
+  playerId?: string;
+  /** Last GPS session per minute beside his usual (filled at download; the Today drawer's reading). */
+  perMinute?: LatestVsUsual | null;
   readinessStatus: "YELLOW" | "RED";
   score: number | null;
   confidence: number | null;
@@ -5923,6 +5926,7 @@ export default function CoachPage() {
 
       return {
         name: r.full_name,
+        playerId: String(r.player_id),
         readinessStatus: String(r.final_flag).toUpperCase() === "RED" ? "RED" : "YELLOW",
         // Always use rawTotalScore (5-25 modern). Legacy r.readiness was on
         // a 1-10 scale — mixing the two produced inconsistent score values
@@ -6006,8 +6010,32 @@ export default function CoachPage() {
   async function downloadReadinessRiskReport() {
     try {
       setPdfDownloading(true);
+      // Each flagged player's last session per minute vs his usual — one paged read, same helper as the drawer.
+      let data = readinessRiskReportData;
+      const ids = data.flaggedPlayers.map((p) => p.playerId).filter((x): x is string => !!x);
+      if (ids.length) {
+        try {
+          const since = addDaysISO(today, -60);
+          const rows: Array<Record<string, unknown>> = [];
+          for (let from = 0; from < 10_000; from += 1000) {
+            const { data: page, error } = await supabase
+              .from("player_external_load_daily")
+              .select(`player_id, date, is_previous_club, ${INTENSITY_COLS}, ${PER_MIN_COLS}`)
+              .in("player_id", ids).gte("date", since).lte("date", today)
+              .order("date", { ascending: false }).range(from, from + 999);
+            if (error) throw error;
+            rows.push(...((page ?? []) as unknown as Array<Record<string, unknown>>));
+            if ((page ?? []).length < 1000) break;
+          }
+          const byPlayer = new Map<string, Array<Record<string, unknown>>>();
+          for (const r of rows) { const k = String(r.player_id); (byPlayer.get(k) ?? byPlayer.set(k, []).get(k)!).push(r); }
+          data = { ...data, flaggedPlayers: data.flaggedPlayers.map((p) => ({ ...p, perMinute: p.playerId ? latestVsUsual(byPlayer.get(p.playerId) ?? []) : null })) };
+        } catch (e) {
+          console.warn("Per-minute read for the readiness report failed:", e);
+        }
+      }
       const { downloadReadinessRiskReportPdf } = await import("@/components/coach/DashboardReportPdfs");
-      await downloadReadinessRiskReportPdf(readinessRiskReportData);
+      await downloadReadinessRiskReportPdf(data);
     } catch (e: any) {
       console.error("readiness risk report download failed:", e?.message ?? e);
       alert("Could not generate PDF report.");

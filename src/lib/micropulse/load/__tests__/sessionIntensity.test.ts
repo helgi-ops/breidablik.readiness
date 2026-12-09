@@ -72,3 +72,17 @@ describe("buildSessionIntensityBlock", () => {
     expect(buildSessionIntensityBlock([{ player_id: "x" }], () => "x")).toBeNull();
   });
 });
+
+describe("latestVsUsual", () => {
+  it("latest session beside the median of the 28 days before; previous club left out", async () => {
+    const { latestVsUsual } = await import("../sessionIntensity");
+    const row = (date: string, mpm: number, extra: Record<string, unknown> = {}) => ({ date, total_distance: 6000, meterage_per_minute: mpm, player_load_per_minute: 10, ...extra });
+    const lu = latestVsUsual([row("2026-12-01", 100), row("2026-12-09", 120), row("2026-12-05", 110), row("2026-11-01", 50), row("2026-12-07", 999, { is_previous_club: true })])!;
+    expect(lu.latest.date).toBe("2026-12-09");
+    expect(lu.latest.mPerMin).toBe(120);
+    expect(lu.usualSessions).toBe(2); // 1 and 5 Dec; 1 Nov is outside the 28 days
+    expect(lu.usual?.mPerMin).toBe(105);
+    expect(lu.latest.pm.minutes).toBe(50);
+    expect(latestVsUsual([{ date: "2026-12-09" }])).toBeNull();
+  });
+});

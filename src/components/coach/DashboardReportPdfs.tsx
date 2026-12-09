@@ -21,7 +21,7 @@ import type { ImaPlayerDay } from "@/lib/micropulse/imaDayProfile";
 import { PVA_KPIS, PVA_LABEL, type PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
 import { SessionEnoughPdfPage, SessionEnoughPdfSummary } from "@/components/coach/SessionEnoughPdf";
 import { SessionDrillsPdfPage } from "@/components/coach/SessionDrillsPdf";
-import { SessionIntensityPdfPage, perMinuteFact } from "@/components/coach/SessionIntensityPdf";
+import { PerMinuteVsUsual, SessionIntensityPdfPage, perMinuteFact } from "@/components/coach/SessionIntensityPdf";
 import type {
   ReadinessRiskReportData,
   ReadinessRiskReportPlayer,
@@ -117,6 +117,14 @@ function RiskPlayerCard({ p }: { p: ReadinessRiskReportPlayer }) {
           ]]}
         />
       </View>
+
+      {/* Last session per minute beside his usual — the Today drawer's reading. Shown, not judged. */}
+      {p.perMinute ? (
+        <View wrap={false} style={{ marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: C.hair }}>
+          <Label color={C.faint}>Last session, per minute - vs his usual (median of the 28 days before)</Label>
+          <PerMinuteVsUsual lu={p.perMinute} />
+        </View>
+      ) : null}
     </Card>
   );
 }

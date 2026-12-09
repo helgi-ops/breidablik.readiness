@@ -4,6 +4,7 @@
  * Columns: minutes, every main variable per minute, then the session's sharpest accel / decel. Shown, not judged.
  */
 import { BrandPage, Provenance, Section, Table, type BrandPageProps, type Col } from "@/components/pdf/brand";
+import type { LatestVsUsual } from "@/lib/micropulse/load/sessionIntensity";
 import {
   INTENSITY_KEYS, INTENSITY_LABEL, INTENSITY_UNIT, PER_MIN_KEYS, PER_MIN_LABEL, fmtIntensity, fmtPerMin,
   type IntensityKey, type PerMinKey, type SessionIntensityBlock,
@@ -48,5 +49,21 @@ export function SessionIntensityPdfPage({ intensity, pageProps }: { intensity: S
         <Provenance>Per minute = the session total ÷ his minutes (minutes from Catapult: distance ÷ metres per minute), so a long and a short session compare fairly. High-speed = speed bands 5 + 6, sprint = band 6, accels / braking / turns = inertial counts, explosive = B2-3 as on the OpenField chart. Top accel/decel = the sharpest speed-up and braking of the session, m/s². Same reading as the post-training page, the Today drawer and Quadrant.</Provenance>
       </Section>
     </BrandPage>
+  );
+}
+
+/** A player's last session per minute beside his usual (median of the 28 days before it) — the Today drawer's
+ *  reading, in print. Two rows; columns without a reading drop out. */
+export function PerMinuteVsUsual({ lu, size = 7 }: { lu: LatestVsUsual; size?: number }) {
+  const rows: Array<{ label: string; r: Row }> = [{ label: `Last · ${lu.latest.date.slice(5)}`, r: lu.latest }];
+  if (lu.usual) rows.push({ label: `Usual · ${lu.usualSessions} sess.`, r: lu.usual });
+  const cols = ORDER.filter((c) => rows.some((x) => c.get(x.r) != null));
+  return (
+    <Table
+      dense
+      size={size}
+      cols={[{ label: "", flex: 1.3 }, ...cols.map((c): Col => ({ label: c.label, flex: 1, align: "right" }))]}
+      rows={rows.map((x) => [x.label, ...cols.map((c) => c.get(x.r) ?? "-")])}
+    />
   );
 }

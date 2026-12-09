@@ -11,7 +11,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabaseServer";
 import { requireCoachAccessForTeam } from "@/lib/session-rpe/server";
-import { INTENSITY_COLS, INTENSITY_KEYS, PER_MIN_COLS, PER_MIN_KEYS, hasIntensity, intensityOf, medianOf, perMinuteFromRow, type PerMinute, type SessionIntensity } from "@/lib/micropulse/load/sessionIntensity";
+import { INTENSITY_COLS, PER_MIN_COLS, latestVsUsual } from "@/lib/micropulse/load/sessionIntensity";
 
 export const runtime = "nodejs";
 
@@ -46,23 +46,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     .limit(80);
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
 
-  const days = ((data ?? []) as unknown as Array<Record<string, unknown>>)
-    .filter((r) => r.is_previous_club !== true) // a previous club's sessions are not his usual here
-    .map((r) => ({ date: String(r.date).slice(0, 10), si: intensityOf(r), pm: perMinuteFromRow(r) }))
-    .filter((d) => hasIntensity(d.si));
-  if (!days.length) return NextResponse.json({ ok: true, latest: null, usual: null, usualSessions: 0 });
-
-  const latest = days[0];
-  const from = new Date(`${latest.date}T00:00:00Z`);
-  from.setUTCDate(from.getUTCDate() - USUAL_DAYS);
-  const fromIso = from.toISOString().slice(0, 10);
-  const before = days.filter((d) => d.date < latest.date && d.date >= fromIso);
-  const usual = before.length
-    ? {
-        ...(Object.fromEntries(INTENSITY_KEYS.map((k) => [k, medianOf(before.map((d) => d.si[k]))])) as SessionIntensity),
-        pm: Object.fromEntries(PER_MIN_KEYS.map((k) => [k, medianOf(before.map((d) => d.pm[k]))])) as PerMinute,
-      }
-    : null;
-
-  return NextResponse.json({ ok: true, latest: { date: latest.date, ...latest.si, pm: latest.pm }, usual, usualSessions: before.length });
+  const lu = latestVsUsual((data ?? []) as unknown as Array<Record<string, unknown>>, USUAL_DAYS);
+  if (!lu) return NextResponse.json({ ok: true, latest: null, usual: null, usualSessions: 0 });
+  return NextResponse.json({ ok: true, ...lu });
 }

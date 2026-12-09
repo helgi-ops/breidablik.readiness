@@ -218,3 +218,33 @@ export function buildSessionIntensityBlock(rows: Array<Record<string, unknown>>,
     },
   };
 }
+
+export type LatestVsUsual = {
+  latest: { date: string } & SessionIntensity & { pm: PerMinute };
+  usual: (SessionIntensity & { pm: PerMinute }) | null;
+  usualSessions: number;
+};
+
+/** A player's latest session (rows newest first or any order) beside his usual = the median of his sessions in the
+ *  `usualDays` before it. Previous-club rows are not his usual here. The Today drawer and the readiness PDF read it
+ *  here. Rows need date + INTENSITY_COLS + PER_MIN_COLS (+ is_previous_club). Null without a reading. */
+export function latestVsUsual(rows: Array<Record<string, unknown>>, usualDays = 28): LatestVsUsual | null {
+  const days = rows
+    .filter((r) => r.is_previous_club !== true)
+    .map((r) => ({ date: String(r.date ?? "").slice(0, 10), si: intensityOf(r), pm: perMinuteFromRow(r) }))
+    .filter((d) => d.date && hasIntensity(d.si))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  if (!days.length) return null;
+  const latest = days[0];
+  const from = new Date(`${latest.date}T00:00:00Z`);
+  from.setUTCDate(from.getUTCDate() - usualDays);
+  const fromIso = from.toISOString().slice(0, 10);
+  const before = days.filter((d) => d.date < latest.date && d.date >= fromIso);
+  const usual = before.length
+    ? {
+        ...(Object.fromEntries(INTENSITY_KEYS.map((k) => [k, medianOf(before.map((d) => d.si[k]))])) as SessionIntensity),
+        pm: Object.fromEntries(PER_MIN_KEYS.map((k) => [k, medianOf(before.map((d) => d.pm[k]))])) as PerMinute,
+      }
+    : null;
+  return { latest: { date: latest.date, ...latest.si, pm: latest.pm }, usual, usualSessions: before.length };
+}
