@@ -6,9 +6,13 @@
  * describes how sharply the count has changed against the player's own norm — a load-change size, NOT an injury
  * predictor (Impellizzeri 2020). Shown with words, never the readiness colour.
  *
- * History: Catapult's `explosive_efforts` column only exists from 1 Dec 2026, but it is exactly IMA Accel High +
- * IMA Decel High + IMA CoD Left High + IMA CoD Right High, which we have stored since Feb 2026. So a day without the
- * column is rebuilt from the four parts — only when all four are present (a missing part would undercount).
+ * The count is OpenField's "Explosive Efforts B2-3" (since 2026-12-09): B2 (IMA medium) + B3 (IMA high) accel +
+ * decel + CoD left + right. Catapult's `explosive_efforts` alone is B3 only; B2 and B2-B3 arrive as their own
+ * parameters from 9 Dec 2026. Checked against OpenField's chart on 9 Dec (every player, to the effort).
+ *
+ * History: both bands are exactly the sum of four IMA counts we have stored since Feb 2026 (B3: accel/decel band 3
+ * + CoD left/right high; B2: accel/decel band 2 + CoD left/right medium). So a day without Catapult's own numbers is
+ * rebuilt from the parts — only when all four of a band are present (a missing part would undercount).
  *
  * Pure; no IO.
  */
@@ -16,22 +20,45 @@ import type { Bi } from "@/lib/micropulse/sessionEnough";
 import { ewmaAcwr } from "@/lib/micropulse/signalPack/ewmaAcwr";
 
 export type ExplosiveSourceRow = {
+  /** Catapult's Explosive Efforts — band 3 only. */
   explosive_efforts?: number | string | null;
+  explosive_efforts_b2?: number | string | null;
+  explosive_efforts_b2_b3?: number | string | null;
   ima_band3_accel_count?: number | string | null;
   ima_band3_decel_count?: number | string | null;
   ima_cod_left_high?: number | string | null;
   ima_cod_right_high?: number | string | null;
+  ima_band2_accel_count?: number | string | null;
+  ima_band2_decel_count?: number | string | null;
+  ima_cod_left_medium?: number | string | null;
+  ima_cod_right_medium?: number | string | null;
 };
+
+/** The daily-row columns `explosiveFromRow` reads. */
+export const EXPLOSIVE_DAY_COLS =
+  "explosive_efforts, explosive_efforts_b2, explosive_efforts_b2_b3, ima_band3_accel_count, ima_band3_decel_count, ima_cod_left_high, ima_cod_right_high, ima_band2_accel_count, ima_band2_decel_count, ima_cod_left_medium, ima_cod_right_medium";
 
 const num = (v: unknown): number | null => { if (v == null || v === "") return null; const x = Number(v); return Number.isFinite(x) ? x : null; };
 
-/** Catapult's count when present, else rebuilt from its four IMA-high parts (all four needed), else null. */
-export function explosiveFromRow(r: ExplosiveSourceRow): { value: number; rebuilt: boolean } | null {
-  const direct = num(r.explosive_efforts);
-  if (direct != null) return { value: direct, rebuilt: false };
-  const parts = [r.ima_band3_accel_count, r.ima_band3_decel_count, r.ima_cod_left_high, r.ima_cod_right_high].map(num);
-  if (parts.some((p) => p == null)) return null;
-  return { value: (parts as number[]).reduce((a, b) => a + b, 0), rebuilt: true };
+const sum4 = (xs: unknown[]): number | null => {
+  const v = xs.map(num);
+  return v.some((p) => p == null) ? null : (v as number[]).reduce((a, b) => a + b, 0);
+};
+
+/**
+ * Explosive efforts B2-B3 for one daily row: `value` = B2 + B3 (OpenField's "Explosive Efforts B2-3"), with each band.
+ * Catapult's own numbers when present, else each band rebuilt from its four IMA parts. Null when either band can't
+ * be had (half a count would read as a drop). `rebuilt` = any band came from the parts.
+ */
+export function explosiveFromRow(r: ExplosiveSourceRow): { value: number; b2: number | null; b3: number | null; rebuilt: boolean } | null {
+  const b3Direct = num(r.explosive_efforts);
+  const b3 = b3Direct ?? sum4([r.ima_band3_accel_count, r.ima_band3_decel_count, r.ima_cod_left_high, r.ima_cod_right_high]);
+  const total = num(r.explosive_efforts_b2_b3);
+  const b2Direct = num(r.explosive_efforts_b2) ?? (total != null && b3Direct != null ? total - b3Direct : null);
+  const b2 = b2Direct ?? sum4([r.ima_band2_accel_count, r.ima_band2_decel_count, r.ima_cod_left_medium, r.ima_cod_right_medium]);
+  const value = total ?? (b2 != null && b3 != null ? b2 + b3 : null);
+  if (value == null) return null;
+  return { value, b2, b3, rebuilt: b3Direct == null || b2Direct == null };
 }
 
 export const ACUTE_SPAN = 7;

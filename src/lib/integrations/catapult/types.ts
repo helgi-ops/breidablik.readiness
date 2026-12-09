@@ -81,8 +81,12 @@ export type CatapultSessionMetric = {
   metabolicPowerGen?: string | null;    // 'gen1' | 'gen2' | 'unknown'
   metabolicDataValid?: boolean;         // true only when ≥1 major field present + GNSS valid
   explosiveDistance?: number | null;
-  /** Catapult "Explosive Efforts" (OpenField param explosive_efforts) — a count. */
+  /** Catapult "Explosive Efforts" (OpenField param explosive_efforts) — a count. Band 3 ONLY (= "Explosive Efforts (B3)"). */
   explosiveEfforts?: number | null;
+  /** Explosive Efforts (B2), (B2-B3) and (B2-B3 per Minute) — 2026-12-09. */
+  explosiveEffortsB2?: number | null;
+  explosiveEffortsB2B3?: number | null;
+  explosiveEffortsB2B3PerMin?: number | null;
   imaAccel?: number | null;
   imaDecel?: number | null;
   imaCod?: number | null;
@@ -297,6 +301,9 @@ export type NormalizedExternalLoad = {
     metabolicDataValid?: boolean;
     explosiveDistance?: number | null;
     explosiveEfforts?: number | null;
+    explosiveEffortsB2?: number | null;
+    explosiveEffortsB2B3?: number | null;
+    explosiveEffortsB2B3PerMin?: number | null;
     imaAccel?: number | null;
     imaDecel?: number | null;
     imaCod?: number | null;

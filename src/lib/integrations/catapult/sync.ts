@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { fetchActivitiesForDate, fetchActivityStats, fetchActivityStatsBatch, fetchActivityPeriodStats, fetchCatapultAthletes, setActiveCatapultConfig, getConfigFromEnv } from "./api";
 import type { CatapultConfig } from "./api";
 import { mapCatapultAthleteToPlayer, upsertCatapultAthleteMapping } from "./mapAthletes";
-import { aggregateCatapultMetrics, normalizeCatapultActivityStats, normalizeCatapultPeriodStats, toNormalizedExternalLoad, mergeImaClock } from "./normalize";
+import { aggregateCatapultMetrics, normalizeCatapultActivityStats, normalizeCatapultPeriodStats, toNormalizedExternalLoad, mergeImaClock, combinePerMinute } from "./normalize";
 import { aggregatePeriodsPerPlayer, applyLongRuns, loadDayBandBounds, writeSessionActuals, writePlayerDrillLoad, type PeriodRow } from "@/lib/micropulse/drillActuals";
 import { extractMiiPeakPeriod } from "./miiPeakPeriod";
 import { boundRawPayload } from "./rawPayloadCapture";
@@ -257,6 +257,9 @@ function mergeNormalizedRows(rows: AggregatedRow[]): AggregatedRow[] {
     }
     current.externalLoad.explosiveDistance = sumNullable(current.externalLoad.explosiveDistance, row.externalLoad.explosiveDistance);
     current.externalLoad.explosiveEfforts = sumNullable(current.externalLoad.explosiveEfforts, row.externalLoad.explosiveEfforts);
+    current.externalLoad.explosiveEffortsB2 = sumNullable(current.externalLoad.explosiveEffortsB2, row.externalLoad.explosiveEffortsB2);
+    current.externalLoad.explosiveEffortsB2B3PerMin = combinePerMinute(current.externalLoad.explosiveEffortsB2B3, current.externalLoad.explosiveEffortsB2B3PerMin, row.externalLoad.explosiveEffortsB2B3, row.externalLoad.explosiveEffortsB2B3PerMin);
+    current.externalLoad.explosiveEffortsB2B3 = sumNullable(current.externalLoad.explosiveEffortsB2B3, row.externalLoad.explosiveEffortsB2B3);
     current.externalLoad.imaAccel = sumNullable(current.externalLoad.imaAccel, row.externalLoad.imaAccel);
     current.externalLoad.imaDecel = sumNullable(current.externalLoad.imaDecel, row.externalLoad.imaDecel);
     current.externalLoad.imaCod = sumNullable(current.externalLoad.imaCod, row.externalLoad.imaCod);
@@ -387,6 +390,9 @@ async function storeExternalLoadRows(rows: AggregatedRow[]): Promise<number> {
     metabolic_data_source: row.externalLoad.metabolicDataValid ? "catapult" : null,
     explosive_distance: row.externalLoad.explosiveDistance ?? null,
     explosive_efforts: row.externalLoad.explosiveEfforts ?? null,
+    explosive_efforts_b2: row.externalLoad.explosiveEffortsB2 ?? null,
+    explosive_efforts_b2_b3: row.externalLoad.explosiveEffortsB2B3 ?? null,
+    explosive_efforts_b2_b3_per_min: row.externalLoad.explosiveEffortsB2B3PerMin ?? null,
     ima_accel: row.externalLoad.imaAccel ?? null,
     ima_decel: row.externalLoad.imaDecel ?? null,
     ima_cod: row.externalLoad.imaCod ?? null,

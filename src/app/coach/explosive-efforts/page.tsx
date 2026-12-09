@@ -121,7 +121,7 @@ export default function ExplosiveEffortsPage() {
               {r.players.map((p) => (
                 <tr key={p.id} className="border-t border-slate-100 text-right tabular-nums">
                   <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-semibold text-slate-800">{p.name}</th>
-                  <td className="px-3 py-2 font-semibold text-slate-900">{p.last == null ? "—" : nf(p.last, 0)}<span className="font-normal text-slate-400">{p.lastDate ? ` · ${dm(p.lastDate)}` : ""}</span></td>
+                  <td className="px-3 py-2 font-semibold text-slate-900">{p.last == null ? "—" : nf(p.last, 0)}<span className="font-normal text-slate-400">{p.lastDate ? ` · ${dm(p.lastDate)}` : ""}</span>{p.lastB2 != null && p.lastB3 != null && <div className="text-[11px] font-normal text-slate-500">B2 {nf(p.lastB2, 0)} · B3 {nf(p.lastB3, 0)}</div>}</td>
                   <td className="px-3 py-2 text-slate-600">{p.usual == null ? <span className="text-slate-400">{T(`${p.usualSessions} of 3 days`, `${p.usualSessions} af 3 dögum`)}</span> : nf(p.usual)}</td>
                   <td className={`px-3 py-2 font-semibold ${p.flag === "high" ? "text-[#2740e6]" : p.flag === "low" ? "text-amber-800" : "text-slate-700"}`}>{p.pct == null ? "—" : `${p.pct}%`}</td>
                   <td className="px-3 py-2 text-slate-700">{nf(p.week, 0)}<span className="text-slate-400"> · {p.weekSessions}</span></td>
@@ -200,6 +200,12 @@ export default function ExplosiveEffortsPage() {
             <div className="font-display text-[32px] font-extrabold leading-none text-slate-900">{nf(r.last.mean)}</div>
             <div className="font-semibold text-slate-900">{T("Per player, last session", "Á leikmann, síðasta æfing")}</div>
             <div className="text-[13px] text-slate-500">{dm(r.last.date)} · {r.last.players} {T("players", "leikmenn")}{r.last.usual != null ? T(` · usual ${nf(r.last.usual)}`, ` · venjulega ${nf(r.last.usual)}`) : ""}</div>
+            {(r.last.b2 != null || r.last.perMin != null) && (
+              <div className="text-[13px] text-slate-500" title={T("B2 = medium, B3 = high — the same split as OpenField's Explosive Efforts B2-3 chart", "B2 = miðlungs, B3 = mikil — sama skipting og Explosive Efforts B2-3 grafið í OpenField")}>
+                {r.last.b2 != null && r.last.b3 != null ? `B2 ${nf(r.last.b2)} · B3 ${nf(r.last.b3)}` : ""}
+                {r.last.perMin != null ? `${r.last.b2 != null ? " · " : ""}${nf(r.last.perMin, 2)} ${T("per min", "á mín")}` : ""}
+              </div>
+            )}
           </div>
         )}
         {games.length > 0 && (

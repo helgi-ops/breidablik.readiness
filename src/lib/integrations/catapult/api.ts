@@ -119,6 +119,15 @@ export const CATAPULT_PERIOD_HR_RAW_PARAMETERS = [
 // Catapult "Explosive Efforts" (a count) for the per-period query — asked by name like the raw IMA counts.
 export const CATAPULT_PERIOD_EXPLOSIVE_PARAMETERS = ["explosive_efforts"];
 
+// The daily Explosive Efforts split (checked on Breiðablik 9 Dec 2026, matches OpenField's chart to the effort):
+// `explosive_efforts` alone is band 3 only (= explosive_efforts_(b3)); B2, B2+B3 and B2-B3 per minute are separate
+// parameters. Asked in one batch; an org without them simply gets nothing back.
+export const CATAPULT_EXPLOSIVE_BAND_PARAMETERS = [
+  "explosive_efforts_(b2)",
+  "explosive_efforts_(b2-b3)",
+  "explosive_efforts_(b2-b3_per_minute)",
+];
+
 // RAW metabolic (FMP) distance for the per-period query — the display-name
 // metabolic params also return 0 here, but the raw fmp_* HMLD field computes
 // per-period. Kept short: only the high-metabolic-load-distance the drill card shows.
@@ -1068,6 +1077,20 @@ export async function fetchActivityStats(activityId: string): Promise<unknown> {
     }
   }
 
+  // Explosive Efforts B2 / B2-B3 / B2-B3 per minute (2026-12-09). requested_only:false is the shape that returned
+  // values in the live check; best-effort like the rest.
+  try {
+    const explosivePayload = await catapultPost("/api/v6/stats", {
+      group_by: ["athlete"],
+      filters: [{ name: "activity_id", comparison: "=", values: [activityId] }],
+      parameters: CATAPULT_EXPLOSIVE_BAND_PARAMETERS,
+      requested_only: false,
+    });
+    mergedPayload = mergeStatsPayloads(mergedPayload, explosivePayload);
+  } catch {
+    // Not available for this org — the B2 columns stay empty.
+  }
+
   return mergedPayload;
 }
 
@@ -1095,6 +1118,9 @@ export async function fetchActivityPeriodStats(activityId: string): Promise<unkn
   // group isn't expanded per-period — see CATAPULT_PERIOD_IMA_RAW_PARAMETERS).
   const richest = [...CATAPULT_BASE_PARAMETERS, ...CATAPULT_PERIOD_IMA_RAW_PARAMETERS, ...CATAPULT_PERIOD_FR_RAW_PARAMETERS, ...CATAPULT_PERIOD_METABOLIC_RAW_PARAMETERS, ...CATAPULT_IMA_PARAMETERS, ...CATAPULT_METABOLIC_PARAMETERS, ...CATAPULT_PERIOD_HR_RAW_PARAMETERS, ...CATAPULT_PERIOD_EXPLOSIVE_PARAMETERS];
   const attempts: string[][] = [
+    // + Explosive Efforts (B2) per period (2026-12-09) — `explosive_efforts` alone is band 3 only. An org that
+    // rejects the name falls through to exactly the sets below.
+    [...richest, ...CATAPULT_PERIOD_FMP_RAW_PARAMETERS, "explosive_efforts_(b2)"],
     // + the six FMP durations per period (2026-12-08), then + only the confirmed FMP name; an org that rejects
     // them falls through to exactly the sets below.
     [...richest, ...CATAPULT_PERIOD_FMP_RAW_PARAMETERS],

@@ -63,7 +63,7 @@ function PostTrainingPageDocument({ d }: { d: PostTrainingPagePdfData }) {
   if (hasPlan && pl) facts.push({ value: pl.pctOfPlan == null ? "-" : `${pl.pctOfPlan}%`, label: "Player Load vs plan", sub: `${fmt(pl.actual)} of ${fmt(pl.planned)} planned · ${WORD[pl.status]}`, tone: TONE_OF[pl.status] });
   facts.push({ value: d.rpe?.rpe != null ? `${d.rpe.rpe}/10` : "-", label: "How hard it felt", sub: d.rpe ? `${d.rpe.n} ${d.rpe.n === 1 ? "response" : "responses"}${d.rpe.sessionLoad != null ? ` · internal load ${fmt(d.rpe.sessionLoad)} AU` : ""}` : "no effort logged" });
   facts.push({ value: `${captured}/${squad}`, label: d.gpsClub ? "Players with GPS" : "Players with data" });
-  if (d.explosive?.mean != null) facts.push({ value: String(d.explosive.mean), label: "Explosive efforts per player", sub: d.explosive.pctOfUsual != null ? `${d.explosive.pctOfUsual}% of a usual training day (${d.explosive.usual})` : `usual day builds from 3 sessions (${d.explosive.usualSessions} so far)`, tone: "cobalt" });
+  if (d.explosive?.mean != null) facts.push({ value: String(d.explosive.mean), label: "Explosive efforts per player", sub: [d.explosive.pctOfUsual != null ? `${d.explosive.pctOfUsual}% of a usual training day (${d.explosive.usual})` : `usual day builds from 3 sessions (${d.explosive.usualSessions} so far)`, d.explosive.b2 != null && d.explosive.b3 != null ? `B2 ${d.explosive.b2} · B3 ${d.explosive.b3}` : null].filter(Boolean).join(" · "), tone: "cobalt" });
   if (returning.length) facts.push({ value: String(returning.length), label: "Return-to-training", sub: over.length ? `${over.length} over the ramp (${over.map((p) => p.name).join(", ")})` : "all within the ramp", tone: over.length ? "red" : "rtp" });
 
   const pageProps = {

@@ -195,6 +195,7 @@ import { usePlan } from "@/lib/micropulse/product";
 import UpgradeWall from "@/components/micropulse/UpgradeWall";
 import { EXCLUDE_PREV_CLUB_OR } from "@/lib/micropulse/load/previousClub";
 import { INTENSITY_LABEL, INTENSITY_WHY, fmtIntensity, hasIntensity, intensityOf, type SessionIntensity } from "@/lib/micropulse/load/sessionIntensity";
+import { EXPLOSIVE_DAY_COLS, explosiveFromRow } from "@/lib/micropulse/explosiveEfforts/acwr";
 
 /** -----------------------------
  * Types
@@ -291,7 +292,7 @@ type ExternalLoadDailyRow = {
   tot_ds?: number | null;
   total_player_load?: number | null;
   player_load_per_minute?: number | null;
-  /** Catapult custom "Explosive Efforts" (IMA accel+decel+CoD high), a count. */
+  /** Catapult Explosive Efforts B2-B3 (IMA medium + high accel + decel + CoD), a count. */
   explosive_efforts?: number | null;
   source: string | null;
 };
@@ -3184,7 +3185,7 @@ export default function CoachPage() {
 
       const { data, error } = await supabase
         .from("player_external_load_daily")
-        .select("player_id, date, total_distance, high_speed_distance, sprint_distance, accelerations, decelerations, player_load, max_velocity, velocity_band5_total_distance, velocity_band6_total_distance, hir_dist, max_vel, accel_b2_3_tot_effs_gen2, accel_decel_efforts, tot_as, decel_b2_3_tot_effs_gen2, tot_ds, total_player_load, player_load_per_minute, explosive_efforts, source")
+        .select("player_id, date, total_distance, high_speed_distance, sprint_distance, accelerations, decelerations, player_load, max_velocity, velocity_band5_total_distance, velocity_band6_total_distance, hir_dist, max_vel, accel_b2_3_tot_effs_gen2, accel_decel_efforts, tot_as, decel_b2_3_tot_effs_gen2, tot_ds, total_player_load, player_load_per_minute, source, " + EXPLOSIVE_DAY_COLS)
         .in("source", ["catapult", "manual", "titan", "kinexon"])
         .in("player_id", playerIds)
         .gte("date", startDate)
@@ -3197,7 +3198,7 @@ export default function CoachPage() {
       if (error) throw error;
 
       const byPlayer = new Map<string, ExternalLoadDailyRow[]>();
-      for (const row of (data ?? []) as Array<Record<string, unknown>>) {
+      for (const row of (data ?? []) as unknown as Array<Record<string, unknown>>) {
         const playerId = String(row.player_id);
         const listForPlayer = byPlayer.get(playerId) ?? [];
         listForPlayer.push({
@@ -3221,7 +3222,8 @@ export default function CoachPage() {
           tot_ds: toMaybeFinite(row.tot_ds),
           total_player_load: toMaybeFinite(row.total_player_load),
           player_load_per_minute: toMaybeFinite(row.player_load_per_minute),
-          explosive_efforts: toMaybeFinite(row.explosive_efforts),
+          // Explosive Efforts B2-B3 (OpenField's chart number); B3-only days are rebuilt — see explosiveFromRow.
+          explosive_efforts: explosiveFromRow(row)?.value ?? null,
           source: (row.source as string | null) ?? null,
         });
         byPlayer.set(playerId, listForPlayer);
@@ -4619,7 +4621,7 @@ export default function CoachPage() {
 
         const { data: loadData } = await supabase
           .from("player_external_load_daily")
-          .select("player_id, date, source, total_distance, high_speed_distance, sprint_distance, velocity_band5_total_distance, velocity_band6_total_distance, velocity_band6_total_efforts_gen2, high_metabolic_load_distance_m, accel_decel_efforts, accel_b2_3_tot_effs_gen2, tot_as, decel_b2_3_tot_effs_gen2, tot_ds, total_player_load, player_load_per_minute, session_duration_minutes, max_vel, max_velocity, meterage_per_minute, max_acceleration, max_deceleration, accelerations, decelerations, metabolic_power, metabolic_power_peak, ima_accel, ima_decel, ima_cod, cod_events, jumps, impacts, raw_payload_json, ima_cod_left_high, ima_cod_left_medium, ima_cod_left_low, ima_cod_right_high, ima_cod_right_medium, ima_cod_right_low, avg_heart_rate, max_heart_rate")
+          .select("player_id, date, source, total_distance, high_speed_distance, sprint_distance, velocity_band5_total_distance, velocity_band6_total_distance, velocity_band6_total_efforts_gen2, high_metabolic_load_distance_m, accel_decel_efforts, accel_b2_3_tot_effs_gen2, tot_as, decel_b2_3_tot_effs_gen2, tot_ds, total_player_load, player_load_per_minute, session_duration_minutes, max_vel, max_velocity, meterage_per_minute, max_acceleration, max_deceleration, explosive_efforts, explosive_efforts_b2, explosive_efforts_b2_b3, explosive_efforts_b2_b3_per_min, ima_band3_accel_count, ima_band3_decel_count, ima_band2_accel_count, ima_band2_decel_count, accelerations, decelerations, metabolic_power, metabolic_power_peak, ima_accel, ima_decel, ima_cod, cod_events, jumps, impacts, raw_payload_json, ima_cod_left_high, ima_cod_left_medium, ima_cod_left_low, ima_cod_right_high, ima_cod_right_medium, ima_cod_right_low, avg_heart_rate, max_heart_rate")
           .in("source", ["catapult", "manual", "titan", "kinexon"])
           .in("player_id", playerIds)
           .gte("date", startDate)
@@ -10317,6 +10319,9 @@ export default function CoachPage() {
             maxHr:            getVal(row, ["max_heart_rate", "maxHeartRate"]),
             // Per-minute intensity + the session's sharpest accel/decel (shared reading, see sessionIntensity.ts).
             si:               intensityOf(row),
+            // Explosive Efforts B2-B3 with its bands + Catapult's per minute (football column).
+            expl:             explosiveFromRow(row),
+            explPerMin:       getVal(row, ["explosive_efforts_b2_b3_per_min"]),
           };
         }).filter(Boolean) as Array<{
           name: string; position: string;
@@ -10335,7 +10340,9 @@ export default function CoachPage() {
           // heart rate (both sports)
           avgHr: number | null; maxHr: number | null;
           si: SessionIntensity;
+          expl: ReturnType<typeof explosiveFromRow>; explPerMin: number | null;
         }>;
+        const showExpl = todayPlayerRows.some((r) => r.expl != null);
         // Football: load / metres per minute + top accel / decel columns when any player has them.
         const showSi = todayPlayerRows.some((r) => hasIntensity(r.si));
         const SI_KEYS = ["plPerMin", "mPerMin", "maxAccel", "maxDecel"] as const;
@@ -10568,6 +10575,10 @@ export default function CoachPage() {
                               <th className="px-3 py-2 text-right text-xs font-semibold text-slate-600 whitespace-nowrap">Tot Dist (m)</th>
                               <th className="px-3 py-2 text-right text-xs font-semibold text-slate-600 whitespace-nowrap">HS Dist (m)</th>
                               {showSi && SI_KEYS.map((k) => <th key={k} title={siIS ? INTENSITY_WHY[k].is : INTENSITY_WHY[k].en} className="px-3 py-2 text-right text-xs font-semibold text-slate-600 whitespace-nowrap">{siIS ? INTENSITY_LABEL[k].is : INTENSITY_LABEL[k].en}{k === "maxAccel" || k === "maxDecel" ? " (m/s²)" : ""}</th>)}
+                              {showExpl && <th title={siIS ? "Explosive Efforts B2-B3 eins og í OpenField: B2 (miðlungs) + B3 (mikil) hraðanir, hemlanir og stefnubreytingar" : "Explosive Efforts B2-B3 as in OpenField: B2 (medium) + B3 (high) accelerations, decelerations and changes of direction"} className="px-3 py-2 text-right text-xs font-semibold text-slate-600 whitespace-nowrap">{siIS ? "Sprengiátök B2-3" : "Explosive B2-3"}</th>}
+                              {showExpl && <th className="px-3 py-2 text-right text-xs font-semibold text-slate-600 whitespace-nowrap">B2</th>}
+                              {showExpl && <th className="px-3 py-2 text-right text-xs font-semibold text-slate-600 whitespace-nowrap">B3</th>}
+                              {showExpl && <th className="px-3 py-2 text-right text-xs font-semibold text-slate-600 whitespace-nowrap">{siIS ? "B2-3 / mín" : "B2-3 / min"}</th>}
                               <th className="px-3 py-2 text-right text-xs font-semibold text-slate-600 whitespace-nowrap">Accels (#)</th>
                               <th className="px-3 py-2 text-right text-xs font-semibold text-slate-600 whitespace-nowrap">Decels (#)</th>
                               <th className="px-3 py-2 text-right text-xs font-semibold text-slate-600 whitespace-nowrap">{isLiteGps ? "Sprint Eff" : "Acc B2-3"}</th>
@@ -10602,6 +10613,10 @@ export default function CoachPage() {
                               <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(tAvgDist)}</td>
                               <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(tAvgHs)}</td>
                               {showSi && SI_KEYS.map((k) => <td key={k} className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtIntensity(k, squadAvgToday(todayPlayerRows.map((r) => r.si[k])), siIS)}</td>)}
+                              {showExpl && <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(squadAvgToday(todayPlayerRows.map((r) => r.expl?.value ?? null)))}</td>}
+                              {showExpl && <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(squadAvgToday(todayPlayerRows.map((r) => r.expl?.b2 ?? null)))}</td>}
+                              {showExpl && <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(squadAvgToday(todayPlayerRows.map((r) => r.expl?.b3 ?? null)))}</td>}
+                              {showExpl && <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(squadAvgToday(todayPlayerRows.map((r) => r.explPerMin)), 2)}</td>}
                               <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(squadAvgToday(todayPlayerRows.map(r => r.totAccels)))}</td>
                               <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(squadAvgToday(todayPlayerRows.map(r => r.totDecels)))}</td>
                               <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(isLiteGps ? squadAvgToday(todayPlayerRows.map(r => r.sprintEff)) : tAvgAccB)}</td>
@@ -10637,6 +10652,10 @@ export default function CoachPage() {
                                 <td className="px-3 py-2 text-right tabular-nums text-slate-800 font-medium">{fmtN(p.totalDist)}</td>
                                 <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(p.hsDist > 0 ? p.hsDist : null)}</td>
                                 {showSi && SI_KEYS.map((k) => <td key={k} className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtIntensity(k, p.si[k], siIS)}</td>)}
+                                {showExpl && <td className="px-3 py-2 text-right tabular-nums text-slate-800 font-medium">{fmtN(p.expl?.value ?? null)}</td>}
+                                {showExpl && <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(p.expl?.b2 ?? null)}</td>}
+                                {showExpl && <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(p.expl?.b3 ?? null)}</td>}
+                                {showExpl && <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(p.explPerMin, 2)}</td>}
                                 <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(p.totAccels)}</td>
                                 <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(p.totDecels)}</td>
                                 <td className="px-3 py-2 text-right tabular-nums text-slate-700">{fmtN(isLiteGps ? p.sprintEff : p.accelB23)}</td>

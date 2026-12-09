@@ -69,7 +69,7 @@ export type PlayerLoadSnapshot = {
   velocityBand6TotalDistance: number | null;
   accelBand2to3Efforts: number | null;
   decelBand2to3Efforts: number | null;
-  /** Catapult custom "Explosive Efforts" = IMA accel + decel + CoD (left + right), high band. A count. */
+  /** Catapult Explosive Efforts B2-B3 = IMA accel + decel + CoD (left + right), medium + high bands. A count. */
   explosiveEfforts?: number | null;
 };
 
@@ -1887,7 +1887,7 @@ function getLoadItems(row: DecisionSummaryRow): LoadItem[] {
     if (load.decelBand2to3Efforts != null && load.decelBand2to3Efforts > 0)
       items.push({ label: "Braking", code: "Dec", value: Math.round(load.decelBand2to3Efforts), unit: "", tip: "Hard decelerations / braking (band 2–3 efforts)" });
     if (load.explosiveEfforts != null && load.explosiveEfforts > 0)
-      items.push({ label: "Explosive", code: "Expl", value: Math.round(load.explosiveEfforts), unit: "", tip: "Explosive efforts — sharp accelerations, braking and cuts (Catapult IMA high: accel + decel + change of direction left + right). Shown, not judged." });
+      items.push({ label: "Explosive", code: "Expl", value: Math.round(load.explosiveEfforts), unit: "", tip: "Explosive efforts B2-3 — accelerations, braking and cuts in the medium + high bands (Catapult IMA: accel + decel + change of direction left + right), the same number as OpenField's Explosive Efforts B2-3. Shown, not judged." });
   }
   // Composite scores (fetched independently from MLI/Metabolic APIs)
   if (row._yesterday_mli != null)

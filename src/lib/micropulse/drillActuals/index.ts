@@ -67,8 +67,10 @@ export type PeriodMetrics = {
   // time for these runs, so their pace is unknown: jogs included, never running load.
   long_runs: number | null;
   long_run_strides: number | null;
-  // Catapult "Explosive Efforts" (count; GPS-derived accelerations). Null when the org's stats don't send it.
+  // Catapult "Explosive Efforts" (count): band 3 only (IMA high accel + decel + CoD left + right). Null when not sent.
   explosive_efforts: number | null;
+  // Catapult "Explosive Efforts (B2)" (IMA medium, 2026-12-09). B2 + B3 = OpenField's "Explosive Efforts B2-3".
+  explosive_efforts_b2: number | null;
   // Football Movement Profile per drill (2026-12-08): seconds in each of Catapult's six inertial movement types
   // ("running" = straight running, "dynamic" = cutting, turning, short bursts). Null when not sent for the period.
   fmp_very_low_s: number | null;
@@ -104,6 +106,7 @@ export const PERIOD_METRIC_KEYS: (keyof PeriodMetrics)[] = [
   ...IMA_DETAIL_KEYS,
   ...LONG_RUN_KEYS,
   "explosive_efforts",
+  "explosive_efforts_b2",
   ...FMP_KEYS,
 ];
 
@@ -111,7 +114,7 @@ export const PERIOD_METRIC_KEYS: (keyof PeriodMetrics)[] = [
 export const GPS_METRIC_KEYS = [
   "distance_m", "hir_total", "vel_b5", "vel_b6", "max_velocity",
   "accel_b23", "decel_b23", "accel_total", "decel_total",
-  "hmld_m", "metabolic_power_avg", "metabolic_power_peak", "explosive_efforts",
+  "hmld_m", "metabolic_power_avg", "metabolic_power_peak", "explosive_efforts", "explosive_efforts_b2",
 ] as const satisfies readonly (keyof PeriodMetrics)[];
 
 /** Squad-mean distance under this, with real Player Load, = no GPS reading for that drill (indoors).
@@ -373,6 +376,7 @@ export function csvRawToMetrics(raw: Record<string, string>): PeriodMetrics {
     long_runs: null,
     long_run_strides: null,
     explosive_efforts: num(raw.explosiveEfforts),
+    explosive_efforts_b2: null,
     // The OpenField CSV export has no FMP per period.
     fmp_very_low_s: null, fmp_low_s: null, fmp_running_medium_s: null, fmp_running_high_s: null,
     fmp_dynamic_medium_s: null, fmp_dynamic_high_s: null, fmp_total_s: null,

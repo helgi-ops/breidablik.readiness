@@ -11,7 +11,7 @@ import { isWarmupPeriod, summarizePeriods, MATCHED_TARGET_PCT } from "@/lib/micr
 import { statusOf, type PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
 import { positionGroup } from "@/lib/micropulse/positionStyle";
 import { ENOUGH_LABEL, OUTLIER_OVER_VS_SQUAD, OUTLIER_UNDER_VS_SQUAD, type Bi, type EnoughVar } from "@/lib/micropulse/sessionEnough";
-import { drillKind, KIND_LABEL, type DrillKind } from "@/lib/micropulse/explosiveEfforts";
+import { drillExplosive, drillKind, KIND_LABEL, type DrillKind } from "@/lib/micropulse/explosiveEfforts";
 import { HR_METHOD, combineSamples, hottestDrillFact, hrSampleOf, squadHr, type HrRead, type HrSample, type PlayerHrMax } from "./hr";
 
 /** One player's row for one period (player_drill_load). */
@@ -34,8 +34,10 @@ export type DrillLoadRow = {
   ima_decel: number | null;
   ima_cod_total: number | null;
   long_runs: number | null;
-  /** Catapult Explosive Efforts in the period (null = not sent; filled from 2026-12-01). */
+  /** Catapult Explosive Efforts in the period — band 3 only (null = not sent; filled from 2026-12-01). */
   explosive_efforts?: number | null;
+  /** Catapult Explosive Efforts (B2) in the period (from 2026-12-09). The report reads B2 + B3. */
+  explosive_efforts_b2?: number | null;
   /** Heart rate in the period (belt worn); absent/null = no reading. Filled from 2026-12-01. */
   avg_heart_rate?: number | null;
   max_heart_rate?: number | null;
@@ -119,7 +121,7 @@ export function metricsOf(r: DrillLoadRow): Metrics {
   return {
     min: num(r.duration_min), pl: num(r.player_load), dist: num(r.distance_m),
     hsr: b5 == null && b6 == null ? null : (b5 ?? 0) + (b6 ?? 0), sprint: b6,
-    accel: num(r.ima_accel), decel: num(r.ima_decel), cod: num(r.ima_cod_total), expl: num(r.explosive_efforts), longRuns: num(r.long_runs), maxV: num(r.max_velocity),
+    accel: num(r.ima_accel), decel: num(r.ima_decel), cod: num(r.ima_cod_total), expl: drillExplosive(r.explosive_efforts, r.explosive_efforts_b2), longRuns: num(r.long_runs), maxV: num(r.max_velocity),
   };
 }
 

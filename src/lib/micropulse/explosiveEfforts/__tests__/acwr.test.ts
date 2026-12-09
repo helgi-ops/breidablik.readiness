@@ -10,15 +10,20 @@ const series = (n: number, v: number, recent?: { days: number; v: number }) => {
   return m;
 };
 
-describe("explosiveFromRow", () => {
-  it("uses Catapult's count when present", () => {
-    expect(explosiveFromRow({ explosive_efforts: 18, ima_band3_accel_count: 1 })).toEqual({ value: 18, rebuilt: false });
+describe("explosiveFromRow (B2-B3, 2026-12-09)", () => {
+  const b2Parts = { ima_band2_accel_count: 30, ima_band2_decel_count: 40, ima_cod_left_medium: 12, ima_cod_right_medium: 12 }; // 94
+  it("uses Catapult's own B2, B3 and B2-B3 when present (Bjartur, 9 Dec: 94 + 35 = 129)", () => {
+    expect(explosiveFromRow({ explosive_efforts: 35, explosive_efforts_b2: 94, explosive_efforts_b2_b3: 129 })).toEqual({ value: 129, b2: 94, b3: 35, rebuilt: false });
   });
-  it("rebuilds from the four IMA-high parts", () => {
-    expect(explosiveFromRow({ explosive_efforts: null, ima_band3_accel_count: 4, ima_band3_decel_count: "5", ima_cod_left_high: 3, ima_cod_right_high: 2 })).toEqual({ value: 14, rebuilt: true });
+  it("B3 from Catapult + B2 rebuilt from the four IMA-medium parts", () => {
+    expect(explosiveFromRow({ explosive_efforts: 35, ...b2Parts })).toEqual({ value: 129, b2: 94, b3: 35, rebuilt: true });
   });
-  it("returns null when a part is missing (would undercount)", () => {
-    expect(explosiveFromRow({ ima_band3_accel_count: 4, ima_band3_decel_count: 5, ima_cod_left_high: null, ima_cod_right_high: 2 })).toBeNull();
+  it("both bands rebuilt from their IMA parts (history)", () => {
+    expect(explosiveFromRow({ explosive_efforts: null, ima_band3_accel_count: 4, ima_band3_decel_count: "5", ima_cod_left_high: 3, ima_cod_right_high: 2, ...b2Parts })).toEqual({ value: 108, b2: 94, b3: 14, rebuilt: true });
+  });
+  it("null when a band can't be had — half a count would read as a drop", () => {
+    expect(explosiveFromRow({ explosive_efforts: 18 })).toBeNull();
+    expect(explosiveFromRow({ ima_band3_accel_count: 4, ima_band3_decel_count: 5, ima_cod_left_high: null, ima_cod_right_high: 2, ...b2Parts })).toBeNull();
   });
 });
 

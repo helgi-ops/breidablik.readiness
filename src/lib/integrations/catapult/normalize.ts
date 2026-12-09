@@ -254,6 +254,20 @@ function buildCanonicalMap(record: Record<string, unknown>): Map<string, unknown
   return map;
 }
 
+/**
+ * Two sessions' per-minute rates of one count, over the whole day: (c1 + c2) / (c1/r1 + c2/r2) — each session's
+ * minutes recovered from its own count and rate. Falls back to the higher rate when a count or rate is missing.
+ */
+export function combinePerMinute(c1: number | null | undefined, r1: number | null | undefined, c2: number | null | undefined, r2: number | null | undefined): number | null {
+  if (c1 != null && c2 != null && r1 != null && r2 != null && r1 > 0 && r2 > 0) {
+    const mins = c1 / r1 + c2 / r2;
+    return mins > 0 ? Math.round(((c1 + c2) / mins) * 100) / 100 : null;
+  }
+  if (r1 == null) return r2 ?? null;
+  if (r2 == null) return r1;
+  return Math.max(r1, r2);
+}
+
 function extractMetric(record: Record<string, unknown>, keys: string[]): number | null {
   const canonicalMap = buildCanonicalMap(record);
   let zeroCandidate: number | null = null;
@@ -1060,6 +1074,7 @@ export function normalizeCatapultPeriodStats(args: { payload: unknown }): Period
         ima_cod_med: nz(sum2(ima.imaCodLeftMedium ?? null, ima.imaCodRightMedium ?? null)),
         ima_cod_low: nz(sum2(ima.imaCodLeftLow ?? null, ima.imaCodRightLow ?? null)),
         explosive_efforts: extractMetric(f, ["explosive_efforts", "explosiveEfforts"]),
+        explosive_efforts_b2: extractMetric(f, ["explosive_efforts_(b2)"]),
         long_runs: null,        // filled by drillActuals.applyLongRuns from frBands + the athlete's edges
         long_run_strides: null,
         ...periodFmp(f, durationMin),
@@ -1288,6 +1303,9 @@ export function normalizeCatapultActivityStats(args: { activityId?: string | nul
       metabolicDataValid: normalizedMetabolic.metabolicDataValid,
       explosiveDistance: extractMetric(flattenedRecord, ["explosive_distance", "explosiveDistance"]),
       explosiveEfforts: extractMetric(flattenedRecord, ["explosive_efforts", "explosiveEfforts"]),
+      explosiveEffortsB2: extractMetric(flattenedRecord, ["explosive_efforts_(b2)"]),
+      explosiveEffortsB2B3: extractMetric(flattenedRecord, ["explosive_efforts_(b2-b3)"]),
+      explosiveEffortsB2B3PerMin: positiveOrNull(extractMetric(flattenedRecord, ["explosive_efforts_(b2-b3_per_minute)"])),
       imaAccel: normalizedIma.imaAccel,
       imaDecel: normalizedIma.imaDecel,
       imaCod: normalizedIma.imaCod,
@@ -1606,6 +1624,9 @@ export function aggregateCatapultMetrics(metrics: CatapultSessionMetric[]): Cata
     if (metric.metabolicDataValid) current.metabolicDataValid = true;
     current.explosiveDistance = sumNullable(current.explosiveDistance, metric.explosiveDistance);
     current.explosiveEfforts = sumNullable(current.explosiveEfforts, metric.explosiveEfforts);
+    current.explosiveEffortsB2 = sumNullable(current.explosiveEffortsB2, metric.explosiveEffortsB2);
+    current.explosiveEffortsB2B3PerMin = combinePerMinute(current.explosiveEffortsB2B3, current.explosiveEffortsB2B3PerMin, metric.explosiveEffortsB2B3, metric.explosiveEffortsB2B3PerMin);
+    current.explosiveEffortsB2B3 = sumNullable(current.explosiveEffortsB2B3, metric.explosiveEffortsB2B3);
     current.imaAccel = sumNullable(current.imaAccel, metric.imaAccel);
     current.imaDecel = sumNullable(current.imaDecel, metric.imaDecel);
     current.imaCod = sumNullable(current.imaCod, metric.imaCod);
@@ -1777,6 +1798,9 @@ export function toNormalizedExternalLoad(metric: CatapultSessionMetric, playerId
       metabolicDataValid: metric.metabolicDataValid ?? false,
       explosiveDistance: metric.explosiveDistance ?? null,
       explosiveEfforts: metric.explosiveEfforts ?? null,
+      explosiveEffortsB2: metric.explosiveEffortsB2 ?? null,
+      explosiveEffortsB2B3: metric.explosiveEffortsB2B3 ?? null,
+      explosiveEffortsB2B3PerMin: metric.explosiveEffortsB2B3PerMin ?? null,
       imaAccel: metric.imaAccel ?? null,
       imaDecel: metric.imaDecel ?? null,
       imaCod: metric.imaCod ?? null,

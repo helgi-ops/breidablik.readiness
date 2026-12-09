@@ -14,14 +14,14 @@ import { loadMatchDays } from "@/lib/micropulse/strengthProgramming/cmjDoseLoade
 import type { Bi } from "@/lib/micropulse/sessionEnough";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { MIN_USUAL_SESSIONS } from "./session";
-import { drillKind, KIND_LABEL, type DrillKind } from "./index";
-import { computeExplosiveTrend, explosiveFromRow, SERIES_DAYS, TREND_METHOD, type ExplosiveSourceRow, type ExplosiveTrend } from "./acwr";
+import { drillExplosive, drillKind, KIND_LABEL, type DrillKind } from "./index";
+import { computeExplosiveTrend, explosiveFromRow, EXPLOSIVE_DAY_COLS, SERIES_DAYS, TREND_METHOD, type ExplosiveSourceRow, type ExplosiveTrend } from "./acwr";
 
 /** A daily row: Catapult's count, or (before 1 Dec 2026) its four IMA-high parts — see `explosiveFromRow`. */
-export type ExplDayRow = { player_id: string; date: string } & ExplosiveSourceRow;
+export type ExplDayRow = { player_id: string; date: string; explosive_efforts_b2_b3_per_min?: number | string | null } & ExplosiveSourceRow;
 export type ExplDrillRow = {
   player_id: string; session_date: string; period_name: string | null; period_norm: string; drill_id: string | null;
-  duration_min: number | string | null; explosive_efforts: number | string | null;
+  duration_min: number | string | null; explosive_efforts: number | string | null; explosive_efforts_b2?: number | string | null;
 };
 export type ExplPlayer = { id: string; name: string; position: string | null };
 
@@ -36,7 +36,11 @@ export type ExplosiveReport = {
   state: "ok" | "no_data";
   windowDays: number;
   /** The last training session with the count. */
-  last: { date: string; mean: number; players: number; usual: number | null; usualSessions: number; pct: number | null; band: Band } | null;
+  last: {
+    date: string; mean: number; players: number; usual: number | null; usualSessions: number; pct: number | null; band: Band;
+    /** Squad mean per band (B2 = medium, B3 = high) and Catapult's B2-B3 per minute, when the day has them. */
+    b2: number | null; b3: number | null; perMin: number | null;
+  } | null;
   verdict: Bi;
   facts: Bi[];
   confidence: { level: "high" | "moderate" | "low"; note: Bi };
@@ -44,6 +48,8 @@ export type ExplosiveReport = {
   players: Array<{
     id: string; name: string; position: string | null;
     last: number | null; lastDate: string | null; usual: number | null; usualSessions: number; pct: number | null;
+    /** His last training day by band. */
+    lastB2: number | null; lastB3: number | null;
     week: number; weekSessions: number; matchRef: number | null; matchCount: number; pctOfMatch: number | null;
     flag: "high" | "low" | null;
     /** Recent vs usual weeks (EWMA 7:28) and this week vs last week. */
@@ -94,12 +100,19 @@ export function buildExplosiveReport(args: {
   // `allDay` spans the trend's longer history; `byDay` is the report window.
   const windowFrom = daysBefore(args.today, args.windowDays);
   const allDay = new Map<string, Map<string, number>>();
+  const bandDay = { b2: new Map<string, Map<string, number>>(), b3: new Map<string, Map<string, number>>(), pm: new Map<string, Map<string, number>>() };
+  const addTo = (mm: Map<string, Map<string, number>>, d: string, id: string, v: number) => {
+    const m = mm.get(d) ?? new Map<string, number>(); m.set(id, (m.get(id) ?? 0) + v); mm.set(d, m);
+  };
   const rebuiltBy = new Map<string, Set<string>>();
   for (const r of args.days) {
     const e = explosiveFromRow(r); if (e == null || !who.has(r.player_id) || r.date > args.today) continue;
-    const m = allDay.get(r.date) ?? new Map<string, number>();
-    m.set(r.player_id, (m.get(r.player_id) ?? 0) + e.value);
-    allDay.set(r.date, m);
+    addTo(allDay, r.date, r.player_id, e.value);
+    if (e.b2 != null) addTo(bandDay.b2, r.date, r.player_id, e.b2);
+    if (e.b3 != null) addTo(bandDay.b3, r.date, r.player_id, e.b3);
+    // A rate: one per player per day (the first source), never summed.
+    const pm = n(r.explosive_efforts_b2_b3_per_min);
+    if (pm != null && !bandDay.pm.get(r.date)?.has(r.player_id)) addTo(bandDay.pm, r.date, r.player_id, pm);
     if (e.rebuilt) { const s = rebuiltBy.get(r.player_id) ?? new Set<string>(); s.add(r.date); rebuiltBy.set(r.player_id, s); }
   }
   const byDay = new Map([...allDay].filter(([d]) => d >= windowFrom));
@@ -117,7 +130,11 @@ export function buildExplosiveReport(args: {
     const usual = prior.length >= MIN_USUAL_SESSIONS ? median(prior) : null;
     const mean = meanOf(byDay.get(lastDate)!);
     const pct = usual != null && usual > 0 ? Math.round((mean / usual) * 100) : null;
-    last = { date: lastDate, mean: r1(mean), players: byDay.get(lastDate)!.size, usual: usual == null ? null : r1(usual), usualSessions: prior.length, pct, band: bandOf(pct) };
+    const bandMean = (mm: Map<string, Map<string, number>>, rnd: (x: number) => number) => { const m = mm.get(lastDate); return m && m.size ? rnd(meanOf(m)) : null; };
+    last = {
+      date: lastDate, mean: r1(mean), players: byDay.get(lastDate)!.size, usual: usual == null ? null : r1(usual), usualSessions: prior.length, pct, band: bandOf(pct),
+      b2: bandMean(bandDay.b2, r1), b3: bandMean(bandDay.b3, r1), perMin: bandMean(bandDay.pm, r2),
+    };
   }
 
   // Per player.
@@ -140,6 +157,7 @@ export function buildExplosiveReport(args: {
     const trend = computeExplosiveTrend(series, args.today, rebuiltBy.get(p.id));
     return [{
       id: p.id, name: p.name, position: p.position, last: lastV, lastDate: lastD, usual: usual == null ? null : r1(usual), usualSessions: prior.length, pct,
+      lastB2: lastD ? bandDay.b2.get(lastD)?.get(p.id) ?? null : null, lastB3: lastD ? bandDay.b3.get(lastD)?.get(p.id) ?? null : null,
       week: weekDays.reduce((s, d) => s + byDay.get(d)!.get(p.id)!, 0), weekSessions: weekDays.length,
       matchRef: matchRef == null ? null : r1(matchRef), matchCount: matches.length,
       pctOfMatch: matchRef != null && matchRef > 0 && lastV != null ? Math.round((lastV / matchRef) * 100) : null, flag, trend,
@@ -150,7 +168,7 @@ export function buildExplosiveReport(args: {
   type Acc = { date: string; label: string; kind: DrillKind; expl: Map<string, number>; min: Map<string, number> };
   const units = new Map<string, Acc>();
   for (const r of args.drills) {
-    const v = n(r.explosive_efforts); if (v == null || match.has(r.session_date)) continue;
+    const v = drillExplosive(r.explosive_efforts, r.explosive_efforts_b2); if (v == null || match.has(r.session_date)) continue;
     const lib = r.drill_id ? args.categories.get(r.drill_id) : undefined;
     const name = lib ? `${lib.code ? `${lib.code} ` : ""}${lib.name ?? ""}`.trim() : drillBaseName(r.period_name ?? r.period_norm);
     if (isWarmup(name) || (lib?.category ?? "") === "warmup") continue;
@@ -243,8 +261,8 @@ export async function loadExplosiveReport(sb: SupabaseClient, teamId: string, to
   const [{ data: pl }, { data: dayRows }, { data: drillRows }, matchDays, { data: team }] = await Promise.all([
     sb.from("players").select("id, full_name, position").eq("team_id", teamId),
     // Paged: up to ~120 days × squad can pass PostgREST's 1000-row cap.
-    fetchAllPages<ExplDayRow>((f, t) => sb.from("player_external_load_daily").select("player_id, date, explosive_efforts, ima_band3_accel_count, ima_band3_decel_count, ima_cod_left_high, ima_cod_right_high").eq("team_id", teamId).gte("date", histFrom).lte("date", today).order("date").order("player_id").order("source").range(f, t)).then((data) => ({ data })),
-    sb.from("player_drill_load").select("player_id, session_date, period_name, period_norm, drill_id, duration_min, explosive_efforts").eq("team_id", teamId).gte("session_date", from).lte("session_date", today).not("explosive_efforts", "is", null).limit(10000),
+    fetchAllPages<ExplDayRow>((f, t) => sb.from("player_external_load_daily").select(`player_id, date, explosive_efforts_b2_b3_per_min, ${EXPLOSIVE_DAY_COLS}`).eq("team_id", teamId).gte("date", histFrom).lte("date", today).order("date").order("player_id").order("source").range(f, t)).then((data) => ({ data })),
+    sb.from("player_drill_load").select("player_id, session_date, period_name, period_norm, drill_id, duration_min, explosive_efforts, explosive_efforts_b2").eq("team_id", teamId).gte("session_date", from).lte("session_date", today).not("explosive_efforts", "is", null).limit(10000),
     loadMatchDays(sb, teamId, from, today).catch(() => [] as string[]),
     sb.from("teams").select("sport").eq("id", teamId).maybeSingle(),
   ]);

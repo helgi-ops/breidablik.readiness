@@ -341,6 +341,8 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
           ? T(`${explosive.pctOfUsual}% of a usual training day (${fmt1(explosive.usual)})`, `${explosive.pctOfUsual}% af venjulegum æfingadegi (${fmt1(explosive.usual)})`)
           : T(`usual day builds from ${MIN_USUAL} sessions (${explosive.usualSessions} so far)`, `venjulegur dagur myndast eftir ${MIN_USUAL} æfingar (${explosive.usualSessions} komnar)`),
         gamesShare > 0 ? T(`${Math.round(gamesShare)}% from SSG and possession`, `${Math.round(gamesShare)}% úr SSG og halda bolta`) : null,
+        explosive.b2 != null && explosive.b3 != null ? `B2 ${fmt1(explosive.b2)} · B3 ${fmt1(explosive.b3)}` : null,
+        explosive.perMin != null ? T(`${explosive.perMin.toFixed(2)} per min`, `${explosive.perMin.toFixed(2).replace(".", ",")} á mín`) : null,
       ].filter(Boolean).join(" · "),
       tone: "cobalt",
     });
@@ -374,6 +376,7 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
   const ids = new Set<string>([...(enoughOk ? enough!.players.map((p) => p.playerId) : []), ...(pva?.players ?? []).map((p) => p.player_id)]);
   const enById = new Map((enoughOk ? enough!.players : []).map((p) => [p.playerId, p]));
   const explById = new Map((explosive?.players ?? []).map((p) => [p.playerId, p.value]));
+  const explSplit = new Map((explosive?.players ?? []).map((p) => [p.playerId, p]));
   const hasExpl = explById.size > 0;
   const rows = [...ids].map((id) => {
     const e = enById.get(id) ?? null;
@@ -397,7 +400,7 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
                 <th scope="col" className="px-3 py-2.5 text-left font-semibold">{T("Player", "Leikmaður")}</th>
                 {enoughOk && <th scope="col" className="px-3 py-2.5 text-left font-semibold">{ev ? T("Did enough?", "Nóg?") : T("Movement", "Hreyfing")}</th>}
                 {focusVars.map((k) => <th key={k} scope="col" className="px-3 py-2.5 font-semibold" title={ENOUGH_TECH[k]}>{L(ENOUGH_LABEL[k])}</th>)}
-                {hasExpl && <th scope="col" className="px-3 py-2.5 font-semibold" title="Catapult Explosive Efforts">{T("Explosive efforts", "Sprengiátök")}</th>}
+                {hasExpl && <th scope="col" className="px-3 py-2.5 font-semibold" title={T("Catapult Explosive Efforts B2-B3 (B2 = medium, B3 = high), as in OpenField", "Catapult Explosive Efforts B2-B3 (B2 = miðlungs, B3 = mikil), eins og í OpenField")}>{T("Explosive efforts", "Sprengiátök")}</th>}
                 {hasPlan && <th scope="col" className="px-3 py-2.5 font-semibold">{T("Player Load vs plan", "Player Load miðað við áætlun")}</th>}
               </tr>
             </thead>
@@ -418,7 +421,7 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
                       </td>
                     );
                   })}
-                  {hasExpl && <td className="px-3 py-2 font-semibold text-slate-800">{explById.has(r.id) ? fmt(explById.get(r.id)) : <span className="font-normal text-slate-400">—</span>}</td>}
+                  {hasExpl && <td className="px-3 py-2 font-semibold text-slate-800">{explById.has(r.id) ? fmt(explById.get(r.id)) : <span className="font-normal text-slate-400">—</span>}{(() => { const x = explSplit.get(r.id); return x && x.b2 != null && x.b3 != null ? <div className="text-[11px] font-normal text-slate-500">B2 {fmt(x.b2)} · B3 {fmt(x.b3)}{x.perMin != null ? ` · ${x.perMin.toFixed(2)}/${T("min", "mín")}` : ""}</div> : null; })()}</td>}
                   {hasPlan && (
                     <td className="whitespace-nowrap px-3 py-2">
                       {r.p && r.p.pctOfPlan != null
