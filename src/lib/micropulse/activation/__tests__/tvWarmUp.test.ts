@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { activationMenuForTeam, tvWarmUpExercises } from "../catalogue";
-import { withWarmUpExtras, type DisplayBlock, type DisplayItem, type GoalDisplay } from "@/lib/micropulse/strengthProgramming/goalDisplay";
+import { splitShared, withWarmUpExtras, type DisplayBlock, type DisplayItem, type GoalDisplay } from "@/lib/micropulse/strengthProgramming/goalDisplay";
 
 const BK = "94b52a06-0b83-48da-8664-639ec3486a0c";
 
@@ -53,5 +53,43 @@ describe("activation core exercises on the gym TV warm-up", () => {
     expect(out.groups[1].blocks).toEqual([]);
     const d = display([[block("Strength", false, ["Back squat"])]]);
     expect(withWarmUpExtras(d, [], "EN")).toBe(d);
+  });
+});
+
+describe("what every group does the same is shown once (splitShared, 2026-12-09)", () => {
+  const warm = block("Warm-up", true, ["Pogo bouncing (warm-up)", "Pallof press + reactive"]);
+  const primer: DisplayBlock = { ...block("Primer: IMTP", false, ["IMTP"]), primer: true };
+  const own = (n: string) => block("Contrast", false, [n]);
+  const cph = block("Copenhagen", false, ["Copenhagen adduction"]);
+
+  it("the shared warm-up and primer go to the top, the shared last blocks to the bottom; the columns keep their own", () => {
+    const out = splitShared(display([[warm, primer, own("Trap-bar deadlift"), cph], [warm, primer, own("Back squat"), cph]]));
+    expect(out.shared?.before.map((b) => b.title)).toEqual(["Warm-up", "Primer: IMTP"]);
+    expect(out.shared?.after.map((b) => b.title)).toEqual(["Copenhagen"]);
+    expect(out.groups.map((g) => g.blocks.map((b) => b.items[0].name))).toEqual([["Trap-bar deadlift"], ["Back squat"]]);
+  });
+
+  it("one group differing keeps the block in the columns; only a warm-up or primer goes to the top", () => {
+    const otherPrimer: DisplayBlock = { ...primer, items: [{ ...primer.items[0], sets: 1 }] };
+    const out = splitShared(display([[warm, primer, own("A")], [warm, otherPrimer, own("B")]]));
+    expect(out.shared?.before.map((b) => b.title)).toEqual(["Warm-up"]);
+    expect(out.groups.map((g) => g.blocks.map((b) => b.title))).toEqual([["Primer: IMTP", "Contrast"], ["Primer: IMTP", "Contrast"]]);
+    // A shared strength block first is not a warm-up: it stays in the columns.
+    const lead = splitShared(display([[own("X"), own("A")], [own("X"), own("B")]]));
+    expect(lead.shared).toBeUndefined();
+  });
+
+  it("every group keeps one block of its own; one group or none shared: unchanged", () => {
+    const same = splitShared(display([[warm, own("A")], [warm, own("A")]]));
+    expect(same.shared?.before.map((b) => b.title)).toEqual(["Warm-up"]);
+    expect(same.groups.every((g) => g.blocks.length === 1)).toBe(true);
+    const one = display([[warm, own("A")]]);
+    expect(splitShared(one)).toBe(one);
+    const none = display([[own("A")], [own("B")]]);
+    expect(splitShared(none)).toBe(none);
+    // A group with no session stays empty and does not stop the others sharing.
+    const withEmpty = splitShared(display([[warm, own("A")], [warm, own("B")], []]));
+    expect(withEmpty.shared?.before).toHaveLength(1);
+    expect(withEmpty.groups[2].blocks).toEqual([]);
   });
 });

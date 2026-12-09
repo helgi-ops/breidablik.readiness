@@ -14,7 +14,7 @@ import type { GoalPlan, GoalQuality } from "@/lib/micropulse/goalPlan/types";
 import { buildStrengthSession } from ".";
 import { loadCoachStrengthRules } from "./coachStrengthRules";
 import {
-  TYPICAL_MDS, buildGoalDisplay, displayBlocks, typicalWeek, withWarmUpExtras,
+  TYPICAL_MDS, buildGoalDisplay, displayBlocks, typicalWeek, withWarmUpExtras, splitShared,
   type DisplayLang, type DisplayMdKey, type DisplayPlanRow, type GoalDisplay, type TypicalMd,
 } from "./goalDisplay";
 import { loadDsiGoalSuggestions } from "./loadDsiForTeam";
@@ -88,7 +88,8 @@ export async function loadGoalDisplay(sb: SupabaseClient, teamId: string, mdKey:
   // The team's activation core exercises in every group's warm-up (the coach's call, 2026-12-09).
   const menu = activationMenuForTeam(teamId);
   const extras = menu ? tvWarmUpExercises(menu).map((e) => ({ name: e.name.en, dose: lang === "IS" ? e.dose.is : e.dose.en })) : [];
-  const display = built ? withWarmUpExtras(built, extras, lang) : null;
+  // What every group does the same is shown once across the screen (warm-up, primer, the shared last blocks).
+  const display = built ? splitShared(withWarmUpExtras(built, extras, lang)) : null;
 
   const options = TYPICAL_MDS.filter((m) => {
     const { noMatchNearby: _skip, ...rest } = base;

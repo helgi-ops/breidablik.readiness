@@ -149,6 +149,9 @@ export type GoalDisplay = {
   groups: DisplayGroup[];
   /** Order and rule line shown at the top. */
   orderLine: string;
+  /** Blocks every group does the same, shown once across the screen (`splitShared`): `before` the groups' own work
+   *  (warm-up, primer), `after` it (prevention, upper body). The groups' `blocks` then hold only their own. */
+  shared?: { before: DisplayBlock[]; after: DisplayBlock[] };
 };
 
 // ─── Session → screen ─────────────────────────────────────────────────────
@@ -233,6 +236,35 @@ export function withWarmUpExtras(display: GoalDisplay, extras: { name: string; d
     return blocks.map((b, i) => (i === at ? { ...b, items: [...b.items, ...items.filter((x) => !b.items.some((y) => y.name === x.name))] } : b));
   };
   return { ...display, groups: display.groups.map((g) => ({ ...g, blocks: add(g.blocks) })) };
+}
+
+/**
+ * Blocks every group does exactly the same are shown once, across the screen, not in every column (the coach's call,
+ * 2026-12-09: "everyone has the same warm-up, does it need to show 4 times?"). `before`: the leading warm-up and
+ * primer blocks all groups share; `after`: the trailing blocks all groups share (each group keeps at least one block
+ * of its own). "The same" = the same block on the screen: title, exercises, doses, options and weights; one group
+ * differing keeps the block in the columns. Needs two groups or more with a session. Pure.
+ */
+export function splitShared(display: GoalDisplay): GoalDisplay {
+  const withSession = display.groups.filter((g) => g.blocks.length > 0);
+  if (withSession.length < 2) return display;
+  const key = (b: DisplayBlock) => JSON.stringify(b);
+  const same = (pick: (g: DisplayGroup) => DisplayBlock | undefined) => {
+    const k = pick(withSession[0]);
+    return !!k && withSession.every((g) => { const b = pick(g); return !!b && key(b) === key(k); });
+  };
+  const minLen = Math.min(...withSession.map((g) => g.blocks.length));
+  let lead = 0;
+  while (lead < minLen - 1 && (withSession[0].blocks[lead].prep || withSession[0].blocks[lead].primer) && same((g) => g.blocks[lead])) lead++;
+  let tail = 0;
+  while (lead + tail < minLen - 1 && same((g) => g.blocks[g.blocks.length - 1 - tail])) tail++;
+  if (!lead && !tail) return display;
+  const first = withSession[0].blocks;
+  return {
+    ...display,
+    shared: { before: first.slice(0, lead), after: tail ? first.slice(first.length - tail) : [] },
+    groups: display.groups.map((g) => (g.blocks.length ? { ...g, blocks: g.blocks.slice(lead, g.blocks.length - tail) } : g)),
+  };
 }
 
 const itemLine = (i: DisplayItem) => `${i.name} ${i.sets} × ${i.reps}${i.load ? ` @ ${i.load}` : ""}`;

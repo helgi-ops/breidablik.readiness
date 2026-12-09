@@ -15,6 +15,10 @@
  * One screen (2026-12-08): on a wide screen all groups sit in one row and the group area shrinks (CSS zoom) until it
  * fits under the header, so nothing scrolls on the TV. The primer and the main lift show the phone's swap options in
  * small type ("or …").
+ *
+ * Shared once (2026-12-09): what every group does the same (warm-up, primer, the shared last blocks) sits once in a band
+ * across the screen ("Everyone first" / "Everyone last"); the columns hold only each group's own work, numbered on from
+ * the top band.
  */
 
 import * as React from "react";
@@ -22,7 +26,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useLang } from "@/lib/lang";
 import { authFetch } from "@/lib/client/authFetch";
 import { IntensityText } from "@/components/strength/IntensityText";
-import type { DisplayGroup, DisplayItem, DisplayMdKey } from "@/lib/micropulse/strengthProgramming/goalDisplay";
+import type { DisplayBlock, DisplayGroup, DisplayItem, DisplayMdKey } from "@/lib/micropulse/strengthProgramming/goalDisplay";
 import type { GoalDisplayPayload } from "@/lib/micropulse/strengthProgramming/goalDisplayLoader";
 
 const REFRESH_MS = 60_000;
@@ -93,6 +97,10 @@ export function GoalDisplayView({ data, err, mdKey, isEN, onPick, onLang }: {
 }) {
   const T = (en: string, is: string) => (isEN ? en : is);
   const groups = data?.display?.groups ?? [];
+  const before = data?.display?.shared?.before ?? [];
+  const after = data?.display?.shared?.after ?? [];
+  // The columns number on from the top band (its warm-up has no number).
+  const startAt = before.filter((b) => !b.prep).length;
   const { boxRef, gridRef } = useFitToBox([data, isEN]);
 
   return (
@@ -135,16 +143,20 @@ export function GoalDisplayView({ data, err, mdKey, isEN, onPick, onLang }: {
 
       {err ? <p className="mt-6 text-xl text-rose-300">{err}</p> : null}
 
-      {/* (1) One column per group, all in one row on a wide screen, shrunk to fit */}
+      {/* (1) What everyone does once across the screen, then one column per group (all in one row on a wide screen),
+          then what everyone does last; shrunk together to fit */}
       <div ref={boxRef} className="mt-4 min-h-0 flex-1">
         {data?.display ? (
-          <main
-            ref={gridRef}
-            className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"
-            style={{ "--cols": Math.max(1, groups.length) } as React.CSSProperties}
-          >
-            {groups.map((g) => <GroupColumn key={g.key} g={g} isEN={isEN} />)}
-          </main>
+          <div ref={gridRef} className="space-y-4">
+            {before.length ? <SharedBand blocks={before} label={T("Everyone first", "Allir fyrst")} isEN={isEN} numbered /> : null}
+            <main
+              className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"
+              style={{ "--cols": Math.max(1, groups.length) } as React.CSSProperties}
+            >
+              {groups.map((g) => <GroupColumn key={g.key} g={g} isEN={isEN} startAt={startAt} />)}
+            </main>
+            {after.length ? <SharedBand blocks={after} label={T("Everyone last", "Allir í lokin")} isEN={isEN} /> : null}
+          </div>
         ) : null}
       </div>
 
@@ -154,7 +166,7 @@ export function GoalDisplayView({ data, err, mdKey, isEN, onPick, onLang }: {
           <span>
             {T("Yellow day = one set fewer; the phone shows each player's own session.", "Gulur dagur = einu setti færra; síminn sýnir lotu hvers og eins.")}
             {data.notListed > 0 ? ` ${T(`${data.notListed} not listed today: their own plan in the phone.`, `${data.notListed} ekki á listanum í dag: eigin áætlun í símanum.`)}` : ""}
-            {data.display.groups.some((g) => g.blocks.some((b) => b.items.some((i) => i.loads.length || i.loadsNoNumber)))
+            {[...data.display.groups.flatMap((g) => g.blocks), ...before, ...after].some((b) => b.items.some((i) => i.loads.length || i.loadsNoNumber))
               ? ` ${T("Weights (kg): from each player's own bar speed (rules); * = start weight, measured more than 8 weeks ago, check it with the first set.", "Þyngdir (kg): úr eigin stangarhraða hvers leikmanns (reglur); * = upphafsþyngd, mæld fyrir meira en 8 vikum, staðfest með fyrsta setti.")}`
               : ""}
           </span>
@@ -171,7 +183,7 @@ export function GoalDisplayView({ data, err, mdKey, isEN, onPick, onLang }: {
  */
 function useFitToBox(deps: unknown[]) {
   const boxRef = React.useRef<HTMLDivElement>(null);
-  const gridRef = React.useRef<HTMLElement>(null);
+  const gridRef = React.useRef<HTMLDivElement>(null);
   const fit = React.useCallback(() => {
     const box = boxRef.current, grid = gridRef.current;
     if (!box || !grid) return;
@@ -211,9 +223,35 @@ function MdButton({ active, onClick, children }: { active: boolean; onClick: () 
   );
 }
 
-function GroupColumn({ g, isEN }: { g: DisplayGroup; isEN: boolean }) {
+/** Blocks every group does the same, once across the screen: each block's exercises side by side. */
+function SharedBand({ blocks, label, isEN, numbered = false }: { blocks: DisplayBlock[]; label: string; isEN: boolean; numbered?: boolean }) {
   const T = (en: string, is: string) => (isEN ? en : is);
-  let n = 0;
+  // Each block's number (the warm-up has none).
+  const nums = blocks.map((_, i) => blocks.slice(0, i + 1).filter((x) => !x.prep).length);
+  return (
+    <section className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+      <div className="text-[13px] font-bold uppercase tracking-[0.3em] text-slate-300">{label}</div>
+      <div className="mt-2 flex flex-wrap items-stretch gap-3">
+        {blocks.map((b, bi) => {
+          const n = nums[bi];
+          const title = b.prep ? T("Warm-up", "Upphitun") : b.primer ? `${numbered ? `${n} · ` : ""}Primer` : `${numbered ? `${n} · ` : ""}${b.title}`;
+          return (
+            <div key={bi} className={`min-w-0 rounded-xl px-3 py-2 ${b.primer ? "bg-[color:var(--chart-2)]/15 ring-1 ring-[color:var(--chart-2)]/50" : "bg-white/[0.03]"} ${b.prep ? "flex-[3_1_0%]" : "flex-[1_1_0%]"}`}>
+              <div className={`text-[12px] font-bold uppercase tracking-[0.2em] ${b.primer ? "text-[color:var(--chart-2)]" : "text-slate-400"}`}>{title}</div>
+              <ul className="mt-1 flex flex-wrap gap-x-8 gap-y-1.5">
+                {b.items.map((it, ii) => <ItemRow key={ii} it={it} isEN={isEN} />)}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function GroupColumn({ g, isEN, startAt = 0 }: { g: DisplayGroup; isEN: boolean; startAt?: number }) {
+  const T = (en: string, is: string) => (isEN ? en : is);
+  let n = startAt;
   return (
     <section className="flex min-w-0 flex-col rounded-2xl border border-white/10 bg-white/[0.04] p-4">
       <h2 className="font-[family-name:var(--font-display)] text-3xl font-extrabold leading-tight text-white">{g.label}</h2>
