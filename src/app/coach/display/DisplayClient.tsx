@@ -7,6 +7,7 @@ import { IntensityText } from "@/components/strength/IntensityText";
 import { useLang } from "@/lib/lang";
 import { libraryExerciseFor } from "@/lib/micropulse/strengthProgramming/todayLiftRx";
 import { liftIdInText, VBT_LOAD_LIFTS } from "@/lib/micropulse/vbtLoad/loadFromSpeed";
+import { restLabel, roundsFromRests, roundsLine, type RoundsRest } from "@/lib/micropulse/strengthProgramming/restWords";
 import type { LiftLoadsResponse } from "@/app/api/coach/display/lift-loads/route";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -67,9 +68,12 @@ type IndivSession = {
   name: string;
   colorKey: ColorKey | null;
   title: string;
-  /** `lifts[i]`: the lift bar speed covers that bullet i names (its weight is appended on the screen), else null. */
-  blocks: Array<{ title: string; bullets: string[]; lifts?: (string | null)[] }>;
+  /** `lifts[i]`: the lift bar speed covers that bullet i names (its weight is appended on the screen), else null.
+   *  `rests[i]`: bullet i's own rest as written (null in the warm-up and inside a round); `rounds`: a block done in
+   *  rounds, its rests said once (restWords.ts — the same wording as the Gym by goal TV). */
+  blocks: IndivBlock[];
 };
+type IndivBlock = { title: string; bullets: string[]; lifts?: (string | null)[]; rests?: (string | null)[]; rounds?: RoundsRest | null };
 
 type TemplateSetOption = {
   label: string;        // display name
@@ -163,9 +167,9 @@ function normalizeBlocks(struct: any): Array<{ title: string; bullets: string[] 
 }
 
 /** Format one "today structure" item object (from a SENT individualised session)
- *  into a readable TV line: "Name · 3×3 · rest · method (note)". Strings pass
- *  through. This is why the individualised grid must NOT use normalizeBlocks —
- *  its items are objects, not strings. */
+ *  into a readable TV line: "Name · 3×3 · method (note)". The rest is said apart (labelled, or once per round:
+ *  `blocksFromTodayStructure`). Strings pass through. This is why the individualised grid must NOT use
+ *  normalizeBlocks — its items are objects, not strings. */
 function formatTodayItem(raw: unknown): string {
   if (typeof raw === "string") return raw.trim();
   if (!raw || typeof raw !== "object") return "";
@@ -173,11 +177,10 @@ function formatTodayItem(raw: unknown): string {
   const name = String(it.name ?? it.title ?? it.exercise ?? "").trim();
   const sets = it.sets != null ? String(it.sets).trim() : "";
   const reps = it.reps != null ? String(it.reps).trim() : "";
-  const rest = it.rest != null ? String(it.rest).trim() : "";
   const method = it.method != null ? String(it.method).trim() : "";
   const note = it.note != null ? String(it.note).trim() : "";
   const dose = sets && reps ? `${sets}×${reps}` : reps || sets || "";
-  const line = [name, dose, rest, method].filter(Boolean).join(" · ");
+  const line = [name, dose, method].filter(Boolean).join(" · ");
   return note ? `${line} (${note})` : line;
 }
 
@@ -194,17 +197,33 @@ function liftIdOfTodayItem(raw: unknown): string | null {
 
 const kgOnTv = (kg: number, isIS: boolean) => (isIS ? String(kg).replace(".", ",") : String(kg));
 
-function blocksFromTodayStructure(struct: unknown): Array<{ title: string; bullets: string[]; lifts?: (string | null)[] }> {
+function blocksFromTodayStructure(struct: unknown): IndivBlock[] {
   if (!Array.isArray(struct)) return [];
   return (struct as Array<Record<string, unknown>>)
     .map((b) => {
       const title = String(b?.block ?? b?.title ?? "—").trim() || "—";
       const itemsRaw = Array.isArray(b?.items) ? (b.items as unknown[]) : [];
-      const kept = itemsRaw.map((raw) => ({ line: formatTodayItem(raw), lift: liftIdOfTodayItem(raw) })).filter((x) => x.line);
-      const bullets = kept.map((x) => x.line);
-      return bullets.length ? { title, bullets, lifts: kept.map((x) => x.lift) } : null;
+      const kept = itemsRaw
+        .map((raw) => {
+          const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+          return {
+            line: formatTodayItem(raw), lift: liftIdOfTodayItem(raw),
+            rest: o?.rest != null ? String(o.rest).trim() || null : null,
+            sets: o?.sets != null ? String(o.sets) : null,
+          };
+        })
+        .filter((x) => x.line);
+      if (!kept.length) return null;
+      // The warm-up says no rests (it keeps moving). A block done in rounds (a short step, then a longer rest) says
+      // its rests once; an exercise after the round, and every other exercise, says its own.
+      const prep = String(b?.kind ?? "") === "prep";
+      const rounds = prep ? null : roundsFromRests(kept, { shortStep: true });
+      return {
+        title, bullets: kept.map((x) => x.line), lifts: kept.map((x) => x.lift), rounds,
+        rests: kept.map((x, i) => (prep || (rounds && i <= rounds.end) ? null : x.rest)),
+      };
     })
-    .filter(Boolean) as Array<{ title: string; bullets: string[]; lifts?: (string | null)[] }>;
+    .filter(Boolean) as IndivBlock[];
 }
 
 function variantLabelToABC(v: string | null): "A" | "B" | "C" | null {
@@ -1123,13 +1142,16 @@ export default function DisplayClient() {
                     return (
                       <div key={`${s.playerId}-${i}`} className="rounded-xl border bg-white p-2">
                         <div className="text-[13px] font-semibold leading-tight">{b.title}</div>
+                        {b.rounds ? <div className="mt-0.5 text-[12px] font-semibold text-amber-700">⏱ {roundsLine(b.rounds, isIS ? "IS" : "EN")}</div> : null}
                         <ul className="mt-1 list-disc space-y-0.5 pl-5">
                           {b.bullets.map((x, j) => {
                             const lift = b.lifts?.[j] ?? null;
                             const w = lift ? liftLoads?.sent[s.playerId]?.[lift] ?? null : null;
+                            const rest = restLabel(b.rests?.[j], isIS ? "IS" : "EN");
                             return (
                               <li key={`${s.playerId}-${i}-${j}`} className="text-[12.5px] leading-tight">
                                 <IntensityText text={x} />
+                                {rest ? <span className="ml-1 font-semibold text-amber-700">· ⏱ {rest}</span> : null}
                                 {w ? (
                                   <span className="ml-1 font-semibold tabular-nums" title={isIS ? "Úr eigin stangarhraða leikmannsins" : "From the player's own bar speed"}>
                                     · {w.kind === "last" ? (isIS ? "síðast " : "last ") : w.kind === "start" ? (isIS ? "byrja á um " : "start about ") : ""}{kgOnTv(w.kg, isIS)} kg

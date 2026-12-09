@@ -29,6 +29,7 @@ import { buildLoadSpeedModel, lastLifted, resolveLiftZone, squadSlope, suggestLo
 import type { CoachBlockRule } from "./seasonPhaseStrength";
 import type { CurrentBlock } from "./resolveCurrentBlock";
 import type { SendMode } from "./sendMode";
+import { restLabel, roundsFromRests, roundsLine } from "./restWords";
 import type { MdContext, PlayerStrengthSnapshot, PrescribedExercise, SessionBlock, StrengthSession } from "./types";
 import { QUALITY_LABEL } from "@/lib/micropulse/goalPlan/common";
 import { goalPlanGymFor } from "@/lib/micropulse/goalPlan/gymForSession";
@@ -180,36 +181,13 @@ function mainLiftId(session: StrengthSession | null): string | null {
 
 export type ItemLoads = { loads: DisplayLoad[]; noNumber: number };
 
-/** A rest as the screen says it: "30s" → "30 s", "2-3 min" → "2–3 min"; Icelandic "sek" / "mín". Null when empty. */
-export function restSpoken(raw: string | null | undefined, lang: DisplayLang): string | null {
-  const r = (raw ?? "").trim();
-  if (!r) return null;
-  const t = r.replace(/\s*-\s*/g, "–").replace(/(\d)\s*(s|sec|secs)\b/gi, "$1 s").replace(/(\d)\s*(min|mins)\b/gi, "$1 min");
-  return lang === "IS" ? t.replace(/(\d) s\b/g, "$1 sek").replace(/(\d) min\b/g, "$1 mín").replace(/\./g, ",") : t;
-}
+export { restSpoken } from "./restWords";
 
-/**
- * A block done in rounds (type FRENCH_CONTRAST: French contrast, contrast pair, power contrast, iso PAP): each
- * exercise in the round rests the same short step before the next one, and the round's last exercise carries the
- * rest between rounds (structureBuilders.ts `asComplex`). Said once on the block. The round ends at the first
- * exercise whose rest differs from the step; an exercise after it (e.g. a goal plan's added lift) is done after the
- * rounds and keeps its own rest. `end` = index of the round's last exercise; -1 = not done in rounds.
- */
+/** A block done in rounds (type FRENCH_CONTRAST): its rounds and rests said once (restWords.ts). */
 function roundsOf(b: SessionBlock, lang: DisplayLang): { line: string | null; end: number } {
-  if (b.type !== "FRENCH_CONTRAST" || b.exercises.length < 2) return { line: null, end: -1 };
-  const isIS = lang === "IS";
-  const restOf = (i: number) => restSpoken(b.exercises[i].dose.rest, lang);
-  const step = restOf(0);
-  let end = b.exercises.findIndex((_, i) => i > 0 && restOf(i) !== step);
-  if (end < 0) end = b.exercises.length - 1;
-  const between = restOf(end);
-  const rounds = Math.max(...b.exercises.slice(0, end + 1).map((e) => e.dose.sets || 0));
-  const parts = [
-    rounds > 0 ? (isIS ? `${rounds} ${rounds === 1 ? "hringur" : "hringir"}` : `${rounds} round${rounds === 1 ? "" : "s"}`) : null,
-    step ? (isIS ? `${step} milli æfinga` : `${step} between exercises`) : null,
-    between ? (isIS ? `${between} milli hringja` : `${between} between rounds`) : null,
-  ].filter(Boolean);
-  return parts.length ? { line: parts.join(" · "), end } : { line: null, end: -1 };
+  if (b.type !== "FRENCH_CONTRAST") return { line: null, end: -1 };
+  const r = roundsFromRests(b.exercises.map((e) => ({ rest: e.dose.rest, sets: e.dose.sets })));
+  return r ? { line: roundsLine(r, lang), end: r.end } : { line: null, end: -1 };
 }
 
 export function displayBlocks(session: StrengthSession | null, lang: DisplayLang, loadsFor?: (exerciseId: string) => ItemLoads | null): DisplayBlock[] {
@@ -234,10 +212,9 @@ export function displayBlocks(session: StrengthSession | null, lang: DisplayLang
       prep,
       rounds: r.line,
       items: b.exercises.map((ex, xi) => {
-        const rest = restSpoken(ex.dose.rest, lang);
         // In rounds the rests are said once on the block. The warm-up says no rests (it keeps moving); every other
         // exercise, and one done after the rounds, says its own.
-        const restText = !rest || prep || xi <= r.end ? null : isIS ? `hvíld ${rest}` : `rest ${rest}`;
+        const restText = prep || xi <= r.end ? null : restLabel(ex.dose.rest, lang);
         const main = !mainSeen && ex.exerciseId === mainId;
         if (main) mainSeen = true;
         const primer = isPrimer(ex);

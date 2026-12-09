@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { displayBlocks, restSpoken } from "../goalDisplay";
+import { restLabel, restUpperSeconds, roundsFromRests, roundsLine } from "../restWords";
 import type { SessionBlock, StrengthSession } from "../types";
 
 const ex = (id: string, sets: number, rest: string, extra: Record<string, unknown> = {}) =>
@@ -40,5 +41,22 @@ describe("rest times on the TV", () => {
     const out = displayBlocks(session([block("PREP", [ex("pogo", 2, "30s")]), block("COMPOUND", [ex("cluster", 4, "2-3 min")]), block("POSTERIOR", [ex("nordic", 4, "90s")])]), "IS");
     expect(out.map((b) => b.rounds ?? null)).toEqual([null, null, null]);
     expect(out.map((b) => b.items[0].restText ?? null)).toEqual([null, "hvíld 2–3 mín", "hvíld 90 sek"]);
+  });
+});
+
+describe("rests of a sent session (the main TV, 2026-12-09)", () => {
+  it("reads the longest rest a written rest allows", () => {
+    expect(restUpperSeconds("20-30s")).toBe(30);
+    expect(restUpperSeconds("2-3 min")).toBe(180);
+    expect(restUpperSeconds("90s")).toBe(90);
+    expect(restUpperSeconds("")).toBeNull();
+  });
+
+  it("a short step then a longer rest is a round; two straight-set lifts are not", () => {
+    const r = roundsFromRests([{ rest: "30s", sets: 3 }, { rest: "2-3 min", sets: 3 }], { shortStep: true });
+    expect(r && roundsLine(r, "IS")).toBe("3 hringir · 30 sek milli æfinga · 2–3 mín milli hringja");
+    expect(roundsFromRests([{ rest: "90s", sets: 4 }, { rest: "90s", sets: 4 }], { shortStep: true })).toBeNull();
+    expect(roundsFromRests([{ rest: "3 min", sets: 3 }, { rest: "90s", sets: 3 }], { shortStep: true })).toBeNull();
+    expect(restLabel("90s", "EN")).toBe("rest 90 s");
   });
 });
