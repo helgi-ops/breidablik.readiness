@@ -879,14 +879,19 @@ function firstString(record: Record<string, unknown>, keys: string[]): string | 
  */
 /**
  * Football Movement Profile per period (2026-12-08): seconds in each of Catapult's six movement types, from the
- * raw fmp_*_duration keys requested per period (CATAPULT_PERIOD_FMP_RAW_PARAMETERS). Same key lists as the daily
- * row. 0 is a real reading here (no time in that type); all six absent = FMP not sent → every field null.
+ * raw fmp_*_duration keys requested per period (CATAPULT_PERIOD_FMP_RAW_PARAMETERS).
+ *
+ * Checked on Breiðablik 1–8 Dec 2026: per period, very low / low / running high / dynamic high add up EXACTLY to
+ * the day's FMP, but running medium and dynamic medium always come back 0 (the day has thousands of seconds in
+ * them). So per period the two medium types are stored as null (not sent), never as 0, and the total is the
+ * period's length: medium time together = total − the four other types (the split between them is unknown).
+ * A real non-zero medium value is kept. All six absent = FMP not sent → every field null.
  */
-export function periodFmp(f: Record<string, unknown>): {
+export function periodFmp(f: Record<string, unknown>, durationMin: number | null = null): {
   fmp_very_low_s: number | null; fmp_low_s: number | null; fmp_running_medium_s: number | null; fmp_running_high_s: number | null;
   fmp_dynamic_medium_s: number | null; fmp_dynamic_high_s: number | null; fmp_total_s: number | null;
 } {
-  const parts = {
+  const raw = {
     fmp_very_low_s: extractMetric(f, ["fmp_very_low_duration", "fmpverylowduration", "fmp_very_low_intensity_duration"]),
     fmp_low_s: extractMetric(f, ["fmp_low_duration", "fmplowduration", "fmp_low_intensity_duration"]),
     fmp_running_medium_s: extractMetric(f, ["fmp_running_medium_duration", "fmprunningmediumduration", "fmp_running_med_duration"]),
@@ -894,9 +899,13 @@ export function periodFmp(f: Record<string, unknown>): {
     fmp_dynamic_medium_s: extractMetric(f, ["fmp_dynamic_medium_duration", "fmpdynamicmediumduration", "fmp_dynamic_med_duration"]),
     fmp_dynamic_high_s: extractMetric(f, ["fmp_dynamic_high_duration", "fmpdynamichighduration"]),
   };
-  const vals = Object.values(parts);
-  if (vals.every((v) => v == null)) return { ...parts, fmp_total_s: null };
-  return { ...parts, fmp_total_s: Math.round(vals.reduce<number>((a, v) => a + (v ?? 0), 0) * 10) / 10 };
+  if (Object.values(raw).every((v) => v == null)) return { ...raw, fmp_total_s: null };
+  const mediumSent = (raw.fmp_running_medium_s ?? 0) > 0 || (raw.fmp_dynamic_medium_s ?? 0) > 0;
+  const parts = mediumSent ? raw : { ...raw, fmp_running_medium_s: null, fmp_dynamic_medium_s: null };
+  const partsSum = Object.values(parts).reduce<number>((a, v) => a + (v ?? 0), 0);
+  // Total = the period's length when known (FMP classifies every second of it), else what was sent.
+  const total = durationMin != null && durationMin > 0 && !mediumSent ? durationMin * 60 : partsSum;
+  return { ...parts, fmp_total_s: Math.round(Math.max(total, partsSum) * 10) / 10 };
 }
 
 export function normalizeCatapultPeriodStats(args: { payload: unknown }): PeriodRow[] {
@@ -1053,7 +1062,7 @@ export function normalizeCatapultPeriodStats(args: { payload: unknown }): Period
         explosive_efforts: extractMetric(f, ["explosive_efforts", "explosiveEfforts"]),
         long_runs: null,        // filled by drillActuals.applyLongRuns from frBands + the athlete's edges
         long_run_strides: null,
-        ...periodFmp(f),
+        ...periodFmp(f, durationMin),
       },
     });
   }
