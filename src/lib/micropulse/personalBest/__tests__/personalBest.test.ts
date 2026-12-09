@@ -102,10 +102,10 @@ describe("sprint personal bests (lower is better, 2026-12-08)", () => {
     expect(detectPersonalBest("sprint_10m", [S("d1", "2026-11-01T12:00:00Z", 1.75), S("d2", "2026-12-08T12:00:00Z", 1.8)], { now })).toBeNull();
     expect(detectPersonalBest("sprint_10m", [S("d2", "2026-12-08T12:00:00Z", 1.6)], { now })).toBeNull();
   });
-  it("copy says faster, with two decimals", () => {
+  it("copy says faster, with three decimals", () => {
     const pb = detectPersonalBest("sprint_10m", [S("d1", "2026-11-01T12:00:00Z", 1.8), S("d2", "2026-12-08T12:00:00Z", 1.72)], { now })!;
-    expect(pbPushCopy(pb, "en").body).toBe("Your fastest 10 m sprint yet — 1.72 s (0.08 s faster) ⚡");
-    expect(pbPushCopy(pb, "is").body).toBe("Hraðasti 10 m spretturinn þinn — 1,72 s (0,08 s hraðari) ⚡");
-    expect(pbCardCopy(pb, "en")).toEqual({ headline: "🎉 New personal best — 1.72 s 10 m sprint", sub: "0.08 s faster than your previous best (1.80 s)." });
+    expect(pbPushCopy(pb, "en").body).toBe("Your fastest 10 m sprint yet — 1.720 s (0.080 s faster) ⚡");
+    expect(pbPushCopy(pb, "is").body).toBe("Hraðasti 10 m spretturinn þinn — 1,720 s (0,080 s hraðari) ⚡");
+    expect(pbCardCopy(pb, "en")).toEqual({ headline: "🎉 New personal best — 1.720 s 10 m sprint", sub: "0.080 s faster than your previous best (1.800 s)." });
   });
 });

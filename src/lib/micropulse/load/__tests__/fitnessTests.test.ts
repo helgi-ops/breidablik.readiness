@@ -110,8 +110,9 @@ describe("fitnessTests derivations", () => {
     }
   });
 
-  it("sprint and 505 times keep two decimals (never rounded to whole seconds)", () => {
-    expect(formatFitnessResult("sprint_10m", 1.734)).toBe("1.73");
+  it("sprints keep three decimals, 505 two (never rounded to whole seconds)", () => {
+    expect(formatFitnessResult("sprint_10m", 1.734)).toBe("1.734");
+    expect(formatFitnessResult("sprint_30m", 4.1)).toBe("4.100");
     expect(formatFitnessResult("cod_505_left", 2.3)).toBe("2.30");
   });
 

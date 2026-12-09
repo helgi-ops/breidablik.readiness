@@ -22,8 +22,8 @@ describe("buildSprintDay", () => {
     expect(d.tested).toBe(3);
     expect(d.untested).toEqual(["Player 3", "Player 4"]);
     expect(d.medians).toEqual({ ten: 1.75, flying: 2.45, thirty: 4.2 });
-    expect(d.verdict.en).toBe("3 of 5 ran the 30 m on 8 Dec: squad median 4.20 s (10 m 1.75 s, 10–30 m 2.45 s)");
-    expect(d.verdict.is).toBe("3 af 5 hlupu 30 m 8. des.: miðgildi hópsins 4,20 s (10 m 1,75 s, 10–30 m 2,45 s)");
+    expect(d.verdict.en).toBe("3 of 5 ran the 30 m on 8 Dec: squad median 4.200 s (10 m 1.750 s, 10–30 m 2.450 s)");
+    expect(d.verdict.is).toBe("3 af 5 hlupu 30 m 8. des.: miðgildi hópsins 4,200 s (10 m 1,750 s, 10–30 m 2,450 s)");
     expect(d.players.map((p) => p.playerId)).toEqual(["p0", "p1", "p2"]);
     expect(d.players[0]).toMatchObject({ ten: 1.7, flying: 2.3, thirty: 4.0, flyingKmh: 31.3, rank: { thirty: 1, ten: 1, flying: 1 } });
   });
@@ -96,7 +96,7 @@ describe("profile: acceleration or speed (MicroPulse's description, from 8 runne
 describe("reference group (one cited group, never a grade)", () => {
   it("men's football: squad medians against Oleksy 2024", () => {
     const d = buildSprintDay(run("p0", 4.17, 1.74), roster(1), null, "male_football");
-    expect(d.facts[0].en).toBe("Squad median: 30 m 4.17 s, same as the reference (≈4.17 s); 10 m 1.74 s, same as the reference (≈1.74 s) (Oleksy 2024). Set-ups differ, so this is a guide, not a grade.");
+    expect(d.facts[0].en).toBe("Squad median: 30 m 4.170 s, same as the reference (≈4.17 s); 10 m 1.740 s, same as the reference (≈1.74 s) (Oleksy 2024). Set-ups differ, so this is a guide, not a grade.");
     expect(d.facts[0].is).toContain("sama og viðmiðið (≈4,17 s)");
   });
   it("no reference for an unknown population", () => {

@@ -46,7 +46,7 @@ export const MEASURE_DEF: Record<GoalMeasure, MeasureDef> = {
     label: { en: "Top speed (test)", is: "Hámarkshraði (próf)" }, unit: "km/h", better: "higher", clearPct: 1, clearBasis: RULE_1PCT, decimals: 1, min: 15, max: 45,
   },
   sprint_10m_s: {
-    label: { en: "10 m from standing", is: "10 m frá kyrrstöðu" }, unit: "s", better: "lower", clearPct: 2, clearBasis: RULE_2PCT_10M, decimals: 2, min: 1.3, max: 3.5,
+    label: { en: "10 m from standing", is: "10 m frá kyrrstöðu" }, unit: "s", better: "lower", clearPct: 2, clearBasis: RULE_2PCT_10M, decimals: 3, min: 1.3, max: 3.5,
   },
   cut_test_s: {
     label: { en: "Cut test (5 m in, 70°, 5 m out)", is: "Stefnubreytingarpróf (5 m inn, 70°, 5 m út)" }, unit: "s", better: "lower", clearPct: 3,

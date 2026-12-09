@@ -71,8 +71,8 @@ describe("outcome", () => {
     const m = measureOutcome("sprint_10m_s", [r("sprint_10m_s", "baseline", 1.86, START), r("sprint_10m_s", "retest", 1.81, addDays(START, 52))]);
     expect(m.improvementPct).toBe(2.7);
     expect(m.read).toBe("clearer");
-    expect(m.line.en).toBe("10 m from standing: 1.86 → 1.81 s, 2.7% faster — a clear change.");
-    expect(m.line.is).toContain("1,86 → 1,81 s");
+    expect(m.line.en).toBe("10 m from standing: 1.860 → 1.810 s, 2.7% faster — a clear change.");
+    expect(m.line.is).toContain("1,860 → 1,810 s");
   });
   it("under the mark reads as no clear change; past it the wrong way says so", () => {
     expect(measureOutcome("sprint_10m_s", [r("sprint_10m_s", "baseline", 1.86, START), r("sprint_10m_s", "retest", 1.84, END)]).read).toBe("same");
@@ -93,7 +93,7 @@ describe("outcome", () => {
   it("missing a start or a retest: waiting, with what is there", () => {
     const o = goalOutcome("acceleration", [r("sprint_10m_s", "baseline", 1.9, START)]);
     expect(o.state).toBe("waiting");
-    expect(o.measures[0].line.en).toBe("10 m from standing: 1.90 s at the start; no retest yet.");
+    expect(o.measures[0].line.en).toBe("10 m from standing: 1.900 s at the start; no retest yet.");
   });
   it("top speed rests on flying 20 m, else on the top-speed test", () => {
     const o = goalOutcome("top_speed", [r("top_speed_kmh", "baseline", 31, START), r("top_speed_kmh", "retest", 31.5, END)]);
@@ -251,7 +251,7 @@ describe("Today card ticks and the finished card", () => {
   it("with a start and a retest: the change, in the player's own numbers", () => {
     const c = finished("acceleration", [r("sprint_10m_s", "baseline", 1.86, START), r("sprint_10m_s", "retest", 1.81, END)]);
     expect(c.state).toBe("finished");
-    expect(c.verdict.en).toBe("Your 8 weeks are done. 10 m from standing: 1.86 → 1.81 s, 2.7% faster — a clear change.");
+    expect(c.verdict.en).toBe("Your 8 weeks are done. 10 m from standing: 1.860 → 1.810 s, 2.7% faster — a clear change.");
     expect(c.facts[0].en).toBe("1 of 2 sessions ticked as done, 1 not ticked.");
     expect(c.facts.length).toBeLessThanOrEqual(3);
   });

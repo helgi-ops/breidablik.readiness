@@ -46,8 +46,8 @@ export const METRIC_CONFIG: Record<PbMetric, MetricConfig> = {
   nordic_peak_force: { unit: "N",  marginAbs: 15,  marginPct: 0.03, decimals: 0, label: { en: "Nordic strength", is: "Nordic styrkur" } },
   imtp_peak_force:   { unit: "N",  marginAbs: 40,  marginPct: 0.03, decimals: 0, label: { en: "IMTP strength", is: "IMTP styrkur" } },
   // Timing gates: a change of 3% or more is more than test noise (Altmann 2019; GATE_CHANGE on My profile).
-  sprint_10m:        { unit: "s",  marginAbs: 0.02, marginPct: 0.03, decimals: 2, label: { en: "10 m sprint", is: "10 m sprettur" }, lowerIsBetter: true },
-  sprint_30m:        { unit: "s",  marginAbs: 0.02, marginPct: 0.03, decimals: 2, label: { en: "30 m sprint", is: "30 m sprettur" }, lowerIsBetter: true },
+  sprint_10m:        { unit: "s",  marginAbs: 0.02, marginPct: 0.03, decimals: 3, label: { en: "10 m sprint", is: "10 m sprettur" }, lowerIsBetter: true },
+  sprint_30m:        { unit: "s",  marginAbs: 0.02, marginPct: 0.03, decimals: 3, label: { en: "30 m sprint", is: "30 m sprettur" }, lowerIsBetter: true },
 };
 
 export const PB_DEFAULTS = { recencyDays: 3 } as const;

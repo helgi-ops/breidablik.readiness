@@ -92,9 +92,10 @@ export type SprintDay = {
   method: Bi[];
 };
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
+// Sprint times keep three decimals (the gates time to the millisecond; 2026-12-09).
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
 const r1 = (n: number) => Math.round(n * 10) / 10;
-const s2 = (n: number, is = false) => `${is ? n.toFixed(2).replace(".", ",") : n.toFixed(2)} s`;
+const s3 = (n: number, is = false) => `${is ? n.toFixed(3).replace(".", ",") : n.toFixed(3)} s`;
 const isGates = (src: string | null) => (src ?? "").startsWith("vald_smartspeed");
 const sourceLabel = (src: string | null) => (isGates(src) ? "SmartSpeed" : src === "manual" || !src ? "Typed in" : src);
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -129,10 +130,10 @@ function dayRuns(rows: SprintRow[]): DayRun[] {
     const ten = thirty ? own : fastestTen;
     out.push({
       date,
-      ten: ten != null ? r2(ten) : null,
-      thirty: thirty ? r2(thirty.seconds) : null,
-      flying: thirty && own != null ? r2(thirty.seconds - own) : null,
-      fastestTen: fastestTen != null ? r2(fastestTen) : null,
+      ten: ten != null ? r3(ten) : null,
+      thirty: thirty ? r3(thirty.seconds) : null,
+      flying: thirty && own != null ? r3(thirty.seconds - own) : null,
+      fastestTen: fastestTen != null ? r3(fastestTen) : null,
       source: (thirty ?? tens[0])?.source ?? null,
       notes: (thirty ?? tens[0])?.notes ?? null,
     });
@@ -216,7 +217,7 @@ export function buildSprintDay(rows: SprintRow[], roster: RosterPlayer[], askedD
   const byPosition = groups.flatMap((g) => {
     const ps = base.filter((p) => p.position?.key === g.key);
     if (!ps.length) return [];
-    const med = (k: "ten" | "flying" | "thirty") => { const m = median(ps.map((p) => p[k]).filter((v): v is number => v != null)); return m != null ? r2(m) : null; };
+    const med = (k: "ten" | "flying" | "thirty") => { const m = median(ps.map((p) => p[k]).filter((v): v is number => v != null)); return m != null ? r3(m) : null; };
     return [{ key: g.key, label: { en: g.en, is: g.is }, n: ps.length, ten: med("ten"), flying: med("flying"), thirty: med("thirty") }];
   });
 
@@ -226,10 +227,10 @@ export function buildSprintDay(rows: SprintRow[], roster: RosterPlayer[], askedD
 
   const verdict: Bi = medians.thirty != null
     ? {
-      en: `${tested} of ${roster.length} ran the 30 m on ${d.en}: squad median ${s2(medians.thirty)}${medians.ten != null && medians.flying != null ? ` (10 m ${s2(medians.ten)}, 10–30 m ${s2(medians.flying)})` : ""}`,
-      is: `${tested} af ${roster.length} hlupu 30 m ${d.is}: miðgildi hópsins ${s2(medians.thirty, true)}${medians.ten != null && medians.flying != null ? ` (10 m ${s2(medians.ten, true)}, 10–30 m ${s2(medians.flying, true)})` : ""}`,
+      en: `${tested} of ${roster.length} ran the 30 m on ${d.en}: squad median ${s3(medians.thirty)}${medians.ten != null && medians.flying != null ? ` (10 m ${s3(medians.ten)}, 10–30 m ${s3(medians.flying)})` : ""}`,
+      is: `${tested} af ${roster.length} hlupu 30 m ${d.is}: miðgildi hópsins ${s3(medians.thirty, true)}${medians.ten != null && medians.flying != null ? ` (10 m ${s3(medians.ten, true)}, 10–30 m ${s3(medians.flying, true)})` : ""}`,
     }
-    : { en: `${tested} of ${roster.length} ran the 10 m on ${d.en}: squad median ${s2(medians.ten ?? 0)}`, is: `${tested} af ${roster.length} hlupu 10 m ${d.is}: miðgildi hópsins ${s2(medians.ten ?? 0, true)}` };
+    : { en: `${tested} of ${roster.length} ran the 10 m on ${d.en}: squad median ${s3(medians.ten ?? 0)}`, is: `${tested} af ${roster.length} hlupu 10 m ${d.is}: miðgildi hópsins ${s3(medians.ten ?? 0, true)}` };
 
   const facts: Bi[] = [];
   const ref = pop ? SPRINT_REFERENCE[pop] : undefined;
@@ -266,7 +267,7 @@ export function buildSprintDay(rows: SprintRow[], roster: RosterPlayer[], askedD
     is: `${tested} af ${roster.length} á hópnum prófaðir${sameRun ? ` · 10 m frá miðhliði sama hlaups (talið á 10 m) hjá ${sameRun}` : ""}${runners < PROFILE_MIN_RUNNERS ? ` · snið sýnt frá ${PROFILE_MIN_RUNNERS} hlaupurum` : ""}`,
   };
 
-  return { present: true, date, testDays, rosterCount: roster.length, tested, verdict, facts: facts.slice(0, 3), confidence, medians: { ten: medians.ten != null ? r2(medians.ten) : null, flying: medians.flying != null ? r2(medians.flying) : null, thirty: medians.thirty != null ? r2(medians.thirty) : null }, byPosition, players, untested, method: METHOD };
+  return { present: true, date, testDays, rosterCount: roster.length, tested, verdict, facts: facts.slice(0, 3), confidence, medians: { ten: medians.ten != null ? r3(medians.ten) : null, flying: medians.flying != null ? r3(medians.flying) : null, thirty: medians.thirty != null ? r3(medians.thirty) : null }, byPosition, players, untested, method: METHOD };
 }
 
 /** The player's 30 m (else 10 m) against the median of the other players of his position group that day. */
@@ -301,7 +302,7 @@ function refLine(label: string, v: number, ref: NonNullable<NonNullable<(typeof 
     .replace(/^same as the reference \((.+)\)$/, "sama og viðmiðið ($1)")
     .replace(/^inside the reference range \((.+)\)$/, "innan viðmiðsbilsins ($1)")
     .replace(/(\d)\.(\d)/g, "$1,$2");
-  return { en: `${label} ${s2(v)}, ${en}`, is: `${label} ${s2(v, true)}, ${is}` };
+  return { en: `${label} ${s3(v)}, ${en}`, is: `${label} ${s3(v, true)}, ${is}` };
 }
 
 const METHOD: Bi[] = [
@@ -346,4 +347,4 @@ export function vsOwnText(v: SprintDayPlayer["vsOwn"], is = false): string {
   return `${pct}${noise}`;
 }
 
-export const fmtS = (n: number | null, is = false) => (n == null ? "–" : is ? n.toFixed(2).replace(".", ",") : n.toFixed(2));
+export const fmtS = (n: number | null, is = false) => (n == null ? "–" : is ? n.toFixed(3).replace(".", ",") : n.toFixed(3));

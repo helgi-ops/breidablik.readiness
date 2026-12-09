@@ -21,7 +21,7 @@ export type FitnessTestType =
   | "mas_run_4min" | "mas_run_5min" | "mas_run_6min"
   | "mas_tt_1000_shuttle" | "mas_tt_1200_shuttle" | "mas_tt_1200" | "mas_tt_1400" | "mas_tt_1600" | "mas_tt_2000"
   | "line_drill" | "suicide_17s" | "sprint_max"
-  // Short sprints + 505 change of direction (2026-11-30): times in seconds, two decimals, lower is better.
+  // Short sprints + 505 change of direction (2026-11-30): times in seconds, lower is better (sprints three decimals since 2026-12-09, 505 two).
   | "sprint_10m" | "sprint_30m" | "cod_505_left" | "cod_505_right";
 
 /** A maximal MAS run: "go as far as you can in N min" (result = metres) or "run N metres as fast as you
@@ -47,7 +47,7 @@ export interface FitnessTestDef {
   run?: MasRun;
   /** The MAS is a plain approximation no study validates for this protocol (shown with "≈", no benchmark band). */
   approx?: boolean;
-  /** Decimals a result is shown with (short sprints: 2, e.g. 1.82 s). Omitted = as typed. */
+  /** Decimals a result is shown with (short sprints: 3, e.g. 1.724 s). Omitted = as typed. */
   decimals?: number;
   /** A two-sided test: this (left) side is entered together with `pairedWith` (right) in the team table. */
   pairedWith?: FitnessTestType;
@@ -223,7 +223,7 @@ export const FITNESS_TESTS: Record<FitnessTestType, FitnessTestDef> = {
   // Short sprints and 505 (2026-11-30): read by Total Player Analysis only (analysis-only qualities —
   // they never steer a plan). No `run`: a sprint is not a MAS run, and `run` would round to whole seconds.
   sprint_10m: {
-    key: "sprint_10m", unit: "s", decimals: 2,
+    key: "sprint_10m", unit: "s", decimals: 3,
     label: { en: "10 m sprint", is: "10 m sprettur" },
     resultLabel: { en: "Time (s)", is: "Tími (s)" },
     hint: { en: "10 m from a standing start, timing gates; best of 2–3 trials → acceleration.", is: "10 m úr kyrrstöðu, tímahlið; besta af 2–3 tilraunum → hröðun." },
@@ -231,7 +231,7 @@ export const FITNESS_TESTS: Record<FitnessTestType, FitnessTestDef> = {
     citation: "Haugen & Buchheit 2016 · Nimphius 2016",
   },
   sprint_30m: {
-    key: "sprint_30m", unit: "s", decimals: 2,
+    key: "sprint_30m", unit: "s", decimals: 3,
     label: { en: "30 m sprint", is: "30 m sprettur" },
     resultLabel: { en: "Time (s)", is: "Tími (s)" },
     hint: { en: "30 m from a standing start, timing gates; best of 2–3 trials → speed over a longer run.", is: "30 m úr kyrrstöðu, tímahlið; besta af 2–3 tilraunum → hraði á lengri spretti." },
