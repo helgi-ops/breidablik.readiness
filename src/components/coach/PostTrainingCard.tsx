@@ -382,8 +382,26 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
   if (shortP.length) lookGroups.push({ tone: "red", title: `${T("Clearly short on movement", "Vantaði greinilega hreyfingu")} · ${shortP.length}`, body: shortP.map((p) => firstName(p.name)).join(", ") });
   if (partlyP.length) lookGroups.push({ tone: "amber", title: `${T("Partly short", "Vantaði að hluta")} · ${partlyP.length}`, body: partlyP.map((p) => firstName(p.name)).join(", ") });
   if (aboveP.length) lookGroups.push({ tone: "amber", title: `${T("Ran above plan", "Yfir áætlun")} · ${aboveP.length}`, body: aboveP.map((p) => `${firstName(p.name)} ${p.pctOfPlan ?? "—"}%`).join(", ") + T(" of planned Player Load", " af áætluðu Player Load") });
-  if (stood.length) lookGroups.push({ tone: "cobalt", title: T("Stood out in a drill", "Skáru sig úr í æfingu"),
-    body: stood.map((s) => `${s.name} — ${s.drill}, ${Math.round(Math.abs(s.ratio - 1) * 100)}% ${s.direction === "under" ? T("below", "undir") : T("above", "yfir")} ${T("the squad's intensity", "ákefð hópsins")}`).join("; ") });
+  if (stood.length) {
+    // Compact: the biggest differences only, grouped by drill — "Cool down: Davíð +47%, Dagur −25%".
+    const STOOD_MAX = 6;
+    const top = [...stood].sort((a, b) => Math.abs(b.ratio - 1) - Math.abs(a.ratio - 1)).slice(0, STOOD_MAX);
+    const byDrill = new Map<string, string[]>();
+    for (const s of top) {
+      const pct = Math.round(Math.abs(s.ratio - 1) * 100);
+      const list = byDrill.get(s.drill) ?? [];
+      list.push(`${firstName(s.name)} ${s.direction === "under" ? "−" : "+"}${pct}%`);
+      byDrill.set(s.drill, list);
+    }
+    const more = stood.length - top.length;
+    lookGroups.push({
+      tone: "cobalt",
+      title: `${T("Stood out in a drill", "Skáru sig úr í æfingu")} · ${stood.length}`,
+      body: [...byDrill].map(([d, l]) => `${d}: ${l.join(", ")}`).join(" · ")
+        + (more > 0 ? ` · +${more} ${T("more", "í viðbót")}` : "")
+        + T(" (vs the squad's intensity in that drill)", " (miðað við ákefð hópsins í æfingunni)"),
+    });
+  }
 
   // ── Per player: movement + plan in one table ───────────────────────────────
   const focusVars = enoughOk ? enough!.team.filter((t) => !isContextOnly(t.key) && (!ev || t.focus)).map((t) => t.key) : [];
