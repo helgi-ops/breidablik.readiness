@@ -172,6 +172,7 @@ export const CATALOGUE_EVIDENCE_KEYS = [
   "casamichana2014", "casamichana2015", "casamichana2018", "hulka2016", "praca2022", "zanetti2022",
   "rumpf2025", "rumpf2026", "herzig2026", "asianclemente2024", "chootsungnoen2026", "nunes2020",
   "rabanomunoz2019", "garciacalvo2021", "koklu2016", "qiao2025", "manzi2026", "vanrenterghem2017",
+  "rampinini2007", "casamichanacastellano2010", "lacome2018",
 ] as const;
 
 /**
