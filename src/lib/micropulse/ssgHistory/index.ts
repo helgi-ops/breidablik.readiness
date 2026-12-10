@@ -465,6 +465,23 @@ function rateParts(run: SsgRun, prev: SsgRun | null): { en: string[]; is: string
   return { en, is };
 }
 
+/**
+ * The games in reading order: the smallest sides first (3v3 … 10v10), then floaters, then the smallest pitch, then
+ * the name — the order a coach looks a game up in. A game whose format can't be read goes last.
+ */
+export function sortFormats<T extends SsgFormat>(formats: T[]): T[] {
+  const key = (f: SsgFormat) => {
+    const m = (f.side ?? "").match(/^(\d+)v(\d+)(?:\+(\d+))?$/);
+    const area = f.lengthM != null && f.widthM != null ? f.lengthM * f.widthM : Number.MAX_SAFE_INTEGER;
+    return m ? [Number(m[1]), Number(m[2]), Number(m[3] ?? 0), area] : [999, 999, 0, area];
+  };
+  return [...formats].sort((a, b) => {
+    const ka = key(a), kb = key(b);
+    for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
+    return a.name.localeCompare(b.name);
+  });
+}
+
 /** The games to offer for a candidate: the same sides and floaters first, then the same sides, then the rest. */
 export function rankFormatsFor(side: string | null, formats: SsgFormat[]): { same: SsgFormat[]; near: SsgFormat[]; rest: SsgFormat[] } {
   const same: SsgFormat[] = [], near: SsgFormat[] = [], rest: SsgFormat[] = [];

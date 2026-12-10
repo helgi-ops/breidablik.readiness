@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { LibDrill, ReportPlayer } from "@/lib/micropulse/drillReport";
 import {
-  buildSsgDetail, buildSsgOverview, looksLikeSsg, rankFormatsFor, sideKey, ssgDay, RUN_CHANGE_PCT,
+  buildSsgDetail, buildSsgOverview, looksLikeSsg, rankFormatsFor, sideKey, sortFormats, ssgDay, RUN_CHANGE_PCT,
   type SsgFormat, type SsgLightRow, type SsgRow,
 } from "../index";
 
@@ -162,5 +162,16 @@ describe("ssgDay", () => {
   it("writes the day in both languages", () => {
     expect(ssgDay("2026-12-09", "en")).toBe("9 Dec");
     expect(ssgDay("2026-12-09", "is")).toBe("9. des.");
+  });
+});
+
+describe("sortFormats", () => {
+  it("smallest sides first, then floaters, then the smallest pitch; unreadable formats last", () => {
+    const g = (id: string, side: string | null, lengthM: number | null, widthM: number | null) => fmt({ id, name: id, side, lengthM, widthM });
+    const out = sortFormats([
+      g("ten-big", "10v10", 105, 65), g("odd", null, 20, 20), g("three", "3v3", 20, 12), g("six-plus", "6v6+1", 40, 33),
+      g("ten-small", "10v10", 65, 58), g("six", "6v6", 48, 36), g("six-nopitch", "6v6", null, null),
+    ]);
+    expect(out.map((f) => f.id)).toEqual(["three", "six", "six-nopitch", "six-plus", "ten-small", "ten-big", "odd"]);
   });
 });

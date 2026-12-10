@@ -25,16 +25,17 @@ export async function GET(req: Request) {
     const { teamId } = await requireCoachAccessForTeam(sb, req);
     if (!teamId) return NextResponse.json({ error: "No team" }, { status: 400 });
     const format = new URL(req.url).searchParams.get("format");
+    const teamNameOf = async () => ((await sb.from("teams").select("name").eq("id", teamId).maybeSingle()).data as { name?: string | null } | null)?.name ?? null;
 
     if (format) {
       if (!UUID.test(format)) return NextResponse.json({ error: "Unknown game" }, { status: 400 });
-      const detail = await loadSsgDetail(sb, teamId, format);
+      const [detail, teamName] = await Promise.all([loadSsgDetail(sb, teamId, format), teamNameOf()]);
       if (!detail) return NextResponse.json({ error: "Game not found in this team's library" }, { status: 404 });
-      return NextResponse.json({ ok: true, teamId, detail });
+      return NextResponse.json({ ok: true, teamId, teamName, detail });
     }
 
-    const overview = await loadSsgOverview(sb, teamId);
-    return NextResponse.json({ ok: true, teamId, overview });
+    const [overview, teamName] = await Promise.all([loadSsgOverview(sb, teamId), teamNameOf()]);
+    return NextResponse.json({ ok: true, teamId, teamName, overview });
   } catch (e) {
     return authErrorToResponse(e) ?? NextResponse.json({ error: e instanceof Error ? e.message : "Failed" }, { status: 500 });
   }

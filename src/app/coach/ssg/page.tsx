@@ -16,7 +16,7 @@ import { useLang } from "@/lib/lang";
 import { authFetch } from "@/lib/client/authFetch";
 import { METRIC_LABEL, PER_MIN_DIGITS, PER_MIN_METRICS, type MetricKey, type Metrics, type PerMinMetric } from "@/lib/micropulse/drillReport";
 import {
-  rankFormatsFor, sidesOnly, ssgDay, RUN_CHANGE_PCT,
+  rankFormatsFor, sidesOnly, sortFormats, ssgDay, RUN_CHANGE_PCT,
   type Bi, type SsgCandidate, type SsgDetail, type SsgFormat, type SsgFormatSummary, type SsgOverview, type SsgRun,
 } from "@/lib/micropulse/ssgHistory";
 
@@ -42,6 +42,8 @@ export default function SsgPage() {
 
   const [overview, setOverview] = React.useState<SsgOverview | null>(null);
   const [teamId, setTeamId] = React.useState<string | null>(null);
+  const [teamName, setTeamName] = React.useState<string | null>(null);
+  const [pdfBusy, setPdfBusy] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   // A link can open one game (?format=<id>).
   const [sel, setSel] = React.useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("format")));
@@ -61,6 +63,7 @@ export default function SsgPage() {
         if (!res.ok || !json.ok) { setErr(json.error ?? "Could not read the small-sided games."); return; }
         setErr(null);
         setTeamId(json.teamId ?? null);
+        setTeamName(json.teamName ?? null);
         setOverview(json.overview as SsgOverview);
       } catch {
         if (!off) setErr("Could not read the small-sided games.");
@@ -137,15 +140,44 @@ export default function SsgPage() {
     [inScope, side],
   );
 
+  // PDF of what is on screen: one game with its runs, or the games shown (scope + sides) as a sheet.
+  const pdfReady = sel ? !!detail : !!overview && shown.length > 0;
+  const pdf = async () => {
+    if (pdfBusy || !pdfReady) return;
+    setPdfBusy(true);
+    try {
+      const { downloadSsgGamePdf, downloadSsgGamesPdf } = await import("@/components/coach/SsgPdf");
+      const lang = is ? "IS" : "EN";
+      if (sel && detail) await downloadSsgGamePdf(detail, teamName, lang);
+      else if (overview) {
+        const scopeLabel = `${effScope === "guide" ? T("SSG guide", "SSG-leiðarvísir") : effScope === "run" ? T("Run with GPS", "Keyrð með GPS") : T("Whole library", "Allt safnið")}${side === "all" ? "" : ` · ${side}`}`;
+        await downloadSsgGamesPdf(overview, sortFormats(shown), scopeLabel, teamName, lang);
+      }
+    } catch {
+      setErr(T("Could not make the PDF.", "Tókst ekki að búa til PDF."));
+    } finally {
+      setPdfBusy(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
-      <div>
-        <Link href="/coach/library" className="text-[12px] text-slate-500 hover:text-slate-800">← {T("Coaching Library", "Þjálfarasafn")}</Link>
-        <h1 className="mt-1 font-[family-name:var(--font-display)] text-2xl font-semibold text-slate-900">{T("Small-sided games", "Lítil spil (SSG)")}</h1>
-        <p className="mt-1 max-w-3xl text-[13.5px] text-slate-600">
-          {T("Each game with its pitch, and the GPS load from every time it has been run. A new run is kept beside the older ones and read against the last one.",
-            "Hvert spil með vellinum sínum og GPS-álaginu úr hverju skipti sem það hefur verið keyrt. Ný keyrsla geymist við hlið þeirra eldri og er borin saman við þá síðustu.")}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <Link href="/coach/library" className="text-[12px] text-slate-500 hover:text-slate-800">← {T("Coaching Library", "Þjálfarasafn")}</Link>
+          <h1 className="mt-1 font-[family-name:var(--font-display)] text-2xl font-semibold text-slate-900">{T("Small-sided games", "Lítil spil (SSG)")}</h1>
+          <p className="mt-1 max-w-3xl text-[13.5px] text-slate-600">
+            {T("Each game with its pitch, and the GPS load from every time it has been run. A new run is kept beside the older ones and read against the last one.",
+              "Hvert spil með vellinum sínum og GPS-álaginu úr hverju skipti sem það hefur verið keyrt. Ný keyrsla geymist við hlið þeirra eldri og er borin saman við þá síðustu.")}
+          </p>
+        </div>
+        {pdfReady ? (
+          <button type="button" onClick={pdf} disabled={pdfBusy}
+            title={sel ? T("This game with every run", "Þetta spil með öllum keyrslum") : T("The games shown below, with picture, code and pitch", "Spilin sem sjást hér fyrir neðan, með mynd, kóða og velli")}
+            className="rounded-lg bg-[#2740e6] px-3 py-1.5 text-[13px] font-medium text-white hover:bg-[#1f33c0] disabled:opacity-60">
+            {pdfBusy ? T("Making PDF…", "Bý til PDF…") : sel ? T("PDF of this game", "PDF af þessu spili") : T("PDF of the games", "PDF af spilunum")}
+          </button>
+        ) : null}
       </div>
 
       {err ? <p className="text-[13px] text-[#a83e28]">{err}</p> : null}
