@@ -658,9 +658,10 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
       {/* (1) Heart rate: the session, the hottest drill, low / moderate / high */}
       {drills && <SessionHeartRate drills={drills} IS={IS} />}
 
-      {/* (1) Where the load came from + players to look at */}
-      <div className="flex flex-wrap gap-4">
-        <section aria-labelledby="pt-drills" className="min-w-0 flex-[999_1_520px] space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+      {/* (1) Where the load came from, then players to look at — stacked, each full width (side by side the
+          players column was too narrow to read). */}
+      <div className="space-y-4">
+        <section aria-labelledby="pt-drills" className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 id="pt-drills" className="font-display text-xl font-bold text-slate-900">{T("Where the load came from", "Hvaðan álagið kom")}</h3>
             <span className="text-xs text-slate-500">{T("Share of the session's Player Load · shown, not judged", "Hlutur af Player Load æfingar · sýnt, ekki metið")}</span>
@@ -709,12 +710,12 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
           )}
         </section>
 
-        <section aria-labelledby="pt-look" className="min-w-0 flex-[1_1_320px] space-y-3.5 rounded-2xl border border-slate-200 bg-white p-6">
+        <section aria-labelledby="pt-look" className="min-w-0 space-y-3.5 rounded-2xl border border-slate-200 bg-white p-6">
           <h3 id="pt-look" className="font-display text-xl font-bold text-slate-900">{T("Players to look at", "Leikmenn að skoða")}</h3>
           {lookGroups.length ? (
-            <ul className="divide-y divide-slate-100">
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
               {lookGroups.map((g, i) => (
-                <li key={i} className="space-y-1 py-3 first:pt-0">
+                <li key={i} className="min-w-0 space-y-1 rounded-xl border border-slate-100 bg-slate-50/60 p-4">
                   <div className={`flex items-center gap-2 text-[13px] font-bold ${TONE_TEXT[g.tone]}`}><Dot tone={g.tone} />{g.title}</div>
                   <div className="text-sm text-slate-700">{g.body}</div>
                 </li>
