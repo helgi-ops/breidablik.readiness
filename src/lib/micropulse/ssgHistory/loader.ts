@@ -1,0 +1,116 @@
+/**
+ * Reads the team's small-sided games and their runs for the SSG page: the library games (ssg + possession), the
+ * per-player Catapult period rows tied to them (player_drill_load) and the periods not tied yet. Every query is
+ * scoped to the coach's team.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAllPages } from "@/lib/supabasePaginate";
+import { ROW_COLS } from "@/lib/micropulse/drillReport/loader";
+import type { LibDrill, ReportPlayer } from "@/lib/micropulse/drillReport";
+import {
+  buildSsgDetail, buildSsgOverview, sideKey, CANDIDATE_DAYS, SSG_GUIDE_DIAGRAM_PREFIX,
+  type SsgDetail, type SsgFormat, type SsgLightRow, type SsgOverview, type SsgRow,
+} from "./index";
+
+const FORMAT_COLS = "id, drill_name, drill_code, category, drill_format, field_length_m, field_width_m, area_per_player_m2, total_players, goalkeepers, stimulus_type, diagram_url, reps, description, player_load, duration_min, rest_between_reps_s, outfield_players, neutrals";
+const LIGHT_COLS = "session_date, drill_id, period_norm, period_name, player_id, duration_min";
+/** Ids per request, so the query string stays short. */
+const ID_CHUNK = 50;
+
+type FormatRow = {
+  id: string; drill_name: string; drill_code: string | null; category: string | null; drill_format: string | null;
+  field_length_m: number | null; field_width_m: number | null; area_per_player_m2: number | null; total_players: number | null;
+  goalkeepers: number | null; stimulus_type: string | null; diagram_url: string | null; reps: string | null; description: string | null;
+  player_load: number | null; duration_min: number | null; rest_between_reps_s: number | null; outfield_players: number | null; neutrals: number | null;
+};
+type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
+
+const num = (v: unknown): number | null => { if (v == null || v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
+
+function toFormat(r: FormatRow): SsgFormat {
+  return {
+    id: r.id, name: r.drill_name, code: r.drill_code, category: r.category, format: r.drill_format,
+    side: sideKey(r.drill_format) ?? sideKey(r.drill_name),
+    lengthM: num(r.field_length_m), widthM: num(r.field_width_m), areaPerPlayer: num(r.area_per_player_m2),
+    players: num(r.total_players), goalkeepers: num(r.goalkeepers), stimulus: r.stimulus_type, diagramUrl: r.diagram_url, reps: r.reps,
+    guide: String(r.diagram_url ?? "").startsWith(SSG_GUIDE_DIAGRAM_PREFIX),
+  };
+}
+const toLib = (r: FormatRow): LibDrill => ({
+  id: r.id, drill_name: r.drill_name, drill_code: r.drill_code, player_load: num(r.player_load), duration_min: num(r.duration_min),
+  rest_between_reps_s: num(r.rest_between_reps_s), category: r.category, field_length_m: num(r.field_length_m), field_width_m: num(r.field_width_m),
+  outfield_players: num(r.outfield_players), neutrals: num(r.neutrals), total_players: num(r.total_players), area_per_player_m2: num(r.area_per_player_m2),
+});
+
+/** The team's own small-sided and possession games (not archived). */
+async function loadFormatRows(sb: SupabaseClient, teamId: string): Promise<FormatRow[]> {
+  return fetchAllPages<FormatRow>((from, to) =>
+    sb.from("drill_library").select(FORMAT_COLS)
+      .eq("team_id", teamId).in("category", ["ssg", "possession"])
+      .is("deleted_at", null).is("archived_at", null)
+      .order("drill_name", { ascending: true }).order("id", { ascending: true })
+      .range(from, to) as unknown as Page<FormatRow>,
+  );
+}
+
+export async function loadSsgOverview(sb: SupabaseClient, teamId: string, today: string = new Date().toISOString().slice(0, 10)): Promise<SsgOverview> {
+  const formatRows = await loadFormatRows(sb, teamId);
+  const formats = formatRows.map(toFormat);
+  const ids = formats.map((f) => f.id);
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += ID_CHUNK) chunks.push(ids.slice(i, i + ID_CHUNK));
+
+  const from = new Date(`${today}T00:00:00Z`);
+  from.setUTCDate(from.getUTCDate() - CANDIDATE_DAYS);
+  const fromISO = from.toISOString().slice(0, 10);
+
+  const [tiedParts, untied] = await Promise.all([
+    Promise.all(chunks.map((chunk) => fetchAllPages<SsgLightRow>((f, t) =>
+      sb.from("player_drill_load").select(LIGHT_COLS)
+        .eq("team_id", teamId).in("drill_id", chunk)
+        .order("session_date", { ascending: false }).order("period_norm", { ascending: true }).order("player_id", { ascending: true })
+        .range(f, t) as unknown as Page<SsgLightRow>,
+    ))),
+    // Periods not tied to any drill whose name says SSG or carries an "NvN" format (the engine checks again).
+    fetchAllPages<SsgLightRow>((f, t) =>
+      sb.from("player_drill_load").select(LIGHT_COLS)
+        .eq("team_id", teamId).is("drill_id", null).gte("session_date", fromISO)
+        .filter("period_name", "imatch", "(ssg|[0-9]+ ?v ?[0-9]+)")
+        .order("session_date", { ascending: false }).order("period_norm", { ascending: true }).order("player_id", { ascending: true })
+        .range(f, t) as unknown as Page<SsgLightRow>,
+    ),
+  ]);
+
+  return buildSsgOverview({ formats, tied: tiedParts.flat(), untied });
+}
+
+/** One game with every run. Null when the game is not one of this team's small-sided games. */
+export async function loadSsgDetail(sb: SupabaseClient, teamId: string, formatId: string): Promise<SsgDetail | null> {
+  const { data: fr } = await sb.from("drill_library").select(FORMAT_COLS)
+    .eq("id", formatId).eq("team_id", teamId).in("category", ["ssg", "possession"]).is("deleted_at", null).maybeSingle();
+  const row = fr as FormatRow | null;
+  if (!row) return null;
+
+  const [rows, { data: team }] = await Promise.all([
+    fetchAllPages<SsgRow>((f, t) =>
+      sb.from("player_drill_load").select(`session_date, ${ROW_COLS}`)
+        .eq("team_id", teamId).eq("drill_id", formatId)
+        .order("session_date", { ascending: false }).order("period_order", { ascending: true }).order("period_norm", { ascending: true }).order("player_id", { ascending: true })
+        .range(f, t) as unknown as Page<SsgRow>,
+    ),
+    sb.from("teams").select("sport").eq("id", teamId).maybeSingle(),
+  ]);
+
+  const playerIds = [...new Set(rows.map((r) => r.player_id))];
+  let players: ReportPlayer[] = [];
+  if (playerIds.length) {
+    // Ids come from the team's own rows; a player who has since moved team still has a name here.
+    const { data: pl } = await sb.from("players").select("id, full_name, position").in("id", playerIds);
+    players = ((pl ?? []) as Array<{ id: string; full_name: string | null; position: string | null }>).map((p) => ({ id: p.id, name: p.full_name ?? "", position: p.position }));
+  }
+
+  return buildSsgDetail({
+    format: toFormat(row), description: row.description, lib: toLib(row), rows, players,
+    sport: (team as { sport?: string | null } | null)?.sport ?? null,
+  });
+}

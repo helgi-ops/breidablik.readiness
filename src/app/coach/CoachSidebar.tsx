@@ -88,6 +88,9 @@ export const loadMonitoringLinks: SidebarLink[] = [
   // report. Was reachable only via a Today signal chip (which shows only when something stands
   // out), so coaches could not find it on a normal day. Sidebar link added Dec 2026.
   { href: "/coach/post-training",         label: { EN: "Post-training report", IS: "Æfingaskýrsla (eftir)" } },
+  // Small-sided games, run by run (Dec 2026): each game of the drill library with the GPS load from every time it
+  // was run, the latest run against the one before. Reads the same period rows as the post-training drills.
+  { href: "/coach/ssg",                   label: { EN: "SSG load, run by run", IS: "SSG-álag, skipti fyrir skipti" } },
 ];
 
 // Match / game analysis — post-match and match-referenced surfaces. Split out of
@@ -507,6 +510,8 @@ export const NO_GPS_HIDDEN_HREFS = new Set<string>([
   "/coach/total-player-analysis",
   // The transfer dossier is a GPS/VALD/VBT export — empty for a no-GPS team.
   "/coach/transfer-report",
+  // Small-sided games run by run is built on Catapult periods — nothing to show without GPS.
+  "/coach/ssg",
 ]);
 
 // Pages that a BASKETBALL team keeps even though they're in NO_GPS_HIDDEN_HREFS,

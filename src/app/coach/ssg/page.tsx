@@ -1,0 +1,537 @@
+"use client";
+
+/**
+ * Coach view — Small-sided games, run by run (2026-12-10). Every time a small-sided game from the drill library is
+ * run with GPS, its load is kept as its own run, and the latest run reads against the one before.
+ *
+ * Layered read: (0) one sentence → (1) 2–3 plain facts + confidence → (2) every run in a table, the sets, the
+ * players and the method behind "Show details". Rules, not AI. Shown, never judged, and never the readiness colour
+ * (ssgHistory engine — the same numbers as that day's Post-Training report).
+ */
+
+import * as React from "react";
+import Link from "next/link";
+import ShowDetails from "@/components/common/ShowDetails";
+import { useLang } from "@/lib/lang";
+import { authFetch } from "@/lib/client/authFetch";
+import { METRIC_LABEL, PER_MIN_DIGITS, PER_MIN_METRICS, type MetricKey, type Metrics, type PerMinMetric } from "@/lib/micropulse/drillReport";
+import {
+  rankFormatsFor, sidesOnly, ssgDay, RUN_CHANGE_PCT,
+  type Bi, type SsgCandidate, type SsgDetail, type SsgFormat, type SsgFormatSummary, type SsgOverview, type SsgRun,
+} from "@/lib/micropulse/ssgHistory";
+
+const CARD = "rounded-2xl bg-white shadow-card";
+const COLS: MetricKey[] = ["pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
+type Scope = "guide" | "run" | "all";
+
+const isPm = (k: MetricKey): k is PerMinMetric => (PER_MIN_METRICS as readonly MetricKey[]).includes(k);
+const dec = (n: number, digits: number, is: boolean) => { const s = n.toFixed(digits); return is ? s.replace(".", ",") : s; };
+
+function pitchLine(f: SsgFormat, is: boolean): string {
+  const parts: string[] = [];
+  if (f.lengthM != null && f.widthM != null) parts.push(`${Math.round(f.lengthM)} × ${Math.round(f.widthM)} m`);
+  if (f.areaPerPlayer != null) parts.push(`${Math.round(f.areaPerPlayer)} m² ${is ? "á leikmann" : "per player"}`);
+  return parts.join(" · ");
+}
+
+export default function SsgPage() {
+  const [langRaw] = useLang();
+  const is = langRaw === "IS";
+  const T = (en: string, isText: string) => (is ? isText : en);
+  const L = (b: Bi) => (is ? b.is : b.en);
+
+  const [overview, setOverview] = React.useState<SsgOverview | null>(null);
+  const [teamId, setTeamId] = React.useState<string | null>(null);
+  const [err, setErr] = React.useState<string | null>(null);
+  // A link can open one game (?format=<id>).
+  const [sel, setSel] = React.useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("format")));
+  const [detail, setDetail] = React.useState<SsgDetail | null>(null);
+  const [reload, setReload] = React.useState(0);
+  const [scope, setScope] = React.useState<Scope>("guide");
+  const [side, setSide] = React.useState<string>("all");
+  const [perMin, setPerMin] = React.useState(true);
+
+  React.useEffect(() => {
+    let off = false;
+    (async () => {
+      try {
+        const res = await authFetch("/api/coach/ssg-history", { cache: "no-store" });
+        const json = await res.json();
+        if (off) return;
+        if (!res.ok || !json.ok) { setErr(json.error ?? "Could not read the small-sided games."); return; }
+        setErr(null);
+        setTeamId(json.teamId ?? null);
+        setOverview(json.overview as SsgOverview);
+      } catch {
+        if (!off) setErr("Could not read the small-sided games.");
+      }
+    })();
+    return () => { off = true; };
+  }, [reload]);
+
+  React.useEffect(() => {
+    if (!sel) return;
+    let off = false;
+    (async () => {
+      try {
+        const res = await authFetch(`/api/coach/ssg-history?format=${encodeURIComponent(sel)}`, { cache: "no-store" });
+        const json = await res.json();
+        if (off) return;
+        if (!res.ok || !json.ok) { setErr(json.error ?? "Could not read the game."); return; }
+        setErr(null);
+        setDetail(json.detail as SsgDetail);
+      } catch {
+        if (!off) setErr("Could not read the game.");
+      }
+    })();
+    return () => { off = true; };
+  }, [sel, reload]);
+
+  const open = (id: string | null) => {
+    setSel(id);
+    setDetail(null);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (id) url.searchParams.set("format", id); else url.searchParams.delete("format");
+      window.history.replaceState(null, "", url.toString());
+      window.scrollTo({ top: 0 });
+    }
+  };
+
+  /** Tie (or, with drillId null, untie) a day's periods to a game. */
+  const assign = async (date: string, norms: string[], drillId: string | null): Promise<boolean> => {
+    if (!teamId) return false;
+    try {
+      const res = await authFetch("/api/coach/drill-periods/assign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ team_id: teamId, date, period_norms: norms, drill_id: drillId }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) { setErr(json.error ?? "Could not save."); return false; }
+      setErr(null);
+      setReload((n) => n + 1);
+      return true;
+    } catch {
+      setErr("Could not save.");
+      return false;
+    }
+  };
+
+  const formats = React.useMemo(() => overview?.formats ?? [], [overview]);
+  const hasGuide = formats.some((f) => f.guide);
+  const effScope: Scope = scope === "guide" && !hasGuide ? "all" : scope;
+  const inScope = React.useMemo(
+    () => formats.filter((f) => (effScope === "all" ? true : effScope === "run" ? f.runs > 0 : f.guide || f.runs > 0)),
+    [formats, effScope],
+  );
+  const sides = React.useMemo(() => {
+    const s = new Set<string>();
+    for (const f of inScope) { const k = sidesOnly(f.side); if (k) s.add(k); }
+    return [...s].sort((a, b) => Number(a.split("v")[0]) - Number(b.split("v")[0]) || a.localeCompare(b));
+  }, [inScope]);
+  const shown = React.useMemo(
+    () => inScope
+      .filter((f) => side === "all" || sidesOnly(f.side) === side)
+      .sort((a, b) => Number(b.runs > 0) - Number(a.runs > 0) || (b.lastDate ?? "").localeCompare(a.lastDate ?? "") || a.name.localeCompare(b.name)),
+    [inScope, side],
+  );
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
+      <div>
+        <Link href="/coach/library" className="text-[12px] text-slate-500 hover:text-slate-800">← {T("Coaching Library", "Þjálfarasafn")}</Link>
+        <h1 className="mt-1 font-[family-name:var(--font-display)] text-2xl font-semibold text-slate-900">{T("Small-sided games", "Lítil spil (SSG)")}</h1>
+        <p className="mt-1 max-w-3xl text-[13.5px] text-slate-600">
+          {T("Each game with its pitch, and the GPS load from every time it has been run. A new run is kept beside the older ones and read against the last one.",
+            "Hvert spil með vellinum sínum og GPS-álaginu úr hverju skipti sem það hefur verið keyrt. Ný keyrsla geymist við hlið þeirra eldri og er borin saman við þá síðustu.")}
+        </p>
+      </div>
+
+      {err ? <p className="text-[13px] text-[#a83e28]">{err}</p> : null}
+      {!overview && !err ? <p className="text-[13px] text-slate-500">{T("Reading the small-sided games…", "Les litlu spilin…")}</p> : null}
+
+      {sel ? (
+        <>
+          <button type="button" onClick={() => open(null)} className="text-[13px] font-medium text-[#2740e6] hover:underline">← {T("All games", "Öll spil")}</button>
+          {!detail && !err ? <p className="text-[13px] text-slate-500">{T("Reading the runs…", "Les keyrslurnar…")}</p> : null}
+          {detail ? <Detail d={detail} is={is} L={L} T={T} perMin={perMin} setPerMin={setPerMin} onUntie={(run) => assign(run.date, run.periods.map((p) => p.norm), null)} /> : null}
+        </>
+      ) : overview ? (
+        <>
+          {/* (0) + (1) */}
+          <section className={`${CARD} p-4 md:p-5`}>
+            <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{T("Rules compute — not AI", "Reglur reikna — ekki AI")}</p>
+            <p className="mt-2 font-[family-name:var(--font-display)] text-[19px] font-semibold leading-snug text-slate-900">{L(overview.verdict)}</p>
+            <Facts facts={overview.facts} L={L} />
+            <p className="mt-2 text-[12px] text-slate-500">{T("Confidence", "Vissa")}: {L(overview.confidence)}</p>
+          </section>
+
+          {overview.candidates.length ? (
+            <Candidates cands={overview.candidates} formats={formats} is={is} T={T} onTie={(c, id) => assign(c.date, c.periods.map((p) => p.norm), id)} />
+          ) : null}
+
+          {/* The games */}
+          <section className={`${CARD} p-4 md:p-5`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[16px] font-semibold text-slate-900">{T("The games", "Spilin")} <span className="font-normal text-slate-500">· {shown.length}</span></h2>
+              <div role="group" aria-label={T("Which games", "Hvaða spil")} className="inline-flex overflow-hidden rounded-md border border-slate-200 text-[12px]">
+                {([
+                  ...(hasGuide ? [{ k: "guide" as Scope, label: T("SSG guide", "SSG-leiðarvísir") }] : []),
+                  { k: "run" as Scope, label: T("Run with GPS", "Keyrð með GPS") },
+                  { k: "all" as Scope, label: T("Whole library", "Allt safnið") },
+                ]).map((o) => (
+                  <button key={o.k} type="button" aria-pressed={effScope === o.k} onClick={() => { setScope(o.k); setSide("all"); }}
+                    className={`px-2.5 py-1 font-semibold ${effScope === o.k ? "bg-[#2740e6] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}>{o.label}</button>
+                ))}
+              </div>
+            </div>
+            {sides.length > 1 ? (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {["all", ...sides].map((s) => (
+                  <button key={s} type="button" aria-pressed={side === s} onClick={() => setSide(s)}
+                    className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${side === s ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>
+                    {s === "all" ? T("All", "Öll") : s}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {shown.length ? (
+              <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3">
+                {shown.map((f) => <FormatCard key={f.id} f={f} is={is} T={T} onOpen={() => open(f.id)} />)}
+              </div>
+            ) : (
+              <p className="mt-3 text-[13px] text-slate-500">
+                {effScope === "run"
+                  ? T("No game has a run yet. Tie a day's SSG periods to a game above, or name the periods in OpenField with the game's code.", "Ekkert spil er með keyrslu enn. Tengdu SSG-kafla dagsins við spil hér að ofan, eða nefndu kaflana í OpenField með kóða spilsins.")
+                  : T("No games here.", "Engin spil hér.")}
+              </p>
+            )}
+          </section>
+
+          <ShowDetails label={{ EN: "How this is counted", IS: "Hvernig þetta er talið" }}>
+            <p className="text-[13px] leading-relaxed text-slate-600">{L(overview.method)}</p>
+          </ShowDetails>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function Facts({ facts, L }: { facts: Bi[]; L: (b: Bi) => string }) {
+  if (!facts.length) return null;
+  return (
+    <ul className="mt-2 space-y-1.5 text-[13.5px] text-slate-700">
+      {facts.map((f, i) => (
+        <li key={i} className="flex gap-2">
+          <span className="mt-[8px] h-1 w-1 shrink-0 rounded-full bg-slate-400" aria-hidden />
+          <span>{L(f)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function FormatCard({ f, is, T, onOpen }: { f: SsgFormatSummary; is: boolean; T: (en: string, isText: string) => string; onOpen: () => void }) {
+  return (
+    <button type="button" onClick={onOpen}
+      className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white text-left transition hover:border-[#2740e6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2740e6]">
+      {f.diagramUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- static SVG diagrams from /public or the drill library
+        <img src={f.diagramUrl} alt="" loading="lazy" className="aspect-[105/68] w-full bg-slate-50 object-contain" />
+      ) : (
+        <div className="flex aspect-[105/68] w-full items-center justify-center bg-slate-50 text-[12px] text-slate-400">{T("No picture", "Engin mynd")}</div>
+      )}
+      <div className="flex flex-1 flex-col gap-1 p-3">
+        <p className="text-[13.5px] font-semibold leading-snug text-slate-900">
+          {f.code ? <span className="mr-1.5 rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] text-white">{f.code}</span> : null}
+          {f.name}
+        </p>
+        <p className="text-[12px] text-slate-500">{pitchLine(f, is)}</p>
+        <p className={`mt-auto pt-1 text-[12px] font-medium ${f.runs ? "text-slate-800" : "text-slate-400"}`}>
+          {f.runs
+            ? T(`Run ${f.runs}× · last ${ssgDay(f.lastDate as string, "en")}`, `Keyrt ${f.runs}× · síðast ${ssgDay(f.lastDate as string, "is")}`)
+            : T("Not run with GPS yet", "Ekki keyrt með GPS enn")}
+        </p>
+      </div>
+    </button>
+  );
+}
+
+/** SSG periods of the last days that are not tied to a game: pick the game, and the load is kept as a run. */
+function Candidates({ cands, formats, is, T, onTie }: {
+  cands: SsgCandidate[]; formats: SsgFormatSummary[]; is: boolean; T: (en: string, isText: string) => string;
+  onTie: (c: SsgCandidate, drillId: string) => Promise<boolean>;
+}) {
+  const [pick, setPick] = React.useState<Record<string, string>>({});
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const [all, setAll] = React.useState(false);
+  const list = all ? cands : cands.slice(0, 6);
+  const optLabel = (f: SsgFormat) => `${f.code ? `${f.code} · ` : ""}${f.name}${f.lengthM != null && f.widthM != null ? ` · ${Math.round(f.lengthM)}×${Math.round(f.widthM)} m` : ""}`;
+  return (
+    <section className={`${CARD} p-4 md:p-5`}>
+      <h2 className="text-[16px] font-semibold text-slate-900">{T("Waiting for a game", "Bíða eftir spili")} <span className="font-normal text-slate-500">· {cands.length}</span></h2>
+      <p className="mt-1 text-[13px] text-slate-600">
+        {T("These periods say SSG but are not tied to a game in the library. Pick the game that was run (the pitch size decides which) and the load is kept as a run.",
+          "Þessir kaflar segja SSG en eru ekki tengdir spili í safninu. Veldu spilið sem var keyrt (vallarstærðin ræður hvaða) og álagið geymist sem keyrsla.")}
+      </p>
+      <ul className="mt-3 divide-y divide-slate-100">
+        {list.map((c) => {
+          const { same, near, rest } = rankFormatsFor(c.side, formats);
+          const value = pick[c.key] ?? c.suggestedId ?? "";
+          return (
+            <li key={c.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
+              <div className="min-w-[190px] flex-1">
+                <p className="text-[13.5px] font-semibold text-slate-900">{ssgDay(c.date, is ? "is" : "en")} · {c.base}</p>
+                <p className="text-[12px] text-slate-500">
+                  {c.periods.length} {T(c.periods.length === 1 ? "set" : "sets", "sett")}
+                  {c.minutes != null ? ` · ${dec(c.minutes, 1, is)} ${T("min", "mín")}` : ""} · {c.players} {T("players", "leikmenn")}
+                  {c.suggestedId && c.suggestedFrom && value === c.suggestedId ? ` · ${T(`same game as ${ssgDay(c.suggestedFrom, "en")}`, `sama spil og ${ssgDay(c.suggestedFrom, "is")}`)}` : ""}
+                </p>
+              </div>
+              <label className="min-w-[220px] flex-[2]">
+                <span className="sr-only">{T("Game", "Spil")}</span>
+                <select value={value} onChange={(e) => setPick((p) => ({ ...p, [c.key]: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[13px] text-slate-800">
+                  <option value="">{T("Pick the game…", "Veldu spilið…")}</option>
+                  {same.length ? <optgroup label={T(`Same format (${c.side})`, `Sama snið (${c.side})`)}>{same.map((f) => <option key={f.id} value={f.id}>{optLabel(f)}</option>)}</optgroup> : null}
+                  {near.length ? <optgroup label={T("Same sides", "Sömu lið")}>{near.map((f) => <option key={f.id} value={f.id}>{optLabel(f)}</option>)}</optgroup> : null}
+                  {rest.length ? <optgroup label={T("Other games", "Önnur spil")}>{rest.map((f) => <option key={f.id} value={f.id}>{optLabel(f)}</option>)}</optgroup> : null}
+                </select>
+              </label>
+              <button type="button" disabled={!value || busy != null}
+                onClick={async () => { setBusy(c.key); await onTie(c, value); setBusy(null); }}
+                className="rounded-lg bg-[#2740e6] px-3 py-1.5 text-[13px] font-medium text-white hover:bg-[#1f33c0] disabled:opacity-50">
+                {busy === c.key ? T("Saving…", "Vista…") : T("Tie to game", "Tengja við spil")}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {cands.length > 6 ? (
+        <button type="button" onClick={() => setAll((v) => !v)} className="mt-2 text-[12.5px] font-medium text-[#2740e6] hover:underline">
+          {all ? T("Show fewer", "Sýna færri") : T(`Show all ${cands.length}`, `Sýna öll ${cands.length}`)}
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
+  d: SsgDetail; is: boolean; L: (b: Bi) => string; T: (en: string, isText: string) => string;
+  perMin: boolean; setPerMin: (v: boolean) => void; onUntie: (run: SsgRun) => Promise<boolean>;
+}) {
+  const f = d.format;
+  const lang = is ? "is" : "en";
+  const [confirm, setConfirm] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const showHr = d.runs.some((r) => r.hr?.avg != null);
+  const cols = COLS.filter((k) => d.runs.some((r) => r.m[k] != null));
+
+  const cell = (m: Metrics, pm: Record<PerMinMetric, number | null>, k: MetricKey) => {
+    if (perMin && isPm(k)) { const v = pm[k]; return v == null ? "—" : dec(v, PER_MIN_DIGITS[k], is); }
+    const v = m[k];
+    return v == null ? "—" : Math.round(v).toLocaleString("en-US");
+  };
+  const head = (k: MetricKey) => (perMin && isPm(k) ? `${(is ? METRIC_LABEL[k].is : METRIC_LABEL[k].en).replace(/ \(m\)$/, "")} ${T("/ min", "/ mín")}` : is ? METRIC_LABEL[k].is : METRIC_LABEL[k].en);
+  const delta = (p: number | null | undefined) => (p == null ? null : `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(Math.round(p))}%`);
+  const chips = [f.format, pitchLine(f, is), f.players != null ? `${f.players} ${T("outfield players", "útileikmenn")}` : null, f.reps].filter((x): x is string => !!x);
+
+  return (
+    <>
+      <section className={`${CARD} grid gap-4 p-4 md:grid-cols-[minmax(0,340px)_1fr] md:p-5`}>
+        {f.diagramUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- static SVG diagrams from /public or the drill library
+          <img src={f.diagramUrl} alt={T(`Pitch for ${f.name}`, `Völlur fyrir ${f.name}`)} className="w-full self-start rounded-lg bg-slate-50 object-contain" />
+        ) : null}
+        <div className="min-w-0">
+          <h2 className="font-[family-name:var(--font-display)] text-[20px] font-semibold leading-snug text-slate-900">
+            {f.code ? <span className="mr-2 rounded bg-slate-900 px-1.5 py-0.5 align-middle font-mono text-[12px] text-white">{f.code}</span> : null}
+            {f.name}
+          </h2>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {chips.map((c) => <span key={c} className="rounded-full bg-slate-100 px-2.5 py-1 text-[12px] text-slate-700">{c}</span>)}
+          </div>
+          {d.description ? (
+            <>
+              <p className="mt-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{T("From the library — what the study measured", "Úr safninu — það sem rannsóknin mældi")}</p>
+              <p className="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-slate-600">{d.description}</p>
+            </>
+          ) : null}
+        </div>
+      </section>
+
+      {/* (0) + (1) */}
+      <section className={`${CARD} p-4 md:p-5`}>
+        <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{T("Rules compute — not AI · shown, not judged", "Reglur reikna — ekki AI · sýnt, ekki dæmt")}</p>
+        <p className="mt-2 font-[family-name:var(--font-display)] text-[19px] font-semibold leading-snug text-slate-900">{L(d.verdict)}</p>
+        <Facts facts={d.facts} L={L} />
+        <p className="mt-2 text-[12px] text-slate-500">{T("Confidence", "Vissa")}: {L(d.confidence)}</p>
+      </section>
+
+      {d.runs.length ? (
+        <section className={`${CARD} p-4 md:p-5`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[16px] font-semibold text-slate-900">{T("Every run", "Hver keyrsla")} <span className="font-normal text-slate-500">· {d.runs.length}</span></h2>
+            <div role="group" aria-label={T("Totals or per minute", "Samtals eða á mínútu")} className="inline-flex overflow-hidden rounded-md border border-slate-200 text-[12px]">
+              {[{ pm: true, label: T("Per minute", "Á mínútu") }, { pm: false, label: T("Totals", "Samtals") }].map((o) => (
+                <button key={String(o.pm)} type="button" aria-pressed={perMin === o.pm} onClick={() => setPerMin(o.pm)}
+                  className={`px-2.5 py-1 font-semibold ${perMin === o.pm ? "bg-[#2740e6] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}>{o.label}</button>
+              ))}
+            </div>
+          </div>
+          <p className="mt-1 text-[12px] text-slate-500">
+            {perMin
+              ? T("Per player, per minute — fair across runs of different length. The small number is the change against the run before.", "Á leikmann, á mínútu — sanngjarnt milli mislangra keyrslna. Litla talan er breytingin frá keyrslunni á undan.")
+              : T("Per player, the sets added up.", "Á leikmann, settin lögð saman.")}
+          </p>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full min-w-[820px] text-[13px]">
+              <thead className="border-b border-slate-200 text-[12px] text-slate-500">
+                <tr>
+                  <th scope="col" className="px-2 py-2 text-left font-medium">{T("Date", "Dagur")}</th>
+                  <th scope="col" className="px-2 py-2 text-right font-medium">{T("Sets", "Sett")}</th>
+                  <th scope="col" className="px-2 py-2 text-right font-medium">{T("Min", "Mín")}</th>
+                  <th scope="col" className="px-2 py-2 text-right font-medium">{T("Players", "Leikm.")}</th>
+                  {cols.map((k) => <th key={k} scope="col" className="px-2 py-2 text-right font-medium">{head(k)}</th>)}
+                  <th scope="col" className="px-2 py-2 text-right font-medium">{T("Top speed (km/h)", "Hámarkshraði (km/klst)")}</th>
+                  {showHr ? <th scope="col" className="px-2 py-2 text-right font-medium" title={T("Average heart rate of the players with a belt, beats per minute", "Meðalpúls þeirra sem voru með belti, slög á mínútu")}>{T("Avg HR", "Meðalpúls")}</th> : null}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {d.runs.map((r, i) => (
+                  <tr key={r.date} className={i === 0 ? "font-semibold text-slate-900" : "text-slate-700"}>
+                    <td className="px-2 py-2 whitespace-nowrap">
+                      {ssgDay(r.date, lang)} {r.date.slice(0, 4)}
+                      {i === 0 ? <span className="ml-1.5 rounded-full bg-[#2740e6]/10 px-1.5 py-0.5 text-[10.5px] font-medium text-[#2740e6]">{T("latest", "síðast")}</span> : null}
+                    </td>
+                    <td className="px-2 py-2 text-right tabular-nums">{r.sets}</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{r.m.min == null ? "—" : dec(r.m.min, 1, is)}</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{r.players}</td>
+                    {cols.map((k) => {
+                      const dl = perMin && isPm(k) ? delta(r.vsPrev[k]) : null;
+                      return (
+                        <td key={k} className="px-2 py-2 text-right tabular-nums">
+                          {cell(r.m, r.pm, k)}
+                          {dl ? <span className="block text-[10.5px] font-normal text-slate-500">{dl}</span> : null}
+                        </td>
+                      );
+                    })}
+                    <td className="px-2 py-2 text-right tabular-nums">{r.m.maxV == null ? "—" : dec(r.m.maxV, 1, is)}</td>
+                    {showHr ? <td className="px-2 py-2 text-right tabular-nums">{r.hr?.avg ?? "—"}</td> : null}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+
+      <ShowDetails>
+        <div className="space-y-5">
+          {d.runs.slice(0, 2).filter((r) => r.setRows.length > 1).map((r) => (
+            <div key={r.date}>
+              <h3 className="text-[13.5px] font-semibold text-slate-900">
+                {T("The sets", "Settin")} · {ssgDay(r.date, lang)}
+                {r.setChangePct != null && Math.abs(r.setChangePct) >= RUN_CHANGE_PCT
+                  ? <span className="ml-2 font-normal text-slate-500">{T(`last set ${delta(r.setChangePct)} against the first (load per minute)`, `síðasta sett ${delta(r.setChangePct)} miðað við það fyrsta (álag á mínútu)`)}</span> : null}
+              </h3>
+              <div className="mt-1 overflow-x-auto">
+                <table className="w-full min-w-[640px] text-[12px]">
+                  <thead className="border-b border-slate-200 text-slate-500">
+                    <tr>
+                      <th scope="col" className="py-1 pr-2 text-left font-medium">{T("Set", "Sett")}</th>
+                      <th scope="col" className="py-1 pr-2 text-right font-medium">{T("Players", "Leikm.")}</th>
+                      <th scope="col" className="py-1 pr-2 text-right font-medium">{T("Min", "Mín")}</th>
+                      {cols.map((k) => <th key={k} scope="col" className="py-1 pr-2 text-right font-medium">{head(k)}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {r.setRows.map((s, i) => (
+                      <tr key={i} className="border-b border-slate-50 text-slate-700">
+                        <td className="py-1 pr-2">{s.boutNo ?? i + 1}</td>
+                        <td className="py-1 pr-2 text-right tabular-nums">{s.players}</td>
+                        <td className="py-1 pr-2 text-right tabular-nums">{s.m.min == null ? "—" : dec(s.m.min, 1, is)}</td>
+                        {cols.map((k) => <td key={k} className="py-1 pr-2 text-right tabular-nums">{cell(s.m, s.pm, k)}</td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+
+          {d.compare && d.compare.players.length ? (
+            <div>
+              <h3 className="text-[13.5px] font-semibold text-slate-900">
+                {T("Players in both runs", "Leikmenn í báðum keyrslum")} · {ssgDay(d.compare.last, lang)} {T("against", "á móti")} {ssgDay(d.compare.prev, lang)}
+              </h3>
+              <p className="text-[12px] text-slate-500">{T("Outfield players only. Load and distance per minute; biggest change first. Shown, not judged.", "Aðeins útileikmenn. Álag og vegalengd á mínútu; mesta breyting fyrst. Sýnt, ekki dæmt.")}</p>
+              <div className="mt-1 overflow-x-auto">
+                <table className="w-full min-w-[620px] text-[12px]">
+                  <thead className="border-b border-slate-200 text-slate-500">
+                    <tr>
+                      <th scope="col" className="py-1 pr-2 text-left font-medium">{T("Player", "Leikmaður")}</th>
+                      <th scope="col" className="py-1 pr-2 text-right font-medium">{T("Min", "Mín")}</th>
+                      <th scope="col" className="py-1 pr-2 text-right font-medium">{T("Load / min", "Álag / mín")}</th>
+                      <th scope="col" className="py-1 pr-2 text-right font-medium">{T("before", "áður")}</th>
+                      <th scope="col" className="py-1 pr-2 text-right font-medium">{T("change", "breyting")}</th>
+                      <th scope="col" className="py-1 pr-2 text-right font-medium">{T("Distance / min", "Vegalengd / mín")}</th>
+                      <th scope="col" className="py-1 pr-2 text-right font-medium">{T("before", "áður")}</th>
+                      <th scope="col" className="py-1 text-right font-medium">{T("change", "breyting")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {d.compare.players.map((p) => (
+                      <tr key={p.playerId} className="border-b border-slate-50 text-slate-700">
+                        <td className="py-1 pr-2 font-medium text-slate-900">{p.name}</td>
+                        <td className="py-1 pr-2 text-right tabular-nums">{p.last.min == null ? "—" : dec(p.last.min, 1, is)}</td>
+                        <td className="py-1 pr-2 text-right tabular-nums">{p.last.plPerMin == null ? "—" : dec(p.last.plPerMin, 1, is)}</td>
+                        <td className="py-1 pr-2 text-right tabular-nums text-slate-500">{p.prev.plPerMin == null ? "—" : dec(p.prev.plPerMin, 1, is)}</td>
+                        <td className="py-1 pr-2 text-right tabular-nums">{delta(p.plPct) ?? "—"}</td>
+                        <td className="py-1 pr-2 text-right tabular-nums">{p.last.distPerMin ?? "—"}</td>
+                        <td className="py-1 pr-2 text-right tabular-nums text-slate-500">{p.prev.distPerMin ?? "—"}</td>
+                        <td className="py-1 text-right tabular-nums">{delta(p.distPct) ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
+
+          {d.runs.length ? (
+            <div>
+              <h3 className="text-[13.5px] font-semibold text-slate-900">{T("Where each run came from", "Hvaðan hver keyrsla kom")}</h3>
+              <ul className="mt-1 space-y-1 text-[12.5px] text-slate-600">
+                {d.runs.map((r) => (
+                  <li key={r.date} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="font-medium text-slate-800">{ssgDay(r.date, lang)} {r.date.slice(0, 4)}</span>
+                    <span>· {r.periods.map((p) => p.name).join(", ")}</span>
+                    <span className="text-slate-400">· {r.how === "manual" ? T("tied by hand", "tengt handvirkt") : r.how === "code" ? T("tied by code", "tengt með kóða") : r.how === "name" ? T("tied by name", "tengt með heiti") : r.how === "order" ? T("tied by order (a guess)", "tengt eftir röð (ágiskun)") : ""}</span>
+                    {confirm === r.date ? (
+                      <span className="inline-flex items-center gap-2">
+                        <span className="text-slate-700">{T("Remove this run from the game?", "Taka þessa keyrslu af spilinu?")}</span>
+                        <button type="button" disabled={busy} onClick={async () => { setBusy(true); await onUntie(r); setBusy(false); setConfirm(null); }}
+                          className="rounded border border-[#a83e28] px-2 py-0.5 text-[12px] font-medium text-[#a83e28] hover:bg-[#a83e28]/5 disabled:opacity-50">{T("Yes, remove", "Já, taka af")}</button>
+                        <button type="button" onClick={() => setConfirm(null)} className="text-[12px] text-slate-500 hover:underline">{T("Cancel", "Hætta við")}</button>
+                      </span>
+                    ) : (
+                      <button type="button" onClick={() => setConfirm(r.date)} className="text-[12px] text-slate-500 underline hover:text-slate-800">{T("Not this game", "Ekki þetta spil")}</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-[12px] text-slate-500">{T("Removing a run only unties its periods; the measured load stays and can be tied to another game.", "Þegar keyrsla er tekin af losna aðeins kaflarnir; mælda álagið helst og má tengja við annað spil.")}</p>
+            </div>
+          ) : null}
+
+          <div>
+            <h3 className="text-[13.5px] font-semibold text-slate-900">{T("How this is counted", "Hvernig þetta er talið")}</h3>
+            <p className="mt-1 text-[13px] leading-relaxed text-slate-600">{L(d.method)}</p>
+          </div>
+        </div>
+      </ShowDetails>
+    </>
+  );
+}
