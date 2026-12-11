@@ -1,11 +1,12 @@
 /**
  * Reads every drill the team has run with GPS, for the drill-against-drill table: the per-player period rows tied to
  * a drill (player_drill_load, the team's own) and those drills' library rows. Drills come by id from the team's own
- * rows, as the Post-Training report reads them, so a coach-owned drill the team ran is included.
+ * rows, as the Post-Training report reads them, so a coach-owned drill the team ran is included. Plus each player's
+ * match peaks (Catapult's 1/3/5-min peak per minute on days he played 45+ min) to read the sets against.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
-import { buildDrillIntensity, type DrillIntensity, type IntensityLib, type IntensityRow } from "./index";
+import { buildDrillIntensity, PEAK_LOOKBACK_DAYS, PEAK_MIN_MATCH_MINUTES, PEAK_WINDOWS, type DrillIntensity, type IntensityLib, type IntensityRow, type MatchPeak } from "./index";
 
 /** The load columns the engine reads (no heart rate: it is not compared here). */
 const ROW_COLS = "session_date, player_id, period_norm, period_name, period_order, drill_id, drill_code, bout_no, matched_by, duration_min, player_load, distance_m, vel_b5, vel_b6, max_velocity, ima_accel, ima_decel, ima_cod_total, long_runs, explosive_efforts, explosive_efforts_b2";
@@ -26,5 +27,47 @@ export async function loadDrillIntensity(sb: SupabaseClient, teamId: string): Pr
     const { data } = await sb.from("drill_library").select(DRILL_COLS).in("id", ids.slice(i, i + ID_CHUNK)).is("deleted_at", null);
     drills.push(...((data ?? []) as IntensityLib[]));
   }
-  return buildDrillIntensity({ drills, rows });
+  const peaks = rows.length ? await loadMatchPeaks(sb, teamId, rows[rows.length - 1].session_date) : [];
+  return buildDrillIntensity({ drills, rows, peaks });
+}
+
+const DATE_CHUNK = 40;
+
+/** Each player's per-minute peak in each match of 45+ minutes, from a year before the first run on. */
+async function loadMatchPeaks(sb: SupabaseClient, teamId: string, firstRun: string): Promise<MatchPeak[]> {
+  const d = new Date(`${firstRun}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - PEAK_LOOKBACK_DAYS);
+  const from = d.toISOString().slice(0, 10);
+  type M = { player_id: string; match_date: string };
+  const played = await fetchAllPages<M>((f, t) =>
+    sb.from("match_player_minutes").select("player_id, match_date")
+      .eq("team_id", teamId).gte("minutes_played", PEAK_MIN_MATCH_MINUTES).gte("match_date", from)
+      .order("match_date", { ascending: true }).order("player_id", { ascending: true })
+      .range(f, t) as unknown as Page<M>,
+  );
+  if (!played.length) return [];
+  const ok = new Set(played.map((m) => `${m.player_id}::${m.match_date}`));
+  const dates = [...new Set(played.map((m) => m.match_date))];
+  type P = { player_id: string; date: string; window_min: number | string; metric: string; value: number | string | null };
+  const best = new Map<string, MatchPeak>();
+  for (let i = 0; i < dates.length; i += DATE_CHUNK) {
+    const part = await fetchAllPages<P>((f, t) =>
+      sb.from("player_load_peak_period").select("player_id, date, window_min, metric, value")
+        .eq("team_id", teamId).in("date", dates.slice(i, i + DATE_CHUNK)).in("metric", ["player_load", "distance"]).in("window_min", [...PEAK_WINDOWS])
+        .order("date", { ascending: true }).order("player_id", { ascending: true }).order("window_min", { ascending: true }).order("metric", { ascending: true })
+        .range(f, t) as unknown as Page<P>,
+    );
+    for (const r of part) {
+      if (!ok.has(`${r.player_id}::${r.date}`)) continue;
+      const w = Number(r.window_min), v = r.value == null ? null : Number(r.value);
+      if (!Number.isFinite(w) || v == null || !Number.isFinite(v) || v <= 0) continue;
+      const k = `${r.player_id}::${r.date}::${w}`;
+      const p = best.get(k) ?? { player_id: r.player_id, date: r.date, window_min: w, pl: null, dist: null };
+      // Two sources for the same window → the higher (a peak is the hardest window).
+      if (r.metric === "player_load") p.pl = Math.max(p.pl ?? 0, v);
+      else p.dist = Math.max(p.dist ?? 0, v);
+      best.set(k, p);
+    }
+  }
+  return [...best.values()];
 }

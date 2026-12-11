@@ -42,10 +42,12 @@ export function HeartRatePdfSection({ drills }: { drills: DrillReport | null | u
   );
 }
 
-export function SessionDrillsPdfPage({ drills, teamName, sessionDate, usual }: {
+export function SessionDrillsPdfPage({ drills, teamName, sessionDate, usual, matchPeak }: {
   drills: DrillReport | null | undefined; teamName: string; sessionDate: string;
   /** Each tied drill against its own usual, by unit key (Post-Training only). */
   usual?: Record<string, { en: string; is: string }>;
+  /** Each tied drill against the players' own match peak, by unit key (Post-Training only). */
+  matchPeak?: Record<string, { en: string; is: string }>;
 }) {
   if (!drills || drills.state !== "ok" || !drills.units.length) return null;
   const c = drills.confidence;
@@ -131,6 +133,12 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate, usual }: {
       {usual && drills.units.some((u) => usual[u.key]) ? (
         <Section title="Against each drill's usual" hint="The mean of the drill's GPS runs before this day, per player per minute of the sets. 10% or more = more / less intense. Shown, not judged." wrap={false}>
           <Bullets items={drills.units.filter((u) => usual[u.key]).map((u) => `${u.label} - ${usual[u.key].en}`)} />
+        </Section>
+      ) : null}
+
+      {matchPeak && drills.units.some((u) => matchPeak[u.key]) ? (
+        <Section title="Against the players' own match peak" hint="Each set's load and distance per minute, per player, as a % of his own hardest minutes of about the same length in a match (median of his 45+ min matches in the year before). 100% = as hard as his match peak. Shown, not judged." wrap={false}>
+          <Bullets items={drills.units.filter((u) => matchPeak[u.key]).map((u) => `${u.label} - ${matchPeak[u.key].en}`)} />
         </Section>
       ) : null}
 

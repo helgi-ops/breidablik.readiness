@@ -123,3 +123,44 @@ describe("vsUsual — a day's drill against its own usual", () => {
     expect([...out.keys()]).toEqual(["d:a"]);
   });
 });
+
+describe("against the player's own match peak", () => {
+  const drills = [lib("a", "Rondo", "possession"), lib("w", "Warm Up", "warmup")];
+  // p1: 3-min sets (→ 3-min window), 30 load + 300 m each → 10/min, 100 m/min.
+  // p2: same, no match peak → left out and counted.
+  const rows = [
+    row("2026-12-09", "a", "p1", 1, { min: 3, pl: 30, dist: 300 }), row("2026-12-09", "a", "p1", 2, { min: 3, pl: 30, dist: 300 }),
+    row("2026-12-09", "a", "p2", 1, { min: 3, pl: 30, dist: 300 }),
+    row("2026-12-09", "w", "p1", 1, { min: 8, pl: 40, dist: 800 }),
+  ];
+  const peaks = [
+    // p1's 3-min match peaks: 16/min + 200 m/min, 20 + 160 → medians 18 load, 180 m; a 2024 match is too old, a later match never counts.
+    { player_id: "p1", date: "2026-08-01", window_min: 3, pl: 16, dist: 200 },
+    { player_id: "p1", date: "2026-09-01", window_min: 3, pl: 20, dist: 160 },
+    { player_id: "p1", date: "2024-09-01", window_min: 3, pl: 99, dist: 999 },
+    { player_id: "p1", date: "2026-12-20", window_min: 3, pl: 1, dist: 1 },
+    { player_id: "p1", date: "2026-09-01", window_min: 5, pl: 5, dist: 50 },
+  ];
+
+  it("set ÷ own peak of about the same length, median of the year's matches before the day", async () => {
+    const { peakWindowFor, peakText } = await import("../index");
+    expect([peakWindowFor(1.5), peakWindowFor(3.9), peakWindowFor(4), peakWindowFor(12)]).toEqual([1, 3, 5, 5]);
+    const d = buildDrillIntensity({ drills, rows, peaks });
+    const a = d.drills.find((x) => x.id === "a")!;
+    const p = a.runs[0].peak!;
+    expect(p.pl).toBe(Math.round((10 / 18) * 100)); // 56
+    expect(p.dist).toBe(Math.round((100 / 180) * 100)); // 56
+    expect(p).toMatchObject({ players: 1, missing: 1, matches: 2, windows: [3] });
+    expect(a.peakAvg).toEqual({ pl: 56, dist: 56, runs: 1 });
+    expect(peakText(p).en).toMatch(/^load 56% · distance 56% of the players' own hardest 3 min in a match/);
+    expect(d.facts.some((f) => /hardest match minutes/.test(f.en))).toBe(true);
+    // Warm-ups are not read against the match.
+    expect(d.drills.find((x) => x.id === "w")!.peakAvg).toBeNull();
+  });
+
+  it("no match peaks → no peak read", () => {
+    const d = buildDrillIntensity({ drills, rows });
+    expect(d.drills.find((x) => x.id === "a")!.runs[0].peak ?? null).toBeNull();
+    expect(d.drills.find((x) => x.id === "a")!.peakAvg).toBeNull();
+  });
+});

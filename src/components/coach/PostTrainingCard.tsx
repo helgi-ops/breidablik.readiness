@@ -28,7 +28,7 @@ import SessionEnoughCard from "@/components/coach/SessionEnoughCard";
 import SessionDrillsCard from "@/components/coach/SessionDrillsCard";
 import SessionHeartRate from "@/components/coach/SessionHeartRate";
 import { useMeasuredIntensity } from "@/components/coach/MeasuredIntensity";
-import { usualForReport, type UsualRead } from "@/lib/micropulse/drillIntensity";
+import { peakForReport, usualForReport, type Bi as IntensityBi, type UsualRead } from "@/lib/micropulse/drillIntensity";
 import type { DrillReport } from "@/lib/micropulse/drillReport";
 import type { ExplosiveSession } from "@/lib/micropulse/explosiveEfforts/session";
 import { KIND_LABEL } from "@/lib/micropulse/explosiveEfforts";
@@ -178,6 +178,10 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
     () => (drills?.state === "ok" && reportDate ? usualForReport(drills.units, measured, reportDate) : new Map()),
     [drills, measured, reportDate],
   );
+  const matchPeak = useMemo<Map<string, IntensityBi>>(
+    () => (drills?.state === "ok" && reportDate ? peakForReport(drills.units, measured, reportDate) : new Map()),
+    [drills, measured, reportDate],
+  );
   const explosive = data?.explosive ?? null;
   const intensity = data?.intensity ?? null;
   const avail = useMemo(() => new Set(pva?.availableKpis ?? PVA_KPIS), [pva]);
@@ -195,6 +199,7 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
         sessionDate: data.sessionDate, teamName: data.teamName, plannedVsActual: data.plannedVsActual, rpe: data.rpe,
         playersCaptured: data.playersCaptured, enough, drills, rtt, headKpis: [...headKpis], gpsClub, explosive, intensity,
         usual: Object.fromEntries([...usual].map(([k, v]) => [k, v.text])),
+        matchPeak: Object.fromEntries(matchPeak),
       });
     } catch (e) {
       console.warn("Post-training PDF failed:", e);
@@ -727,6 +732,11 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
                       <div className="text-[13px] text-slate-600" title={T("The mean of this drill's GPS runs before this day, per player per minute of the sets. 10% or more = more / less intense. Shown, not judged.", "Meðaltal GPS-keyrslna þessa drills fyrir þennan dag, á leikmann á mínútu settanna. 10% eða meira = ákafara / rólegra. Sýnt, ekki dæmt.")}>
                         <span className="font-semibold text-[#2740e6]">{T("Usual", "Vanalega")}</span> · {L(usual.get(u.key)!.text)}
                         {u.drillId ? <> <a href={`/coach/ssg?format=${u.drillId}`} className="whitespace-nowrap font-medium text-[#2740e6] hover:underline">{T("run by run →", "keyrsla fyrir keyrslu →")}</a></> : null}
+                      </div>
+                    )}
+                    {matchPeak.get(u.key) && (
+                      <div className="text-[13px] text-slate-600" title={T("Each set's load and distance per minute, per player, as a % of his own hardest minutes of about the same length in a match (median of his 45+ min matches in the year before). 100% = as hard as his match peak. Shown, not judged.", "Álag og vegalengd hvers setts á mínútu, á leikmann, sem % af erfiðustu mínútum hans í leik, álíka löngum (miðgildi leikja hans með 45+ mín. árið á undan). 100% = jafn erfitt og toppurinn hans í leik. Sýnt, ekki dæmt.")}>
+                        <span className="font-semibold text-[#2740e6]">{T("Match peak", "Toppur í leik")}</span> · {L(matchPeak.get(u.key)!)}
                       </div>
                     )}
                     {drills.units.some((x) => x.hr) && <div className="text-[13px] text-slate-500">{hrLine(u.hr, IS ? "is" : "en")}</div>}

@@ -348,15 +348,18 @@ function IntensityView({ d, is, L, T, onOpen }: {
   d: DrillIntensity; is: boolean; L: (b: Bi) => string; T: (en: string, isText: string) => string; onOpen: (id: string) => void;
 }) {
   const lang = is ? "is" : "en";
-  const [sortBy, setSortBy] = React.useState<IntensityMetric>("pl");
+  const [sortBy, setSortBy] = React.useState<IntensityMetric | "peak">("pl");
   const [kind, setKind] = React.useState<KindFilter>("all");
   const kinds = React.useMemo(() => (["ssg", "possession", "running", "other", "warmup"] as IntensityKind[]).filter((k) => d.drills.some((x) => x.kind === k)), [d]);
   const cols = React.useMemo(() => INTENSITY_METRICS.filter((k) => d.drills.some((x) => x.avg[k] != null)), [d]);
+  const hasPeak = d.drills.some((x) => x.peakAvg?.pl != null);
+  const sortVal = (x: IntensityDrill) => (sortBy === "peak" ? x.peakAvg?.pl ?? null : x.avg[sortBy]);
   const rows = React.useMemo(() => {
     const xs = d.drills.filter((x) => (kind === "all" ? x.kind !== "warmup" : x.kind === kind));
-    return xs.sort((a, b) => (b.avg[sortBy] ?? -Infinity) - (a.avg[sortBy] ?? -Infinity) || a.name.localeCompare(b.name));
+    const sv = (x: IntensityDrill) => (sortBy === "peak" ? x.peakAvg?.pl ?? null : x.avg[sortBy]);
+    return xs.sort((a, b) => (sv(b) ?? -Infinity) - (sv(a) ?? -Infinity) || a.name.localeCompare(b.name));
   }, [d, kind, sortBy]);
-  const max = Math.max(0, ...rows.map((x) => x.avg[sortBy] ?? 0));
+  const max = Math.max(0, ...rows.map((x) => sortVal(x) ?? 0));
   const val = (x: IntensityDrill, k: IntensityMetric) => (x.avg[k] == null ? "—" : dec(x.avg[k] as number, INTENSITY_DIGITS[k], is));
 
   return (
@@ -396,6 +399,15 @@ function IntensityView({ d, is, L, T, onOpen }: {
                     <th scope="col" className="px-2 py-2 text-left font-medium">{T("Drill", "Drill")}</th>
                     <th scope="col" className="px-2 py-2 text-right font-medium">{T("Runs", "Keyrslur")}</th>
                     <th scope="col" className="px-2 py-2 text-right font-medium" title={T("Minutes per player in a run (median)", "Mínútur á leikmann í keyrslu (miðgildi)")}>{T("Min", "Mín")}</th>
+                    {hasPeak ? (
+                      <th scope="col" aria-sort={sortBy === "peak" ? "descending" : "none"} className="px-1 py-1 text-right font-medium">
+                        <button type="button" onClick={() => setSortBy("peak")}
+                          title={T("Load per minute as a % of each player's own hardest minutes of the same length in a match (distance per minute under it). 100% = as hard as his match peak.", "Álag á mínútu sem % af erfiðustu mínútum hvers leikmanns í leik, jafnlöngum (vegalengd á mínútu undir). 100% = jafn erfitt og toppurinn hans í leik.")}
+                          className={`rounded px-1.5 py-1 ${sortBy === "peak" ? "bg-[#2740e6]/10 font-semibold text-[#2740e6]" : "hover:bg-slate-100"}`}>
+                          {T("Match peak", "Toppur í leik")}{sortBy === "peak" ? " ↓" : ""}
+                        </button>
+                      </th>
+                    ) : null}
                     {cols.map((k) => (
                       <th key={k} scope="col" aria-sort={sortBy === k ? "descending" : "none"} className="px-1 py-1 text-right font-medium">
                         <button type="button" title={L(SHORT[k].full)} onClick={() => setSortBy(k)}
@@ -409,7 +421,7 @@ function IntensityView({ d, is, L, T, onOpen }: {
                 <tbody className="divide-y divide-slate-100">
                   {rows.map((x) => {
                     const thin = x.runs.length < STEADY_RUNS;
-                    const v = x.avg[sortBy];
+                    const v = sortVal(x);
                     return (
                       <tr key={x.id} onClick={() => onOpen(x.id)} className={`cursor-pointer hover:bg-slate-50 ${thin ? "text-slate-500" : "text-slate-800"}`}>
                         <td className="px-2 py-2">
@@ -428,6 +440,17 @@ function IntensityView({ d, is, L, T, onOpen }: {
                           <span className="block text-[11px] text-slate-500">{T("last", "síðast")} {ssgDay(x.lastDate, lang)}</span>
                         </td>
                         <td className="px-2 py-2 text-right tabular-nums">{x.minPerRun == null ? "—" : dec(x.minPerRun, 1, is)}</td>
+                        {hasPeak ? (
+                          <td className={`px-2 py-2 text-right tabular-nums ${sortBy === "peak" ? "font-semibold text-slate-900" : ""}`}>
+                            {x.peakAvg?.pl == null ? "—" : `${x.peakAvg.pl}%`}
+                            {x.peakAvg?.dist != null ? <span className="block text-[10.5px] font-normal text-slate-500">{x.peakAvg.dist}% {T("dist.", "vegal.")}</span> : null}
+                            {sortBy === "peak" && v != null && max > 0 ? (
+                              <span className="mt-1 block h-1 rounded-full bg-slate-100" aria-hidden>
+                                <span className="block h-1 rounded-full bg-[#2740e6]" style={{ width: `${Math.max(4, Math.round((v / max) * 100))}%` }} />
+                              </span>
+                            ) : null}
+                          </td>
+                        ) : null}
                         {cols.map((k) => (
                           <td key={k} className={`px-2 py-2 text-right tabular-nums ${sortBy === k ? "font-semibold text-slate-900" : ""}`}>
                             {val(x, k)}
@@ -448,6 +471,7 @@ function IntensityView({ d, is, L, T, onOpen }: {
           ) : <p className="mt-3 text-[13px] text-slate-500">{T("No drills here.", "Engin drill hér.")}</p>}
           <p className="mt-2 text-[12px] text-slate-500">
             {T(`Grey rows have fewer than ${STEADY_RUNS} runs. The small range under load is the lowest and the highest run.`, `Gráar línur eru með færri en ${STEADY_RUNS} keyrslur. Bilið undir álagi er lægsta og hæsta keyrslan.`)}
+            {hasPeak ? T(" Match peak: load (and distance) per minute as a % of each player's own hardest minutes of the same length in his matches of 45+ min — 100% = as hard as his match peak.", " Toppur í leik: álag (og vegalengd) á mínútu sem % af erfiðustu mínútum hvers leikmanns, jafnlöngum, í leikjum hans með 45+ mín. — 100% = jafn erfitt og toppurinn hans í leik.") : null}
           </p>
         </section>
       ) : null}
