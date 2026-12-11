@@ -10,7 +10,7 @@
  * Shown, never judged: no colour, no target and never the readiness colour. Rules, not AI. Pure; the loader reads.
  */
 import {
-  buildDrillReport, PER_MIN_DIGITS, PER_MIN_METRICS,
+  buildDrillReport, PER_MIN_DIGITS, PER_MIN_METRICS, SET_CHANGE_PCT,
   type DrillLoadRow, type LibDrill, type PerMinMetric,
 } from "@/lib/micropulse/drillReport";
 
@@ -231,4 +231,84 @@ export function buildDrillIntensity(args: { drills: IntensityLib[]; rows: Intens
       };
 
   return { verdict, facts, confidence, drills, method: INTENSITY_METHOD, totalRuns, guessedRuns: g };
+}
+
+// ── A day's drill against its own usual (2026-12-11, Post-Training) ─────────────────────────────────────────────
+
+/** Moved at least this much (load per minute) against the drill's usual → "more" / "less intense than usual" — the
+ *  same 10% as between sets and between runs. */
+export const USUAL_CHANGE_PCT = SET_CHANGE_PCT;
+
+export type UsualRead = {
+  /** Earlier runs the usual is the mean of (0 = this is the first GPS run). */
+  n: number;
+  usual: { pl: number | null; dist: number | null };
+  pct: { pl: number | null; dist: number | null };
+  direction: "more" | "less" | "same" | "first" | "unknown";
+  text: Bi;
+};
+
+const pctOf = (a: number | null | undefined, b: number | null | undefined) => (a != null && b != null && b > 0 ? Math.round((a / b - 1) * 1000) / 10 : null);
+const signed = (p: number, lang: "en" | "is") => `${p > 0 ? "+" : p < 0 ? "−" : ""}${fmt(Math.abs(Math.round(p)), 0, lang)}%`;
+
+/**
+ * One drill on one day against its usual: the mean of its runs BEFORE that day (the day itself and later runs never
+ * count, so the usual is what the coach knew going in). `today` = that day's per-minute numbers for the drill, per
+ * player (the drill report's `pm`). Null when the drill has no GPS run at all.
+ */
+export function vsUsual(d: IntensityDrill | undefined, date: string, today: { pl: number | null; dist: number | null }): UsualRead | null {
+  if (!d) return null;
+  const earlier = d.runs.filter((r) => r.date < date);
+  if (!earlier.length) {
+    return {
+      n: 0, usual: { pl: null, dist: null }, pct: { pl: null, dist: null }, direction: "first",
+      text: { en: "First GPS run of this drill — the next run will read against it.", is: "Fyrsta GPS-keyrsla þessa drills — næsta keyrsla verður borin saman við hana." },
+    };
+  }
+  const m = (k: "pl" | "dist") => mean(earlier.map((r) => r.pm[k]).filter((v): v is number => v != null));
+  const usual = { pl: m("pl"), dist: m("dist") };
+  const pct = { pl: pctOf(today.pl, usual.pl), dist: pctOf(today.dist, usual.dist) };
+  const direction: UsualRead["direction"] = pct.pl == null ? "unknown" : pct.pl >= USUAL_CHANGE_PCT ? "more" : pct.pl <= -USUAL_CHANGE_PCT ? "less" : "same";
+  const n = earlier.length;
+  const head: Bi = direction === "more"
+    ? { en: "More intense than usual", is: "Ákafara en vanalega" }
+    : direction === "less"
+      ? { en: "Less intense than usual", is: "Rólegra en vanalega" }
+      : direction === "same"
+        ? { en: "About as usual", is: "Álíka og vanalega" }
+        : { en: "Against its usual", is: "Miðað við vanalega" };
+  const parts = { en: [] as string[], is: [] as string[] };
+  if (today.pl != null && usual.pl != null) {
+    parts.en.push(`load ${fmt(today.pl, 1, "en")}/min against ${fmt(usual.pl, 1, "en")}${pct.pl != null ? ` (${signed(pct.pl, "en")})` : ""}`);
+    parts.is.push(`álag ${fmt(today.pl, 1, "is")}/mín á móti ${fmt(usual.pl, 1, "is")}${pct.pl != null ? ` (${signed(pct.pl, "is")})` : ""}`);
+  }
+  if (today.dist != null && usual.dist != null) {
+    parts.en.push(`${fmt(today.dist, 0, "en")} against ${fmt(usual.dist, 0, "en")} m/min${pct.dist != null ? ` (${signed(pct.dist, "en")})` : ""}`);
+    parts.is.push(`${fmt(today.dist, 0, "is")} á móti ${fmt(usual.dist, 0, "is")} m/mín${pct.dist != null ? ` (${signed(pct.dist, "is")})` : ""}`);
+  }
+  const base: Bi = n < STEADY_RUNS
+    ? { en: `the mean of ${n} earlier ${n === 1 ? "run" : "runs"} — few, read with care`, is: `meðaltal ${n} ${n === 1 ? "fyrri keyrslu" : "fyrri keyrslna"} — fáar, lestu varlega` }
+    : { en: `the mean of ${n} earlier runs`, is: `meðaltal ${n} fyrri keyrslna` };
+  return {
+    n, usual, pct, direction,
+    text: {
+      en: `${head.en}: ${parts.en.join(" · ") || "no per-minute numbers today"} (usual = ${base.en}).`,
+      is: `${head.is}: ${parts.is.join(" · ") || "engar tölur á mínútu í dag"} (vanalega = ${base.is}).`,
+    },
+  };
+}
+
+/** Every tied drill of a day's report against its usual, by the report's unit key. */
+export function usualForReport(
+  units: ReadonlyArray<{ key: string; drillId: string | null; tied: boolean; warmup: boolean; pm?: Record<PerMinMetric, number | null> | null }>,
+  measured: ReadonlyMap<string, IntensityDrill>,
+  date: string,
+): Map<string, UsualRead> {
+  const out = new Map<string, UsualRead>();
+  for (const u of units) {
+    if (!u.tied || !u.drillId || u.warmup) continue;
+    const r = vsUsual(measured.get(u.drillId), date, { pl: u.pm?.pl ?? null, dist: u.pm?.dist ?? null });
+    if (r) out.set(u.key, r);
+  }
+  return out;
 }

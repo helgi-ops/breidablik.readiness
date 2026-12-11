@@ -42,7 +42,11 @@ export function HeartRatePdfSection({ drills }: { drills: DrillReport | null | u
   );
 }
 
-export function SessionDrillsPdfPage({ drills, teamName, sessionDate }: { drills: DrillReport | null | undefined; teamName: string; sessionDate: string }) {
+export function SessionDrillsPdfPage({ drills, teamName, sessionDate, usual }: {
+  drills: DrillReport | null | undefined; teamName: string; sessionDate: string;
+  /** Each tied drill against its own usual, by unit key (Post-Training only). */
+  usual?: Record<string, { en: string; is: string }>;
+}) {
   if (!drills || drills.state !== "ok" || !drills.units.length) return null;
   const c = drills.confidence;
 
@@ -123,6 +127,12 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate }: { drills
         ) : null}
         {drills.facts.length ? <Bullets items={drills.facts.map((f) => f.en)} /> : null}
       </Section>
+
+      {usual && drills.units.some((u) => usual[u.key]) ? (
+        <Section title="Against each drill's usual" hint="The mean of the drill's GPS runs before this day, per player per minute of the sets. 10% or more = more / less intense. Shown, not judged." wrap={false}>
+          <Bullets items={drills.units.filter((u) => usual[u.key]).map((u) => `${u.label} - ${usual[u.key].en}`)} />
+        </Section>
+      ) : null}
 
       <Section title="Each drill and set" hint="Per player: a set is the mean of the players in it; a drill adds its sets up. Share = of the squad's total over every period that day.">
         <Table cols={cols} rows={rows} size={7.75} dense rowTone={(i) => (isSet[i] ? null : "neutral")} />

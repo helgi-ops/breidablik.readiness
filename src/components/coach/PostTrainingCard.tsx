@@ -27,6 +27,8 @@ import PagePurpose from "@/components/coach/PagePurpose";
 import SessionEnoughCard from "@/components/coach/SessionEnoughCard";
 import SessionDrillsCard from "@/components/coach/SessionDrillsCard";
 import SessionHeartRate from "@/components/coach/SessionHeartRate";
+import { useMeasuredIntensity } from "@/components/coach/MeasuredIntensity";
+import { usualForReport, type UsualRead } from "@/lib/micropulse/drillIntensity";
 import type { DrillReport } from "@/lib/micropulse/drillReport";
 import type { ExplosiveSession } from "@/lib/micropulse/explosiveEfforts/session";
 import { KIND_LABEL } from "@/lib/micropulse/explosiveEfforts";
@@ -168,6 +170,14 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
   const pva = data?.plannedVsActual ?? null;
   const enough = data?.enough ?? null;
   const drills = data?.drills ?? null;
+  // Each tied drill against its own usual (the mean of its GPS runs before this day) — shown, not judged.
+  const hasTied = !!drills?.units.some((u) => u.tied);
+  const measured = useMeasuredIntensity(hasTied);
+  const reportDate = data?.sessionDate ?? null;
+  const usual = useMemo<Map<string, UsualRead>>(
+    () => (drills?.state === "ok" && reportDate ? usualForReport(drills.units, measured, reportDate) : new Map()),
+    [drills, measured, reportDate],
+  );
   const explosive = data?.explosive ?? null;
   const intensity = data?.intensity ?? null;
   const avail = useMemo(() => new Set(pva?.availableKpis ?? PVA_KPIS), [pva]);
@@ -184,6 +194,7 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
       await downloadPostTrainingPagePdf({
         sessionDate: data.sessionDate, teamName: data.teamName, plannedVsActual: data.plannedVsActual, rpe: data.rpe,
         playersCaptured: data.playersCaptured, enough, drills, rtt, headKpis: [...headKpis], gpsClub, explosive, intensity,
+        usual: Object.fromEntries([...usual].map(([k, v]) => [k, v.text])),
       });
     } catch (e) {
       console.warn("Post-training PDF failed:", e);
@@ -710,6 +721,12 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
                         {u.setChangePct != null && Math.abs(u.setChangePct) >= 10 && (
                           <span>{T(`last set ${Math.round(Math.abs(u.setChangePct))}% ${u.setChangePct < 0 ? "less" : "more"} intense than the first`, `síðasta sett ${Math.round(Math.abs(u.setChangePct))}% ${u.setChangePct < 0 ? "minni" : "meiri"} ákefð en það fyrsta`)}</span>
                         )}
+                      </div>
+                    )}
+                    {usual.get(u.key) && (
+                      <div className="text-[13px] text-slate-600" title={T("The mean of this drill's GPS runs before this day, per player per minute of the sets. 10% or more = more / less intense. Shown, not judged.", "Meðaltal GPS-keyrslna þessa drills fyrir þennan dag, á leikmann á mínútu settanna. 10% eða meira = ákafara / rólegra. Sýnt, ekki dæmt.")}>
+                        <span className="font-semibold text-[#2740e6]">{T("Usual", "Vanalega")}</span> · {L(usual.get(u.key)!.text)}
+                        {u.drillId ? <> <a href={`/coach/ssg?format=${u.drillId}`} className="whitespace-nowrap font-medium text-[#2740e6] hover:underline">{T("run by run →", "keyrsla fyrir keyrslu →")}</a></> : null}
                       </div>
                     )}
                     {drills.units.some((x) => x.hr) && <div className="text-[13px] text-slate-500">{hrLine(u.hr, IS ? "is" : "en")}</div>}

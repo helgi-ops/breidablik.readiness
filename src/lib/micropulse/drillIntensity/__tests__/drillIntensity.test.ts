@@ -83,3 +83,43 @@ describe("guessed ties and names", () => {
     expect(shortDrillName("Rondo")).toBe("Rondo");
   });
 });
+
+describe("vsUsual — a day's drill against its own usual", () => {
+  const drills = [lib("a", "Rondo", "possession")];
+  const rows = [
+    row("2026-12-01", "a", "p1", 1, { min: 5, pl: 50, dist: 500 }), // 10/min, 100 m/min
+    row("2026-12-04", "a", "p1", 1, { min: 5, pl: 60, dist: 500 }), // 12/min
+    row("2026-12-09", "a", "p1", 1, { min: 5, pl: 70, dist: 600 }), // the day itself: 14/min
+  ];
+  const d = buildDrillIntensity({ drills, rows }).drills[0];
+
+  it("usual = mean of the runs before the day only", async () => {
+    const { vsUsual } = await import("../index");
+    const r = vsUsual(d, "2026-12-09", { pl: 14, dist: 120 })!;
+    expect(r.n).toBe(2);
+    expect(r.usual.pl).toBeCloseTo(11, 5);
+    expect(r.pct.pl).toBeCloseTo(27.3, 1);
+    expect(r.direction).toBe("more");
+    expect(r.text.en).toMatch(/^More intense than usual: load 14\.0\/min against 11\.0 \(\+27%\)/);
+    expect(r.text.en).toMatch(/few, read with care/);
+  });
+
+  it("within 10% reads as about the same; the first run says so; no runs → null", async () => {
+    const { vsUsual } = await import("../index");
+    expect(vsUsual(d, "2026-12-09", { pl: 11.5, dist: 100 })!.direction).toBe("same");
+    expect(vsUsual(d, "2026-12-01", { pl: 10, dist: 100 })!.direction).toBe("first");
+    expect(vsUsual(undefined, "2026-12-09", { pl: 10, dist: 100 })).toBeNull();
+  });
+
+  it("usualForReport skips untied units and warm-ups", async () => {
+    const { usualForReport } = await import("../index");
+    const m = new Map([["a", d]]);
+    const pm = { pl: 14, dist: 120, hsr: null, sprint: null, accel: null, decel: null, cod: null, expl: null };
+    const out = usualForReport([
+      { key: "d:a", drillId: "a", tied: true, warmup: false, pm },
+      { key: "p:x", drillId: null, tied: false, warmup: false, pm },
+      { key: "d:a2", drillId: "a", tied: true, warmup: true, pm },
+    ], m, "2026-12-09");
+    expect([...out.keys()]).toEqual(["d:a"]);
+  });
+});

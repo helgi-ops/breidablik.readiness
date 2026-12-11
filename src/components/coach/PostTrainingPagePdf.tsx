@@ -38,6 +38,8 @@ export type PostTrainingPagePdfData = {
   explosive?: ExplosiveSession | null;
   /** Per-minute intensity + the sharpest acceleration / deceleration per player (shown, not judged). */
   intensity?: SessionIntensityBlock | null;
+  /** Each tied drill against its own usual, by the drill report's unit key (2026-12-11). */
+  usual?: Record<string, { en: string; is: string }>;
 };
 
 const TONE_OF: Record<PvaStatus, Tone> = { on: "green", over: "amber", under: "amber", well_over: "red", well_under: "red", na: "neutral" };
@@ -169,7 +171,7 @@ function PostTrainingPageDocument({ d }: { d: PostTrainingPagePdfData }) {
       <SessionIntensityPdfPage intensity={d.intensity} pageProps={pageProps} />
 
       <SessionEnoughPdfPage enough={d.enough} teamName={team} sessionDate={d.sessionDate} />
-      <SessionDrillsPdfPage drills={d.drills} teamName={team} sessionDate={d.sessionDate} />
+      <SessionDrillsPdfPage drills={d.drills} teamName={team} sessionDate={d.sessionDate} usual={d.usual} />
     </Document>
   );
 }
