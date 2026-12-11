@@ -1,5 +1,7 @@
 /**
- * GET /api/coach/ssg-history[?format=<drill id>] — the coach's SSG page (2026-12-10).
+ * GET /api/coach/ssg-history[?format=<drill id>|?view=intensity] — the coach's drill-intensity / SSG page (2026-12-10).
+ *
+ * `view=intensity` (2026-12-11): every drill the team has run with GPS, drill against drill, per player per minute.
  *
  * Without `format`: every small-sided game in the team's drill library with how often it has been run with GPS, and
  * the SSG periods of the last 90 days not tied to a game yet. With `format`: that game's runs, one per day it was
@@ -13,6 +15,7 @@ import { getSupabaseServer } from "@/lib/supabaseServer";
 import { requireCoachAccessForTeam } from "@/lib/session-rpe/server";
 import { authErrorToResponse } from "@/lib/auth/httpError";
 import { loadSsgDetail, loadSsgOverview } from "@/lib/micropulse/ssgHistory/loader";
+import { loadDrillIntensity } from "@/lib/micropulse/drillIntensity/loader";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,14 +27,20 @@ export async function GET(req: Request) {
     const sb = getSupabaseServer();
     const { teamId } = await requireCoachAccessForTeam(sb, req);
     if (!teamId) return NextResponse.json({ error: "No team" }, { status: 400 });
-    const format = new URL(req.url).searchParams.get("format");
+    const params = new URL(req.url).searchParams;
+    const format = params.get("format");
     const teamNameOf = async () => ((await sb.from("teams").select("name").eq("id", teamId).maybeSingle()).data as { name?: string | null } | null)?.name ?? null;
 
     if (format) {
       if (!UUID.test(format)) return NextResponse.json({ error: "Unknown game" }, { status: 400 });
       const [detail, teamName] = await Promise.all([loadSsgDetail(sb, teamId, format), teamNameOf()]);
-      if (!detail) return NextResponse.json({ error: "Game not found in this team's library" }, { status: 404 });
+      if (!detail) return NextResponse.json({ error: "Drill not found for this team" }, { status: 404 });
       return NextResponse.json({ ok: true, teamId, teamName, detail });
+    }
+
+    if (params.get("view") === "intensity") {
+      const [intensity, teamName] = await Promise.all([loadDrillIntensity(sb, teamId), teamNameOf()]);
+      return NextResponse.json({ ok: true, teamId, teamName, intensity });
     }
 
     const [overview, teamName] = await Promise.all([loadSsgOverview(sb, teamId), teamNameOf()]);

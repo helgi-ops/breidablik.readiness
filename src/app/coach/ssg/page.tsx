@@ -1,7 +1,10 @@
 "use client";
 
 /**
- * Coach view — Small-sided games, run by run (2026-12-10). Every time a small-sided game from the drill library is
+ * Coach view — Drill intensity (2026-12-11): every drill the team has run with GPS, drill against drill, per player
+ * per minute (drillIntensity engine); any drill opens run by run.
+ *
+ * Small-sided games, run by run (2026-12-10). Every time a small-sided game from the drill library is
  * run with GPS, its load is kept as its own run, and the latest run reads against the one before.
  *
  * Layered read: (0) one sentence → (1) 2–3 plain facts + confidence → (2) every run in a table, the sets, the
@@ -19,10 +22,15 @@ import {
   rankFormatsFor, sidesOnly, sortFormats, ssgDay, RUN_CHANGE_PCT,
   type Bi, type SsgCandidate, type SsgDetail, type SsgFormat, type SsgFormatSummary, type SsgOverview, type SsgRun,
 } from "@/lib/micropulse/ssgHistory";
+import {
+  INTENSITY_DIGITS, INTENSITY_METRICS, STEADY_RUNS, shortDrillName,
+  type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric,
+} from "@/lib/micropulse/drillIntensity";
 
 const CARD = "rounded-2xl bg-white shadow-card";
 const COLS: MetricKey[] = ["pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
 type Scope = "guide" | "run" | "all";
+type View = "compare" | "ssg";
 
 const isPm = (k: MetricKey): k is PerMinMetric => (PER_MIN_METRICS as readonly MetricKey[]).includes(k);
 const dec = (n: number, digits: number, is: boolean) => { const s = n.toFixed(digits); return is ? s.replace(".", ",") : s; };
@@ -52,6 +60,25 @@ export default function SsgPage() {
   const [scope, setScope] = React.useState<Scope>("guide");
   const [side, setSide] = React.useState<string>("all");
   const [perMin, setPerMin] = React.useState(true);
+  const [view, setView] = React.useState<View>(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("view") === "ssg" ? "ssg" : "compare"));
+  const [intensity, setIntensity] = React.useState<DrillIntensity | null>(null);
+
+  React.useEffect(() => {
+    let off = false;
+    (async () => {
+      try {
+        const res = await authFetch("/api/coach/ssg-history?view=intensity", { cache: "no-store" });
+        const json = await res.json();
+        if (off) return;
+        if (!res.ok || !json.ok) { setErr(json.error ?? "Could not read the drills."); return; }
+        setTeamId((t) => t ?? json.teamId ?? null);
+        setIntensity(json.intensity as DrillIntensity);
+      } catch {
+        if (!off) setErr("Could not read the drills.");
+      }
+    })();
+    return () => { off = true; };
+  }, [reload]);
 
   React.useEffect(() => {
     let off = false;
@@ -90,12 +117,25 @@ export default function SsgPage() {
     return () => { off = true; };
   }, [sel, reload]);
 
+  const switchView = (v: View) => {
+    setView(v);
+    setSel(null);
+    setDetail(null);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("format");
+      if (v === "ssg") url.searchParams.set("view", "ssg"); else url.searchParams.delete("view");
+      window.history.replaceState(null, "", url.toString());
+    }
+  };
+
   const open = (id: string | null) => {
     setSel(id);
     setDetail(null);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       if (id) url.searchParams.set("format", id); else url.searchParams.delete("format");
+      if (view === "ssg") url.searchParams.set("view", "ssg"); else url.searchParams.delete("view");
       window.history.replaceState(null, "", url.toString());
       window.scrollTo({ top: 0 });
     }
@@ -141,7 +181,7 @@ export default function SsgPage() {
   );
 
   // PDF of what is on screen: one game with its runs, or the games shown (scope + sides) as a sheet.
-  const pdfReady = sel ? !!detail : !!overview && shown.length > 0;
+  const pdfReady = sel ? !!detail : view === "ssg" && !!overview && shown.length > 0;
   const pdf = async () => {
     if (pdfBusy || !pdfReady) return;
     setPdfBusy(true);
@@ -165,10 +205,10 @@ export default function SsgPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link href="/coach/library" className="text-[12px] text-slate-500 hover:text-slate-800">← {T("Coaching Library", "Þjálfarasafn")}</Link>
-          <h1 className="mt-1 font-[family-name:var(--font-display)] text-2xl font-semibold text-slate-900">{T("Small-sided games", "Lítil spil (SSG)")}</h1>
+          <h1 className="mt-1 font-[family-name:var(--font-display)] text-2xl font-semibold text-slate-900">{T("Drill intensity", "Ákefð drilla")}</h1>
           <p className="mt-1 max-w-3xl text-[13.5px] text-slate-600">
-            {T("Each game with its pitch, and the GPS load from every time it has been run. A new run is kept beside the older ones and read against the last one.",
-              "Hvert spil með vellinum sínum og GPS-álaginu úr hverju skipti sem það hefur verið keyrt. Ný keyrsla geymist við hlið þeirra eldri og er borin saman við þá síðustu.")}
+            {T("How intense each drill really is, per player per minute, from every time it has been run with GPS — so a short drill and a long one read side by side. Every run is kept, and the latest is read against the one before.",
+              "Hversu ákaft hvert drill er í raun, á leikmann á mínútu, úr hverju skipti sem það hefur verið keyrt með GPS — svo stutt og langt drill lesast hlið við hlið. Hver keyrsla er geymd og sú síðasta borin saman við þá á undan.")}
           </p>
         </div>
         {pdfReady ? (
@@ -180,15 +220,28 @@ export default function SsgPage() {
         ) : null}
       </div>
 
+      <div role="tablist" aria-label={T("View", "Sýn")} className="inline-flex overflow-hidden rounded-lg border border-slate-200 bg-white text-[13px]">
+        {([
+          { k: "compare" as View, label: T("Drill against drill", "Drill á móti drilli") },
+          { k: "ssg" as View, label: T("Small-sided games, run by run", "Lítil spil, keyrsla fyrir keyrslu") },
+        ]).map((o) => (
+          <button key={o.k} type="button" role="tab" aria-selected={!sel && view === o.k} onClick={() => switchView(o.k)}
+            className={`px-3 py-1.5 font-semibold ${!sel && view === o.k ? "bg-[#2740e6] text-white" : "text-slate-600 hover:bg-slate-50"}`}>{o.label}</button>
+        ))}
+      </div>
+
       {err ? <p className="text-[13px] text-[#a83e28]">{err}</p> : null}
-      {!overview && !err ? <p className="text-[13px] text-slate-500">{T("Reading the small-sided games…", "Les litlu spilin…")}</p> : null}
+      {!sel && view === "ssg" && !overview && !err ? <p className="text-[13px] text-slate-500">{T("Reading the small-sided games…", "Les litlu spilin…")}</p> : null}
+      {!sel && view === "compare" && !intensity && !err ? <p className="text-[13px] text-slate-500">{T("Reading the drills…", "Les drillin…")}</p> : null}
 
       {sel ? (
         <>
-          <button type="button" onClick={() => open(null)} className="text-[13px] font-medium text-[#2740e6] hover:underline">← {T("All games", "Öll spil")}</button>
+          <button type="button" onClick={() => open(null)} className="text-[13px] font-medium text-[#2740e6] hover:underline">← {view === "ssg" ? T("All games", "Öll spil") : T("All drills", "Öll drill")}</button>
           {!detail && !err ? <p className="text-[13px] text-slate-500">{T("Reading the runs…", "Les keyrslurnar…")}</p> : null}
           {detail ? <Detail d={detail} is={is} L={L} T={T} perMin={perMin} setPerMin={setPerMin} onUntie={(run) => assign(run.date, run.periods.map((p) => p.norm), null)} /> : null}
         </>
+      ) : view === "compare" ? (
+        intensity ? <IntensityView d={intensity} is={is} L={L} T={T} onOpen={(id) => open(id)} /> : null
       ) : overview ? (
         <>
           {/* (0) + (1) */}
@@ -261,6 +314,142 @@ function Facts({ facts, L }: { facts: Bi[]; L: (b: Bi) => string }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+const SHORT: Record<IntensityMetric, { en: string; is: string; full: { en: string; is: string } }> = {
+  pl: { en: "Load", is: "Álag", full: { en: "Player Load per minute", is: "Player Load á mínútu" } },
+  dist: { en: "Distance m", is: "Vegal. m", full: { en: "Distance per minute (m)", is: "Vegalengd á mínútu (m)" } },
+  hsr: { en: "High-speed m", is: "Háhraði m", full: { en: "High-speed running per minute (m, speed bands 5 + 6)", is: "Háhraðahlaup á mínútu (m, hraðabönd 5 + 6)" } },
+  sprint: { en: "Sprint m", is: "Sprettir m", full: { en: "Sprint distance per minute (m, speed band 6)", is: "Sprettvegalengd á mínútu (m, hraðaband 6)" } },
+  accel: { en: "Accel.", is: "Hraðaaukn.", full: { en: "Accelerations per minute", is: "Hraðaaukningar á mínútu" } },
+  decel: { en: "Braking", is: "Hemlanir", full: { en: "Braking per minute", is: "Hemlanir á mínútu" } },
+  cod: { en: "Turns", is: "Stefnubr.", full: { en: "Changes of direction per minute", is: "Stefnubreytingar á mínútu" } },
+  expl: { en: "Explosive", is: "Sprengiátök", full: { en: "Explosive efforts per minute", is: "Sprengiátök á mínútu" } },
+  plPerM: { en: "Load per m", is: "Álag á metra", full: { en: "Player Load per metre: high = much turning and braking for the ground covered", is: "Player Load á metra: hátt = mikið um snúninga og hemlanir miðað við vegalengd" } },
+};
+const KIND_LABEL: Record<IntensityKind, { en: string; is: string }> = {
+  ssg: { en: "Small-sided games", is: "Lítil spil" },
+  possession: { en: "Possession", is: "Boltahald" },
+  running: { en: "Running", is: "Hlaup" },
+  other: { en: "Other", is: "Annað" },
+  warmup: { en: "Warm-ups", is: "Upphitun" },
+};
+type KindFilter = "all" | IntensityKind;
+
+/** Drill against drill: every drill with GPS runs, per player per minute, sortable by any variable. */
+function IntensityView({ d, is, L, T, onOpen }: {
+  d: DrillIntensity; is: boolean; L: (b: Bi) => string; T: (en: string, isText: string) => string; onOpen: (id: string) => void;
+}) {
+  const lang = is ? "is" : "en";
+  const [sortBy, setSortBy] = React.useState<IntensityMetric>("pl");
+  const [kind, setKind] = React.useState<KindFilter>("all");
+  const kinds = React.useMemo(() => (["ssg", "possession", "running", "other", "warmup"] as IntensityKind[]).filter((k) => d.drills.some((x) => x.kind === k)), [d]);
+  const cols = React.useMemo(() => INTENSITY_METRICS.filter((k) => d.drills.some((x) => x.avg[k] != null)), [d]);
+  const rows = React.useMemo(() => {
+    const xs = d.drills.filter((x) => (kind === "all" ? x.kind !== "warmup" : x.kind === kind));
+    return xs.sort((a, b) => (b.avg[sortBy] ?? -Infinity) - (a.avg[sortBy] ?? -Infinity) || a.name.localeCompare(b.name));
+  }, [d, kind, sortBy]);
+  const max = Math.max(0, ...rows.map((x) => x.avg[sortBy] ?? 0));
+  const val = (x: IntensityDrill, k: IntensityMetric) => (x.avg[k] == null ? "—" : dec(x.avg[k] as number, INTENSITY_DIGITS[k], is));
+
+  return (
+    <>
+      {/* (0) + (1) */}
+      <section className={`${CARD} p-4 md:p-5`}>
+        <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{T("Rules compute — not AI · shown, not judged", "Reglur reikna — ekki AI · sýnt, ekki dæmt")}</p>
+        <p className="mt-2 font-[family-name:var(--font-display)] text-[19px] font-semibold leading-snug text-slate-900">{L(d.verdict)}</p>
+        <Facts facts={d.facts} L={L} />
+        <p className="mt-2 text-[12px] text-slate-500">{T("Confidence", "Vissa")}: {L(d.confidence)}</p>
+      </section>
+
+      {d.drills.length ? (
+        <section className={`${CARD} p-4 md:p-5`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[16px] font-semibold text-slate-900">{T("Drill against drill", "Drill á móti drilli")} <span className="font-normal text-slate-500">· {rows.length}</span></h2>
+            {kinds.length > 1 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {(["all", ...kinds] as KindFilter[]).map((k) => (
+                  <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
+                    className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${kind === k ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>
+                    {k === "all" ? T("All drills", "Öll drill") : L(KIND_LABEL[k])}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <p className="mt-1 text-[12px] text-slate-500">
+            {T(`Per player per minute (load per metre: per metre), the mean of the drill's runs. Click a column to sort, a drill to see it run by run. Fewer than ${STEADY_RUNS} runs: read with care.`,
+              `Á leikmann á mínútu (álag á metra: á metra), meðaltal keyrslna drillsins. Smelltu á dálk til að raða, á drill til að sjá það keyrslu fyrir keyrslu. Færri en ${STEADY_RUNS} keyrslur: lestu varlega.`)}
+          </p>
+          {rows.length ? (
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full min-w-[980px] text-[13px]">
+                <thead className="border-b border-slate-200 text-[12px] text-slate-500">
+                  <tr>
+                    <th scope="col" className="px-2 py-2 text-left font-medium">{T("Drill", "Drill")}</th>
+                    <th scope="col" className="px-2 py-2 text-right font-medium">{T("Runs", "Keyrslur")}</th>
+                    <th scope="col" className="px-2 py-2 text-right font-medium" title={T("Minutes per player in a run (median)", "Mínútur á leikmann í keyrslu (miðgildi)")}>{T("Min", "Mín")}</th>
+                    {cols.map((k) => (
+                      <th key={k} scope="col" aria-sort={sortBy === k ? "descending" : "none"} className="px-1 py-1 text-right font-medium">
+                        <button type="button" title={L(SHORT[k].full)} onClick={() => setSortBy(k)}
+                          className={`rounded px-1.5 py-1 ${sortBy === k ? "bg-[#2740e6]/10 font-semibold text-[#2740e6]" : "hover:bg-slate-100"}`}>
+                          {L(SHORT[k])}{sortBy === k ? " ↓" : ""}
+                        </button>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {rows.map((x) => {
+                    const thin = x.runs.length < STEADY_RUNS;
+                    const v = x.avg[sortBy];
+                    return (
+                      <tr key={x.id} onClick={() => onOpen(x.id)} className={`cursor-pointer hover:bg-slate-50 ${thin ? "text-slate-500" : "text-slate-800"}`}>
+                        <td className="px-2 py-2">
+                          <button type="button" title={x.name} onClick={(e) => { e.stopPropagation(); onOpen(x.id); }} className="text-left font-medium text-slate-900 hover:text-[#2740e6] hover:underline">
+                            {x.code ? <span className="mr-1.5 rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] text-white">{x.code}</span> : null}
+                            {shortDrillName(x.name)}
+                          </button>
+                          <span className="block text-[11.5px] text-slate-500">
+                            {L(KIND_LABEL[x.kind])}
+                            {x.lengthM != null && x.widthM != null ? ` · ${Math.round(x.lengthM)} × ${Math.round(x.widthM)} m` : ""}
+                            {x.players != null ? ` · ${x.players} ${T("players", "leikm.")}` : ""}
+                          </span>
+                        </td>
+                        <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap">
+                          {x.runs.length}
+                          <span className="block text-[11px] text-slate-500">{T("last", "síðast")} {ssgDay(x.lastDate, lang)}</span>
+                        </td>
+                        <td className="px-2 py-2 text-right tabular-nums">{x.minPerRun == null ? "—" : dec(x.minPerRun, 1, is)}</td>
+                        {cols.map((k) => (
+                          <td key={k} className={`px-2 py-2 text-right tabular-nums ${sortBy === k ? "font-semibold text-slate-900" : ""}`}>
+                            {val(x, k)}
+                            {k === "pl" && x.plRange ? <span className="block text-[10.5px] font-normal text-slate-500">{dec(x.plRange.lo, 1, is)}–{dec(x.plRange.hi, 1, is)}</span> : null}
+                            {sortBy === k && v != null && max > 0 ? (
+                              <span className="mt-1 block h-1 rounded-full bg-slate-100" aria-hidden>
+                                <span className="block h-1 rounded-full bg-[#2740e6]" style={{ width: `${Math.max(4, Math.round((v / max) * 100))}%` }} />
+                              </span>
+                            ) : null}
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="mt-3 text-[13px] text-slate-500">{T("No drills here.", "Engin drill hér.")}</p>}
+          <p className="mt-2 text-[12px] text-slate-500">
+            {T(`Grey rows have fewer than ${STEADY_RUNS} runs. The small range under load is the lowest and the highest run.`, `Gráar línur eru með færri en ${STEADY_RUNS} keyrslur. Bilið undir álagi er lægsta og hæsta keyrslan.`)}
+          </p>
+        </section>
+      ) : null}
+
+      <ShowDetails label={{ EN: "How this is counted", IS: "Hvernig þetta er talið" }}>
+        <p className="text-[13px] leading-relaxed text-slate-600">{L(d.method)}</p>
+      </ShowDetails>
+    </>
   );
 }
 

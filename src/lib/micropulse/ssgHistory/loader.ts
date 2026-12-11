@@ -84,14 +84,14 @@ export async function loadSsgOverview(sb: SupabaseClient, teamId: string, today:
   return buildSsgOverview({ formats, tied: tiedParts.flat(), untied });
 }
 
-/** One game with every run. Null when the game is not one of this team's small-sided games. */
+/**
+ * One drill with every run (2026-12-11: any drill, not only small-sided games). Null unless the drill is in this
+ * team's own library or the team has rows tied to it (a coach-owned drill the team ran — as the Post-Training report
+ * reads it).
+ */
 export async function loadSsgDetail(sb: SupabaseClient, teamId: string, formatId: string): Promise<SsgDetail | null> {
-  const { data: fr } = await sb.from("drill_library").select(FORMAT_COLS)
-    .eq("id", formatId).eq("team_id", teamId).in("category", ["ssg", "possession"]).is("deleted_at", null).maybeSingle();
-  const row = fr as FormatRow | null;
-  if (!row) return null;
-
-  const [rows, { data: team }] = await Promise.all([
+  const [{ data: fr }, rows, { data: team }] = await Promise.all([
+    sb.from("drill_library").select(`team_id, ${FORMAT_COLS}`).eq("id", formatId).is("deleted_at", null).maybeSingle(),
     fetchAllPages<SsgRow>((f, t) =>
       sb.from("player_drill_load").select(`session_date, ${ROW_COLS}`)
         .eq("team_id", teamId).eq("drill_id", formatId)
@@ -100,6 +100,8 @@ export async function loadSsgDetail(sb: SupabaseClient, teamId: string, formatId
     ),
     sb.from("teams").select("sport").eq("id", teamId).maybeSingle(),
   ]);
+  const row = fr as (FormatRow & { team_id: string | null }) | null;
+  if (!row || (row.team_id !== teamId && !rows.length)) return null;
 
   const playerIds = [...new Set(rows.map((r) => r.player_id))];
   let players: ReportPlayer[] = [];

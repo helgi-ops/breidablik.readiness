@@ -90,7 +90,7 @@ export const loadMonitoringLinks: SidebarLink[] = [
   { href: "/coach/post-training",         label: { EN: "Post-training report", IS: "Æfingaskýrsla (eftir)" } },
   // Small-sided games, run by run (Dec 2026): each game of the drill library with the GPS load from every time it
   // was run, the latest run against the one before. Reads the same period rows as the post-training drills.
-  { href: "/coach/ssg",                   label: { EN: "SSG load, run by run", IS: "SSG-álag, skipti fyrir skipti" } },
+  { href: "/coach/ssg",                   label: { EN: "Drill intensity, per minute", IS: "Ákefð drilla á mínútu" } },
 ];
 
 // Match / game analysis — post-match and match-referenced surfaces. Split out of

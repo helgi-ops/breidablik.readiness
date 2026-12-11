@@ -1,0 +1,234 @@
+/**
+ * Drill intensity — drill against drill (2026-12-11). Every drill the team has run with GPS, with its measured
+ * intensity per player per minute: the mean of its runs, so a 4-minute game and a 20-minute game read side by side.
+ *
+ * A run = one day's periods tied to the drill, read by the drill report engine (the same numbers as that day's
+ * Post-Training report and the SSG page): a set = the mean per player who took part, the drill = its sets added up,
+ * per minute = those totals ÷ the minutes of the sets (rest between sets is not counted). The drill's number = the mean
+ * of its runs, each run weighing the same. Player Load per metre = load ÷ distance of each run, then the mean.
+ *
+ * Shown, never judged: no colour, no target and never the readiness colour. Rules, not AI. Pure; the loader reads.
+ */
+import {
+  buildDrillReport, PER_MIN_DIGITS, PER_MIN_METRICS,
+  type DrillLoadRow, type LibDrill, type PerMinMetric,
+} from "@/lib/micropulse/drillReport";
+
+export type Bi = { en: string; is: string };
+
+/** The per-minute metrics plus Player Load per metre. */
+export type IntensityMetric = PerMinMetric | "plPerM";
+export const INTENSITY_METRICS: readonly IntensityMetric[] = [...PER_MIN_METRICS, "plPerM"];
+export const INTENSITY_DIGITS: Record<IntensityMetric, number> = { ...PER_MIN_DIGITS, plPerM: 3 };
+/** Fewer runs than this and the drill's number is one or two days, not what it usually gives. */
+export const STEADY_RUNS = 3;
+
+export type IntensityKind = "ssg" | "possession" | "running" | "warmup" | "other";
+
+/** A library drill as this page needs it. */
+export type IntensityLib = LibDrill & {
+  drill_format?: string | null;
+  diagram_url?: string | null;
+};
+export type IntensityRow = DrillLoadRow & { session_date: string };
+
+export type IntensityRun = {
+  date: string;
+  min: number | null;
+  players: number;
+  sets: number;
+  pm: Record<IntensityMetric, number | null>;
+};
+
+export type IntensityDrill = {
+  id: string;
+  name: string;
+  code: string | null;
+  category: string | null;
+  kind: IntensityKind;
+  lengthM: number | null;
+  widthM: number | null;
+  areaPerPlayer: number | null;
+  diagramUrl: string | null;
+  runs: IntensityRun[];
+  lastDate: string;
+  /** Median minutes per player in a run (the sets added up). */
+  minPerRun: number | null;
+  /** Median players in a run. */
+  players: number | null;
+  /** Mean of the runs, per player per minute (plPerM: per metre). */
+  avg: Record<IntensityMetric, number | null>;
+  /** Lowest and highest load per minute over the runs (two runs or more). */
+  plRange: { lo: number; hi: number } | null;
+};
+
+export type DrillIntensity = {
+  verdict: Bi;
+  facts: Bi[];
+  confidence: Bi;
+  drills: IntensityDrill[];
+  method: Bi;
+  totalRuns: number;
+  /** Runs left out because their periods were tied by order (a guess). */
+  guessedRuns: number;
+};
+
+/** "10v10+GK High-speed running (MicroPulse SSG guide; Riboli 2020; estimated)" → without the bracket at the end. */
+export const shortDrillName = (name: string): string => name.replace(/\s*\([^()]*\)\s*$/, "").trim() || name;
+
+const num = (v: unknown): number | null => { if (v == null || v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
+const round = (n: number, digits: number) => { const f = 10 ** digits; return Math.round(n * f) / f; };
+const mean = (xs: number[]): number | null => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+const median = (xs: number[]): number | null => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b); const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+const fmt = (n: number, digits: number, lang: "en" | "is") => { const s = n.toFixed(digits); return lang === "is" ? s.replace(".", ",") : s; };
+
+function kindOf(category: string | null | undefined, warmup: boolean): IntensityKind {
+  if (warmup || category === "warmup") return "warmup";
+  if (category === "ssg" || category === "possession" || category === "running") return category;
+  return "other";
+}
+
+export const INTENSITY_METHOD: Bi = {
+  en: `A run is one day's Catapult periods tied to the drill (by its code, by its name from Build Session, or by hand; periods tied only by their order are a guess and left out). A set is the mean per player who took part; a run is its sets added up. Per minute = those totals ÷ the minutes of the sets, per player, so rest between sets is not counted and a short drill reads fairly against a long one. The drill's number is the mean of its runs, each run weighing the same. High-speed running = speed bands 5 + 6, sprint = band 6, accelerations, braking and changes of direction = Catapult's IMA counts. Player Load per metre = load ÷ distance in each run, then the mean: it rises when there is a lot of turning, braking and contact for the ground covered, and it rose on smaller pitches together with the IMA counts (Green et al. 2022, Sci Med Footb 7(1):15–24). The same standardised game can read quite differently from one run to the next — high-speed running most of all (CV 51–103% in 11v11, 10v10 and 7v7+6), and distance and Player Load also vary a lot within a player, per minute too (Clubb, Towlson & Barrett 2022, PLoS One 17(1):e0262274) — so a drill with one or two runs shows what happened those days, not what it usually gives. Numbers compare within this system only (same units, same thresholds), never with another vendor or a study's players. Shown, not judged: there is no target per drill.`,
+  is: `Keyrsla er Catapult-kaflar eins dags sem eru tengdir drillinu (með kóða, með heiti úr Build Session eða handvirkt; kaflar sem eru aðeins tengdir eftir röð eru ágiskun og ekki með). Sett er meðaltal á hvern leikmann sem tók þátt; keyrslan er summa settanna. Á mínútu = þessar summur ÷ mínútur settanna, á leikmann, svo hvíld milli setta telst ekki með og stutt drill ber sig sanngjarnt saman við langt. Tala drillsins er meðaltal keyrslnanna, hver keyrsla vegur jafnt. Háhraðahlaup = hraðabönd 5 + 6, sprettir = band 6, hraðaaukningar, hemlanir og stefnubreytingar = IMA-talningar Catapult. Player Load á metra = álag ÷ vegalengd í hverri keyrslu, svo meðaltalið: það hækkar þegar mikið er um snúninga, hemlanir og návígi miðað við vegalengdina, og það hækkaði á minni völlum ásamt IMA-talningunum (Green o.fl. 2022, Sci Med Footb 7(1):15–24). Sama staðlaða spilið getur komið mjög ólíkt út milli keyrslna — háhraðahlaup mest (CV 51–103% í 11v11, 10v10 og 7v7+6), og vegalengd og Player Load sveiflast líka mikið hjá sama leikmanni, líka á mínútu (Clubb, Towlson og Barrett 2022, PLoS One 17(1):e0262274) — svo drill með eina eða tvær keyrslur sýnir hvað gerðist þá daga, ekki hvað það gefur að jafnaði. Tölurnar eru bornar saman innan þessa kerfis eingöngu (sömu einingar, sömu þröskuldar), aldrei við annan framleiðanda eða leikmenn rannsóknar. Sýnt, ekki dæmt: ekkert markmið er fyrir hvert drill.`,
+};
+
+/** Every drill with GPS runs, drill against drill. */
+export function buildDrillIntensity(args: { drills: IntensityLib[]; rows: IntensityRow[] }): DrillIntensity {
+  const lib = new Map(args.drills.map((d) => [d.id, d]));
+  const byDate = new Map<string, IntensityRow[]>();
+  // Periods tied by order are the Post-Training report's guess, not a tie — they stay out of the comparison.
+  const guessed = new Set<string>();
+  for (const r of args.rows) {
+    if (!r.drill_id || !lib.has(r.drill_id)) continue;
+    if (r.matched_by === "order") { guessed.add(`${r.session_date}::${r.drill_id}`); continue; }
+    const xs = byDate.get(r.session_date) ?? [];
+    xs.push(r);
+    byDate.set(r.session_date, xs);
+  }
+
+  const runsOf = new Map<string, { runs: IntensityRun[]; warmup: boolean }>();
+  for (const [date, rows] of byDate) {
+    const rep = buildDrillReport({ sessionDate: date, rows, drills: args.drills, plan: null, players: [] });
+    for (const u of rep.units) {
+      if (!u.drillId || !lib.has(u.drillId)) continue;
+      const pl = u.m.pl, dist = u.m.dist;
+      const pm: Record<IntensityMetric, number | null> = { ...u.pm, plPerM: pl != null && dist != null && dist > 0 ? pl / dist : null };
+      const acc = runsOf.get(u.drillId) ?? { runs: [], warmup: false };
+      acc.runs.push({ date, min: u.m.min, players: u.players, sets: u.sets.length, pm });
+      acc.warmup = acc.warmup || u.warmup;
+      runsOf.set(u.drillId, acc);
+    }
+  }
+
+  const drills: IntensityDrill[] = [];
+  for (const [id, { runs, warmup }] of runsOf) {
+    const d = lib.get(id) as IntensityLib;
+    runs.sort((a, b) => (a.date < b.date ? 1 : -1));
+    const avg = {} as Record<IntensityMetric, number | null>;
+    for (const k of INTENSITY_METRICS) {
+      const m = mean(runs.map((r) => r.pm[k]).filter((v): v is number => v != null));
+      avg[k] = m == null ? null : round(m, INTENSITY_DIGITS[k] + 1);
+    }
+    const pls = runs.map((r) => r.pm.pl).filter((v): v is number => v != null);
+    const mins = runs.map((r) => r.min).filter((v): v is number => v != null && v > 0);
+    const len = num(d.field_length_m), wid = num(d.field_width_m);
+    drills.push({
+      id, name: d.drill_name, code: d.drill_code, category: d.category ?? null, kind: kindOf(d.category, warmup),
+      lengthM: len, widthM: wid, areaPerPlayer: num(d.area_per_player_m2), diagramUrl: d.diagram_url ?? null,
+      runs, lastDate: runs[0].date,
+      minPerRun: mins.length ? round(median(mins) as number, 1) : null,
+      players: runs.length ? Math.round(median(runs.map((r) => r.players)) as number) : null,
+      avg,
+      plRange: pls.length >= 2 ? { lo: round(Math.min(...pls), 1), hi: round(Math.max(...pls), 1) } : null,
+    });
+  }
+  drills.sort((a, b) => (b.avg.pl ?? -1) - (a.avg.pl ?? -1) || a.name.localeCompare(b.name));
+
+  const totalRuns = drills.reduce((s, d) => s + d.runs.length, 0);
+  const days = byDate.size;
+  // The verdict and facts read the drills, not the warm-ups.
+  const main = drills.filter((d) => d.kind !== "warmup");
+  const label = (d: IntensityDrill) => `${d.code ? `${d.code} ` : ""}${shortDrillName(d.name)}`;
+  const top = (k: IntensityMetric, xs: IntensityDrill[] = main) => {
+    const has = xs.filter((d) => d.avg[k] != null);
+    if (!has.length) return null;
+    const s = [...has].sort((a, b) => (b.avg[k] as number) - (a.avg[k] as number));
+    return { hi: s[0], lo: s[s.length - 1], n: has.length };
+  };
+  const v = (d: IntensityDrill, k: IntensityMetric, lang: "en" | "is") => fmt(d.avg[k] as number, INTENSITY_DIGITS[k], lang);
+
+  let verdict: Bi;
+  const facts: Bi[] = [];
+  const pl = top("pl");
+  if (!drills.length) {
+    verdict = { en: "No drill has GPS load tied to it yet.", is: "Ekkert drill er komið með GPS-álag enn." };
+    facts.push({
+      en: "Name the periods in OpenField with the drill's code (“M07 L1”, “M07 L2” …), build the session in Build Session, or tie the periods by hand on the Post-Training report — the load then comes in per drill.",
+      is: "Nefndu kaflana í OpenField með kóða drillsins („M07 L1“, „M07 L2“ …), settu æfinguna upp í Build Session eða tengdu kaflana handvirkt í æfingaskýrslunni — þá kemur álagið inn á hvert drill.",
+    });
+  } else if (!pl) {
+    verdict = {
+      en: `${drills.length} ${drills.length === 1 ? "drill has" : "drills have"} GPS load from ${totalRuns} ${totalRuns === 1 ? "run" : "runs"}, but only warm-ups or no minutes to read per minute.`,
+      is: `${drills.length} ${drills.length === 1 ? "drill er" : "drill eru"} með GPS-álag úr ${totalRuns} ${totalRuns === 1 ? "keyrslu" : "keyrslum"}, en aðeins upphitun eða engar mínútur til að lesa á mínútu.`,
+    };
+  } else if (pl.n === 1) {
+    verdict = {
+      en: `One drill with GPS load per minute so far: ${label(pl.hi)}, load ${v(pl.hi, "pl", "en")} per minute.`,
+      is: `Eitt drill með GPS-álag á mínútu enn: ${label(pl.hi)}, álag ${v(pl.hi, "pl", "is")} á mínútu.`,
+    };
+  } else {
+    verdict = {
+      en: `Highest load per minute: ${label(pl.hi)} (${v(pl.hi, "pl", "en")}); lowest: ${label(pl.lo)} (${v(pl.lo, "pl", "en")}) — ${pl.n} drills from ${totalRuns} runs.`,
+      is: `Mest álag á mínútu: ${label(pl.hi)} (${v(pl.hi, "pl", "is")}); minnst: ${label(pl.lo)} (${v(pl.lo, "pl", "is")}) — ${pl.n} drill úr ${totalRuns} keyrslum.`,
+    };
+  }
+
+  if (main.length >= 2) {
+    const parts: { en: string[]; is: string[] } = { en: [], is: [] };
+    const dist = top("dist"), hsr = top("hsr");
+    const ad = main.filter((d) => d.avg.accel != null || d.avg.decel != null)
+      .map((d) => ({ d, s: (d.avg.accel ?? 0) + (d.avg.decel ?? 0) })).sort((a, b) => b.s - a.s)[0];
+    if (dist) { parts.en.push(`distance: ${label(dist.hi)} (${v(dist.hi, "dist", "en")} m)`); parts.is.push(`vegalengd: ${label(dist.hi)} (${v(dist.hi, "dist", "is")} m)`); }
+    if (hsr && (hsr.hi.avg.hsr as number) > 0) { parts.en.push(`high-speed running: ${label(hsr.hi)} (${v(hsr.hi, "hsr", "en")} m)`); parts.is.push(`háhraðahlaup: ${label(hsr.hi)} (${v(hsr.hi, "hsr", "is")} m)`); }
+    if (ad && ad.s > 0) { parts.en.push(`accelerations + braking: ${label(ad.d)} (${fmt(ad.s, 2, "en")})`); parts.is.push(`hraðaaukningar + hemlanir: ${label(ad.d)} (${fmt(ad.s, 2, "is")})`); }
+    if (parts.en.length) facts.push({ en: `Most per minute — ${parts.en.join(" · ")}.`, is: `Mest á mínútu — ${parts.is.join(" · ")}.` });
+    const plm = top("plPerM");
+    if (plm && plm.n >= 2 && plm.hi.id !== plm.lo.id) {
+      facts.push({
+        en: `Load per metre is highest in ${label(plm.hi)} (${v(plm.hi, "plPerM", "en")}) and lowest in ${label(plm.lo)} (${v(plm.lo, "plPerM", "en")}): high = much turning and braking for the ground covered, low = more straight running.`,
+        is: `Álag á metra er mest í ${label(plm.hi)} (${v(plm.hi, "plPerM", "is")}) og minnst í ${label(plm.lo)} (${v(plm.lo, "plPerM", "is")}): hátt = mikið um snúninga og hemlanir miðað við vegalengd, lágt = meira beint hlaup.`,
+      });
+    }
+  }
+  if (main.length) {
+    const thin = main.filter((d) => d.runs.length < STEADY_RUNS).length;
+    facts.push(thin
+      ? {
+          en: `${thin} of ${main.length} drills have fewer than ${STEADY_RUNS} runs — the same game can read quite differently from one run to the next (Clubb 2022), so their numbers show those days, not what the drill usually gives.`,
+          is: `${thin} af ${main.length} drillum eru með færri en ${STEADY_RUNS} keyrslur — sama spilið getur komið mjög ólíkt út milli keyrslna (Clubb 2022), svo tölur þeirra sýna þá daga, ekki hvað drillið gefur að jafnaði.`,
+        }
+      : {
+          en: `Every drill has ${STEADY_RUNS} runs or more, so each number is a mean over several days.`,
+          is: `Hvert drill er með ${STEADY_RUNS} keyrslur eða fleiri, svo hver tala er meðaltal margra daga.`,
+        });
+  }
+
+  const steady = main.filter((d) => d.runs.length >= STEADY_RUNS).length;
+  const g = guessed.size;
+  const guessTxt: Bi = g
+    ? { en: ` ${g} ${g === 1 ? "run" : "runs"} tied only by order (a guess) ${g === 1 ? "is" : "are"} left out — tie ${g === 1 ? "it" : "them"} on the Post-Training report to count.`, is: ` ${g} ${g === 1 ? "keyrsla sem er" : "keyrslur sem eru"} aðeins ${g === 1 ? "tengd" : "tengdar"} eftir röð (ágiskun) ${g === 1 ? "er" : "eru"} ekki með — tengdu í æfingaskýrslunni til að telja.` }
+    : { en: "", is: "" };
+  const confidence: Bi = !drills.length
+    ? { en: `No runs yet.${guessTxt.en}`, is: `Engar keyrslur enn.${guessTxt.is}` }
+    : {
+        en: `Built on ${totalRuns} ${totalRuns === 1 ? "run" : "runs"} over ${days} ${days === 1 ? "day" : "days"}, ${steady} ${steady === 1 ? "drill" : "drills"} with ${STEADY_RUNS}+ runs. Periods not tied to a drill are not counted.${guessTxt.en}`,
+        is: `Byggt á ${totalRuns} ${totalRuns === 1 ? "keyrslu" : "keyrslum"} á ${days} ${days === 1 ? "degi" : "dögum"}, ${steady} drill með ${STEADY_RUNS}+ keyrslur. Kaflar sem eru ekki tengdir drilli teljast ekki með.${guessTxt.is}`,
+      };
+
+  return { verdict, facts, confidence, drills, method: INTENSITY_METHOD, totalRuns, guessedRuns: g };
+}
