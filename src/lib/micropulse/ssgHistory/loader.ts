@@ -5,6 +5,8 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
+import { peakByRun, type IntensityRow } from "@/lib/micropulse/drillIntensity";
+import { loadMatchPeaks } from "@/lib/micropulse/drillIntensity/loader";
 import { ROW_COLS } from "@/lib/micropulse/drillReport/loader";
 import type { LibDrill, ReportPlayer } from "@/lib/micropulse/drillReport";
 import {
@@ -111,8 +113,17 @@ export async function loadSsgDetail(sb: SupabaseClient, teamId: string, formatId
     players = ((pl ?? []) as Array<{ id: string; full_name: string | null; position: string | null }>).map((p) => ({ id: p.id, name: p.full_name ?? "", position: p.position }));
   }
 
-  return buildSsgDetail({
+  const detail = buildSsgDetail({
     format: toFormat(row), description: row.description, lib: toLib(row), rows, players,
     sport: (team as { sport?: string | null } | null)?.sport ?? null,
   });
+  // Each run against the players' own match peak (warm-ups are not read against a match).
+  if (detail.runs.length && row.category !== "warmup") {
+    const tied = rows.filter((r) => r.matched_by !== "order");
+    const first = rows.reduce((a, r) => (r.session_date < a ? r.session_date : a), rows[0].session_date);
+    const peaks = await loadMatchPeaks(sb, teamId, first);
+    const by = peakByRun(tied as unknown as IntensityRow[], peaks);
+    for (const r of detail.runs) r.peak = by.get(r.date) ?? null;
+  }
+  return detail;
 }

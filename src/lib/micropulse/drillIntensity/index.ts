@@ -451,3 +451,14 @@ export function peakForReport(
   }
   return out;
 }
+
+/** One drill's runs against the match peak, by date (the run-by-run page): rows = the drill's own rows. */
+export function peakByRun(rows: ReadonlyArray<IntensityRow>, peaks: MatchPeak[]): Map<string, PeakRead> {
+  const out = new Map<string, PeakRead>();
+  if (!peaks.length) return out;
+  const idx = indexPeaks(peaks);
+  const byDate = new Map<string, IntensityRow[]>();
+  for (const r of rows) { const xs = byDate.get(r.session_date) ?? []; xs.push(r); byDate.set(r.session_date, xs); }
+  for (const [date, xs] of byDate) { const p = peakOfRun(xs, date, idx); if (p) out.set(date, p); }
+  return out;
+}

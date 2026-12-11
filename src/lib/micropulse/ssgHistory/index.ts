@@ -16,6 +16,7 @@ import {
   buildDrillReport, metricsOf, perMinuteMetrics, PER_MIN_DIGITS, PER_MIN_METRICS, SET_CHANGE_PCT,
   type DrillLoadRow, type DrillSet, type LibDrill, type Metrics, type PerMinMetric, type ReportPlayer,
 } from "@/lib/micropulse/drillReport";
+import type { PeakRead } from "@/lib/micropulse/drillIntensity";
 import type { HrRead } from "@/lib/micropulse/drillReport/hr";
 import { positionGroup } from "@/lib/micropulse/positionStyle";
 
@@ -102,6 +103,8 @@ export type SsgRun = {
   periods: Array<{ norm: string; name: string }>;
   /** Change per minute against the run before, in % (null on the first run or without both numbers). */
   vsPrev: Partial<Record<PerMinMetric, number | null>>;
+  /** Against the players' own match peak (drillIntensity; the loader adds it, null = no match peaks). */
+  peak?: PeakRead | null;
 };
 
 export type SsgPlayerCompare = {

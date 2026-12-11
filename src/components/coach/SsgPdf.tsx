@@ -3,7 +3,9 @@
  *
  * 1. The games: every small-sided game shown on the page with its picture, code, pitch and how often it has been
  *    run — the sheet a coach names OpenField periods from.
- * 2. One game: every run, the latest against the one before, the sets and the players in both runs.
+ * 2. One game: every run, the latest against the one before, the sets and the players in both runs; each run
+ *    against the players' own match peak (2026-12-11).
+ * 3. Drill against drill (2026-12-11): every drill with GPS runs, per player per minute, and against the match peak.
  *
  * Layered read, same words as the screen (ssgHistory engine): <Verdict> (rule-based) → <FactRow> / the plain facts →
  * tables → how it is counted. Shown, never judged: no traffic-light tone anywhere, and never the readiness colour.
@@ -12,6 +14,7 @@
  */
 import { Document, Image, Text, View } from "@react-pdf/renderer";
 import { METRIC_LABEL, PER_MIN_DIGITS, PER_MIN_METRICS, type MetricKey, type Metrics, type PerMinMetric } from "@/lib/micropulse/drillReport";
+import { INTENSITY_DIGITS, peakText, shortDrillName, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric } from "@/lib/micropulse/drillIntensity";
 import { ssgDay, type Bi, type SsgCandidate, type SsgDetail, type SsgFormat, type SsgFormatSummary, type SsgOverview, type SsgRun } from "@/lib/micropulse/ssgHistory";
 import { Body, BrandPage, Bullets, C, Card, FactRow, Label, Section, Table, Verdict, fb, fileSafe, renderPdfBlob, saveBlob, type Col } from "@/components/pdf/brand";
 
@@ -202,6 +205,7 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
   const f = d.format;
   const cols = COLS.filter((k) => d.runs.some((r) => r.m[k] != null));
   const showHr = d.runs.some((r) => r.hr?.avg != null);
+  const showPeak = d.runs.some((r) => r.peak?.pl != null);
   const head = (k: MetricKey) => (is ? METRIC_LABEL[k].is : METRIC_LABEL[k].en).replace(/ \(m\)$/, "");
   const rate = (pm: Record<PerMinMetric, number | null>, k: MetricKey) => { const v = isPm(k) ? pm[k] : null; return v == null ? "-" : dec(v, PER_MIN_DIGITS[k as PerMinMetric], is); };
   const total = (m: Metrics, k: MetricKey) => (m[k] == null ? "-" : Math.round(m[k] as number).toLocaleString("en-US"));
@@ -212,12 +216,14 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
     { label: T("Sets", "Sett"), flex: 0.6, align: "right" },
     { label: T("Min", "Mín"), flex: 0.7, align: "right" },
     { label: T("Players", "Leikm."), flex: 0.8, align: "right" },
+    ...(showPeak ? [{ label: T("Match peak", "Toppur í leik"), flex: 0.9, align: "right" } as Col] : []),
     ...cols.map((k): Col => ({ label: head(k), flex: 1, align: "right" })),
     { label: T("Top speed (km/h)", "Hámarkshraði (km/klst)"), flex: 1, align: "right" },
     ...(showHr ? [{ label: T("Avg heart rate", "Meðalpúls"), flex: 0.9, align: "right" } as Col] : []),
   ];
-  const baseCells = (r: SsgRun, i: number) => [
+  const baseCells = (r: SsgRun, i: number): React.ReactNode[] => [
     `${day(r.date)}${i === 0 ? ` · ${T("latest", "síðast")}` : ""}`, String(r.sets), r.m.min == null ? "-" : dec(r.m.min, 1, is), String(r.players),
+    ...(showPeak ? [<Stacked key="peak" value={r.peak?.pl == null ? "-" : `${r.peak.pl}%`} change={r.peak?.dist != null ? T(`${r.peak.dist}% dist.`, `${r.peak.dist}% vegal.`) : null} />] : []),
   ];
   const tailCells = (r: SsgRun) => [r.m.maxV == null ? "-" : dec(r.m.maxV, 1, is), ...(showHr ? [r.hr?.avg != null ? String(r.hr.avg) : "-"] : [])];
 
@@ -259,7 +265,10 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
       >
         <Verdict label={T("Rules compute - not AI - shown, not judged", "Reglur reikna - ekki AI - sýnt, ekki dæmt")} headline={L(d.verdict)} />
         {facts.length ? <FactRow facts={facts} /> : null}
-        {d.facts.length ? <Bullets items={d.facts.map((x) => forPrint(L(x)))} /> : null}
+        {d.facts.length || last?.peak ? <Bullets items={[
+          ...d.facts.map((x) => forPrint(L(x))),
+          ...(last?.peak ? [`${T("Match peak", "Toppur í leik")} (${ssgDay(last.date, lg)}): ${L(peakText(last.peak))}`] : []),
+        ]} /> : null}
         <Body size={8} color={C.mute} mt={3}>{`${T("Confidence", "Vissa")}: ${L(d.confidence)}`}</Body>
 
         <View wrap={false} style={{ flexDirection: "row", gap: 12, marginTop: 10, marginBottom: 6 }}>
@@ -285,7 +294,9 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
 
         {d.runs.length ? (
           <>
-            <Section title={T("Every run, per player per minute", "Hver keyrsla, á leikmann á mínútu")} hint={T("Fair across runs of different length. The small number is the change against the run before.", "Sanngjarnt milli mislangra keyrslna. Litla talan er breytingin frá keyrslunni á undan.")} mt={6}>
+            <Section title={T("Every run, per player per minute", "Hver keyrsla, á leikmann á mínútu")} hint={showPeak
+              ? T("Fair across runs of different length. The small number is the change against the run before. Match peak = load per minute as a % of each player's own hardest minutes of the same length in a match (distance under it); 100% = as hard as his match peak.", "Sanngjarnt milli mislangra keyrslna. Litla talan er breytingin frá keyrslunni á undan. Toppur í leik = álag á mínútu sem % af erfiðustu mínútum hvers leikmanns í leik, jafnlöngum (vegalengd undir); 100% = jafn erfitt og toppurinn hans í leik.")
+              : T("Fair across runs of different length. The small number is the change against the run before.", "Sanngjarnt milli mislangra keyrslna. Litla talan er breytingin frá keyrslunni á undan.")} mt={6}>
               <Table
                 cols={runCols}
                 rows={d.runs.map((r, i) => [
@@ -365,6 +376,91 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
   );
 }
 
+// ── 3. Drill against drill ───────────────────────────────────────────────────
+const KIND_WORD: Record<IntensityKind, Bi> = {
+  ssg: { en: "Small-sided game", is: "Lítið spil" },
+  possession: { en: "Possession", is: "Halda bolta" },
+  running: { en: "Running", is: "Hlaup" },
+  warmup: { en: "Warm-up", is: "Upphitun" },
+  other: { en: "Other", is: "Annað" },
+};
+const PM_COLS: Array<{ k: IntensityMetric; en: string; is: string }> = [
+  { k: "pl", en: "Load", is: "Álag" },
+  { k: "dist", en: "Distance (m)", is: "Vegal. (m)" },
+  { k: "hsr", en: "High-speed (m)", is: "Háhraði (m)" },
+  { k: "sprint", en: "Sprint (m)", is: "Sprettir (m)" },
+  { k: "accel", en: "Accel.", is: "Hraðaaukn." },
+  { k: "decel", en: "Braking", is: "Hemlun" },
+  { k: "cod", en: "Turns", is: "Snúningar" },
+  { k: "expl", en: "Explosive", is: "Sprengiátök" },
+  { k: "plPerM", en: "Load per m", is: "Álag á m" },
+];
+
+export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, lang }: {
+  d: DrillIntensity; drills: IntensityDrill[]; scopeLabel: string; sortLabel: string; teamName: string | null; lang: Lang;
+}) {
+  const is = lang === "IS";
+  const T = (en: string, isText: string) => (is ? isText : en);
+  const L = (b: Bi) => (is ? b.is : b.en);
+  const lg = is ? "is" : "en";
+  const cols = PM_COLS.filter((c) => drills.some((x) => x.avg[c.k] != null));
+  const showPeak = drills.some((x) => x.peakAvg?.pl != null);
+  const thinN = drills.filter((x) => x.runs.length < 3).length;
+  return (
+    <Document title={`${T("Drill intensity", "Ákefð drilla")}${teamName ? ` · ${teamName}` : ""}`} author="MicroPulse">
+      <BrandPage
+        doc={T("Drill intensity", "Ákefð drilla")}
+        context={teamName ?? undefined}
+        title={T("Drill intensity", "Ákefð drilla")}
+        kicker={T("Drill against drill, per player per minute", "Drill á móti drilli, á leikmann á mínútu")}
+        subtitle={`${teamName ? `${teamName} · ` : ""}${scopeLabel} · ${T("sorted by", "raðað eftir")} ${sortLabel}`}
+        orientation="landscape"
+        note={T("Rules compute - not AI. Shown, not judged: no target per drill. Never the readiness colour.", "Reglur reikna - ekki AI. Sýnt, ekki dæmt: ekkert markmið fyrir hvert drill. Aldrei readiness-liturinn.")}
+      >
+        <Verdict label={T("Rules compute - not AI - shown, not judged", "Reglur reikna - ekki AI - sýnt, ekki dæmt")} headline={L(d.verdict)} />
+        {d.facts.length ? <Bullets items={d.facts.map(L)} /> : null}
+        <Body size={8} color={C.mute} mt={3}>{`${T("Confidence", "Vissa")}: ${L(d.confidence)}`}</Body>
+
+        <Section
+          title={`${T("Drill against drill", "Drill á móti drilli")} · ${drills.length}`}
+          hint={T(
+            `Per player per minute (load per m: per metre), the mean of the drill's runs.${showPeak ? " Match peak = load per minute as a % of each player's own hardest minutes of the same length in a match (distance under it); 100% = as hard as his match peak." : ""}${thinN ? ` ${thinN} drills have fewer than 3 runs (marked *): read with care.` : ""}`,
+            `Á leikmann á mínútu (álag á m: á metra), meðaltal keyrslna drillsins.${showPeak ? " Toppur í leik = álag á mínútu sem % af erfiðustu mínútum hvers leikmanns í leik, jafnlöngum (vegalengd undir); 100% = jafn erfitt og toppurinn hans í leik." : ""}${thinN ? ` ${thinN} drill eru með færri en 3 keyrslur (merkt *): lestu varlega.` : ""}`,
+          )}
+          mt={6}
+        >
+          <Table
+            cols={[
+              { label: T("Drill", "Drill"), flex: 3 },
+              { label: T("Runs", "Keyrslur"), flex: 0.9, align: "right" },
+              { label: T("Min", "Mín"), flex: 0.6, align: "right" },
+              ...(showPeak ? [{ label: T("Match peak", "Toppur í leik"), flex: 1, align: "right" } as Col] : []),
+              ...cols.map((c): Col => ({ label: is ? c.is : c.en, flex: 0.85, align: "right" })),
+            ]}
+            rows={drills.map((x) => [
+              <View key="n">
+                <Text style={[fb(600), { fontSize: 8.25 }]}>{`${x.code ? `${x.code} ` : ""}${shortDrillName(x.name)}${x.runs.length < 3 ? " *" : ""}`}</Text>
+                <Text style={[fb(400), { fontSize: 6.75, color: C.mute, marginTop: 0.5 }]}>
+                  {`${L(KIND_WORD[x.kind])}${x.lengthM != null && x.widthM != null ? ` · ${Math.round(x.lengthM)} x ${Math.round(x.widthM)} m` : ""}${x.players != null ? ` · ${x.players} ${T("players", "leikm.")}` : ""}`}
+                </Text>
+              </View>,
+              <Stacked key="r" value={String(x.runs.length)} change={`${T("last", "síðast")} ${ssgDay(x.lastDate, lg)}`} />,
+              x.minPerRun == null ? "-" : dec(x.minPerRun, 1, is),
+              ...(showPeak ? [<Stacked key="p" value={x.peakAvg?.pl == null ? "-" : `${x.peakAvg.pl}%`} change={x.peakAvg?.dist != null ? T(`${x.peakAvg.dist}% dist.`, `${x.peakAvg.dist}% vegal.`) : null} />] : []),
+              ...cols.map((c) => (x.avg[c.k] == null ? "-" : dec(x.avg[c.k] as number, INTENSITY_DIGITS[c.k], is))),
+            ])}
+            size={8.25}
+          />
+        </Section>
+
+        <Section title={T("How this is counted", "Hvernig þetta er talið")} wrap={false}>
+          <Body size={8}>{L(d.method)}</Body>
+        </Section>
+      </BrandPage>
+    </Document>
+  );
+}
+
 // ── Downloads ────────────────────────────────────────────────────────────────
 export async function downloadSsgGamesPdf(overview: SsgOverview, games: SsgFormatSummary[], scopeLabel: string, teamName: string | null, lang: Lang) {
   const pics = await loadPictures(games, 520);
@@ -378,3 +474,8 @@ export async function downloadSsgGamePdf(d: SsgDetail, teamName: string | null, 
   saveBlob(blob, `${fileSafe(`${teamName ?? "team"} ssg ${d.format.code ?? ""} ${d.format.name}`).toLowerCase().slice(0, 90)}.pdf`);
 }
 
+
+export async function downloadDrillIntensityPdf(d: DrillIntensity, drills: IntensityDrill[], scopeLabel: string, sortLabel: string, teamName: string | null, lang: Lang) {
+  const blob = await renderPdfBlob(() => <DrillIntensityDoc d={d} drills={drills} scopeLabel={scopeLabel} sortLabel={sortLabel} teamName={teamName} lang={lang} />);
+  saveBlob(blob, `${fileSafe(`${teamName ?? "team"} ${lang === "IS" ? "akefd drilla" : "drill intensity"}`).toLowerCase()}.pdf`);
+}

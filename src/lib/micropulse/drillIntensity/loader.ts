@@ -34,7 +34,7 @@ export async function loadDrillIntensity(sb: SupabaseClient, teamId: string): Pr
 const DATE_CHUNK = 40;
 
 /** Each player's per-minute peak in each match of 45+ minutes, from a year before the first run on. */
-async function loadMatchPeaks(sb: SupabaseClient, teamId: string, firstRun: string): Promise<MatchPeak[]> {
+export async function loadMatchPeaks(sb: SupabaseClient, teamId: string, firstRun: string): Promise<MatchPeak[]> {
   const d = new Date(`${firstRun}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() - PEAK_LOOKBACK_DAYS);
   const from = d.toISOString().slice(0, 10);

@@ -24,7 +24,7 @@ import {
 } from "@/lib/micropulse/ssgHistory";
 import {
   INTENSITY_DIGITS, INTENSITY_METRICS, STEADY_RUNS, shortDrillName,
-  type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric,
+  peakText, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric,
 } from "@/lib/micropulse/drillIntensity";
 
 const CARD = "rounded-2xl bg-white shadow-card";
@@ -247,7 +247,7 @@ export default function SsgPage() {
           {detail ? <Detail d={detail} is={is} L={L} T={T} perMin={perMin} setPerMin={setPerMin} onUntie={(run) => assign(run.date, run.periods.map((p) => p.norm), null)} /> : null}
         </>
       ) : view === "compare" ? (
-        intensity ? <IntensityView d={intensity} is={is} L={L} T={T} onOpen={(id) => open(id)} /> : null
+        intensity ? <IntensityView d={intensity} is={is} L={L} T={T} onOpen={(id) => open(id)} teamName={teamName} /> : null
       ) : overview ? (
         <>
           {/* (0) + (1) */}
@@ -344,9 +344,10 @@ const KIND_LABEL: Record<IntensityKind, { en: string; is: string }> = {
 type KindFilter = "all" | IntensityKind;
 
 /** Drill against drill: every drill with GPS runs, per player per minute, sortable by any variable. */
-function IntensityView({ d, is, L, T, onOpen }: {
-  d: DrillIntensity; is: boolean; L: (b: Bi) => string; T: (en: string, isText: string) => string; onOpen: (id: string) => void;
+function IntensityView({ d, is, L, T, onOpen, teamName }: {
+  d: DrillIntensity; is: boolean; L: (b: Bi) => string; T: (en: string, isText: string) => string; onOpen: (id: string) => void; teamName: string | null;
 }) {
+  const [pdfBusy, setPdfBusy] = React.useState(false);
   const lang = is ? "is" : "en";
   const [sortBy, setSortBy] = React.useState<IntensityMetric | "peak">("pl");
   const [kind, setKind] = React.useState<KindFilter>("all");
@@ -376,6 +377,24 @@ function IntensityView({ d, is, L, T, onOpen }: {
         <section className={`${CARD} p-4 md:p-5`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[16px] font-semibold text-slate-900">{T("Drill against drill", "Drill á móti drilli")} <span className="font-normal text-slate-500">· {rows.length}</span></h2>
+            {rows.length ? (
+              <button type="button" disabled={pdfBusy}
+                onClick={async () => {
+                  if (pdfBusy) return;
+                  setPdfBusy(true);
+                  try {
+                    const { downloadDrillIntensityPdf } = await import("@/components/coach/SsgPdf");
+                    const scope = kind === "all" ? T("All drills", "Öll drill") : L(KIND_LABEL[kind]);
+                    const sortLabel = sortBy === "peak" ? T("match peak", "toppi í leik") : L(SHORT[sortBy].full).toLowerCase();
+                    await downloadDrillIntensityPdf(d, rows, scope, sortLabel, teamName, is ? "IS" : "EN");
+                  } catch (e) {
+                    console.warn("Drill intensity PDF failed:", e);
+                  } finally { setPdfBusy(false); }
+                }}
+                className="order-last inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 sm:order-none">
+                {pdfBusy ? T("Making PDF…", "Bý til PDF…") : T("PDF of this table", "PDF af töflunni")}
+              </button>
+            ) : null}
             {kinds.length > 1 ? (
               <div className="flex flex-wrap gap-1.5">
                 {(["all", ...kinds] as KindFilter[]).map((k) => (
@@ -588,6 +607,7 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
   const delta = (p: number | null | undefined) => (p == null ? null : `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(Math.round(p))}%`);
   const chips = [f.format, pitchLine(f, is), f.players != null ? `${f.players} ${T("outfield players", "útileikmenn")}` : null, f.reps].filter((x): x is string => !!x);
 
+  const showPeak = d.runs.some((r) => r.peak?.pl != null);
   return (
     <>
       <section className={`${CARD} grid gap-4 p-4 md:grid-cols-[minmax(0,340px)_1fr] md:p-5`}>
@@ -644,6 +664,7 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
                   <th scope="col" className="px-2 py-2 text-right font-medium">{T("Sets", "Sett")}</th>
                   <th scope="col" className="px-2 py-2 text-right font-medium">{T("Min", "Mín")}</th>
                   <th scope="col" className="px-2 py-2 text-right font-medium">{T("Players", "Leikm.")}</th>
+                  {showPeak ? <th scope="col" className="px-2 py-2 text-right font-medium" title={T("Load per minute as a % of each player's own hardest minutes of the same length in a match (distance per minute under it), median of his 45+ min matches in the year before. 100% = as hard as his match peak.", "Álag á mínútu sem % af erfiðustu mínútum hvers leikmanns í leik, jafnlöngum (vegalengd á mínútu undir), miðgildi leikja hans með 45+ mín. árið á undan. 100% = jafn erfitt og toppurinn hans í leik.")}>{T("Match peak", "Toppur í leik")}</th> : null}
                   {cols.map((k) => <th key={k} scope="col" className="px-2 py-2 text-right font-medium">{head(k)}</th>)}
                   <th scope="col" className="px-2 py-2 text-right font-medium">{T("Top speed (km/h)", "Hámarkshraði (km/klst)")}</th>
                   {showHr ? <th scope="col" className="px-2 py-2 text-right font-medium" title={T("Average heart rate of the players with a belt, beats per minute", "Meðalpúls þeirra sem voru með belti, slög á mínútu")}>{T("Avg HR", "Meðalpúls")}</th> : null}
@@ -659,6 +680,12 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
                     <td className="px-2 py-2 text-right tabular-nums">{r.sets}</td>
                     <td className="px-2 py-2 text-right tabular-nums">{r.m.min == null ? "—" : dec(r.m.min, 1, is)}</td>
                     <td className="px-2 py-2 text-right tabular-nums">{r.players}</td>
+                    {showPeak ? (
+                      <td className="px-2 py-2 text-right tabular-nums" title={r.peak ? L(peakText(r.peak)) : undefined}>
+                        {r.peak?.pl == null ? "—" : `${r.peak.pl}%`}
+                        {r.peak?.dist != null ? <span className="block text-[10.5px] font-normal text-slate-500">{r.peak.dist}% {T("dist.", "vegal.")}</span> : null}
+                      </td>
+                    ) : null}
                     {cols.map((k) => {
                       const dl = perMin && isPm(k) ? delta(r.vsPrev[k]) : null;
                       return (
