@@ -19,6 +19,7 @@ import {
   checkBoutDuration,
 } from "@/lib/drill-recommendations";
 import { useLang, type Lang } from "@/lib/lang";
+import { MeasuredIntensityLine, useMeasuredIntensity } from "@/components/coach/MeasuredIntensity";
 import { sumSessionDrillLoad, comparePlannedToTarget } from "@/lib/micropulse/pitchSession/drillLoad";
 import { profileFromDrillLoadRow, sessionLoadProfile, mergeLoadFactors, DEFAULT_LOAD_FACTORS, type DrillLoadProfile, type LoadCategory, type LoadFactors } from "@/lib/micropulse/load/drillLoadProfile";
 import { classifyDrillLoadType, drillFitForMdDay, type DrillLoadSignal, type DrillMdFit } from "@/lib/micropulse/load/drillMdFit";
@@ -430,6 +431,9 @@ function BasketballDrillIdeas({ drills, onAdd, inSessionIds, lang, catLabels, md
 export default function SessionBuilder({ teamId, teamSport = null }: { teamId: string; teamSport?: string | null }) {
   const [lang] = useLang();
   const t = SB_COPY[lang];
+  // Measured intensity over every GPS run of each drill (mean per minute) — shown beside the planned numbers, never
+  // in place of them; the session's planned load still comes from the library.
+  const measured = useMeasuredIntensity(!!teamId);
   const catLabels = drillCategoryLabels(lang === "IS" ? "IS" : "EN");
   // Sport-appropriate category chips (basketball: shooting/fast-break/defense…).
   const sportCategories = getDrillCategoriesForSport(teamSport);
@@ -2275,6 +2279,7 @@ export default function SessionBuilder({ teamId, teamSport = null }: { teamId: s
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[12.5px] font-semibold text-slate-900" title={d.drill_name}>{d.drill_name}</div>
                       <div className="truncate text-[10px] text-slate-400">{meta}</div>
+                      {measured.has(String(d.id)) ? <div className="truncate"><MeasuredIntensityLine d={measured.get(String(d.id))} is={lang === "IS"} compact link={false} /></div> : null}
                     </div>
                     <button
                       onClick={(e) => { e.stopPropagation(); addDrill(d); }}
@@ -2465,6 +2470,9 @@ export default function SessionBuilder({ teamId, teamSport = null }: { teamId: s
                         {d.drill_format ? ` · ${d.drill_format}` : ""}
                         {d.reps ? ` · ${d.reps}` : ""}
                       </div>
+                      {measured.has(String(d.id)) ? (
+                        <div className="mt-1"><MeasuredIntensityLine d={measured.get(String(d.id))} is={lang === "IS"} minutes={dur > 0 ? dur : null} compact /></div>
+                      ) : null}
                       <div className="mt-1.5 flex items-center gap-3 text-[11px] text-slate-600">
                         <span>PL <span className="font-semibold tabular-nums text-slate-900">{n(pl, 0)}</span></span>
                         <span>Min <span className="font-semibold tabular-nums text-slate-900">{n(dur, 0)}</span></span>
@@ -2636,6 +2644,9 @@ export default function SessionBuilder({ teamId, teamSport = null }: { teamId: s
                 <DetailKV label="Vel B6 (>25.2 km/h)" value={detailDrill.vel_b6 != null ? `${n(detailDrill.vel_b6, 0)} m` : "–"} />
                 <DetailKV label="Accel B2–3" value={n(detailDrill.accel_b23, 0)} />
                 <DetailKV label="Decel B2–3" value={n(detailDrill.decel_b23, 0)} />
+                {measured.has(String(detailDrill.id)) ? (
+                  <div className="pt-1.5"><MeasuredIntensityLine d={measured.get(String(detailDrill.id))} is={lang === "IS"} minutes={detailDrill.duration_min} /></div>
+                ) : null}
               </DetailSection>
             </div>
 

@@ -13,6 +13,7 @@ import {
 import DrillPdfImporter from "./DrillPdfImporter";
 import { isSpaceGame, suggestStimulusFromArea } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { useLang, type Lang } from "@/lib/lang";
+import { MeasuredIntensityLine, useMeasuredIntensity } from "@/components/coach/MeasuredIntensity";
 import {
   CATALOGUE_EVIDENCE_KEYS,
   CATEGORY_CODES,
@@ -794,6 +795,8 @@ export default function CoachDrillLibrary({
 }) {
   const [lang] = useLang();
   const t = DRILL_COPY[lang];
+  // Measured intensity over every GPS run of each drill (mean per minute) — beside the library numbers.
+  const measured = useMeasuredIntensity(!!teamId);
   const tc = CAT_COPY[lang];
   const ALL_CATEGORY_LABELS = getCategoryLabels(lang);
   const categories = getCategoriesForSport(teamSport);
@@ -1654,6 +1657,11 @@ export default function CoachDrillLibrary({
                       {/* Movement (IMA) — inertial, so real indoors too. Plain words, per player, with
                           where the numbers came from. Hidden when nothing was measured. */}
                       <DrillMovementBlock d={isFootball ? d : basketballMovement(d)} lang={lang} />
+                      {measured.has(String(d.id)) ? (
+                        <div className="mt-2 border-t border-slate-100 pt-2">
+                          <MeasuredIntensityLine d={measured.get(String(d.id))} is={lang === "IS"} compact />
+                        </div>
+                      ) : null}
 
                       <div className="mt-3 flex gap-1 text-xs">
                         {canEditDrill(d) && (
@@ -2086,6 +2094,11 @@ export default function CoachDrillLibrary({
                         ) : "–"}
                       />
                       <DetailRow label={t.plPerMin} value={n(detail.player_load_per_min, 2)} />
+                      {measured.has(String(detail.id)) ? (
+                        <div className="py-1.5">
+                          <MeasuredIntensityLine d={measured.get(String(detail.id))} is={lang === "IS"} minutes={durationOverride ?? detail.duration_min} />
+                        </div>
+                      ) : null}
                       {isFootball && (
                         <DetailRow
                           label="HIR total"
