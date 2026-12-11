@@ -63,7 +63,10 @@ export default function SsgPage() {
   const [view, setView] = React.useState<View>(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("view") === "ssg" ? "ssg" : "compare"));
   const [intensity, setIntensity] = React.useState<DrillIntensity | null>(null);
 
+  // Each view reads only its own data (the two reads are not small): the table on "Drill against drill", the games on
+  // the SSG view. Both also give the team id the tie/untie buttons need.
   React.useEffect(() => {
+    if (view !== "compare") return;
     let off = false;
     (async () => {
       try {
@@ -71,16 +74,19 @@ export default function SsgPage() {
         const json = await res.json();
         if (off) return;
         if (!res.ok || !json.ok) { setErr(json.error ?? "Could not read the drills."); return; }
+        setErr(null);
         setTeamId((t) => t ?? json.teamId ?? null);
+        setTeamName((t) => t ?? json.teamName ?? null);
         setIntensity(json.intensity as DrillIntensity);
       } catch {
         if (!off) setErr("Could not read the drills.");
       }
     })();
     return () => { off = true; };
-  }, [reload]);
+  }, [reload, view]);
 
   React.useEffect(() => {
+    if (view !== "ssg") return;
     let off = false;
     (async () => {
       try {
@@ -97,7 +103,7 @@ export default function SsgPage() {
       }
     })();
     return () => { off = true; };
-  }, [reload]);
+  }, [reload, view]);
 
   React.useEffect(() => {
     if (!sel) return;
@@ -215,12 +221,12 @@ export default function SsgPage() {
           <button type="button" onClick={pdf} disabled={pdfBusy}
             title={sel ? T("This game with every run", "Þetta spil með öllum keyrslum") : T("The games shown below, with picture, code and pitch", "Spilin sem sjást hér fyrir neðan, með mynd, kóða og velli")}
             className="rounded-lg bg-[#2740e6] px-3 py-1.5 text-[13px] font-medium text-white hover:bg-[#1f33c0] disabled:opacity-60">
-            {pdfBusy ? T("Making PDF…", "Bý til PDF…") : sel ? T("PDF of this game", "PDF af þessu spili") : T("PDF of the games", "PDF af spilunum")}
+            {pdfBusy ? T("Making PDF…", "Bý til PDF…") : sel ? (view === "ssg" ? T("PDF of this game", "PDF af þessu spili") : T("PDF of this drill", "PDF af þessu drilli")) : T("PDF of the games", "PDF af spilunum")}
           </button>
         ) : null}
       </div>
 
-      <div role="tablist" aria-label={T("View", "Sýn")} className="inline-flex overflow-hidden rounded-lg border border-slate-200 bg-white text-[13px]">
+      <div><div role="tablist" aria-label={T("View", "Sýn")} className="inline-flex overflow-hidden rounded-lg border border-slate-200 bg-white text-[13px]">
         {([
           { k: "compare" as View, label: T("Drill against drill", "Drill á móti drilli") },
           { k: "ssg" as View, label: T("Small-sided games, run by run", "Lítil spil, keyrsla fyrir keyrslu") },
@@ -228,7 +234,7 @@ export default function SsgPage() {
           <button key={o.k} type="button" role="tab" aria-selected={!sel && view === o.k} onClick={() => switchView(o.k)}
             className={`px-3 py-1.5 font-semibold ${!sel && view === o.k ? "bg-[#2740e6] text-white" : "text-slate-600 hover:bg-slate-50"}`}>{o.label}</button>
         ))}
-      </div>
+      </div></div>
 
       {err ? <p className="text-[13px] text-[#a83e28]">{err}</p> : null}
       {!sel && view === "ssg" && !overview && !err ? <p className="text-[13px] text-slate-500">{T("Reading the small-sided games…", "Les litlu spilin…")}</p> : null}
