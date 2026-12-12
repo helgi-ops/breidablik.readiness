@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { getSessionUser } from "@/lib/client/sessionUser";
+import { getMyProfile, getTeamRow, getTeamSettingsRow } from "@/lib/client/sessionRows";
 import { authFetch } from "@/lib/client/authFetch";
 import InstallPwaButton from "@/components/pwa/InstallPwaButton";
 import CoachPwaBottomNav from "@/components/pwa/CoachPwaBottomNav";
@@ -164,11 +165,10 @@ export default function CoachShell({ children }: { children: React.ReactNode }) 
     (async () => {
       const userId = (await getSessionUser(supabase))?.id;
       if (!userId || !alive) return;
-      const { data: prof } = await supabase
-        .from("profiles").select("role, team_id").eq("id", userId).maybeSingle();
+      const { data: prof } = await getMyProfile(supabase, userId);
       if (!alive || !prof) return;
-      const role = String((prof as { role?: string }).role ?? "");
-      const teamId = (prof as { team_id?: string | null }).team_id ?? null;
+      const role = String(prof.role ?? "");
+      const teamId = prof.team_id ?? null;
 
       if (role.toLowerCase() === "admin") setIsAdmin(true);
       // Onboarding guard: a COACH with no team finishes setup in the club-creation wizard.
@@ -182,13 +182,13 @@ export default function CoachShell({ children }: { children: React.ReactNode }) 
       // (defaults kept) instead of taking down the whole shell.
       try {
         const [teamRes, tierRes, pendRes, notesRes] = await Promise.all([
-          supabase.from("teams").select("name, club_short_name, club_logo_url, team_type").eq("id", teamId).maybeSingle(),
+          getTeamRow(supabase, teamId),
           supabase.rpc("get_catapult_data_tier", { p_team_id: teamId }),
           supabase.from("players").select("id", { count: "exact", head: true }).eq("team_id", teamId).eq("status", "PENDING"),
           supabase.from("readiness_entries").select("id", { count: "exact", head: true }).eq("team_id", teamId).eq("entry_date", today).not("notes", "is", null).neq("notes", ""),
         ]);
         if (!alive) return;
-        const team = teamRes.data as { name?: string; club_short_name?: string; club_logo_url?: string; team_type?: string | null } | null;
+        const team = teamRes.data;
         if (team) {
           setTeamBrand({ name: (team.club_short_name?.trim() || team.name?.trim() || "MicroPulse"), logoUrl: (team.club_logo_url?.trim() || "") });
           setTeamType(team.team_type ?? null);
@@ -205,8 +205,8 @@ export default function CoachShell({ children }: { children: React.ReactNode }) 
         const sport = await resolveTeamSport(supabase, teamId);
         if (!alive) return;
         setBasketballTeam(sport === "basketball");
-        const { data: settings } = await supabase.from("team_settings").select("indoor_mode").eq("team_id", teamId).maybeSingle();
-        const indoorIntent = sport === "basketball" || (settings as { indoor_mode?: boolean | null } | null)?.indoor_mode === true;
+        const { data: settings } = await getTeamSettingsRow(supabase, teamId);
+        const indoorIntent = sport === "basketball" || settings?.indoor_mode === true;
         if (indoorIntent) {
           const since = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
           const [{ count }, { count: hrCount }] = await Promise.all([

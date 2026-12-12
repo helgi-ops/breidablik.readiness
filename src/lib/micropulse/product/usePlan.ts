@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
+import { getMyProfile, getTeamRow } from "@/lib/client/sessionRows";
 import { hasFeature as _hasFeature, isAtLeastPro as _isAtLeastPro, isElite as _isElite } from "./hasFeature";
 import type { MicroPulseFeatureKey, MicroPulsePlanKey } from "./types";
 import { isFreeLocked } from "./freeLock";
@@ -50,11 +51,8 @@ export function usePlan(): UsePlanResult {
         }
 
         // Get team_id from profiles
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("team_id")
-          .eq("id", user.id)
-          .maybeSingle();
+        // Shared profile/team rows: the shell, sidebar, icon rail and page each call usePlan.
+        const { data: profile } = await getMyProfile(supabase, user.id);
 
         const teamId = profile?.team_id ?? null;
         if (!teamId) {
@@ -63,11 +61,7 @@ export function usePlan(): UsePlanResult {
         }
 
         // Get plan_tier from teams
-        const { data: team } = await supabase
-          .from("teams")
-          .select("plan_tier, team_type")
-          .eq("id", teamId)
-          .maybeSingle();
+        const { data: team } = await getTeamRow(supabase, teamId);
 
         const tier = (team?.plan_tier as MicroPulsePlanKey | null) ?? DEFAULT_PLAN;
         const validTiers: MicroPulsePlanKey[] = ["FREE", "PRO", "ELITE"];

@@ -31,6 +31,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { getSessionUser } from "@/lib/client/sessionUser";
+import { getMyProfile } from "@/lib/client/sessionRows";
 import { useLang } from "@/lib/lang";
 import { DataProcessingSummary } from "@/components/legal/DataProcessingSummary";
 import { CURRENT_POLICY_VERSION, policyVersionSatisfies } from "@/lib/legal/policyVersion";
@@ -74,9 +75,8 @@ export default function PlayerPrivacyConsentPrompt({ variant = "club" }: { varia
       try {
         const userId = (await getSessionUser(supabase))?.id;
         if (!userId) return; // not signed in yet — stays "loading" (renders null)
-        const { data: prof } = await supabase
-          .from("profiles").select("player_id").eq("id", userId).maybeSingle();
-        const pid = (prof as { player_id?: string | null } | null)?.player_id ?? null;
+        const { data: prof } = await getMyProfile(supabase, userId);
+        const pid = prof?.player_id ?? null;
         if (!pid) { if (alive) setStatus("ok"); return; } // not a player (coach/staff)
 
         const { data: consents } = await supabase

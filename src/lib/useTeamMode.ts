@@ -16,6 +16,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { getTeamRow, getTeamSettingsRow } from "@/lib/client/sessionRows";
 import { defaultWellnessForTeamType, modeFromFlag, type TeamModeRow } from "@/lib/teamMode";
 
 /** Returns null while loading, then the team mode row. Components that
@@ -47,16 +48,12 @@ export function useTeamMode(
         // value, else read it (best-effort; unknown → club default).
         let resolvedType = teamType ?? null;
         if (resolvedType == null) {
-          const { data: t } = await supabase.from("teams").select("team_type").eq("id", teamId).maybeSingle();
-          resolvedType = (t as { team_type?: string | null } | null)?.team_type ?? null;
+          const { data: t } = await getTeamRow(supabase, teamId);
+          resolvedType = t?.team_type ?? null;
         }
         const fallback = defaultWellnessForTeamType(resolvedType);
 
-        const { data, error } = await supabase
-          .from("team_settings")
-          .select("uses_wellness_features")
-          .eq("team_id", teamId)
-          .maybeSingle();
+        const { data, error } = await getTeamSettingsRow(supabase, teamId);
         if (!alive) return;
         if (error) {
           setMode({ teamId, usesWellnessFeatures: fallback, mode: modeFromFlag(fallback) });

@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { useLang } from "@/lib/lang";
 import { inviteReturnPath } from "@/lib/auth/inviteReturn";
+import { getSessionUser } from "@/lib/client/sessionUser";
+import { getMyProfile, getTeamRow } from "@/lib/client/sessionRows";
 
 const COPY = {
   EN: {
@@ -29,14 +31,12 @@ function utcYYYYMMDD(): string {
 async function isCheckinDone(userId: string): Promise<boolean> {
   const today = utcYYYYMMDD();
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("player_id")
-    .eq("id", userId)
-    .maybeSingle();
+  const { data: profile } = await getMyProfile(supabase, userId);
 
-  const playerIdFromProfile = (profile as { player_id?: string | null } | null)?.player_id ?? null;
-  const candidatePlayerIds = [playerIdFromProfile, userId].filter(Boolean) as string[];
+  // The linked player id; the auth id only when nothing is linked (no check-in since Sep 2026 is keyed
+  // by the auth id, so asking for both cost a second empty read on every open).
+  const playerIdFromProfile = profile?.player_id ?? null;
+  const candidatePlayerIds = [playerIdFromProfile ?? userId];
 
   for (const pid of candidatePlayerIds) {
     // Check readiness_entries directly — the view doesn't have individual metric columns
@@ -69,25 +69,19 @@ export default function RedirectInner() {
     async function go() {
       setError(null);
 
-      const {
-        data: { user },
-        error: userErr,
-      } = await supabase.auth.getUser();
+      // The stored session (refreshed if expired), not a round-trip to Auth: every read below is still
+      // checked by RLS with this token.
+      const user = await getSessionUser(supabase);
 
       if (!mounted) return;
 
-      if (userErr) return setError(userErr.message);
       if (!user) return router.replace("/login");
 
       // Came from an invitation link: finish it there, whatever the role.
       const invite = inviteReturnPath(next);
       if (invite) return router.replace(invite);
 
-      const { data: profile, error: profErr } = await supabase
-        .from("profiles")
-        .select("role, team_id")
-        .eq("id", user.id)
-        .single();
+      const { data: profile, error: profErr } = await getMyProfile(supabase, user.id);
 
       if (!mounted) return;
 
@@ -102,12 +96,8 @@ export default function RedirectInner() {
       // to them — no readiness check-in flow, no team-wide tactical pages.
       let isPtClient = false;
       if (role === "player" && profile?.team_id) {
-        const { data: team } = await supabase
-          .from("teams")
-          .select("team_type")
-          .eq("id", profile.team_id)
-          .maybeSingle();
-        isPtClient = String((team as { team_type?: string | null } | null)?.team_type ?? "").toLowerCase() === "personal_trainer";
+        const { data: team } = await getTeamRow(supabase, profile.team_id);
+        isPtClient = String(team?.team_type ?? "").toLowerCase() === "personal_trainer";
       }
 
       if (next) {

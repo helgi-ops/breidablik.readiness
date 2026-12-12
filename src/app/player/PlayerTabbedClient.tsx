@@ -40,6 +40,7 @@ import {
 import { supabase } from "@/lib/supabaseClient";
 import { getJsonCached } from "@/lib/client/getJsonCached";
 import { getSessionUser } from "@/lib/client/sessionUser";
+import { getMyProfile, getTeamRow } from "@/lib/client/sessionRows";
 import { strideVerdictBadge } from "@/lib/micropulse/strideLength/verdictBadge";
 import FloatingChatBubble from "@/components/chat/FloatingChatBubble";
 import ChatThread from "@/components/chat/ChatThread";
@@ -1100,9 +1101,9 @@ function PlayerSignalPackPortal({ activeTab, lang }: { activeTab: DevPlayerTab; 
         const { data: { session } } = await supabase.auth.getSession();
         const uid = session?.user?.id;
         if (!uid) return;
-        const { data: prof } = await supabase.from("profiles").select("player_id, team_id").eq("id", uid).maybeSingle();
-        const playerId = (prof as { player_id?: string | null } | null)?.player_id ?? null;
-        const teamId = (prof as { team_id?: string | null } | null)?.team_id ?? null;
+        const { data: prof } = await getMyProfile(supabase, uid);
+        const playerId = prof?.player_id ?? null;
+        const teamId = prof?.team_id ?? null;
         if (!cancelled && playerId && teamId) setIds({ playerId, teamId });
       } catch { /* optional card — never break Today */ }
     };
@@ -2365,33 +2366,25 @@ export default function DevPlayerClient() {
       const userId = auth.session?.user?.id;
       if (!userId) return;
 
-      const { data: prof } = await supabase
-        .from("profiles")
-        .select("team_id, player_id, display_name")
-        .eq("id", userId)
-        .maybeSingle();
+      // Shared reads: the same profile and team rows every other reader on the page uses.
+      const { data: prof } = await getMyProfile(supabase, userId);
 
-      if (alive && (prof as any)?.player_id) {
-        setChatPlayerId((prof as any).player_id);
-        setChatPlayerName((prof as any).display_name || "Leikmaður");
+      if (alive && prof?.player_id) {
+        setChatPlayerId(prof.player_id);
+        setChatPlayerName(prof.display_name || "Leikmaður");
       }
 
-      const tid = (prof as any)?.team_id;
+      const tid = prof?.team_id;
       if (!tid || !alive) return;
       setTeamId(tid);
 
-      const { data: team } = await supabase
-        .from("teams")
-        .select("plan_tier, club_theme_color, sport, team_type")
-        .eq("id", tid)
-        .maybeSingle();
+      const { data: team } = await getTeamRow(supabase, tid);
 
       if (alive && team) {
-        setPlanTier(((team as any).plan_tier as PlanTier) ?? "FREE");
-        const access = team as { plan_tier?: string | null; team_type?: string | null };
-        setFreeLocked(isFreeLocked((access.plan_tier ?? "FREE") as PlanTier, access.team_type ?? null));
-        setClubThemeColor((team as any).club_theme_color ?? null);
-        setTeamIsBasketball(String((team as any).sport ?? "").toLowerCase() === "basketball");
+        setPlanTier((team.plan_tier as PlanTier) ?? "FREE");
+        setFreeLocked(isFreeLocked((team.plan_tier ?? "FREE") as PlanTier, team.team_type ?? null));
+        setClubThemeColor(team.club_theme_color ?? null);
+        setTeamIsBasketball(String(team.sport ?? "").toLowerCase() === "basketball");
       }
     }
     loadPlanTier();

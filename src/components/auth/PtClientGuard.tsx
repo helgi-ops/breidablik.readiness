@@ -15,6 +15,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { getSessionUser } from "@/lib/client/sessionUser";
+import { getMyProfile, getTeamRow } from "@/lib/client/sessionRows";
 
 export default function PtClientGuard() {
   const router = useRouter();
@@ -24,19 +25,10 @@ export default function PtClientGuard() {
       try {
         const user = await getSessionUser(supabase);
         if (!user) return;
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("role, team_id")
-          .eq("id", user.id)
-          .maybeSingle();
-        const p = profile as { role?: string | null; team_id?: string | null } | null;
+        const { data: p } = await getMyProfile(supabase, user.id);
         if (String(p?.role ?? "").toLowerCase() !== "player" || !p?.team_id) return;
-        const { data: team } = await supabase
-          .from("teams")
-          .select("team_type")
-          .eq("id", p.team_id)
-          .maybeSingle();
-        const isPtClient = String((team as { team_type?: string | null } | null)?.team_type ?? "").toLowerCase() === "personal_trainer";
+        const { data: team } = await getTeamRow(supabase, p.team_id);
+        const isPtClient = String(team?.team_type ?? "").toLowerCase() === "personal_trainer";
         if (active && isPtClient) router.replace("/client");
       } catch { /* fail open — guard is best-effort */ }
     })();

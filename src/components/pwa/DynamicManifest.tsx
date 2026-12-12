@@ -15,6 +15,7 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { getSessionUser } from "@/lib/client/sessionUser";
+import { getMyProfile, getTeamRow } from "@/lib/client/sessionRows";
 
 export default function DynamicManifest() {
   const pathname = usePathname();
@@ -39,21 +40,14 @@ export default function DynamicManifest() {
         let teamLogoUrl: string | null = null;
 
         if (user) {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("team_id")
-            .eq("id", user.id)
-            .maybeSingle();
+          // Shared with the other readers on the page (runs on every path change).
+          const { data: profile } = await getMyProfile(supabase, user.id);
 
           if (profile?.team_id) {
             params.set("team_id", profile.team_id);
 
             // Fetch club logo for apple-touch-icon / favicon override
-            const { data: team } = await supabase
-              .from("teams")
-              .select("plan_tier, club_logo_url")
-              .eq("id", profile.team_id)
-              .maybeSingle();
+            const { data: team } = await getTeamRow(supabase, profile.team_id);
 
             if (team?.plan_tier === "ELITE" && team.club_logo_url) {
               teamLogoUrl = team.club_logo_url;

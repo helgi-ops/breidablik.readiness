@@ -16,6 +16,7 @@ import { playTimerDone } from "@/lib/client/timerChime";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabaseClient";
+import { getMyProfile, getTeamRow } from "@/lib/client/sessionRows";
 import { reportLoadTime } from "@/lib/client/reportLoadTime";
 import { getJsonCached, invalidateJsonCached } from "@/lib/client/getJsonCached";
 import { throttleAsync } from "@/lib/client/throttleAsync";
@@ -6131,11 +6132,8 @@ export default function PlayerClient() {
         const userId = auth?.session?.user?.id;
         if (!userId) throw new Error("Ekki innskráður.");
 
-        const { data: prof, error: pErr } = await supabase
-          .from("profiles")
-          .select("id, display_name, player_id, role, team_id")
-          .eq("id", userId)
-          .maybeSingle();
+        // Shared with the tab shell, manifest and guards (one profile read per page).
+        const { data: prof, error: pErr } = await getMyProfile(supabase, userId);
 
         if (pErr) throw new Error(pErr.message);
         setProfile((prof as any) ?? null);
@@ -6175,7 +6173,7 @@ export default function PlayerClient() {
 
           const accessToken = auth?.session?.access_token ?? null;
           const [teamRes, wsRes, ctRes, planPhase] = await Promise.all([
-            supabase.from("teams").select("plan_tier, club_theme_color, sport, strength_auto_send, strength_send_mode").eq("id", prof.team_id).maybeSingle(),
+            getTeamRow(supabase, prof.team_id),
             supabase.from("coach_week_setup").select("season_phase").eq("team_id", prof.team_id).eq("week_start_date", weekStart).maybeSingle(),
             // The RECURRING team programme (no date window) is the base table. Week-dated basketball plans
             // (start_date set) are NOT chosen here — fetchStage4Plan picks the one whose week covers today.
@@ -6342,7 +6340,7 @@ export default function PlayerClient() {
             .eq("player_id", prof.player_id)
             .eq("entry_date", safeDay)
             .maybeSingle(),
-          fetchStage4Plan(prof.player_id, safeDay, resolvedTableName, resolvedSeasonPhase, prof.team_id, resolvedIsBasketball),
+          fetchStage4Plan(prof.player_id, safeDay, resolvedTableName, resolvedSeasonPhase, prof.team_id ?? undefined, resolvedIsBasketball),
         ]);
 
         const { data: srow, error: sErr } = sessionRes;
