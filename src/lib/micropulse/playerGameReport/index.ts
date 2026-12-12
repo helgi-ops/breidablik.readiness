@@ -62,6 +62,8 @@ type MatchMetrics = {
   efforts: number; hml: number;
 };
 
+/** Only the `estimated` flag leaves `raw_payload_json`: the whole payload is ~70 KB a row, 23 MB for one season's
+ *  squad matches (12 Dec 2026), and this report reads nothing else from it. */
 const LOAD_COLUMNS =
   "player_id, date, source, total_distance, high_speed_distance, sprint_distance, total_player_load, " +
   "accelerations, decelerations, max_velocity, ima_accel, ima_decel, ima_band3_accel_count, ima_band3_decel_count, " +
@@ -70,7 +72,7 @@ const LOAD_COLUMNS =
   "ima_fr_band58_total_distance, ima_fr_band_bounds, ima_fr_bounds_source, ima_fr_ge24_total_distance, " +
   "ima_fr_band1_total_distance, ima_fr_band2_total_distance, ima_fr_band3_total_distance, ima_fr_band4_total_distance, " +
   "ima_fr_band5_total_distance, ima_fr_band6_total_distance, ima_fr_band7_total_distance, ima_fr_band8_total_distance, " +
-  "jumps, accel_decel_efforts, high_metabolic_load_distance_m, session_duration_minutes, velocity_band6_total_distance, player_load_per_minute, raw_payload_json";
+  "jumps, accel_decel_efforts, high_metabolic_load_distance_m, session_duration_minutes, velocity_band6_total_distance, player_load_per_minute, estimated:raw_payload_json->estimated";
 
 const numOrNull = (v: unknown): number | null => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 
@@ -288,7 +290,7 @@ export async function computePlayerGameReport(
   // "Forgot pod?" estimates are excluded from all baselines/benchmarks/PBs so an
   // estimate can never feed a percentile, a season best, or a future estimate.
   const isEstimated = (load: Record<string, unknown> | undefined): boolean =>
-    !!(load?.raw_payload_json as { estimated?: boolean } | null)?.estimated;
+    !!load?.estimated;
 
   // Long-run keys are averaged only over matches whose Free Running row is readable: a row on Catapult's
   // 3-band default (no 18 s edge) or with unknown edges has no long-run reading, and counting it as 0 would

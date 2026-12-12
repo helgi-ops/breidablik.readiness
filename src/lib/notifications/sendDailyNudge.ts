@@ -110,10 +110,10 @@ export async function sendDailyNudge(
   if (args.nudgeType === "daily_recap") {
     playersWithSession = new Set<string>();
     const { data: loadRows } = await sb
-      .from("player_external_load_daily").select("player_id, total_player_load, raw_payload_json")
+      .from("player_external_load_daily").select("player_id, total_player_load, estimated:raw_payload_json->estimated")
       .in("player_id", optedIn).eq("date", args.dateKey).in("source", ["catapult", "manual", "titan", "kinexon"]);
-    for (const r of (loadRows ?? []) as Array<{ player_id: string; total_player_load: number | null; raw_payload_json: unknown }>) {
-      if ((r.raw_payload_json as { estimated?: boolean } | null)?.estimated) continue;
+    for (const r of (loadRows ?? []) as Array<{ player_id: string; total_player_load: number | null; estimated: boolean | null }>) {
+      if (r.estimated) continue;
       const v = Number(r.total_player_load);
       if (Number.isFinite(v) && v > 0) playersWithSession.add(r.player_id);
     }
