@@ -1,8 +1,12 @@
 import { getValdDailySnapshot } from "./snapshot";
-import type { ValdReadinessAdjustment } from "./types";
+import type { ValdDailySnapshot, ValdReadinessAdjustment } from "./types";
 
 export async function getValdReadinessAdjustment(teamId: string, microplayerId: string, date: string): Promise<ValdReadinessAdjustment> {
-  const snapshot = await getValdDailySnapshot(teamId, microplayerId, date);
+  return valdReadinessAdjustmentFrom(await getValdDailySnapshot(teamId, microplayerId, date));
+}
+
+/** The same adjustment from a snapshot the caller already read (null = no VALD data that day). */
+export function valdReadinessAdjustmentFrom(snapshot: ValdDailySnapshot | null): ValdReadinessAdjustment {
   if (!snapshot) {
     return {
       adjustmentScore: 0,

@@ -35,10 +35,10 @@ type MetricDef = { key: string; unit: string; value: (r: Row) => number };
 const codSum = (r: Row) => num(r.ima_cod_left_high) + num(r.ima_cod_left_medium) + num(r.ima_cod_left_low)
   + num(r.ima_cod_right_high) + num(r.ima_cod_right_medium) + num(r.ima_cod_right_low);
 
-/** Titan Movement-Profile durations live in raw_payload_json.movement_profile. */
+/** Titan Movement-Profile durations live in raw_payload_json.movement_profile (only that key is selected). */
 function mp(r: Row, k: "settled" | "low" | "mid" | "high"): number {
-  const p = r.raw_payload_json as { movement_profile?: Record<string, number | null> } | null;
-  return num(p?.movement_profile?.[k]);
+  const p = r.movement_profile as Record<string, number | null> | null | undefined;
+  return num(p?.[k]);
 }
 
 // IMA signals (Pro S7) — the richest movement read.
@@ -72,7 +72,7 @@ const GPS_METRICS: MetricDef[] = [
   { key: "top_speed", unit: "km/h", value: (r) => num(r.max_velocity) },
 ];
 
-const SELECT = "date, source, jumps, impacts, player_load, total_player_load, raw_payload_json, "
+const SELECT = "date, source, jumps, impacts, player_load, total_player_load, movement_profile:raw_payload_json->movement_profile, "
   + "accel_b2_3_tot_effs_gen2, decel_b2_3_tot_effs_gen2, "
   + "ima_cod_left_high, ima_cod_left_medium, ima_cod_left_low, ima_cod_right_high, ima_cod_right_medium, ima_cod_right_low, "
   + "ima_fr_band58_total_distance, ima_fr_ge18_mp_total_distance, high_speed_distance, sprint_distance, accel_decel_efforts, max_velocity";

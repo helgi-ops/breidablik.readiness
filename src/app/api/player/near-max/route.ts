@@ -12,6 +12,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { requireAuthedPlayerId } from "@/lib/session-rpe/server";
+import { ownTeamIdForPlayer } from "@/lib/notifications/auth";
 import { isFreeLocked } from "@/lib/micropulse/product/freeLock";
 import { loadPlayerNearMax } from "@/lib/micropulse/nearMaxExposure/signalLoad";
 import { formatNearMaxForPlayer } from "@/lib/micropulse/nearMaxExposure/playerCopy";
@@ -25,8 +26,7 @@ export async function GET(req: Request) {
   catch (e) { const m = e instanceof Error ? e.message : "Unauthorized"; return NextResponse.json({ error: m }, { status: 401 }); }
 
   try {
-    const { data: player } = await sb.from("players").select("team_id").eq("id", playerId).maybeSingle();
-    const teamId = (player as { team_id?: string | null } | null)?.team_id ?? null;
+    const teamId = await ownTeamIdForPlayer(sb, playerId);
     if (!teamId) return NextResponse.json({ ok: true, card: null });
     const { data: team } = await sb.from("teams").select("plan_tier, team_type").eq("id", teamId).maybeSingle();
     const t = team as { plan_tier?: string | null; team_type?: string | null } | null;

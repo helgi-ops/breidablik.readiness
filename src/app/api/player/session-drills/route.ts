@@ -14,6 +14,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { requireAuthedPlayerId } from "@/lib/session-rpe/server";
+import { ownTeamIdForPlayer } from "@/lib/notifications/auth";
 import { collapseBouts, normPeriodName } from "@/lib/micropulse/drillActuals";
 
 export const runtime = "nodejs";
@@ -50,8 +51,7 @@ export async function GET(req: Request) {
     const sessionId = new URL(req.url).searchParams.get("sessionId");
     if (!sessionId) return NextResponse.json({ show: false });
 
-    const { data: pl } = await sb.from("players").select("team_id").eq("id", playerId).maybeSingle();
-    const teamId = (pl as { team_id?: string | null } | null)?.team_id ?? null;
+    const teamId = await ownTeamIdForPlayer(sb, playerId);
     if (!teamId) return NextResponse.json({ show: false });
 
     // The player's own team's PUBLISHED session only (enforced server-side).

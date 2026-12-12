@@ -9,7 +9,7 @@ import { loadPeriodization, loadSeasonBlockInputs } from "../loader";
 
 type Row = Record<string, unknown>;
 /** A fake client: every query on a table answers its rows (filters ignored); tables not given are empty. */
-function fakeSb(tables: Record<string, Row[]>) {
+function fakeSb(tables: Record<string, Row[]>, rpc: () => unknown = () => ({ data: null, error: null })) {
   const answer = (table: string, single: boolean) => {
     const rows = tables[table] ?? [];
     return single ? { data: rows[0] ?? null, error: null } : { data: rows, error: null };
@@ -26,7 +26,7 @@ function fakeSb(tables: Record<string, Row[]>) {
       return () => builder(table, range, single);
     },
   });
-  return { from: (t: string) => builder(t), rpc: () => Promise.resolve({ data: null, error: null }) } as never;
+  return { from: (t: string) => builder(t), rpc: () => Promise.resolve(rpc()) } as never;
 }
 
 const pick = (p: Record<string, unknown>) => ({
@@ -43,6 +43,23 @@ describe("loadSeasonBlockInputs = loadPeriodization for the block's fields", () 
     const sb = fakeSb({ match_schedule: fixtures, player_external_load_daily: gps, teams: [{ name: "T", gps_provider: "catapult" }] });
     const args = { teamId: "t1", seasonYear: 2026 };
     expect(pick(await loadSeasonBlockInputs(sb, args))).toEqual(pick(await loadPeriodization(sb, args) as never));
+  });
+
+  it("load summed in the database (team_daily_load_sums) = the same fields; a missing function falls back, a timeout throws", async () => {
+    const gps: Row[] = [];
+    for (let i = 0; i < 250; i++) for (const p of ["p1", "p2", "p3"]) gps.push({ date: day(i), player_id: p, player_load: p === "p3" && i % 5 === 0 ? 0 : 300.25 + ((i * 7 + p.length) % 200), ima_accel: 20, accelerations: null, total_distance: 5000 });
+    const days = [...new Set(gps.map((r) => r.date as string))].map((date) => {
+      const own = gps.filter((r) => r.date === date && (r.player_load as number) > 0).map((r) => r.player_load as number);
+      return { date, load_sum: own.reduce((s, v) => s + v, 0), load_n: own.length, has_ima: true };
+    });
+    const tables = { match_schedule: fixtures, player_external_load_daily: gps, teams: [{ name: "T", gps_provider: "catapult" }] };
+    const args = { teamId: "t1", seasonYear: 2026 };
+    const full = pick(await loadPeriodization(fakeSb(tables), args) as never);
+    expect(full.matchLoad).not.toBeNull();
+    // No GPS rows given here, so the numbers can only come from the summed days.
+    expect(pick(await loadSeasonBlockInputs(fakeSb({ ...tables, player_external_load_daily: [] }, () => ({ data: days, error: null })), args))).toEqual(full);
+    expect(pick(await loadSeasonBlockInputs(fakeSb(tables, () => ({ data: null, error: { code: "PGRST202", message: "no function" } })), args))).toEqual(full);
+    await expect(loadSeasonBlockInputs(fakeSb(tables, () => ({ data: null, error: { code: "57014", message: "statement timeout" } })), args)).rejects.toThrow("statement timeout");
   });
 
   it("sRPE-only team, coach dates set", async () => {

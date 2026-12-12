@@ -93,17 +93,26 @@ export async function resolveMas(teamId: string, client?: SupabaseClient): Promi
  * MSS per player = the higher of a measured max-sprint test and the season-best GPS max velocity
  * (both credible measured values); records which won and, for the GPS path, how many sessions back
  * it (exposure → confidence). MSS is NEVER estimated from an endurance test.
+ *
+ * `playerId` reads only that player's rows: the same answer for them (each player's MSS uses only their own rows),
+ * without the squad's whole GPS history (~7,000 rows for Breiðablik). Use it when one player's number is all you need.
  */
-export async function resolveMss(teamId: string): Promise<Map<string, MssResolved>> {
-  const sb = getSupabaseServer();
+export async function resolveMss(teamId: string, opts: { playerId?: string; client?: SupabaseClient } = {}): Promise<Map<string, MssResolved>> {
+  const sb = opts.client ?? getSupabaseServer();
+  const { playerId } = opts;
 
   const [sprintRes, dailyRes] = await Promise.all([
-    sb.from("player_fitness_test")
-      .select("player_id, test_date, result_value")
-      .eq("team_id", teamId).eq("test_type", "sprint_max").order("test_date", { ascending: false }).limit(5000),
-    fetchAllPages<{ player_id: string; date: string | null; max_velocity: number | null; max_vel: number | null }>((from, to) =>
-      sb.from("player_external_load_daily").select("player_id, date, max_velocity, max_vel")
-        .eq("team_id", teamId).in("source", ["catapult", "manual", "titan", "kinexon"]).range(from, to)),
+    (() => {
+      const q = sb.from("player_fitness_test").select("player_id, test_date, result_value").eq("team_id", teamId).eq("test_type", "sprint_max");
+      return (playerId ? q.eq("player_id", playerId) : q).order("test_date", { ascending: false }).limit(5000);
+    })(),
+    fetchAllPages<{ player_id: string; date: string | null; max_velocity: number | null; max_vel: number | null }>((from, to) => {
+      const q = sb.from("player_external_load_daily").select("player_id, date, max_velocity, max_vel")
+        .eq("team_id", teamId).in("source", ["catapult", "manual", "titan", "kinexon"]);
+      // A full, fixed order is needed to read in pages: without it Postgres may give a row on two pages and leave
+      // another out (12 Dec 2026: two of 15 checked players had a lower top speed than their rows hold).
+      return (playerId ? q.eq("player_id", playerId) : q).order("player_id").order("date").order("source").range(from, to);
+    }),
   ]);
 
   const sprint = new Map<string, { kmh: number; date: string | null }>();

@@ -10,7 +10,8 @@
 
 import { NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
-import { requireAuthedPlayerId, getPlayerTeamId } from "@/lib/session-rpe/server";
+import { requireAuthedPlayerId } from "@/lib/session-rpe/server";
+import { ownTeamIdForPlayer } from "@/lib/notifications/auth";
 import { resolveMas } from "@/lib/micropulse/load/speedZonesData";
 import { isDirectMasSource } from "@/lib/micropulse/load/speedZones";
 
@@ -26,7 +27,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : "Unauthorized" }, { status: 401 });
   }
 
-  const teamId = await getPlayerTeamId(sb, playerId);
+  const teamId = await ownTeamIdForPlayer(sb, playerId);
   if (!teamId) return NextResponse.json({ ok: true, mas: null });
 
   const resolved = (await resolveMas(teamId)).get(playerId) ?? null;

@@ -34,12 +34,13 @@ import {
   buildCatapultReadinessContextFromRows,
   computeHidTrend,
   computeResidualDecel,
+  CATAPULT_DAILY_LOAD_SELECT,
   normalizeCatapultDailyLoadRow,
 } from "@/lib/micropulse/externalLoad";
 import {
   getValdDailySnapshot,
-  getValdInjuryRiskSignals,
-  getValdReadinessAdjustment,
+  valdInjuryRiskSignalsFrom,
+  valdReadinessAdjustmentFrom,
 } from "@/lib/micropulse/vald";
 import {
   computeCompositeLoadConcern,
@@ -156,6 +157,14 @@ export function deriveLightAteState(
   if (raw === "GREEN" || raw === "GREEN_PLUS") return "GREEN";
   return "GRAY";
 }
+
+/**
+ * The GPS columns the decision reads: the normaliser's list plus the ones the mechanical and metabolic load rows
+ * below use. Select THIS instead of `*`, which also sent the raw Catapult payload (~45 KB a row, ~20 rows a player
+ * for 28 days) that nothing here reads. Keep in sync with the two mappers: __tests__/decisionLoadSelect.test.ts.
+ */
+export const DECISION_LOAD_SELECT =
+  `${CATAPULT_DAILY_LOAD_SELECT},ima_accel,ima_decel,ima_cod,cod_events,metabolic_power,metabolic_power_peak,high_metabolic_load_distance_m,time_above_hml_threshold_s,metabolic_data_valid`;
 
 export function toMechanicalLoadSourceRows(
   rawRows: Array<Record<string, unknown>>,
@@ -294,7 +303,7 @@ export async function fetchCatapultRows(
   // Team-wide 28d × dual source → page past the 1000-row cap.
   const data = await fetchAllPages<Record<string, unknown>>((from, to) =>
     sb.from("player_external_load_daily")
-      .select("*")
+      .select(DECISION_LOAD_SELECT)
       .in("source", ["catapult", "manual", "titan", "kinexon"])
       .in("player_id", playerIds)
       .gte("date", startDate)
@@ -631,11 +640,12 @@ export async function buildPlayerSource(args: {
     } : undefined,
   });
 
-  const [valdReadinessAdjustment, valdDailySnapshot, valdInjurySignals] = await Promise.all([
-    getValdReadinessAdjustment(args.teamId, String(args.row.player_id), args.date).catch(() => null),
-    getValdDailySnapshot(args.teamId, String(args.row.player_id), args.date).catch(() => null),
-    getValdInjuryRiskSignals(args.teamId, String(args.row.player_id), args.date).catch(() => null),
-  ]);
+  // One read of the day's VALD snapshot (it was read three times per player). undefined = the read failed: then
+  // there is no adjustment and no signal at all, which is not the same as "no VALD data that day" (null).
+  const valdRead = await getValdDailySnapshot(args.teamId, String(args.row.player_id), args.date).catch(() => undefined);
+  const valdDailySnapshot = valdRead ?? null;
+  const valdReadinessAdjustment = valdRead === undefined ? null : valdReadinessAdjustmentFrom(valdRead);
+  const valdInjurySignals = valdRead === undefined ? null : valdInjuryRiskSignalsFrom(valdRead);
 
   const readinessDecision = buildExplainableReadinessDecision({
     playerId: String(args.row.player_id),
