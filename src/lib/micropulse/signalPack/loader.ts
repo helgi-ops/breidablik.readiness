@@ -10,10 +10,10 @@ import { computeSignalPack, weeklyMonotony, type SignalPack, type Voice } from "
 import { buildWearableRecoveryInput } from "./wearableRecovery";
 import { resolveTeamSport } from "@/lib/micropulse/weekSetup/resolveSport";
 
-const LOAD_DAYS = 35;      // EWMA runway + a few weeks for the monotony norm
-const WELLNESS_DAYS = 42;
-const CMJ_DAYS = 42;
-const WEARABLE_DAYS = 42;  // own-norm baseline for HRV / resting HR / recovery score
+export const LOAD_DAYS = 35;      // EWMA runway + a few weeks for the monotony norm
+export const WELLNESS_DAYS = 42;
+export const CMJ_DAYS = 42;
+export const WEARABLE_DAYS = 42;  // own-norm baseline for HRV / resting HR / recovery score
 
 function addISO(d: string, n: number): string { const x = new Date(`${d}T00:00:00.000Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
 const num = (v: unknown): number | null => (v != null && Number.isFinite(Number(v)) ? Number(v) : null);
@@ -61,7 +61,7 @@ export async function loadTeamSignalPack(sb: SupabaseClient, teamId: string, asO
     fetchAll<Record<string, unknown>>((f, t) => sb.from("player_external_load_daily").select("player_id, date, source, decelerations, high_speed_distance").eq("team_id", teamId).gte("date", loadSince).lte("date", asOf).order("date").range(f, t)),
     fetchAll<Record<string, unknown>>((f, t) => sb.from("player_injuries").select("player_id, injury_date, actual_return_date, body_part").in("player_id", ids).order("injury_date", { ascending: false }).range(f, t)),
     fetchAll<Record<string, unknown>>((f, t) => sb.from("readiness_entries").select("player_id, entry_date, sleep_quality").in("player_id", ids).gte("entry_date", addISO(asOf, -WELLNESS_DAYS)).lte("entry_date", asOf).order("entry_date").range(f, t)),
-    fetchAll<Record<string, unknown>>((f, t) => sb.from("vald_forcedecks_results").select("microplayer_id, jump_height_cm, asymmetry_percent, test_timestamp").in("microplayer_id", ids).gte("test_timestamp", `${addISO(asOf, -CMJ_DAYS)}T00:00:00`).lte("test_timestamp", `${asOf}T23:59:59`).not("jump_height_cm", "is", null).order("test_timestamp").range(f, t)),
+    fetchAll<Record<string, unknown>>((f, t) => sb.from("vald_forcedecks_results").select("microplayer_id, jump_height_cm, asymmetry_percent, test_timestamp").in("microplayer_id", ids).gte("test_timestamp", `${addISO(asOf, -CMJ_DAYS)}T00:00:00`).lte("test_timestamp", `${asOf}T23:59:59`).not("jump_height_cm", "is", null).order("test_timestamp").order("trial_number").order("id").range(f, t)),
     fetchAll<Record<string, unknown>>((f, t) => sb.from("wearable_daily_data").select("player_id, measurement_date, hrv_rmssd_ms, resting_hr_bpm, provider_recovery_score, stress_avg, body_battery").in("player_id", ids).gte("measurement_date", addISO(asOf, -WEARABLE_DAYS)).lte("measurement_date", asOf).order("measurement_date").range(f, t)),
   ]);
 
@@ -84,7 +84,7 @@ export async function loadPlayerSignalPack(sb: SupabaseClient, teamId: string, p
     isBball ? Promise.resolve({ data: [] }) : sb.from("player_external_load_daily").select("player_id, date, source, decelerations, high_speed_distance").eq("player_id", playerId).gte("date", loadSince).lte("date", asOf),
     sb.from("player_injuries").select("player_id, injury_date, actual_return_date, body_part").eq("player_id", playerId).order("injury_date", { ascending: false }).limit(1),
     sb.from("readiness_entries").select("player_id, entry_date, sleep_quality").eq("player_id", playerId).gte("entry_date", addISO(asOf, -WELLNESS_DAYS)).lte("entry_date", asOf),
-    isBball ? Promise.resolve({ data: [] }) : sb.from("vald_forcedecks_results").select("microplayer_id, jump_height_cm, asymmetry_percent, test_timestamp").eq("microplayer_id", playerId).gte("test_timestamp", `${addISO(asOf, -CMJ_DAYS)}T00:00:00`).lte("test_timestamp", `${asOf}T23:59:59`).not("jump_height_cm", "is", null),
+    isBball ? Promise.resolve({ data: [] }) : sb.from("vald_forcedecks_results").select("microplayer_id, jump_height_cm, asymmetry_percent, test_timestamp").eq("microplayer_id", playerId).gte("test_timestamp", `${addISO(asOf, -CMJ_DAYS)}T00:00:00`).lte("test_timestamp", `${asOf}T23:59:59`).not("jump_height_cm", "is", null).order("test_timestamp").order("trial_number").order("id"),
     sb.from("wearable_daily_data").select("player_id, measurement_date, hrv_rmssd_ms, resting_hr_bpm, provider_recovery_score, stress_avg, body_battery").eq("player_id", playerId).gte("measurement_date", addISO(asOf, -WEARABLE_DAYS)).lte("measurement_date", asOf),
   ]);
   const maps = buildMaps(
@@ -98,8 +98,9 @@ export async function loadPlayerSignalPack(sb: SupabaseClient, teamId: string, p
   return assemblePack(playerId, name, asOf, maps, voice);
 }
 
-// ── Shared pure assembly (used by both the team + single-player loaders) ─────
-interface Maps {
+// ── Shared pure assembly (used by both the team + single-player loaders, and the batched
+// robustness team loader, which fetches the same rows once for the whole squad) ─────
+export interface Maps {
   loadBy: Map<string, Map<string, number>>;
   decelBy: Map<string, Map<string, number>>;
   hsrBy: Map<string, Map<string, number>>;
@@ -109,7 +110,7 @@ interface Maps {
   wearableBy: Map<string, Array<{ d: string; hrv: number | null; rhr: number | null; rec: number | null; stress: number | null; body: number | null }>>;
 }
 
-function buildMaps(rpe: Record<string, unknown>[], gps: Record<string, unknown>[], injuries: Record<string, unknown>[], wellness: Record<string, unknown>[], cmj: Record<string, unknown>[], wearable: Record<string, unknown>[] = []): Maps {
+export function buildMaps(rpe: Record<string, unknown>[], gps: Record<string, unknown>[], injuries: Record<string, unknown>[], wellness: Record<string, unknown>[], cmj: Record<string, unknown>[], wearable: Record<string, unknown>[] = []): Maps {
   const loadBy = new Map<string, Map<string, number>>();
   for (const r of rpe) { const pid = String(r.player_id ?? ""); const d = String(r.session_date ?? "").slice(0, 10); const v = num(r.session_load); if (!pid || !d || v == null) continue; let m = loadBy.get(pid); if (!m) { m = new Map(); loadBy.set(pid, m); } m.set(d, (m.get(d) ?? 0) + v); }
   const decelBy = new Map<string, Map<string, number>>(); const hsrBy = new Map<string, Map<string, number>>();
@@ -130,7 +131,9 @@ function buildMaps(rpe: Record<string, unknown>[], gps: Record<string, unknown>[
   return { loadBy, decelBy, hsrBy, injuryBy, sleepBy, cmjBy, wearableBy };
 }
 
-function assemblePack(playerId: string, playerName: string, asOf: string, m: Maps, voice: Voice = "coach"): PlayerSignalPack {
+// CMJ rows: one test has several trials at the same timestamp, so every CMJ read orders by test time, then
+// trial number (then id): the "latest" jump is the last trial of the last test, never the storage order.
+export function assemblePack(playerId: string, playerName: string, asOf: string, m: Maps, voice: Voice = "coach"): PlayerSignalPack {
   const load = m.loadBy.get(playerId) ?? new Map<string, number>();
   const loadS = series(load, asOf, LOAD_DAYS);
   const weekLoads: number[] = []; for (let i = 6; i >= 0; i--) weekLoads.push(load.get(addISO(asOf, -i)) ?? 0);

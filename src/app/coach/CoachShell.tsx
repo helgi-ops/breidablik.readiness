@@ -284,13 +284,20 @@ export default function CoachShell({ children }: { children: React.ReactNode }) 
     };
   }, [mobileDrawerOpen]);
 
-  // Badge counts (pending approvals + today's notes) refresh every 60s. Team-scoped only — it reuses the
-  // team already resolved by the bootstrap effect (currentTeamId), so it never re-reads auth / profiles.
-  // (Onboarding redirect + admin flag + the initial counts are set once in the bootstrap effect above.)
+  // Badge counts (pending approvals + today's notes + goal requests) refresh every 5 min, and ONLY while the
+  // tab is visible: a coach tab left open overnight used to ask every minute (~4,300 queries a day, 2026-12).
+  // When the coach comes back to the tab, the counts refresh at once (at most once a minute).
+  // Team-scoped only — it reuses the team already resolved by the bootstrap effect (currentTeamId), so it
+  // never re-reads auth / profiles. (Onboarding redirect + admin flag + the initial counts are set once in
+  // the bootstrap effect above.)
   useEffect(() => {
     if (!currentTeamId) return;
     let alive = true;
+    let lastRun = Date.now(); // the bootstrap effect just loaded the counts
+    const isVisible = () => typeof document === "undefined" || document.visibilityState === "visible";
     const refresh = async () => {
+      if (!isVisible()) return;
+      lastRun = Date.now();
       const today = new Date().toISOString().slice(0, 10);
       const [pendRes, notesRes] = await Promise.all([
         supabase.from("players").select("id", { count: "exact", head: true }).eq("team_id", currentTeamId).eq("status", "PENDING"),
@@ -302,8 +309,16 @@ export default function CoachShell({ children }: { children: React.ReactNode }) 
       const goals = await fetchGoalsCount();
       if (alive && goals != null) setGoalsCount(goals);
     };
-    const interval = setInterval(refresh, 60_000);
-    return () => { alive = false; clearInterval(interval); };
+    const interval = setInterval(refresh, 5 * 60_000);
+    const onVisible = () => {
+      if (isVisible() && Date.now() - lastRun > 60_000) void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      alive = false;
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [currentTeamId]);
 
   // ── Render ─────────────────────────────────────────────────────────────
