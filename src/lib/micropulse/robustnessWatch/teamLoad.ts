@@ -25,6 +25,7 @@ import {
 import { cmjFatigueFromRows, CMJ_DAYS as FATIGUE_CMJ_DAYS, WELLNESS_DAYS as FATIGUE_WELLNESS_DAYS } from "@/lib/micropulse/cmjFatigue/loader";
 import { loadMatchRecoveryInputs } from "@/lib/micropulse/cmjRecovery/loader";
 import { resolveTeamSport } from "@/lib/micropulse/weekSetup/resolveSport";
+import { activeRoster } from "@/lib/micropulse/coachSignals/activeRoster";
 
 /** RobustnessWatch carries no player identity — re-attach it for the signal rows. */
 export type TeamRobustnessRead = RobustnessWatch & { playerId: string; playerName: string };
@@ -78,7 +79,7 @@ export async function loadTeamRobustnessWatch(
   teamId: string,
   asOf: string,
 ): Promise<TeamRobustnessRead[]> {
-  const { data: players } = await sb.from("players").select("id, full_name, dominant_foot").eq("team_id", teamId).eq("is_active", true);
+  const { data: players } = await activeRoster(sb, teamId);
   const roster = (players ?? []) as Array<{ id: string; full_name: string | null; dominant_foot: string | null }>;
   if (!roster.length) return [];
   const ids = roster.map((p) => p.id);

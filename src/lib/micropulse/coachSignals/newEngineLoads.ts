@@ -18,6 +18,7 @@ import type { QualityId } from "@/lib/micropulse/playerAnalysis/athleteProfile";
 import type { SetLogRow } from "@/lib/client/workingOneRm";
 import { detectSeasonPhases } from "@/lib/micropulse/periodization";
 import type { FitnessTrendLite, BodyCompLite, SpeedZonesLite, PositionFitnessLite, Strength1rmLite, StrengthPhaseLite } from "@/lib/micropulse/coachSignals";
+import { activeRoster } from "@/lib/micropulse/coachSignals/activeRoster";
 
 const BODY_COMP_BAND_PCT = 4; // ±%BF estimate error — a change beyond it is beyond noise
 
@@ -134,7 +135,7 @@ export async function loadTeamStrength1rmLite(sb: SupabaseClient, teamId: string
 export async function loadTeamStrengthPhaseLite(sb: SupabaseClient, teamId: string): Promise<StrengthPhaseLite> {
   const [{ data: fx }, { data: roster }, { data: bc }] = await Promise.all([
     sb.from("match_schedule").select("match_date").eq("team_id", teamId).order("match_date", { ascending: true }),
-    sb.from("players").select("id").eq("team_id", teamId).eq("is_active", true),
+    activeRoster(sb, teamId),
     sb.from("player_body_metrics").select("player_id").eq("team_id", teamId).not("body_fat_pct", "is", null),
   ]);
   const fixtures = ((fx ?? []) as Array<{ match_date: string }>).map((r) => ({ date: r.match_date }));

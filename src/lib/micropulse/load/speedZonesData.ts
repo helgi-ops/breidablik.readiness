@@ -10,6 +10,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseServer } from "@/lib/supabaseServer";
 import { fetchAllPages } from "@/lib/supabasePaginate";
+import { runMemo } from "@/lib/micropulse/runCache";
 import { deriveFitnessTest } from "@/lib/micropulse/load/fitnessTests";
 import { masRunSource, runSourceForMinutes } from "@/lib/micropulse/load/masFromRuns";
 import { MAS_FROM_VIFT } from "@/lib/micropulse/playerAnalysis/fitnessTestSignals";
@@ -48,7 +49,12 @@ function masSourceForType(testType: string | null | undefined): MasSource | null
  * one is not.
  */
 export async function resolveMas(teamId: string, client?: SupabaseClient): Promise<Map<string, MasResolved>> {
-  const sb = client ?? getSupabaseServer();
+  // The signals job asks for the same team's MAS from two loaders: one read per run (runCache).
+  if (!client) return runMemo(`mas:${teamId}`, () => resolveMasUncached(teamId, getSupabaseServer()));
+  return resolveMasUncached(teamId, client);
+}
+
+async function resolveMasUncached(teamId: string, sb: SupabaseClient): Promise<Map<string, MasResolved>> {
 
   const [ftRes, rtRes] = await Promise.all([
     sb.from("player_fitness_test")
@@ -98,6 +104,12 @@ export async function resolveMas(teamId: string, client?: SupabaseClient): Promi
  * without the squad's whole GPS history (~7,000 rows for Breiðablik). Use it when one player's number is all you need.
  */
 export async function resolveMss(teamId: string, opts: { playerId?: string; client?: SupabaseClient } = {}): Promise<Map<string, MssResolved>> {
+  // The whole squad's GPS history (~7 pages for Breiðablik) is read once per signals run, not once per loader.
+  if (!opts.client && !opts.playerId) return runMemo(`mss:${teamId}`, () => resolveMssUncached(teamId, {}));
+  return resolveMssUncached(teamId, opts);
+}
+
+async function resolveMssUncached(teamId: string, opts: { playerId?: string; client?: SupabaseClient }): Promise<Map<string, MssResolved>> {
   const sb = opts.client ?? getSupabaseServer();
   const { playerId } = opts;
 

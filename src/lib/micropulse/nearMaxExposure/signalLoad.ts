@@ -24,6 +24,7 @@ import type { NearMaxLite } from "@/lib/micropulse/coachSignals";
 import { loadSprintDropBatch } from "@/lib/micropulse/sprintSpeedDrop/loader";
 import { buildSprintDropSignalFlag } from "@/lib/micropulse/sprintSpeedDrop";
 import { computeNearMaxExposure, mergeSpeedDays, LOOKBACK_DAYS, type NearMaxRead, type SpeedRow } from "./index";
+import { activeRoster } from "@/lib/micropulse/coachSignals/activeRoster";
 
 /** GPS feeds that carry a real top speed (imputed / seeded rows are not measurements). */
 const GPS_SOURCES = ["catapult", "manual", "titan", "kinexon", "wimu"];
@@ -98,7 +99,7 @@ async function loadRosterReads(sb: SupabaseClient, rosterIn: RosterRow[], todayI
 
 /** The team's flagged players only (the set the Today chip names). */
 export async function loadTeamNearMaxSignals(sb: SupabaseClient, teamId: string, todayIso: string): Promise<NearMaxLite[]> {
-  const { data: players } = await sb.from("players").select("id, full_name, position").eq("team_id", teamId).eq("is_active", true);
+  const { data: players } = await activeRoster(sb, teamId);
   const reads = await loadRosterReads(sb, (players ?? []) as RosterRow[], todayIso);
   const out: NearMaxLite[] = [];
   for (const { player: p, read } of reads) {

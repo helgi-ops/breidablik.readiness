@@ -13,12 +13,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { buildWearableRecoveryInput, wearableRecoveryContributor, type WearableDailyRow } from "@/lib/micropulse/signalPack/wearableRecovery";
 import type { WearableRecoveryReadLite } from "@/lib/micropulse/coachSignals";
+import { activeRoster } from "@/lib/micropulse/coachSignals/activeRoster";
 
 const WINDOW_DAYS = 42; // own-norm baseline (matches the Signal Pack / card)
 const num = (v: unknown): number | null => (v != null && Number.isFinite(Number(v)) ? Number(v) : null);
 
 export async function loadTeamWearableRecovery(sb: SupabaseClient, teamId: string): Promise<WearableRecoveryReadLite[]> {
-  const { data: players } = await sb.from("players").select("id, full_name").eq("team_id", teamId).eq("is_active", true);
+  const { data: players } = await activeRoster(sb, teamId);
   const roster = (players ?? []) as Array<{ id: string; full_name: string | null }>;
   if (roster.length === 0) return [];
   const nameById = new Map(roster.map((p) => [p.id, p.full_name ?? "Player"]));

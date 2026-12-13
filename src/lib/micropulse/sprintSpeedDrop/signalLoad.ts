@@ -17,13 +17,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadSprintDropBatch } from "./loader";
 import { buildSprintDropSignalFlag } from "./index";
 import type { SprintDropLite } from "@/lib/micropulse/coachSignals";
+import { activeRoster } from "@/lib/micropulse/coachSignals/activeRoster";
 
 export async function loadTeamSprintDropSignals(
   sb: SupabaseClient,
   teamId: string,
   todayIso: string,
 ): Promise<SprintDropLite[]> {
-  const { data: players } = await sb.from("players").select("id, full_name").eq("team_id", teamId).eq("is_active", true);
+  const { data: players } = await activeRoster(sb, teamId);
   const roster = (players ?? []) as Array<{ id: string; full_name: string | null }>;
   if (roster.length === 0) return [];
 

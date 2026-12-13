@@ -18,6 +18,7 @@ import { findTeamMatchDates } from "@/lib/micropulse/externalLoad/loadTargets";
 import { EXPLOSIVE_DAY_COLS, explosiveFromRow } from "@/lib/micropulse/explosiveEfforts/acwr";
 import { SERIES_DAYS, computePlayerSpike, type PlayerSpike, type SpikeDay } from "./index";
 import { summarizeTeamSpikes, type SpikePlayer, type SpikeTeamSummary } from "./team";
+import { activeRoster } from "@/lib/micropulse/coachSignals/activeRoster";
 
 export const SPIKE_LOAD_COLS =
   "player_id, date, source, total_player_load, velocity_band5_total_distance, velocity_band6_total_distance, high_speed_distance, sprint_distance, decel_b2_3_tot_effs_gen2, decelerations, " +
@@ -77,9 +78,10 @@ export type TeamSpikeResult = { date: string; players: SpikePlayer[]; summary: S
 /** Spike verdicts for a team's active players on `date` (optionally only `playerIds`, e.g. the player drawer). */
 export async function loadTeamSpikes(sb: SupabaseClient, teamId: string, date: string, opts: { playerIds?: string[] } = {}): Promise<TeamSpikeResult> {
   const from = addDays(date, -(SERIES_DAYS - 1));
-  let q = sb.from("players").select("id, full_name").eq("team_id", teamId).eq("is_active", true);
-  if (opts.playerIds?.length) q = q.in("id", opts.playerIds);
-  const { data: roster, error } = await q;
+  // The whole team's roster is shared within the signals job (activeRoster); a drawer asking for a few players reads just those.
+  const { data: roster, error } = opts.playerIds?.length
+    ? await sb.from("players").select("id, full_name").eq("team_id", teamId).eq("is_active", true).in("id", opts.playerIds)
+    : await activeRoster(sb, teamId);
   if (error) throw new Error(error.message);
   const players = (roster ?? []) as Array<{ id: string; full_name: string | null }>;
   if (!players.length) return { date, players: [], summary: summarizeTeamSpikes([]) };

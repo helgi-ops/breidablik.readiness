@@ -14,6 +14,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { computeFormVsState, type FormRead, type TaggedMatch, type OpponentLevel } from "@/lib/micropulse/formVsState";
+import { activeRoster } from "@/lib/micropulse/coachSignals/activeRoster";
 
 const WINDOW = 100;      // matches per player (effectively the full season) — matches the route
 const OBV_KEY = "OBV";
@@ -38,7 +39,7 @@ type Row = Record<string, unknown>;
  */
 export async function loadTeamFormReads(sb: SupabaseClient, teamId: string): Promise<FormRead[]> {
   // Active players.
-  const { data: players } = await sb.from("players").select("id, full_name, position").eq("team_id", teamId).eq("is_active", true);
+  const { data: players } = await activeRoster(sb, teamId);
   const roster = (players ?? []) as Row[];
   if (roster.length === 0) return [];
 
@@ -47,7 +48,8 @@ export async function loadTeamFormReads(sb: SupabaseClient, teamId: string): Pro
     sb.from("player_match_stats")
       .select("player_id, match_date, opponent, home_away, minutes, metrics")
       .eq("team_id", teamId).not("player_id", "is", null)
-      .order("match_date", { ascending: false }).range(from, to));
+      // match_date alone is not unique: the id tie-break keeps every row on exactly one page.
+      .order("match_date", { ascending: false }).order("id").range(from, to));
 
   // Season baselines (his own OBV per-90 norm).
   const { data: seasonRows } = await sb.from("player_season_stats").select("player_id, metrics").eq("team_id", teamId);
@@ -57,10 +59,18 @@ export async function loadTeamFormReads(sb: SupabaseClient, teamId: string): Pro
     const v = obvOf(s.metrics); if (v != null) baselineByPlayer.set(pid, v);
   }
 
-  // Readiness colour on every match date (team-wide, paged) + schedule results + opponent levels.
+  // Readiness colour on the match dates only (Breiðablik: 26 dates, not all 6,600 check-ins) + schedule
+  // results + opponent levels. Ordered by the unique (player, date) key so paging never drops a row.
+  const matchDates = [...new Set(pmAll.map((r) => String(r.match_date ?? "")).filter(Boolean))];
+  const readChunks: Promise<Row[]>[] = [];
+  for (let i = 0; i < matchDates.length; i += 100) {
+    const dates = matchDates.slice(i, i + 100);
+    readChunks.push(fetchAllPages<Row>((from, to) =>
+      sb.from("readiness_entries").select("player_id, entry_date, color, is_imputed").eq("team_id", teamId)
+        .in("entry_date", dates).order("player_id").order("entry_date").range(from, to)));
+  }
   const [readAll, schedRes, scoutRes] = await Promise.all([
-    fetchAllPages<Row>((from, to) =>
-      sb.from("readiness_entries").select("player_id, entry_date, color, is_imputed").eq("team_id", teamId).range(from, to)),
+    Promise.all(readChunks).then((parts) => parts.flat()),
     sb.from("match_schedule").select("match_date, goals_for, goals_against").eq("team_id", teamId),
     sb.from("scout_team_season").select("opponent_name, league_position").eq("owner_team_id", teamId).not("league_position", "is", null),
   ]);

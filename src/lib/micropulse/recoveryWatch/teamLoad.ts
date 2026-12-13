@@ -13,6 +13,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recoveryWatch, type RecoveryWatchStatus } from "./index";
 import type { AthleteMetricBaseline, BaselineStatus } from "../baselines";
+import { activeRoster } from "@/lib/micropulse/coachSignals/activeRoster";
 
 export type TeamRecoveryRead = {
   playerId: string;
@@ -62,7 +63,7 @@ export async function loadTeamRecoveryWatch(
 
   const [minutesRes, playersRes] = await Promise.all([
     sb.from("match_player_minutes").select("player_id, minutes_played, is_dnp").eq("team_id", teamId).eq("match_date", match.match_date),
-    sb.from("players").select("id, full_name, position").eq("team_id", teamId).eq("is_active", true),
+    activeRoster(sb, teamId),
   ]);
   const nameById = new Map<string, { name: string; position: string | null }>();
   for (const p of (playersRes.data ?? []) as Array<{ id: string; full_name: string | null; position: string | null }>) {
