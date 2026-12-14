@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { DrillLoadRow } from "@/lib/micropulse/drillReport";
 import {
-  classifyStimulus, indexMatchRates, meanStimulus, ownMatchRate, plannedStimulus, samePlan, stimulusBySet, stimulusOfRows, stimulusVerdict,
+  classifyStimulus, indexMatchRates, meanStimulus, ownMatchRate, plannedStimulus, samePlan, stimulusBySet, stimulusOfRows, stimulusReason, stimulusVerdict,
   type MatchRateRow,
 } from "../stimulus";
 
@@ -37,19 +37,33 @@ describe("ownMatchRate", () => {
 
 describe("stimulusOfRows", () => {
   it("reads a tight game as mechanical against each player's own match", () => {
-    const idx = indexMatchRates([...matches("p1", 5), ...matches("p2", 5, 6, 1.5)]);
+    // p4 has matches but did not play: he only helps make the squad's level (needs 3 players with their own).
+    const idx = indexMatchRates([...matches("p1", 5), ...matches("p2", 5, 6, 1.5), ...matches("p4", 5, 8, 1)]);
     // 4 min: p1 9 m HSR (25% of 9/min), 24 starts+stops (600%); p2 6 m (25% of 6/min), 24 (400%).
-    const rows = [row({ player_id: "p1", vel_b5: 9, ima_accel: 12, ima_decel: 12 }), row({ player_id: "p2", vel_b5: 6, ima_accel: 12, ima_decel: 12 }), row({ player_id: "p3", vel_b5: 50 })];
-    const s = stimulusOfRows(rows, "2026-12-14", idx)!;
-    expect(s).toMatchObject({ type: "mechanical", hsrPct: 25, adPct: 500, players: 2, missing: 1 });
+    // p3 has no matches of his own → the squad's (median 8 HSR/min, 1 acc+brk/min): 8 m = 25%, 0 starts+stops = 0%.
+    const rows = [row({ player_id: "p1", vel_b5: 9, ima_accel: 12, ima_decel: 12 }), row({ player_id: "p2", vel_b5: 6, ima_accel: 12, ima_decel: 12 }), row({ player_id: "p3", vel_b5: 8 })];
+    expect(stimulusOfRows(rows, "2026-12-14", idx)).toMatchObject({ type: "mechanical", hsrPct: 25, adPct: 333, players: 3, missing: 0, squadRef: 1 });
+    // With no squad level, he is left out.
+    expect(stimulusOfRows(rows, "2026-12-14", idx, undefined, null)).toMatchObject({ hsrPct: 25, adPct: 500, players: 2, missing: 1, squadRef: 0 });
   });
 
-  it("gives short sets their numbers but no type", () => {
-    const idx = indexMatchRates(matches("p1", 5));
-    const rows = [row({ period_norm: "l1", duration_min: 1.2, vel_b5: 12 }), row({ period_norm: "l2", duration_min: 4, vel_b5: 40 })];
+  it("types every set, flags short ones, and reads each player in it", () => {
+    const idx = indexMatchRates([...matches("p1", 5), ...matches("p2", 5)]);
+    const rows = [
+      row({ period_norm: "l1", duration_min: 1.2, vel_b5: 2, ima_accel: 4, ima_decel: 4 }),
+      row({ period_norm: "l1", player_id: "p2", duration_min: 1.2, vel_b5: 9, ima_accel: 1, ima_decel: 1 }),
+      row({ period_norm: "l2", duration_min: 4, vel_b5: 40 }),
+    ];
     const by = stimulusBySet(rows, "2026-12-14", idx);
-    expect(by.get("l1")).toMatchObject({ type: null, short: true });
-    expect(by.get("l2")).toMatchObject({ type: "locomotive", hsrPct: 111 });
+    const l1 = by.get("l1")!;
+    expect(l1).toMatchObject({ short: true, min: 1.2 });
+    expect(l1.type).not.toBeNull();
+    // p2: 9 m in 1.2 min = 7.5/min = 83% of 9 → locomotive; p1: 2 m = 19%, 6.7 acc+brk/min = 667% → mechanical.
+    expect(l1.perPlayer!.map((p) => [p.playerId, p.type, p.hsrPct])).toEqual([["p2", "locomotive", 83], ["p1", "mechanical", 19]]);
+    expect(l1.mix).toEqual({ locomotive: 1, mechanical: 1 });
+    expect(stimulusReason(l1).en).toContain("Players: 1 locomotive, 1 mechanical.");
+    expect(stimulusReason(l1).en).toContain("A short set (1.2 min)");
+    expect(by.get("l2")).toMatchObject({ type: "locomotive", hsrPct: 111, short: false });
   });
 
   it("averages runs and classifies the mean", () => {

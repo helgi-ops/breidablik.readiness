@@ -140,6 +140,8 @@ export type SsgDetail = {
   planned?: PlannedStimulus | null;
   measured?: (StimulusRead & { runs: number }) | null;
   stimulusRead?: { text: Bi; asPlanned: boolean | null } | null;
+  /** Names for the per-player set reads (the loader adds them). */
+  playerNames?: Record<string, string>;
   /** What the cited study measured, in the library's own words. */
   description: string | null;
   runs: SsgRun[]; // newest first

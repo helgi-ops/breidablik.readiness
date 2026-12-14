@@ -135,6 +135,7 @@ export async function loadSsgDetail(sb: SupabaseClient, teamId: string, formatId
     detail.planned = plannedStimulus(row);
     detail.measured = meanStimulus(detail.runs.map((r) => r.stimulus));
     detail.stimulusRead = stimulusVerdict(detail.planned, detail.measured);
+    detail.playerNames = Object.fromEntries(players.map((p) => [p.id, p.name.trim()]).filter(([, n]) => !!n));
   }
   return detail;
 }

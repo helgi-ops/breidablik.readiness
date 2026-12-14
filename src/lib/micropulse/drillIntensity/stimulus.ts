@@ -38,9 +38,10 @@ export const MECH_AD_PCT = 150;
 export const RATE_MIN_MATCHES = 3;
 export const RATE_MIN_MATCH_MINUTES = 45;
 export const RATE_LOOKBACK_DAYS = 365;
-/** A set shorter than this (median minutes of its players) gets its numbers but no type: in a 1-minute set a few
- *  metres of high-speed running swing the % by tens (S12 on 11 Dec 2026: sets of ~1.2 min read 6–130%). */
-export const SET_TYPE_MIN_MINUTES = 3;
+/** A set shorter than this (median minutes of its players) still gets its type (the coach wants every set read,
+ *  2026-12-14), flagged short: in a 1-minute set a few metres of high-speed running move the % by tens (S12 on
+ *  11 Dec 2026: sets of ~1.2 min read 6–130%). */
+export const SHORT_SET_MINUTES = 3;
 
 export const STIMULUS_LABEL: Record<MeasuredStimulus | "technical", Bi> = {
   mechanical: { en: "Mechanical", is: "Vélrænt" },
@@ -90,6 +91,46 @@ export function ownMatchRate(rows: ReadonlyArray<MatchRateRow> | undefined, date
   return { hsr: rate("hsr"), ad: rate("ad"), n: xs.length };
 }
 
+/** One player in a set (or a run): his own numbers per minute and against his own match level. */
+export type StimulusPlayer = {
+  playerId: string;
+  /** Rested in the set (restingKeys): shown, never counted. */
+  resting: boolean;
+  min: number | null;
+  plPerMin: number | null;
+  distPerMin: number | null;
+  /** High-speed running, m per minute. */
+  hsrPerMin: number | null;
+  /** Accelerations + braking per minute. */
+  adPerMin: number | null;
+  /** The same as % of his own match level per minute (null = no match level). */
+  hsrPct: number | null;
+  adPct: number | null;
+  /** His match level per minute (what the % is of). */
+  matchHsrPerMin: number | null;
+  matchAdPerMin: number | null;
+  /** Whose match level: his own, or the squad's (he has fewer than RATE_MIN_MATCHES matches of 45+ min). */
+  matchRef: "own" | "squad" | null;
+  type: MeasuredStimulus | null;
+};
+
+/**
+ * The squad's match level per minute before `date`: the median of the players who have their own. A player without
+ * his own (fewer than RATE_MIN_MATCHES matches of 45+ min — a new signing, a young player) is read against this, and
+ * it is said so, rather than dropped: otherwise a set of 7 players was typed from 2 (S12, 11 Dec 2026).
+ */
+export function squadMatchRate(idx: MatchRateIndex, date: string): { hsr: number | null; ad: number | null; n: number } | null {
+  const hs: number[] = [], as: number[] = [];
+  for (const rows of idx.values()) {
+    const own = ownMatchRate(rows, date);
+    if (own?.hsr != null) hs.push(own.hsr);
+    if (own?.ad != null) as.push(own.ad);
+  }
+  const med = (xs: number[]) => { if (!xs.length) return null; const v = [...xs].sort((a, b) => a - b); const m = Math.floor(v.length / 2); return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+  if (hs.length < RATE_MIN_MATCHES && as.length < RATE_MIN_MATCHES) return null;
+  return { hsr: hs.length >= RATE_MIN_MATCHES ? med(hs) : null, ad: as.length >= RATE_MIN_MATCHES ? med(as) : null, n: Math.max(hs.length, as.length) };
+}
+
 export type StimulusRead = {
   type: MeasuredStimulus | null;
   /** Mean of the players: high-speed running per minute as % of their own match level. */
@@ -98,63 +139,111 @@ export type StimulusRead = {
   adPct: number | null;
   /** Players read (played and have a match level). */
   players: number;
-  /** Players who played but have no match level (fewer than RATE_MIN_MATCHES matches of 45+ min). */
+  /** Players who played but have no match level at all (no own and no squad level). */
   missing: number;
-  /** A set too short to type (SET_TYPE_MIN_MINUTES): the numbers stand, the type is null. */
+  /** Of the players read, those read against the squad's match level (no own: fewer than RATE_MIN_MATCHES matches). */
+  squadRef?: number;
+  /** A short set (SHORT_SET_MINUTES): typed, but read with care. */
   short?: boolean;
+  /** Minutes of the set (median of the players who played it). */
+  min?: number | null;
+  /** Each player, players first, resting last (sets only). */
+  perPlayer?: StimulusPlayer[];
+  /** How many players are of each type (sets only, players with a match level). */
+  mix?: Partial<Record<MeasuredStimulus, number>>;
 };
 
-type Row = Pick<DrillLoadRow, "player_id" | "period_norm" | "duration_min" | "distance_m" | "vel_b5" | "vel_b6" | "ima_accel" | "ima_decel">;
+type Row = Pick<DrillLoadRow, "player_id" | "period_norm" | "duration_min" | "distance_m" | "player_load" | "vel_b5" | "vel_b6" | "ima_accel" | "ima_decel">;
 const num = (v: unknown): number | null => { if (v == null || v === "") return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
+const r1 = (n: number | null, d = 1) => (n == null ? null : Math.round(n * 10 ** d) / 10 ** d);
 
-/**
- * One run (or one set: pass its rows) against each player's own match level. `resting` = restingKeys of the whole
- * day's rows for the drill (so a set is read with the same players as the drill report shows).
- */
-export function stimulusOfRows(rows: ReadonlyArray<Row>, date: string, idx: MatchRateIndex, resting?: Set<string>): StimulusRead | null {
-  const rest = resting ?? restingKeys(rows);
-  type Acc = { min: number; hsr: number; hsrMin: number; ad: number; adMin: number };
+type Acc = { min: number; pl: number; plMin: number; dist: number; distMin: number; hsr: number; hsrMin: number; ad: number; adMin: number };
+function accumulate(rows: ReadonlyArray<Row>, keep: (r: Row) => boolean): Map<string, Acc> {
   const per = new Map<string, Acc>();
   for (const r of rows) {
-    if (rest.has(`${r.period_norm}|${r.player_id}`)) continue;
+    if (!keep(r)) continue;
     const min = num(r.duration_min);
     if (min == null || !(min > 0)) continue;
-    const a = per.get(r.player_id) ?? { min: 0, hsr: 0, hsrMin: 0, ad: 0, adMin: 0 };
+    const a = per.get(r.player_id) ?? { min: 0, pl: 0, plMin: 0, dist: 0, distMin: 0, hsr: 0, hsrMin: 0, ad: 0, adMin: 0 };
     a.min += min;
+    const pl = num(r.player_load); if (pl != null) { a.pl += pl; a.plMin += min; }
+    const di = num(r.distance_m); if (di != null) { a.dist += di; a.distMin += min; }
     const b5 = num(r.vel_b5), b6 = num(r.vel_b6);
     if (b5 != null || b6 != null) { a.hsr += (b5 ?? 0) + (b6 ?? 0); a.hsrMin += min; }
     const ac = num(r.ima_accel), de = num(r.ima_decel);
     if (ac != null || de != null) { a.ad += (ac ?? 0) + (de ?? 0); a.adMin += min; }
     per.set(r.player_id, a);
   }
+  return per;
+}
+
+type Ref = { hsr: number | null; ad: number | null } | null;
+/** His own match level, else the squad's. */
+function refFor(idx: MatchRateIndex, p: string, date: string, squad: Ref): { ref: Ref; by: "own" | "squad" | null } {
+  const own = ownMatchRate(idx.get(p), date);
+  if (own) return { ref: own, by: "own" };
+  return squad ? { ref: squad, by: "squad" } : { ref: null, by: null };
+}
+
+function playerRead(playerId: string, a: Acc, own: Ref, by: "own" | "squad" | null, resting: boolean): StimulusPlayer {
+  const rate = (v: number, m: number) => (m > 0 ? v / m : null);
+  const hsrPerMin = rate(a.hsr, a.hsrMin), adPerMin = rate(a.ad, a.adMin);
+  const hsrPct = hsrPerMin != null && own?.hsr ? Math.round((hsrPerMin / own.hsr) * 100) : null;
+  const adPct = adPerMin != null && own?.ad ? Math.round((adPerMin / own.ad) * 100) : null;
+  return {
+    playerId, resting, min: r1(a.min),
+    plPerMin: r1(rate(a.pl, a.plMin)), distPerMin: r1(rate(a.dist, a.distMin), 0),
+    hsrPerMin: r1(hsrPerMin), adPerMin: r1(adPerMin, 2), hsrPct, adPct,
+    matchHsrPerMin: r1(own?.hsr ?? null), matchAdPerMin: r1(own?.ad ?? null, 2), matchRef: by,
+    type: resting ? null : classifyStimulus(hsrPct, adPct),
+  };
+}
+
+/**
+ * One run (or one set: pass its rows) against each player's own match level. `resting` = restingKeys of the whole
+ * day's rows for the drill (so a set is read with the same players as the drill report shows).
+ */
+export function stimulusOfRows(rows: ReadonlyArray<Row>, date: string, idx: MatchRateIndex, resting?: Set<string>, squad?: Ref): StimulusRead | null {
+  const rest = resting ?? restingKeys(rows);
+  const per = accumulate(rows, (r) => !rest.has(`${r.period_norm}|${r.player_id}`));
   if (!per.size) return null;
+  const sq = squad === undefined ? squadMatchRate(idx, date) : squad;
   const hsrPcts: number[] = [], adPcts: number[] = [];
-  let read = 0, missing = 0;
+  let read = 0, missing = 0, squadRef = 0;
   for (const [p, a] of per) {
-    const own = ownMatchRate(idx.get(p), date);
-    if (!own) { missing++; continue; }
+    const { ref, by } = refFor(idx, p, date, sq);
+    if (!ref) { missing++; continue; }
     let any = false;
-    if (a.hsrMin > 0 && own.hsr != null && own.hsr > 0) { hsrPcts.push(((a.hsr / a.hsrMin) / own.hsr) * 100); any = true; }
-    if (a.adMin > 0 && own.ad != null && own.ad > 0) { adPcts.push(((a.ad / a.adMin) / own.ad) * 100); any = true; }
-    if (any) read++; else missing++;
+    if (a.hsrMin > 0 && ref.hsr != null && ref.hsr > 0) { hsrPcts.push(((a.hsr / a.hsrMin) / ref.hsr) * 100); any = true; }
+    if (a.adMin > 0 && ref.ad != null && ref.ad > 0) { adPcts.push(((a.ad / a.adMin) / ref.ad) * 100); any = true; }
+    if (any) { read++; if (by === "squad") squadRef++; } else missing++;
   }
   const mean = (xs: number[]) => (xs.length ? Math.round(xs.reduce((s, x) => s + x, 0) / xs.length) : null);
   const hsrPct = mean(hsrPcts), adPct = mean(adPcts);
-  return { type: classifyStimulus(hsrPct, adPct), hsrPct, adPct, players: read, missing };
+  return { type: classifyStimulus(hsrPct, adPct), hsrPct, adPct, players: read, missing, squadRef };
 }
 
 /** Each set of a run, by its period (period_norm). */
 export function stimulusBySet(rows: ReadonlyArray<Row>, date: string, idx: MatchRateIndex): Map<string, StimulusRead> {
   const resting = restingKeys(rows);
+  const squad = squadMatchRate(idx, date);
   const bySet = new Map<string, Row[]>();
   for (const r of rows) { const xs = bySet.get(r.period_norm) ?? []; xs.push(r); bySet.set(r.period_norm, xs); }
   const out = new Map<string, StimulusRead>();
   for (const [norm, xs] of bySet) {
-    const s = stimulusOfRows(xs, date, idx, resting);
+    const s = stimulusOfRows(xs, date, idx, resting, squad);
     if (!s) continue;
-    const mins = xs.filter((r) => !resting.has(`${r.period_norm}|${r.player_id}`)).map((r) => num(r.duration_min)).filter((v): v is number => v != null && v > 0).sort((a, b) => a - b);
+    const isRest = (r: Row) => resting.has(`${r.period_norm}|${r.player_id}`);
+    const mins = xs.filter((r) => !isRest(r)).map((r) => num(r.duration_min)).filter((v): v is number => v != null && v > 0).sort((a, b) => a - b);
     const med = mins.length ? mins[Math.floor(mins.length / 2)] : null;
-    out.set(norm, med != null && med < SET_TYPE_MIN_MINUTES ? { ...s, type: null, short: true } : s);
+    // Every player in the set: those who played (hardest high-speed running first), then those who rested.
+    const read = (rest: boolean) => ([p, acc]: [string, Acc]) => { const { ref, by } = refFor(idx, p, date, squad); return playerRead(p, acc, ref, by, rest); };
+    const played = [...accumulate(xs, (r) => !isRest(r))].map(read(false));
+    const rested = [...accumulate(xs, isRest)].map(read(true));
+    played.sort((a, b) => (b.hsrPct ?? -1) - (a.hsrPct ?? -1) || (b.hsrPerMin ?? -1) - (a.hsrPerMin ?? -1));
+    const mix: Partial<Record<MeasuredStimulus, number>> = {};
+    for (const x of played) if (x.type) mix[x.type] = (mix[x.type] ?? 0) + 1;
+    out.set(norm, { ...s, min: r1(med), short: med != null && med < SHORT_SET_MINUTES, perPlayer: [...played, ...rested], mix });
   }
   return out;
 }
@@ -165,7 +254,7 @@ export function meanStimulus(reads: ReadonlyArray<StimulusRead | null | undefine
   if (!xs.length) return null;
   const m = (k: "hsrPct" | "adPct") => { const v = xs.map((r) => r[k]).filter((y): y is number => y != null); return v.length ? Math.round(v.reduce((s, y) => s + y, 0) / v.length) : null; };
   const hsrPct = m("hsrPct"), adPct = m("adPct");
-  return { type: classifyStimulus(hsrPct, adPct), hsrPct, adPct, players: Math.max(...xs.map((r) => r.players)), missing: Math.max(...xs.map((r) => r.missing)), runs: xs.length };
+  return { type: classifyStimulus(hsrPct, adPct), hsrPct, adPct, players: Math.max(...xs.map((r) => r.players)), missing: Math.max(...xs.map((r) => r.missing)), squadRef: Math.max(...xs.map((r) => r.squadRef ?? 0)), runs: xs.length };
 }
 
 // ── Planned ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -245,6 +334,47 @@ export function stimulusVerdict(planned: PlannedStimulus | null, s: StimulusRead
 }
 
 export const STIMULUS_METHOD: Bi = {
-  en: `Type = what the drill gave each player against his own match minutes, per minute: high-speed running (speed bands 5 + 6) and accelerations + braking (Catapult's IMA counts), only the sets he played, against his matches of ${RATE_MIN_MATCH_MINUTES}+ minutes in the year before (at least ${RATE_MIN_MATCHES}); then the mean of the players. Locomotive = high-speed running ${LOCO_HSR_PCT}% of match level or more; mixed = ${MIXED_HSR_PCT}–${LOCO_HSR_PCT}%; mechanical = under ${MIXED_HSR_PCT}% with accelerations + braking ${MECH_AD_PCT}% or more; light = neither. The cut-offs are MicroPulse's reading of Riboli 2020 (PLoS One 15(9):e0229194: space per player to reach match running) and de Dios-Álvarez 2024 (Biol Sport 41(1):95–106: small pitches give starts and stops, little high-speed running), not a number from a study. Planned = the drill's type in the library, else read from its pitch size per player. Shown, not judged.`,
-  is: `Gerð = það sem drillið gaf hverjum leikmanni miðað við hans eigin leikmínútur, á mínútu: háhraðahlaup (hraðabönd 5 + 6) og hraðaaukningar + hemlanir (IMA-talningar Catapult), aðeins settin sem hann spilaði, miðað við leiki hans með ${RATE_MIN_MATCH_MINUTES}+ mínútur árið á undan (minnst ${RATE_MIN_MATCHES}); svo meðaltal leikmannanna. Hlaupaálag = háhraðahlaup ${LOCO_HSR_PCT}% af leikstigi eða meira; blandað = ${MIXED_HSR_PCT}–${LOCO_HSR_PCT}%; vélrænt = undir ${MIXED_HSR_PCT}% með ${MECH_AD_PCT}% hraðaaukningar + hemlanir eða meira; létt = hvorugt. Mörkin eru lestur MicroPulse á Riboli 2020 (PLoS One 15(9):e0229194: pláss á leikmann til að ná hlaupum leiks) og de Dios-Álvarez 2024 (Biol Sport 41(1):95–106: litlir vellir gefa hraðanir og stopp, lítið háhraðahlaup), ekki tala úr rannsókn. Áætlað = gerð drillsins í safninu, annars lesið úr stærð vallar á leikmann. Sýnt, ekki dæmt.`,
+  en: `Type = what the drill gave each player against his own match minutes, per minute: high-speed running (speed bands 5 + 6) and accelerations + braking (Catapult's IMA counts), only the sets he played, against his matches of ${RATE_MIN_MATCH_MINUTES}+ minutes in the year before (at least ${RATE_MIN_MATCHES}; a player with fewer is read against the squad's match level, the median of the players, and it is said so); then the mean of the players. Locomotive = high-speed running ${LOCO_HSR_PCT}% of match level or more; mixed = ${MIXED_HSR_PCT}–${LOCO_HSR_PCT}%; mechanical = under ${MIXED_HSR_PCT}% with accelerations + braking ${MECH_AD_PCT}% or more; light = neither. The cut-offs are MicroPulse's reading of Riboli 2020 (PLoS One 15(9):e0229194: space per player to reach match running) and de Dios-Álvarez 2024 (Biol Sport 41(1):95–106: small pitches give starts and stops, little high-speed running), not a number from a study. Planned = the drill's type in the library, else read from its pitch size per player. Shown, not judged.`,
+  is: `Gerð = það sem drillið gaf hverjum leikmanni miðað við hans eigin leikmínútur, á mínútu: háhraðahlaup (hraðabönd 5 + 6) og hraðaaukningar + hemlanir (IMA-talningar Catapult), aðeins settin sem hann spilaði, miðað við leiki hans með ${RATE_MIN_MATCH_MINUTES}+ mínútur árið á undan (minnst ${RATE_MIN_MATCHES}; leikmaður með færri er borinn við leikstig hópsins, miðgildi leikmannanna, og það sagt); svo meðaltal leikmannanna. Hlaupaálag = háhraðahlaup ${LOCO_HSR_PCT}% af leikstigi eða meira; blandað = ${MIXED_HSR_PCT}–${LOCO_HSR_PCT}%; vélrænt = undir ${MIXED_HSR_PCT}% með ${MECH_AD_PCT}% hraðaaukningar + hemlanir eða meira; létt = hvorugt. Mörkin eru lestur MicroPulse á Riboli 2020 (PLoS One 15(9):e0229194: pláss á leikmann til að ná hlaupum leiks) og de Dios-Álvarez 2024 (Biol Sport 41(1):95–106: litlir vellir gefa hraðanir og stopp, lítið háhraðahlaup), ekki tala úr rannsókn. Áætlað = gerð drillsins í safninu, annars lesið úr stærð vallar á leikmann. Sýnt, ekki dæmt.`,
 };
+
+/** Why a set (or run) is the type it is, in plain words: the two numbers against the cut-offs, and how the players split. */
+export function stimulusReason(s: StimulusRead): Bi {
+  const h = s.hsrPct, a = s.adPct;
+  const hEn = h == null ? "no high-speed running reading" : `high-speed running ${h}% of the players' match level`;
+  const hIs = h == null ? "engin háhraðahlaupslesning" : `háhraðahlaup ${h}% af leikstigi leikmannanna`;
+  const aEn = a == null ? "" : `accelerations + braking ${a}%`;
+  const aIs = a == null ? "" : `hraðaaukningar + hemlanir ${a}%`;
+  let en: string, is: string;
+  switch (s.type) {
+    case "locomotive":
+      en = `Locomotive: ${hEn} — ${LOCO_HSR_PCT}% or more is match-level running.${aEn ? ` (${aEn}.)` : ""}`;
+      is = `Hlaupaálag: ${hIs} — ${LOCO_HSR_PCT}% eða meira er hlaup á við leik.${aIs ? ` (${aIs}.)` : ""}`;
+      break;
+    case "mixed":
+      en = `Mixed: ${hEn} — between ${MIXED_HSR_PCT}% and ${LOCO_HSR_PCT}%: some running, not match level.${aEn ? ` (${aEn}.)` : ""}`;
+      is = `Blandað: ${hIs} — milli ${MIXED_HSR_PCT}% og ${LOCO_HSR_PCT}%: nokkuð hlaup, ekki á við leik.${aIs ? ` (${aIs}.)` : ""}`;
+      break;
+    case "mechanical":
+      en = `Mechanical: ${hEn} (under ${MIXED_HSR_PCT}%) and ${aEn} (${MECH_AD_PCT}% or more) — many starts and stops, little high-speed running.`;
+      is = `Vélrænt: ${hIs} (undir ${MIXED_HSR_PCT}%) og ${aIs} (${MECH_AD_PCT}% eða meira) — margar hraðanir og stopp, lítið háhraðahlaup.`;
+      break;
+    case "light":
+      en = `Light / technical: ${hEn} (under ${MIXED_HSR_PCT}%) and ${aEn || "accelerations + braking"} (under ${MECH_AD_PCT}%) — neither much running nor many starts and stops.`;
+      is = `Létt / tæknilegt: ${hIs} (undir ${MIXED_HSR_PCT}%) og ${aIs || "hraðaaukningar + hemlanir"} (undir ${MECH_AD_PCT}%) — hvorki mikið hlaup né margar hraðanir og stopp.`;
+      break;
+    default:
+      en = `No type: ${hEn}.`;
+      is = `Engin gerð: ${hIs}.`;
+  }
+  const mix = s.mix ? (Object.entries(s.mix) as Array<[MeasuredStimulus, number]>).filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1]) : [];
+  if (mix.length > 1) {
+    en += ` Players: ${mix.map(([t, n]) => `${n} ${STIMULUS_LABEL[t].en.toLowerCase()}`).join(", ")}.`;
+    is += ` Leikmenn: ${mix.map(([t, n]) => `${n} ${STIMULUS_LABEL[t].is.toLowerCase()}`).join(", ")}.`;
+  }
+  if (s.short) {
+    en += ` A short set (${s.min ?? "<3"} min): a few metres of high-speed running move it a lot — read it with the sets around it.`;
+    is += ` Stutt sett (${s.min != null ? String(s.min).replace(".", ",") : "<3"} mín): nokkrir metrar af háhraðahlaupi hreyfa það mikið — lestu það með settunum í kring.`;
+  }
+  return { en, is };
+}

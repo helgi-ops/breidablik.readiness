@@ -26,7 +26,7 @@ import {
   INTENSITY_DIGITS, INTENSITY_METRICS, STEADY_RUNS, shortDrillName,
   peakText, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric,
 } from "@/lib/micropulse/drillIntensity";
-import { SET_TYPE_MIN_MINUTES, STIMULUS_LABEL, STIMULUS_METHOD, type MeasuredStimulus, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
+import { STIMULUS_LABEL, STIMULUS_METHOD, stimulusReason, type MeasuredStimulus, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 
 const CARD = "rounded-2xl bg-white shadow-card";
 const COLS: MetricKey[] = ["pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
@@ -45,8 +45,9 @@ function TypeCell({ s, L, T, planned }: { s: StimulusRead | null | undefined; L:
   return (
     <span className="block whitespace-nowrap">
       <span className="font-medium text-slate-900">
-        {t ? L(STIMULUS_LABEL[t]) : s.short ? T(`Set under ${SET_TYPE_MIN_MINUTES} min`, `Sett undir ${SET_TYPE_MIN_MINUTES} mín`) : "—"}
+        {t ? L(STIMULUS_LABEL[t]) : "—"}
       </span>
+      {s.short ? <span className="ml-1 text-[10.5px] font-normal text-slate-400" title={T("Short set: a few metres of high-speed running move it a lot", "Stutt sett: nokkrir metrar af háhraðahlaupi hreyfa það mikið")}>{T("short", "stutt")}</span> : null}
       {planned ? (
         <span className="block text-[10.5px] font-normal text-slate-500">
           {off ? T(`planned ${L(STIMULUS_LABEL[planned as MeasuredStimulus]).toLowerCase()}`, `áætlað ${L(STIMULUS_LABEL[planned as MeasuredStimulus]).toLowerCase()}`) : T("as planned", "eins og áætlað")}
@@ -54,6 +55,54 @@ function TypeCell({ s, L, T, planned }: { s: StimulusRead | null | undefined; L:
       ) : null}
       {nums ? <span className="block text-[10.5px] font-normal text-slate-500" title={T("Per minute, as a % of the players' own match level", "Á mínútu, sem % af leikstigi leikmannanna sjálfra")}>{nums}</span> : null}
     </span>
+  );
+}
+
+/** One set, deeper: why it is the type it is, and every player — his load, running and starts and stops per minute,
+ *  against his own match level, and his own type. Players who rested are listed last, never counted. */
+function SetDeep({ s, names, L, T, is }: { s: StimulusRead; names: Record<string, string>; L: (b: Bi) => string; T: (en: string, isText: string) => string; is: boolean }) {
+  const rows = s.perPlayer ?? [];
+  const n = (v: number | null, d: number) => (v == null ? "—" : dec(v, d, is));
+  const pct = (v: number | null) => (v == null ? "—" : `${v}%`);
+  return (
+    <div className="space-y-2">
+      <p className="text-[13px] leading-relaxed text-slate-800">{L(stimulusReason(s))}</p>
+      {rows.length ? (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-[12px]">
+            <thead className="border-b border-slate-200 text-slate-500">
+              <tr>
+                <th scope="col" className="py-1 pr-2 text-left font-medium">{T("Player", "Leikmaður")}</th>
+                <th scope="col" className="py-1 pr-2 text-right font-medium">{T("Min", "Mín")}</th>
+                <th scope="col" className="py-1 pr-2 text-right font-medium">{T("Load / min", "Álag / mín")}</th>
+                <th scope="col" className="py-1 pr-2 text-right font-medium">{T("m / min", "m / mín")}</th>
+                <th scope="col" className="py-1 pr-2 text-right font-medium" title={T("High-speed running (speed bands 5 + 6), metres per minute; his match level under it", "Háhraðahlaup (hraðabönd 5 + 6), metrar á mínútu; leikstig hans undir")}>{T("HSR m / min", "Háhr. m / mín")}</th>
+                <th scope="col" className="py-1 pr-2 text-right font-medium">{T("% of match", "% af leik")}</th>
+                <th scope="col" className="py-1 pr-2 text-right font-medium" title={T("Accelerations + braking per minute; his match level under it", "Hraðaaukningar + hemlanir á mínútu; leikstig hans undir")}>{T("Acc + brk / min", "Hr + hem / mín")}</th>
+                <th scope="col" className="py-1 pr-2 text-right font-medium">{T("% of match", "% af leik")}</th>
+                <th scope="col" className="py-1 text-left font-medium">{T("His type", "Gerð hans")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((p) => (
+                <tr key={p.playerId} className={`border-b border-white/60 ${p.resting ? "text-slate-400" : "text-slate-700"}`}>
+                  <td className="py-1 pr-2 font-medium">{names[p.playerId] ?? T("Player", "Leikmaður")}{p.resting ? <span className="ml-1 font-normal">· {T("rested", "hvíldi")}</span> : null}</td>
+                  <td className="py-1 pr-2 text-right tabular-nums">{n(p.min, 1)}</td>
+                  <td className="py-1 pr-2 text-right tabular-nums">{n(p.plPerMin, 1)}</td>
+                  <td className="py-1 pr-2 text-right tabular-nums">{n(p.distPerMin, 0)}</td>
+                  <td className="py-1 pr-2 text-right tabular-nums">{n(p.hsrPerMin, 1)}{p.matchHsrPerMin != null ? <span className="block text-[10.5px] text-slate-400">{p.matchRef === "squad" ? T("squad match", "leikur hóps") : T("match", "leikur")} {n(p.matchHsrPerMin, 1)}</span> : null}</td>
+                  <td className="py-1 pr-2 text-right tabular-nums">{pct(p.hsrPct)}</td>
+                  <td className="py-1 pr-2 text-right tabular-nums">{n(p.adPerMin, 2)}{p.matchAdPerMin != null ? <span className="block text-[10.5px] text-slate-400">{p.matchRef === "squad" ? T("squad match", "leikur hóps") : T("match", "leikur")} {n(p.matchAdPerMin, 2)}</span> : null}</td>
+                  <td className="py-1 pr-2 text-right tabular-nums">{pct(p.adPct)}</td>
+                  <td className="py-1 text-left">{p.resting ? "—" : p.type ? L(STIMULUS_LABEL[p.type]) : <span className="text-slate-400" title={T("Fewer than 3 matches of 45+ min in the year before", "Færri en 3 leikir með 45+ mín. árið á undan")}>{T("no match level", "ekkert leikstig")}</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      <p className="text-[11.5px] text-slate-500">{T("Per minute of the set, against each player's own matches of 45+ min in the year before; a player with fewer than 3 such matches against the squad's (“squad match”). The set's type is the mean of the players who played it.", "Á mínútu settsins, miðað við leiki hvers leikmanns með 45+ mín. árið á undan; leikmaður með færri en 3 slíka leiki miðað við hópinn („leikur hóps“). Gerð settsins er meðaltal leikmannanna sem spiluðu það.")}</p>
+    </div>
   );
 }
 
@@ -639,6 +688,7 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
   const showPeak = d.runs.some((r) => r.peak?.pl != null);
   const showType = d.runs.some((r) => r.stimulus != null);
   const setTypes = d.runs.some((r) => r.setStimulus && Object.keys(r.setStimulus).length);
+  const [openSet, setOpenSet] = React.useState<string | null>(null);
   return (
     <>
       <section className={`${CARD} grid gap-4 p-4 md:grid-cols-[minmax(0,340px)_1fr] md:p-5`}>
@@ -674,8 +724,12 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
               {d.measured?.runs ? <span className="ml-1.5 font-normal normal-case tracking-normal text-slate-500">· {d.measured.runs === 1 ? T("1 run", "1 keyrsla") : T(`mean of ${d.measured.runs} runs`, `meðaltal ${d.measured.runs} keyrslna`)}</span> : null}
             </p>
             <p className="mt-1 text-[14px] leading-relaxed text-slate-800">{L(d.stimulusRead.text)}</p>
-            {d.measured && d.measured.missing ? (
-              <p className="mt-1 text-[12px] text-slate-500">{T(`${d.measured.players} players read; ${d.measured.missing} without 3 matches of 45+ min in the year before left out.`, `${d.measured.players} leikmenn lesnir; ${d.measured.missing} án 3 leikja með 45+ mín. árið á undan ekki með.`)}</p>
+            {d.measured && (d.measured.squadRef || d.measured.missing) ? (
+              <p className="mt-1 text-[12px] text-slate-500">
+                {T(`${d.measured.players} players read`, `${d.measured.players} leikmenn lesnir`)}
+                {d.measured.squadRef ? T(`; ${d.measured.squadRef} with fewer than 3 matches of 45+ min against the squad's match level`, `; ${d.measured.squadRef} með færri en 3 leiki með 45+ mín. miðað við leikstig hópsins`) : ""}
+                {d.measured.missing ? T(`; ${d.measured.missing} with no match level left out`, `; ${d.measured.missing} án leikstigs ekki með`) : ""}.
+              </p>
             ) : null}
           </div>
         ) : null}
@@ -755,7 +809,7 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
           <h2 className="text-[16px] font-semibold text-slate-900">{T("Every set", "Hvert sett")} <span className="font-normal text-slate-500">· {d.runs.reduce((n, r) => n + r.setRows.length, 0)} {T("sets in", "sett í")} {d.runs.length} {d.runs.length === 1 ? T("run", "keyrslu") : T("runs", "keyrslum")}</span></h2>
           <p className="mt-1 text-[12px] text-slate-500">
             {T("Each set is the mean of the players who played it. Players far below the group in a set (the other half of a rotation, a sub waiting) rest in it and are counted apart.", "Hvert sett er meðaltal leikmannanna sem spiluðu það. Leikmenn langt undir hópnum í setti (hinn helmingur skiptingar, varamaður sem bíður) hvíla í því og eru taldir sér.")}
-            {setTypes ? T(` Type per set from ${SET_TYPE_MIN_MINUTES} min: a shorter set gets its numbers but no type — a few metres of high-speed running swing it too much.`, ` Gerð á sett frá ${SET_TYPE_MIN_MINUTES} mín.: styttra sett fær tölurnar en enga gerð — nokkrir metrar af háhraðahlaupi sveifla henni of mikið.`) : null}
+            {setTypes ? T(" Click a set to see why it is mechanical, mixed or locomotive, player by player. A short set is marked: a few metres of high-speed running move it a lot.", " Smelltu á sett til að sjá hvers vegna það er vélrænt, blandað eða hlaupaálag, leikmann fyrir leikmann. Stutt sett er merkt: nokkrir metrar af háhraðahlaupi hreyfa það mikið.") : null}
           </p>
           <div className="mt-2 space-y-2">
             {d.runs.map((r, ri) => (
@@ -779,16 +833,38 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
                       </tr>
                     </thead>
                     <tbody>
-                      {r.setRows.map((st, i) => (
-                        <tr key={st.norm ?? i} className="border-b border-slate-50 text-slate-700">
-                          <td className="py-1 pr-2">{st.boutNo ?? i + 1}</td>
+                      {r.setRows.map((st, i) => {
+                        const ss = r.setStimulus?.[st.norm];
+                        const key = `${r.date}|${st.norm}`;
+                        const open = openSet === key;
+                        const span = 4 + cols.length + (setTypes ? 1 : 0);
+                        return (
+                        <React.Fragment key={st.norm ?? i}>
+                        <tr onClick={ss ? () => setOpenSet(open ? null : key) : undefined}
+                          className={`border-b border-slate-50 text-slate-700 ${ss ? "cursor-pointer hover:bg-slate-50" : ""} ${open ? "bg-[#f4f6ff]" : ""}`}>
+                          <td className="py-1 pr-2">
+                            {ss ? (
+                              <button type="button" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpenSet(open ? null : key); }} className="font-medium text-[#2740e6] hover:underline">
+                                {open ? "▾" : "▸"} {st.boutNo ?? i + 1}
+                              </button>
+                            ) : (st.boutNo ?? i + 1)}
+                          </td>
                           <td className="py-1 pr-2 text-right tabular-nums">{st.players}{st.resting ? <span className="text-slate-400"> · {st.resting}</span> : null}</td>
                           <td className="py-1 pr-2 text-right tabular-nums">{st.m.min == null ? "—" : dec(st.m.min, 1, is)}</td>
                           {setTypes ? <td className="py-1 pr-2 text-left"><TypeCell s={r.setStimulus?.[st.norm]} L={L} T={T} /></td> : null}
                           {cols.map((k) => <td key={k} className="py-1 pr-2 text-right tabular-nums">{cell(st.m, st.pm, k)}</td>)}
                           <td className="py-1 text-right tabular-nums">{st.m.maxV == null ? "—" : dec(st.m.maxV, 1, is)}</td>
                         </tr>
-                      ))}
+                        {open && ss ? (
+                          <tr className="bg-[#f4f6ff]">
+                            <td colSpan={span} className="px-2 pb-3 pt-1">
+                              <SetDeep s={ss} names={d.playerNames ?? {}} L={L} T={T} is={is} />
+                            </td>
+                          </tr>
+                        ) : null}
+                        </React.Fragment>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
