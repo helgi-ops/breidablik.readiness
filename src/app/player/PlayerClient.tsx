@@ -5297,6 +5297,8 @@ export default function PlayerClient() {
     effectiveSeasonPhase?: string,
     fallbackTeamId?: string,
     effectiveIsBasketball?: boolean,
+    /** The day's `v_player_session_today_v2` row, when the caller already asks for it (one read instead of two). */
+    sessionRead?: PromiseLike<{ data: unknown }>,
   ) {
     const tblName = effectiveTableName ?? templateTableName;
     // Passed in by the load, because the teamIsBasketball state set in that same run is not visible here until the
@@ -5351,7 +5353,7 @@ export default function PlayerClient() {
         .eq("player_id", playerId)
         .eq("entry_date", safeDay)
         .maybeSingle(),
-      supabase
+      sessionRead ?? supabase
         .from("v_player_session_today_v2")
         .select("md_day_resolved")
         .eq("player_id", playerId)
@@ -6326,13 +6328,17 @@ export default function PlayerClient() {
         // plan read is itself a sub-chain, so overlapping it with the three small
         // reads is where most of the saving is. (State setters below don't feed
         // fetchStage4Plan, which takes all its inputs as explicit args.)
+        // The day's row is asked for once: shown here and read by the plan. `.then` starts it now, so both wait on
+        // the same answer.
+        const sessionRead = supabase
+          .from("v_player_session_today_v2")
+          .select("player_id,team_id,day_date,planned_focus,readiness_flag,session_type,md_day_resolved")
+          .eq("player_id", prof.player_id)
+          .eq("day_date", safeDay)
+          .maybeSingle()
+          .then((r) => r);
         const [sessionRes, s4, coachFlagRes, p] = await Promise.all([
-          supabase
-            .from("v_player_session_today_v2")
-            .select("player_id,team_id,day_date,planned_focus,readiness_flag,session_type,md_day_resolved")
-            .eq("player_id", prof.player_id)
-            .eq("day_date", safeDay)
-            .maybeSingle(),
+          sessionRead,
           fetchStage4FinalDecision(prof.player_id, safeDay),
           supabase
             .from("v_coach_readiness_today_v8")
@@ -6340,7 +6346,7 @@ export default function PlayerClient() {
             .eq("player_id", prof.player_id)
             .eq("entry_date", safeDay)
             .maybeSingle(),
-          fetchStage4Plan(prof.player_id, safeDay, resolvedTableName, resolvedSeasonPhase, prof.team_id ?? undefined, resolvedIsBasketball),
+          fetchStage4Plan(prof.player_id, safeDay, resolvedTableName, resolvedSeasonPhase, prof.team_id ?? undefined, resolvedIsBasketball, sessionRead),
         ]);
 
         const { data: srow, error: sErr } = sessionRes;

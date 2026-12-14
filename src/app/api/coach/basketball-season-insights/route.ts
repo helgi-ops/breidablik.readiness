@@ -69,7 +69,7 @@ function aggregateGames(rows: Row[]): GameTotals[] {
 async function loadRows(supabase: ReturnType<typeof getSupabase>, teamId: string): Promise<Row[]> {
   return fetchAllPages<Row>((from, to) => supabase.from("player_basketball_match_stats")
     .select("game_id, game_date, opponent, home_away, points, fgm, fga, tpm, tpa, ftm, fta, oreb, dreb, reb, assists, steals, blocks, turnovers, fouls, source_player_name")
-    .eq("team_id", teamId).range(from, to));
+    .eq("team_id", teamId).order("id").range(from, to));
 }
 
 /** Per-GAME detailed team stats — every InStat column from the "Games" file (playtypes, shot

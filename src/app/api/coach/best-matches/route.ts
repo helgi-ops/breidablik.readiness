@@ -89,7 +89,7 @@ export async function GET(req: NextRequest) {
 
   // Source 1: coach-entered Match minutes (excludes DNP — they weren't in the team).
   const mpm = await fetchAllPages<{ player_id: string | null; match_date: string; minutes_played: number | null; is_dnp: boolean | null; started: boolean | null }>(
-    (from, to) => supabase.from("match_player_minutes").select("player_id, match_date, minutes_played, is_dnp, started").eq("team_id", teamId).range(from, to),
+    (from, to) => supabase.from("match_player_minutes").select("player_id, match_date, minutes_played, is_dnp, started").eq("team_id", teamId).order("player_id").order("match_date").range(from, to),
   );
   const fromMinutes = new Map<string, LineupRow[]>();
   for (const r of mpm) {
@@ -100,7 +100,7 @@ export async function GET(req: NextRequest) {
 
   // Source 2 (fallback): per-player stat rows, for dates Match minutes doesn't cover.
   const pms = await fetchAllPages<{ player_id: string | null; match_date: string; minutes: number | null }>(
-    (from, to) => supabase.from("player_match_stats").select("player_id, match_date, minutes").eq("team_id", teamId).not("player_id", "is", null).range(from, to),
+    (from, to) => supabase.from("player_match_stats").select("player_id, match_date, minutes").eq("team_id", teamId).not("player_id", "is", null).order("id").range(from, to),
   );
   const fromStats = new Map<string, LineupRow[]>();
   for (const r of pms) { if (!r.player_id || !dates.has(r.match_date)) continue; push(fromStats, r.match_date, r.player_id, r.minutes); }

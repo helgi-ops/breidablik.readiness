@@ -247,17 +247,17 @@ export async function loadHrForTeam(
       sb.from("player_external_load_daily")
         .select("player_id, date, hr_zone_1_time_s, hr_zone_2_time_s, hr_zone_3_time_s, hr_zone_4_time_s, hr_zone_5_time_s, hr_zone_6_time_s, hr_zone_7_time_s, hr_zone_8_time_s, hr_zone_1_avg_bpm, hr_zone_2_avg_bpm, hr_zone_3_avg_bpm, hr_zone_4_avg_bpm, hr_zone_5_avg_bpm, hr_zone_6_avg_bpm, hr_zone_7_avg_bpm, hr_zone_8_avg_bpm, avg_heart_rate, max_heart_rate, pct_max_heart_rate, pct_avg_heart_rate")
         .eq("team_id", teamId).gte("date", start)
-        .order("date", { ascending: true }).range(from, to)),
+        .order("date", { ascending: true }).order("player_id").order("source").range(from, to)),
     fetchAllPages<Record<string, unknown>>((from, to) =>
       sb.from("session_rpe_entries").select("player_id, session_date, session_load")
         .eq("team_id", teamId).gte("session_date", start)
-        .order("session_date", { ascending: true }).range(from, to)),
+        .order("session_date", { ascending: true }).order("id").range(from, to)),
     sb.from("teams").select("gender").eq("id", teamId).maybeSingle(),
     // Belt days only (max HR set) over a year — for the "highest beat seen" HRmax.
     fetchAllPages<Record<string, unknown>>((from, to) =>
       sb.from("player_external_load_daily").select("player_id, date, max_heart_rate")
         .eq("team_id", teamId).gte("date", peakStart).not("max_heart_rate", "is", null)
-        .order("date", { ascending: true }).order("player_id", { ascending: true }).range(from, to)),
+        .order("date", { ascending: true }).order("player_id", { ascending: true }).order("source").range(from, to)),
   ]);
 
   // Team gender drives the age-formula choice (Gulati for women, else Tanaka). "M"/"F".

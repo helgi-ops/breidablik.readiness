@@ -14,7 +14,7 @@ import type { NormalizedMonitoringSnapshot } from "@/lib/integrations/shared/typ
 // Stage 1b: the per-player engine now lives in ONE place — the shared pipeline.
 // This route keeps its batched squad fetching but calls the shared buildPlayerSource,
 // so the coach and player surfaces can never drift on verdict logic again.
-import { buildPlayerSource } from "@/lib/micropulse/playerDecision";
+import { buildPlayerSource, DECISION_LOAD_SELECT } from "@/lib/micropulse/playerDecision";
 
 export const runtime = "nodejs";
 
@@ -194,7 +194,7 @@ async function fetchCatapultRows(
   const startDate = start.toISOString().slice(0, 10);
   const { data, error } = await sb
     .from("player_external_load_daily")
-    .select("*")
+    .select(DECISION_LOAD_SELECT)
     .in("source", ["catapult", "manual", "titan", "kinexon"])
     .in("player_id", playerIds)
     .gte("date", startDate)

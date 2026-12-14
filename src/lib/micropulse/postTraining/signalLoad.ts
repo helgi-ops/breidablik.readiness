@@ -20,6 +20,7 @@ import { buildLoadPlanForTeam } from "@/lib/micropulse/loadPlan/forTeam";
 import { loadSessionEnough } from "@/lib/micropulse/sessionEnough/loader";
 import type { SessionEnough } from "@/lib/micropulse/sessionEnough";
 import { longRunLoadMetres } from "@/lib/micropulse/longRuns";
+import { activeRoster } from "@/lib/micropulse/coachSignals/activeRoster";
 
 export type PostTrainingSignalInput = {
   ok: boolean;
@@ -30,7 +31,7 @@ export type PostTrainingSignalInput = {
 const num = (v: unknown): number | null => { const n = Number(v); return Number.isFinite(n) ? n : null; };
 
 export async function loadPostTrainingForSignal(sb: SupabaseClient, teamId: string, today: string): Promise<PostTrainingSignalInput> {
-  const { data: players } = await sb.from("players").select("id").eq("team_id", teamId).eq("is_active", true);
+  const { data: players } = await activeRoster(sb, teamId);
   const playerIds = (players ?? []).map((p) => String((p as { id: string }).id));
   if (playerIds.length === 0) return { ok: true, sessionDate: null, plannedVsActual: null };
 
@@ -83,7 +84,7 @@ export async function loadPostTrainingForSignal(sb: SupabaseClient, teamId: stri
  * session-date rule as the post-training route, so the chip and the page answer the same session.
  */
 export async function loadSessionEnoughForSignal(sb: SupabaseClient, teamId: string, today: string): Promise<SessionEnough | null> {
-  const { data: players } = await sb.from("players").select("id").eq("team_id", teamId).eq("is_active", true);
+  const { data: players } = await activeRoster(sb, teamId);
   const playerIds = (players ?? []).map((p) => String((p as { id: string }).id));
   if (playerIds.length === 0) return null;
   const { data: lastRow } = await sb.from("player_external_load_daily")

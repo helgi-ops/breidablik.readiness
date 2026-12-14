@@ -85,7 +85,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     .in("source", ["catapult", "manual", "titan", "kinexon"])
     .gte("date", windowStart)
     .lte("date", today)
-    .range(from, to));
+    .order("player_id").order("date").order("source").range(from, to));
 
   const rows = oneRowPerDate(raw ?? []);
 

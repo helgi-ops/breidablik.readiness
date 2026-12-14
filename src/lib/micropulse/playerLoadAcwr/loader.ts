@@ -85,7 +85,7 @@ export async function loadPlayerLoadAcwrBatch(
           .in("player_id", args.playerIds as string[])
           .in("source", ["catapult", "manual", "titan", "kinexon"])
           .gte("date", startIso).lte("date", args.todayIso)
-          .order("date", { ascending: true }).range(from, to));
+          .order("date", { ascending: true }).order("player_id").order("source").range(from, to));
       return { data: rows, error: null as null | { message: string } };
     } catch (e) {
       return { data: null, error: { message: e instanceof Error ? e.message : "fetch failed" } };

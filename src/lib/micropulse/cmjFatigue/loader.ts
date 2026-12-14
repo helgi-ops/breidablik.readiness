@@ -15,8 +15,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { computeCmjFatigue, type CmjFatigueInput, type CmjFatigueRead, type CmjPoint } from "./index";
 import { loadMatchRecoveryInputs, hoursPostMatch } from "@/lib/micropulse/cmjRecovery/loader";
 
-const CMJ_DAYS = 42;      // trend window for the multi-day slope
-const WELLNESS_DAYS = 28; // personal-norm window for sleep/soreness/stress
+export const CMJ_DAYS = 42;      // trend window for the multi-day slope
+export const WELLNESS_DAYS = 28; // personal-norm window for sleep/soreness/stress
 
 function addISO(d: string, n: number): string {
   const x = new Date(`${d}T00:00:00.000Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10);
@@ -64,7 +64,8 @@ export async function loadCmjFatigue(
       .gte("test_timestamp", cmjSince)
       .lte("test_timestamp", `${asOf}T23:59:59`)
       .not("jump_height_cm", "is", null)
-      .order("test_timestamp"),
+      // Several trials share a test timestamp: last trial last (never the storage order).
+      .order("test_timestamp").order("trial_number").order("id"),
     sb.from("readiness_entries")
       .select("entry_date, sleep_quality, muscle_soreness, stress_mood")
       .eq("player_id", playerId)
@@ -74,7 +75,28 @@ export async function loadCmjFatigue(
     loadMatchRecoveryInputs(sb, teamId, asOf),
   ]);
 
-  const jumps: CmjPoint[] = ((cmjRes.data ?? []) as Array<Record<string, unknown>>)
+  return cmjFatigueFromRows(
+    playerId,
+    asOf,
+    (cmjRes.data ?? []) as Array<Record<string, unknown>>,
+    (wellRes.data ?? []) as Array<Record<string, unknown>>,
+    match,
+  );
+}
+
+/**
+ * The pure half of `loadCmjFatigue`: one player's CMJ rows (ordered by test time) + wellness rows
+ * (ordered by date, last 28 days) + the team's last-match HSR → the fatigue read. Shared with the
+ * batched robustness team loader so a squad is read once, not once per player.
+ */
+export function cmjFatigueFromRows(
+  playerId: string,
+  asOf: string,
+  cmjRows: Array<Record<string, unknown>>,
+  wellRows: Array<Record<string, unknown>>,
+  match: { matchDate: string | null; hsrByPlayer: Map<string, number> },
+): CmjFatigueBundle {
+  const jumps: CmjPoint[] = cmjRows
     .map((r) => ({ ts: String(r.test_timestamp ?? ""), value: num(r.jump_height_cm) }))
     .filter((p): p is CmjPoint => p.ts !== "" && p.value != null);
 
@@ -89,7 +111,6 @@ export async function loadCmjFatigue(
       ? Math.round((latestJump / baselineMean) * 1000) / 10
       : null;
 
-  const wellRows = (wellRes.data ?? []) as Array<Record<string, unknown>>;
   const sleepVals = wellRows.map((r) => num(r.sleep_quality)).filter((v): v is number => v != null);
   const soreVals = wellRows.map((r) => num(r.muscle_soreness)).filter((v): v is number => v != null);
   const stressVals = wellRows.map((r) => num(r.stress_mood)).filter((v): v is number => v != null);

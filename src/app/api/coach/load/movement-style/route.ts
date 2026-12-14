@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
     .in("source", ["catapult", "manual", "titan", "kinexon"])
     .gte("date", start)
     .lte("date", today)
-    .range(from, to));
+    .order("player_id").order("date").order("source").range(from, to));
 
   // Sum per player over the window.
   const cod = new Map<string, number>();

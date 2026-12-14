@@ -152,7 +152,7 @@ export async function loadGoalPlanBase(sb: Sb, teamId: string, playerId: string,
         .select("date, max_velocity, max_vel, player_load, total_distance")
         .eq("player_id", playerId).in("source", GPS_SOURCES)
         .gte("date", gpsFrom).lte("date", todayIso)
-        .order("date", { ascending: true }).range(a, b)), [] as Record<string, unknown>[]),
+        .order("date", { ascending: true }).order("player_id").order("source").range(a, b)), [] as Record<string, unknown>[]),
     safe(sb.from("player_fitness_test").select("result_value").eq("player_id", playerId).eq("test_type", "sprint_max")
       .order("test_date", { ascending: false }).limit(1), { data: null, error: null } as never),
     safe(buildRtpAssessment(sb, playerId, teamId), null as RtpAssessment | null),

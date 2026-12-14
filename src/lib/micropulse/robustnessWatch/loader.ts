@@ -17,13 +17,14 @@ import { computeRobustnessWatch, type RobustnessWatch } from "./index";
 import { loadPlayerSignalPack } from "@/lib/micropulse/signalPack/loader";
 import { ewmaAcwr } from "@/lib/micropulse/signalPack";
 import { RISING_RATIO, SPIKE_RATIO } from "@/lib/micropulse/spike";
-import { loadCmjFatigue } from "@/lib/micropulse/cmjFatigue/loader";
+import { loadCmjFatigue, type CmjFatigueBundle } from "@/lib/micropulse/cmjFatigue/loader";
 import { computePlayerTrend, type DailyZ } from "@/lib/micropulse/playerTrendForecast";
 import { buildInjuryRiskDecision, type InjuryRiskInput } from "@/lib/micropulse/injuryRisk";
-import type { Voice } from "@/lib/micropulse/signalPack";
+import type { Voice, SignalPack } from "@/lib/micropulse/signalPack";
 import { codTotals, type DominantFoot } from "@/lib/micropulse/codAsymmetry";
 
-const LOAD_DAYS = 35;      // EWMA runway for the internal-load ACWR
+export const LOAD_DAYS = 35;      // EWMA runway for the internal-load ACWR
+export const TREND_DAYS = 14;    // z-trend window (athlete_decision_history)
 const NORM_DAYS = 28;      // personal-norm window for the mechanical signals
 
 function addISO(d: string, n: number): string {
@@ -83,9 +84,8 @@ export async function loadRobustnessWatch(
   voice: Voice = "coach",
 ): Promise<RobustnessWatch> {
   const loadSince = addISO(asOf, -LOAD_DAYS);
-  const normSince = addISO(asOf, -NORM_DAYS);
 
-  const trendSince = addISO(asOf, -13); // 14-day z-trend window
+  const trendSince = addISO(asOf, -(TREND_DAYS - 1)); // 14-day z-trend window
 
   const [packBundle, cmj, trendRes, loadRes, sRpeRes] = await Promise.all([
     loadPlayerSignalPack(sb, teamId, playerId, asOf, voice),
@@ -114,13 +114,50 @@ export async function loadRobustnessWatch(
     // input's sleep/soreness z are taken from the signal pack's own reads.
   ]);
 
+  const { data: footRow } = await sb.from("players").select("dominant_foot").eq("id", playerId).maybeSingle();
+
+  return robustnessFromRows({
+    asOf, playerId, playerName,
+    pack: packBundle?.pack ?? null,
+    cmj,
+    trendRows: (trendRes.data ?? []) as Array<{ decision_date: string; z_today: unknown }>,
+    loadRows: (loadRes.data ?? []) as Array<Record<string, unknown>>,
+    sRpeRows: (sRpeRes.data ?? []) as Array<Record<string, unknown>>,
+    dominantFoot: (footRow as { dominant_foot?: unknown } | null)?.dominant_foot ?? null,
+  });
+}
+
+/** Everything one player's robustness watch reads, already fetched. */
+export type RobustnessRows = {
+  asOf: string;
+  playerId: string;
+  playerName: string;
+  /** The player's Signal Pack (null = no pack). */
+  pack: SignalPack | null;
+  cmj: CmjFatigueBundle;
+  /** athlete_decision_history, last 14 days, ordered by date. */
+  trendRows: Array<{ decision_date: string; z_today: unknown }>;
+  /** player_external_load_daily (catapult/manual/titan/kinexon), last 35 days, ordered by date. */
+  loadRows: Array<Record<string, unknown>>;
+  /** session_rpe_entries, last 35 days. */
+  sRpeRows: Array<Record<string, unknown>>;
+  dominantFoot: unknown;
+};
+
+/**
+ * The pure half of `loadRobustnessWatch`. Shared with the batched team loader (teamLoad.ts), which
+ * reads the whole squad once and splits the rows per player, so both give the same watch.
+ */
+export function robustnessFromRows(input: RobustnessRows): RobustnessWatch {
+  const { asOf, playerId, playerName, cmj } = input;
+  const normSince = addISO(asOf, -NORM_DAYS);
   // A day without a z (no check-in) is skipped, never counted as 0.
-  const trendRows: DailyZ[] = ((trendRes.data ?? []) as Array<{ decision_date: string; z_today: unknown }>)
+  const trendRows: DailyZ[] = input.trendRows
     .filter((r) => typeof r.z_today === "number" && Number.isFinite(r.z_today))
     .map((r) => ({ date: r.decision_date, z: r.z_today as number }));
   const trend = computePlayerTrend(trendRows);
 
-  const loadRows = ((loadRes.data ?? []) as Array<Record<string, unknown>>).map((r) => ({
+  const loadRows = input.loadRows.map((r) => ({
     date: String(r.date ?? "").slice(0, 10),
     decelerations: num(r.decelerations),
     high_speed_distance: num(r.high_speed_distance),
@@ -137,7 +174,7 @@ export async function loadRobustnessWatch(
 
   // Internal-load EWMA ACWR (0-filled daily series) for the level + hasLoadSpike.
   const sRpeByDate = new Map<string, number>();
-  for (const r of (sRpeRes.data ?? []) as Array<Record<string, unknown>>) {
+  for (const r of input.sRpeRows) {
     const d = String(r.session_date ?? "").slice(0, 10); const v = num(r.session_load);
     if (d && v != null) sRpeByDate.set(d, (sRpeByDate.get(d) ?? 0) + v);
   }
@@ -170,15 +207,14 @@ export async function loadRobustnessWatch(
   // A day with one side missing is skipped and the % needs enough cuts (codTotals, codAsymmetry.ts).
   const codAsymmetryHighPct = codTotals(loadRows.filter((r) => r.date >= codSince)
     .map((r) => ({ left: r.ima_cod_left_high, right: r.ima_cod_right_high }))).pct;
-  const { data: footRow } = await sb.from("players").select("dominant_foot").eq("id", playerId).maybeSingle();
-  const dominantFoot = (["left", "right", "both"].includes(String(footRow?.dominant_foot))
-    ? (footRow!.dominant_foot as DominantFoot)
+  const dominantFoot = (["left", "right", "both"].includes(String(input.dominantFoot))
+    ? (input.dominantFoot as DominantFoot)
     : null);
 
   // Personal sleep/soreness z for the injury input — reuse the signal pack's sleep
   // read (its cmj/sleep contributors already encode the personal-norm flag). We map
   // a flagged sleep contributor to a conservative z so the recovery rule can fire.
-  const sleepSig = packBundle?.pack.contributors.find((c) => c.key === "sleep");
+  const sleepSig = input.pack?.contributors.find((c) => c.key === "sleep");
   const sleepZ = sleepSig?.flagged ? -1.2 : sleepSig ? 0 : null;
 
   const injuryInput: InjuryRiskInput = {
@@ -197,7 +233,7 @@ export async function loadRobustnessWatch(
     asOf,
     playerId,
     playerName,
-    signalPack: packBundle?.pack ?? { contributors: [], flaggedCount: 0, citation: "" },
+    signalPack: input.pack ?? { contributors: [], flaggedCount: 0, citation: "" },
     injury,
     cmj: cmj.read,
     trend: trend.direction,

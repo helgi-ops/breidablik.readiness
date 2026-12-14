@@ -124,29 +124,75 @@ export async function requireCoachUserId(sb: SupabaseClient, req: Request): Prom
 const PLAYER_LINK_TTL_MS = 60_000;
 const PLAYER_LINK_MAX = 1000;
 const playerLinkCache = new Map<string, { playerId: string; at: number }>();
+const playerTeamCache = new Map<string, { teamId: string; at: number }>();
+// Lookups running right now. The app's ~25 player routes ask in the same second, before the first answer is kept,
+// so without this each of them still read the same row (12 Dec 2026: 7 + 7 reads in one open).
+const playerLinkRunning = new Map<string, Promise<string | null>>();
+const playerTeamRunning = new Map<string, Promise<string | null>>();
 
 /** Test hook. */
 export function resetPlayerLinkCache() {
   playerLinkCache.clear();
+  playerTeamCache.clear();
+  playerLinkRunning.clear();
+  playerTeamRunning.clear();
+}
+
+function keepTeam(playerId: string, teamId: string) {
+  if (playerTeamCache.size >= PLAYER_LINK_MAX) playerTeamCache.clear();
+  playerTeamCache.set(playerId, { teamId, at: Date.now() });
+}
+
+/** One lookup per key at a time; a failed one is never kept (every waiting caller gets its error). */
+function shareRunning(running: Map<string, Promise<string | null>>, key: string, read: () => Promise<string | null>): Promise<string | null> {
+  const now = running.get(key);
+  if (now) return now;
+  const p = read().finally(() => { if (running.get(key) === p) running.delete(key); });
+  running.set(key, p);
+  return p;
 }
 
 export async function resolvePlayerIdForUser(sb: SupabaseClient, userId: string): Promise<string | null> {
   const hit = playerLinkCache.get(userId);
   if (hit && Date.now() - hit.at < PLAYER_LINK_TTL_MS) return hit.playerId;
-  const found = await lookupPlayerIdForUser(sb, userId);
-  if (found) {
-    if (playerLinkCache.size >= PLAYER_LINK_MAX) playerLinkCache.clear();
-    playerLinkCache.set(userId, { playerId: found, at: Date.now() });
-  }
-  return found;
+  return shareRunning(playerLinkRunning, userId, async () => {
+    const found = await lookupPlayerIdForUser(sb, userId);
+    if (found) {
+      if (playerLinkCache.size >= PLAYER_LINK_MAX) playerLinkCache.clear();
+      playerLinkCache.set(userId, { playerId: found, at: Date.now() });
+    }
+    return found;
+  });
+}
+
+/**
+ * The signed-in player's OWN team, kept 60 s like the link above (the link lookup already reads it, so this is
+ * usually no read at all). Only for routes where `playerId` comes from the player's own token: a player who moves
+ * club can see the old team for up to a minute. Anything that decides a COACH's access, or writes a new link, reads
+ * the row fresh (`getPlayerTeamId` in session-rpe/server.ts).
+ */
+export async function ownTeamIdForPlayer(sb: SupabaseClient, playerId: string): Promise<string | null> {
+  const hit = playerTeamCache.get(playerId);
+  if (hit && Date.now() - hit.at < PLAYER_LINK_TTL_MS) return hit.teamId;
+  return shareRunning(playerTeamRunning, playerId, async () => {
+    const { data, error } = await sb.from("players").select("team_id").eq("id", playerId).maybeSingle();
+    if (error) throw new Error(error.message);
+    const teamId = (data as { team_id?: string | null } | null)?.team_id ?? null;
+    if (teamId) keepTeam(playerId, teamId);
+    return teamId;
+  });
 }
 
 async function lookupPlayerIdForUser(sb: SupabaseClient, userId: string): Promise<string | null> {
-  const { data: byPlayers, error: byPlayersErr } = await sb.from("players").select("id").eq("user_id", userId).maybeSingle();
+  const { data: byPlayers, error: byPlayersErr } = await sb.from("players").select("id, team_id").eq("user_id", userId).maybeSingle();
   if (byPlayersErr) throw new Error(byPlayersErr.message);
 
-  const playerFromPlayers = (byPlayers as { id?: string | null } | null)?.id ?? null;
-  if (playerFromPlayers) return playerFromPlayers;
+  const row = byPlayers as { id?: string | null; team_id?: string | null } | null;
+  const playerFromPlayers = row?.id ?? null;
+  if (playerFromPlayers) {
+    if (row?.team_id) keepTeam(playerFromPlayers, row.team_id);
+    return playerFromPlayers;
+  }
 
   const { data: byProfile, error: byProfileErr } = await sb
     .from("profiles")

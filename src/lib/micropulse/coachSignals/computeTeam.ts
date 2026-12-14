@@ -51,11 +51,17 @@ import { loadTeamNearMaxSignals } from "@/lib/micropulse/nearMaxExposure/signalL
 import { loadTeamGoalTestsDue } from "@/lib/micropulse/goalPlan/progressLoader";
 import { loadTeamCmjDoseReads } from "@/lib/micropulse/strengthProgramming/cmjDoseLoader";
 import { cmjTestFacts } from "@/lib/micropulse/strengthProgramming/cmjDose";
+import { withRunCache } from "@/lib/micropulse/runCache";
 
 /** A signal with its owner — playerId null = team-level (chip strip), set = per-player (attention row). */
 export type OwnedSignal = CoachSignal & { playerId: string | null };
 
 export async function computeTeamSignals(sb: SupabaseClient, teamId: string, today: string): Promise<OwnedSignal[]> {
+  // Loaders that need the same team-wide read (GPS top speed, MAS, athlete profiles) share it within this run.
+  return withRunCache(() => computeTeamSignalsUncached(sb, teamId, today));
+}
+
+async function computeTeamSignalsUncached(sb: SupabaseClient, teamId: string, today: string): Promise<OwnedSignal[]> {
   // Team-level reuses of existing engine loaders (no per-player HTTP fan-out);
   // each failure degrades that ONE signal to steady, never the whole compute.
   const [gpf, pt, formReads, robustReads, hrvReads, wearableReads, hrLoadReads, recoveryReads, fitTrendLite, bodyCompLite, speedZonesLite] = await Promise.all([

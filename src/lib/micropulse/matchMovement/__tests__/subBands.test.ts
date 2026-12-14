@@ -14,7 +14,7 @@ const base = {
   ima_band1_decel_count: 30, ima_band2_decel_count: 15, ima_band3_decel_count: 5,
   total_player_load: null, accel_decel_efforts: null, high_speed_distance: null,
   velocity_band6_total_distance: null, sprint_distance: null, max_velocity: null,
-  session_duration_minutes: 90, player_load_per_minute: null, raw_payload_json: null,
+  session_duration_minutes: 90, player_load_per_minute: null, estimated: null,
 };
 
 describe("match movement S&C sub-bands", () => {

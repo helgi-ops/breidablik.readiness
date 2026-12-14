@@ -10,13 +10,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { computeHrvRecoveryTrend, type HrvDaily, type HrvRecoveryRead } from "./index";
+import { activeRoster } from "@/lib/micropulse/coachSignals/activeRoster";
 
 const HRV_WINDOW_DAYS = 35;
 
 export type TeamHrvRead = HrvRecoveryRead & { playerId: string; playerName: string };
 
 export async function loadTeamHrvReads(sb: SupabaseClient, teamId: string): Promise<TeamHrvRead[]> {
-  const { data: players } = await sb.from("players").select("id, full_name").eq("team_id", teamId).eq("is_active", true);
+  const { data: players } = await activeRoster(sb, teamId);
   const roster = (players ?? []) as Array<{ id: string; full_name: string | null }>;
   if (roster.length === 0) return [];
   const nameById = new Map(roster.map((p) => [p.id, p.full_name ?? "Player"]));
@@ -27,7 +28,7 @@ export async function loadTeamHrvReads(sb: SupabaseClient, teamId: string): Prom
       .select("player_id, measurement_date, hrv_rmssd_ms, resting_hr_bpm")
       .in("player_id", roster.map((p) => p.id))
       .gte("measurement_date", start)
-      .order("measurement_date", { ascending: true }).range(from, to));
+      .order("measurement_date", { ascending: true }).order("id").range(from, to));
   if (rows.length === 0) return [];
 
   const byPlayer = new Map<string, HrvDaily[]>();

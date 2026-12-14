@@ -15,6 +15,8 @@ import { supabase } from "@/lib/supabaseClient";
 import { reportLoadTime } from "@/lib/client/reportLoadTime";
 import { getJsonCached } from "@/lib/client/getJsonCached";
 import { getSessionUser } from "@/lib/client/sessionUser";
+import { getMyProfile } from "@/lib/client/sessionRows";
+import { planPreviewWithoutPlayer } from "@/lib/client/planPreview";
 import { useRouter, useSearchParams } from "next/navigation";
 import computeTeamDecision from "@/lib/decision/engine";
 import { classifyNeuralLoad } from "@/lib/neuralLoad/classify";
@@ -2872,6 +2874,16 @@ export default function CoachPage() {
    * ----------------------------- */
   async function loadPlanPreview(): Promise<PlanPreview | null> {
     try {
+      // The view answers from the user's own linked player. A coach account has none, so its answer is fixed
+      // (own team + "GENERIC") and comes from the profile row; the first paint does not wait for the view.
+      const uid = (await getSessionUser(supabase))?.id;
+      const known = uid ? planPreviewWithoutPlayer(await getMyProfile(supabase, uid).catch(() => null)) : null;
+      if (known) {
+        const row = known as unknown as PlanPreview;
+        setPlanPreview(row);
+        return row;
+      }
+
       const { data, error } = await supabase.from("v_coach_plan_preview_today").select("*").maybeSingle();
       if (error) {
         console.error("Plan preview error:", error.message);

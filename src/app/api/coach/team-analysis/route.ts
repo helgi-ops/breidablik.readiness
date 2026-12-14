@@ -139,7 +139,7 @@ async function gatherTeamFacts(
         .in("player_id", playerIds)
         .or(EXCLUDE_PREV_CLUB_OR)
         .gte("date", start28).lte("date", today)
-        .order("date", { ascending: true }).range(from, to));
+        .order("date", { ascending: true }).order("player_id").order("source").range(from, to));
     const dayBuckets = new Map<string, number[]>();
     for (const r of (ext ?? []) as Array<{ date: string; total_player_load: number | null }>) {
       if (r.total_player_load == null || r.total_player_load <= 0) continue;
@@ -206,7 +206,7 @@ async function gatherTeamFacts(
         .select("player_id, input_signals, decision_date")
         .in("player_id", playerIds)
         .gte("decision_date", start28).lte("decision_date", today)
-        .order("decision_date", { ascending: true }).range(from, to));
+        .order("decision_date", { ascending: true }).order("player_id").range(from, to));
     const byPlayer = new Map<string, Array<{ d: string; z: number }>>();
     for (const r of (zh ?? []) as Array<{ player_id: string; input_signals: Record<string, unknown> | null; decision_date: string }>) {
       // input_signals shape varies — z lives under readinessZ in current

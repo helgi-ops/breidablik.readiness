@@ -27,7 +27,7 @@ export async function attachKinexonPayloads<T extends LoadRow>(
       .gte("date", scope.startDate)
       .lte("date", scope.endDate);
     if (scope.teamId) query = query.eq("team_id", scope.teamId);
-    return query.order("date", { ascending: true }).order("player_id", { ascending: true }).range(from, to);
+    return query.order("date", { ascending: true }).order("player_id", { ascending: true }).order("source").range(from, to);
   });
 
   const byKey = new Map(payloads.map((p) => [`${p.player_id}|${p.date}`, p.raw_payload_json]));

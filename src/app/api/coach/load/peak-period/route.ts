@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
       .select("date, window_min, metric, value, unit")
       .eq("player_id", playerId)
       .order("date", { ascending: true })
-      .range(from, to),
+      .order("id").range(from, to),
   );
 
   const rows: PeakPeriodRow[] = (raw ?? [])
@@ -82,7 +82,7 @@ export async function GET(req: NextRequest) {
   // Squad distribution → the percentiles that let "Under-conditioned" fire (a low ceiling
   // at BOTH the short and long window vs teammates). Team-scoped; season-best per player.
   const squadRaw = await fetchAllPages<{ player_id: string; metric: string | null; window_min: number | null; value: number | null }>((from, to) =>
-    sb.from("player_load_peak_period").select("player_id, metric, window_min, value").eq("team_id", teamId).range(from, to));
+    sb.from("player_load_peak_period").select("player_id, metric, window_min, value").eq("team_id", teamId).order("id").range(from, to));
   const squadBest = new Map<string, number>(); // `${player}|${metric}|${window}` → season-best value
   for (const r of squadRaw ?? []) {
     const v = Number(r.value);

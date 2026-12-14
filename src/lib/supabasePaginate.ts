@@ -9,6 +9,10 @@
  *
  * Pass a builder that applies `.range(from, to)` to your query for each page;
  * this loops until a page comes back short. Keep page size at 1000 (the cap).
+ *
+ * ORDER BY A UNIQUE KEY. Each page is its own query, so without `.order(...)` on columns that together are unique
+ * (player_external_load_daily: player_id, date, source) Postgres may return a row on two pages and leave another
+ * out. Ordering by date alone is not enough when a page ends inside a day.
  */
 export const SUPABASE_PAGE = 1000;
 

@@ -81,11 +81,11 @@ export async function GET(req: NextRequest) {
     fetchAllPages<ViewRow>((from, to) =>
       supabase.from("v_coach_readiness_today_v8").select("team_id, entry_date, final_color, final_flag, player_id")
         .in("team_id", teamIds).gte("entry_date", trendFrom).lte("entry_date", today)
-        .order("entry_date", { ascending: true }).range(from, to)),
+        .order("entry_date", { ascending: true }).order("player_id").range(from, to)),
     fetchAllPages<{ team_id: string; date: string; player_load: number | null }>((from, to) =>
       supabase.from("player_external_load_daily").select("team_id, date, player_load")
         .in("team_id", teamIds).or(EXCLUDE_PREV_CLUB_OR).gte("date", loadFrom).lte("date", today)
-        .order("date", { ascending: true }).range(from, to)),
+        .order("date", { ascending: true }).order("player_id").order("source").range(from, to)),
     // Injuries — availability level. player_id (to name who's OUT) + status/dates +
     // estimated_return_date (for expected returns), but NEVER body_part /
     // injury_type / severity / notes — that medical detail stays with the staff.

@@ -56,7 +56,8 @@ type RawRow = {
   // Minutes fallback when a team hasn't hand-entered match minutes.
   session_duration_minutes: number | null;
   player_load_per_minute: number | null;
-  raw_payload_json: { estimated?: boolean } | null;
+  /** `raw_payload_json.estimated` (a "forgot pod?" estimate). Only the flag is read, never the whole payload (~70 KB a row). */
+  estimated: boolean | null;
 };
 
 const n = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -138,7 +139,7 @@ const LOAD_COLS =
   "ima_fr_ge18_stride_count, ima_fr_ge18_event_count, ima_fr_ge18_mp_event_count, " +
   "ima_band1_decel_count, ima_band2_decel_count, ima_band3_decel_count, " +
   "total_player_load, accel_decel_efforts, high_speed_distance, " +
-  "velocity_band6_total_distance, sprint_distance, max_velocity, session_duration_minutes, player_load_per_minute, raw_payload_json";
+  "velocity_band6_total_distance, sprint_distance, max_velocity, session_duration_minutes, player_load_per_minute, estimated:raw_payload_json->estimated";
 
 /** Minimum minutes for a match to count — below this the per-minute rates are noisy. */
 const MIN_MINUTES = 20;
@@ -247,7 +248,7 @@ export async function computeMatchMovement(args: { teamId: string; sinceDays?: n
   for (const { row, minutes } of appearances) {
     const meta = nameById.get(row.player_id);
     if (!meta) continue;
-    const estimated = !!row.raw_payload_json?.estimated;
+    const estimated = !!row.estimated;
     const contaminated = isContaminatedForBenchmark(verdicts.get(verdictKey(row.player_id, row.date)));
     if (variant === "ima") {
       if (row.ima_total == null) continue; // no IMA captured

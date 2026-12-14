@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabaseServer";
 import { getPlayerTeamId, requireAuthedPlayerId } from "@/lib/session-rpe/server";
+import { ownTeamIdForPlayer } from "@/lib/notifications/auth";
 import { authErrorToResponse } from "@/lib/auth/httpError";
 import { GoalPlanError } from "@/lib/micropulse/goalPlan/store";
 
@@ -10,7 +11,8 @@ type Sb = ReturnType<typeof getSupabaseServer>;
 
 export async function requireGoalPlayer(sb: Sb, req: Request) {
   const { userId, playerId } = await requireAuthedPlayerId(sb, req);
-  const teamId = await getPlayerTeamId(sb, playerId);
+  // Reads use the kept team (up to a minute old); a write stores the team on the plan, so it reads the row fresh.
+  const teamId = req.method === "GET" ? await ownTeamIdForPlayer(sb, playerId) : await getPlayerTeamId(sb, playerId);
   if (!teamId) throw new GoalPlanError(403, "No team", "Ekkert lið");
   const { data: locked } = await sb.rpc("is_free_locked_team", { p_team_id: teamId });
   if (locked === true) throw new GoalPlanError(402, "Not on this plan", "Ekki í áskrift liðsins");

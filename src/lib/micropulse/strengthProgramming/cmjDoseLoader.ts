@@ -9,6 +9,7 @@ import { loadMatchRecoveryInputs, hoursPostMatch } from "@/lib/micropulse/cmjRec
 import { CMJ_BASELINE_RULE } from "@/lib/micropulse/vald/flagFreshness";
 import { readCmjTestDay, testDayFor, type CmjDoseTest, type CmjTestDay, type CmjTrial } from "./cmjDose";
 import type { MdContext } from "./types";
+import { activeRoster } from "@/lib/micropulse/coachSignals/activeRoster";
 
 const DAY = 86_400_000;
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
@@ -121,7 +122,7 @@ export async function loadTeamCmjDoseReads(sb: SupabaseClient, teamId: string, t
   if (!dates["MD-2"] && !dates["MD-1"]) return [];
   const earliest = (dates["MD-2"] ?? dates["MD-1"]) as string;
 
-  const { data: roster } = await sb.from("players").select("id, full_name").eq("team_id", teamId).eq("is_active", true);
+  const { data: roster } = await activeRoster(sb, teamId);
   const names = new Map(((roster ?? []) as Array<{ id: string; full_name: string | null }>).map((p) => [p.id, p.full_name ?? ""]));
   if (!names.size) return [];
 

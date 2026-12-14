@@ -14,6 +14,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { requireAuthedPlayerId } from "@/lib/session-rpe/server";
+import { ownTeamIdForPlayer } from "@/lib/notifications/auth";
 import { resolveMss } from "@/lib/micropulse/load/speedZonesData";
 import { profileFromDrillLoadRow, sessionLoadProfile, mergeLoadFactors } from "@/lib/micropulse/load/drillLoadProfile";
 import { collapseBouts } from "@/lib/micropulse/drillActuals";
@@ -58,8 +59,7 @@ export async function GET(req: Request) {
     const date = new URL(req.url).searchParams.get("date");
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NextResponse.json({ show: false });
 
-    const { data: pl } = await sb.from("players").select("team_id").eq("id", playerId).maybeSingle();
-    const teamId = (pl as { team_id?: string | null } | null)?.team_id ?? null;
+    const teamId = await ownTeamIdForPlayer(sb, playerId);
     if (!teamId) return NextResponse.json({ show: false });
 
     const cols = "drill_id, bout_no, period_name, period_order, distance_m, hir_total, vel_b5, vel_b6, max_velocity, accel_b23, decel_b23, accel_total, decel_total, player_load, ima_cod_total, high_ima, long_runs, long_run_strides, duration_min";
@@ -96,9 +96,10 @@ export async function GET(req: Request) {
     // rolled up to the session. Descriptive; never the readiness colour. Best-effort — a
     // failure just omits the profile, never breaks the card.
     let loadProfile: ReturnType<typeof sessionLoadProfile> | null = null;
-    try {
+    // No drills that day → nothing to profile, so nothing more is read (a rest day, or a day before the sync).
+    if (rows.length) try {
       const [mssMap, { data: lf }] = await Promise.all([
-        resolveMss(teamId),
+        resolveMss(teamId, { playerId }), // his own rows: the whole squad's was 7 pages for one number
         sb.from("team_load_factors").select("factors").eq("team_id", teamId).maybeSingle(),
       ]);
       const mss = mssMap.get(playerId)?.mssKmh ?? null;

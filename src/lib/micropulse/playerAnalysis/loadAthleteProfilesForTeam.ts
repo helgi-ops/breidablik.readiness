@@ -12,6 +12,7 @@
 
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
 import { fetchAllPages } from "@/lib/supabasePaginate";
+import { runMemo } from "@/lib/micropulse/runCache";
 import {
   reduceGps, reduceForceDecks, reduceImtp, reduceVbt, reduceMatchDurability, mergeSignals, IMTP_REL_CODE, IMTP_ABS_CODE,
   type GpsRow, type ForceDeckRow, type ImtpMetricRow, type VbtRow,
@@ -28,6 +29,10 @@ import { buildAthleteProfile, type SquadAthletePlayer, type SquadAthleteInput, t
 export type RosterRow = { id: string; full_name: string; position: string | null; sport: string | null };
 
 export async function loadRoster(teamId: string): Promise<RosterRow[]> {
+  return runMemo(`athleteRoster:${teamId}`, () => loadRosterUncached(teamId));
+}
+
+async function loadRosterUncached(teamId: string): Promise<RosterRow[]> {
   const supabase = getSupabase();
   const { data } = await supabase.from("players").select("id, full_name, position, sport, is_active").eq("team_id", teamId).eq("is_active", true);
   return ((data ?? []) as Array<{ id: string; full_name: string | null; position: string | null; sport: string | null }>)
@@ -46,7 +51,8 @@ export async function loadAthleteSignals(teamId: string, opts: { analysis?: bool
   const supabase = getSupabase();
   const gps = await fetchAllPages<GpsRow>((from, to) => supabase.from("player_external_load_daily")
     .select("player_id, date, max_velocity, ima_accel, accelerations, ima_decel, decelerations, ima_cod, cod_events, high_speed_distance, hir_dist, total_distance, session_duration_minutes, accel_b2_3_tot_effs_gen2, decel_b2_3_tot_effs_gen2, ima_clock_gen2, metabolic_power, metabolic_power_peak, player_load_per_minute, velocity_band6_total_distance, total_player_load")
-    .eq("team_id", teamId).range(from, to));
+    // Full unique order (the primary key) so no row lands on two pages or on none.
+    .eq("team_id", teamId).order("player_id").order("date").order("source").range(from, to));
   // Paged (2026-11-30): `.limit(5000)` still stopped at 1000 rows, and Breiðablik has 1119 ForceDecks rows.
   const fd = await fetchAllPages<ForceDeckRow>((from, to) => supabase.from("vald_forcedecks_results")
     .select("microplayer_id, test_timestamp, test_type, rsi_mod, relative_peak_power_w_kg, asymmetry_percent, is_valid")
@@ -150,6 +156,15 @@ export function athleteSquadInput(roster: RosterRow[], signals: Map<string, Athl
  * AthleteProfile (built against the whole-squad pool, so percentiles are consistent).
  */
 export async function loadAthleteProfilesForTeam(teamId: string): Promise<{
+  roster: RosterRow[];
+  signals: Map<string, AthleteSignalSet>;
+  profiles: Map<string, AthleteProfile>;
+}> {
+  // Game-plan fit and position fitness both need this in the signals job: one read per run (runCache).
+  return runMemo(`athleteProfiles:${teamId}`, () => loadAthleteProfilesUncached(teamId));
+}
+
+async function loadAthleteProfilesUncached(teamId: string): Promise<{
   roster: RosterRow[];
   signals: Map<string, AthleteSignalSet>;
   profiles: Map<string, AthleteProfile>;

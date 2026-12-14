@@ -91,7 +91,7 @@ export async function loadTeamPriorityInput(sb: Sb, teamId: string, todayIso: st
         .in("microplayer_id", ids).eq("test_type", "CMJ")
         .gte("test_timestamp", `${jumpFrom}T00:00:00Z`).lte("test_timestamp", `${todayIso}T23:59:59Z`)
         .not("jump_height_cm", "is", null)
-        .order("microplayer_id", { ascending: true }).order("test_timestamp", { ascending: true }).range(a, b)),
+        .order("microplayer_id", { ascending: true }).order("test_timestamp", { ascending: true }).order("id").range(a, b)),
     // 10 m sprints from the team's own test days only (one protocol; never an uploaded assessment's other gates).
     fetchAllPages<Record<string, unknown>>((a, b) =>
       sb.from("player_fitness_test").select("id, player_id, test_date, result_value")

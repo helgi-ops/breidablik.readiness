@@ -67,7 +67,7 @@ async function detectCmj(sb: SupabaseClient, since: string, teamId: string | und
   if (!ids.length) return { candidates: [], detected: [] };
   const history = await fetchAllPages<Row>((from, to) =>
     sb.from("vald_forcedecks_results").select("microplayer_id, raw_test_id, test_timestamp, jump_height_cm")
-      .in("microplayer_id", ids).not("jump_height_cm", "is", null).order("test_timestamp", { ascending: true }).range(from, to));
+      .in("microplayer_id", ids).not("jump_height_cm", "is", null).order("test_timestamp", { ascending: true }).order("id").range(from, to));
   return { candidates: ids, detected: detectAll("cmj_jump_height", bestPerTest(history, (r) => num(r.jump_height_cm)), now, recencyDays) };
 }
 
@@ -80,7 +80,7 @@ async function detectNordic(sb: SupabaseClient, since: string, teamId: string | 
   if (!ids.length) return { candidates: [], detected: [] };
   const history = await fetchAllPages<Row>((from, to) =>
     sb.from("vald_nordbord_results").select("microplayer_id, raw_test_id, test_timestamp, left_peak_force_n, right_peak_force_n")
-      .in("microplayer_id", ids).order("test_timestamp", { ascending: true }).range(from, to));
+      .in("microplayer_id", ids).order("test_timestamp", { ascending: true }).order("id").range(from, to));
   return { candidates: ids, detected: detectAll("nordic_peak_force", bestPerTest(history, bestOf), now, recencyDays) };
 }
 
@@ -95,7 +95,7 @@ async function detectImtp(sb: SupabaseClient, since: string, teamId: string | un
   if (!ids.length) return { candidates: [], detected: [] };
   const history = (await fetchAllPages<Row>((from, to) =>
     sb.from("vald_test_metrics").select("microplayer_id, raw_test_id, test_timestamp, test_type, value")
-      .in("microplayer_id", ids).eq("metric_code", "PEAK_VERTICAL_FORCE").order("test_timestamp", { ascending: true }).range(from, to)))
+      .in("microplayer_id", ids).eq("metric_code", "PEAK_VERTICAL_FORCE").order("test_timestamp", { ascending: true }).order("id").range(from, to)))
     .filter(isImtp);
   return { candidates: ids, detected: detectAll("imtp_peak_force", bestPerTest(history, (r) => num(r.value)), now, recencyDays) };
 }

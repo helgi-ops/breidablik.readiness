@@ -19,7 +19,7 @@ export async function loadDrillIntensity(sb: SupabaseClient, teamId: string): Pr
     sb.from("player_drill_load").select(ROW_COLS)
       .eq("team_id", teamId).not("drill_id", "is", null)
       .order("session_date", { ascending: false }).order("period_order", { ascending: true }).order("period_norm", { ascending: true }).order("player_id", { ascending: true })
-      .range(f, t) as unknown as Page<IntensityRow>,
+      .order("source").range(f, t) as unknown as Page<IntensityRow>,
   );
   const ids = [...new Set(rows.map((r) => r.drill_id).filter((x): x is string => !!x))];
   const drills: IntensityLib[] = [];
@@ -55,7 +55,7 @@ export async function loadMatchPeaks(sb: SupabaseClient, teamId: string, firstRu
       sb.from("player_load_peak_period").select("player_id, date, window_min, metric, value")
         .eq("team_id", teamId).in("date", dates.slice(i, i + DATE_CHUNK)).in("metric", ["player_load", "distance"]).in("window_min", [...PEAK_WINDOWS])
         .order("date", { ascending: true }).order("player_id", { ascending: true }).order("window_min", { ascending: true }).order("metric", { ascending: true })
-        .range(f, t) as unknown as Page<P>,
+        .order("id").range(f, t) as unknown as Page<P>,
     );
     for (const r of part) {
       if (!ok.has(`${r.player_id}::${r.date}`)) continue;

@@ -1,10 +1,14 @@
 import "server-only";
 
 import { getValdDailySnapshot } from "./snapshot";
-import type { ValdInjuryRiskSignals } from "./types";
+import type { ValdDailySnapshot, ValdInjuryRiskSignals } from "./types";
 
 export async function getValdInjuryRiskSignals(teamId: string, microplayerId: string, date: string): Promise<ValdInjuryRiskSignals> {
-  const snapshot = await getValdDailySnapshot(teamId, microplayerId, date);
+  return valdInjuryRiskSignalsFrom(await getValdDailySnapshot(teamId, microplayerId, date));
+}
+
+/** The same signals from a snapshot the caller already read (null = no VALD data that day). */
+export function valdInjuryRiskSignalsFrom(snapshot: ValdDailySnapshot | null): ValdInjuryRiskSignals {
   if (!snapshot) {
     return {
       neuromuscularRiskFlag: false,

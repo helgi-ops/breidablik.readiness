@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { getPlayerTeamId, requireAuthedPlayerId } from "@/lib/session-rpe/server";
+import { requireAuthedPlayerId } from "@/lib/session-rpe/server";
+import { ownTeamIdForPlayer } from "@/lib/notifications/auth";
 import { getDateKeyInTimezone, getOperationalTimezone } from "@/lib/notifications/schedule";
 import { loadOwnLoggedSets, loadTeamSpeedSets } from "@/lib/micropulse/vbtLoad/server";
 import { buildLoadSpeedModel, dayZoneForLift, lastLifted, squadSlope, suggestLoad, VBT_LOAD_LIFTS, type LoadSpeedModel, type LoadSuggestion } from "@/lib/micropulse/vbtLoad/loadFromSpeed";
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
     const { playerId } = await requireAuthedPlayerId(sb, req);
     const q = new URL(req.url).searchParams.get("date");
     const date = q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : getDateKeyInTimezone(new Date(), getOperationalTimezone());
-    const teamId = await getPlayerTeamId(sb, playerId);
+    const teamId = await ownTeamIdForPlayer(sb, playerId);
     // His own sets, plus his team-mates' for the squad slope (no team → his own only).
     let ids = [playerId];
     if (teamId) {

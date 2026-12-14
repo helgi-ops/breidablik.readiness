@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
       .gte("date", windowStart)
       .lte("date", refDate)
       .order("date", { ascending: true })
-      .range(from, to),
+      .order("player_id").order("source").range(from, to),
   );
 
   // Group rows per player.

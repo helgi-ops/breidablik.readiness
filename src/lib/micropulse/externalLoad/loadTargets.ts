@@ -423,7 +423,7 @@ async function findRecentMatchDates(args: {
         .lte("date", toDate)
         .in("source", ["catapult", "manual", "titan", "kinexon"])
         .order("date", { ascending: true })
-        .range(from, to) as unknown as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>,
+        .order("player_id").order("source").range(from, to) as unknown as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>,
     );
 
     const perDay = new Map<string, number[]>();

@@ -13,6 +13,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { requireAuthedPlayerId } from "@/lib/session-rpe/server";
+import { ownTeamIdForPlayer } from "@/lib/notifications/auth";
 import { computePlayerToday } from "@/lib/micropulse/loadPlan/playerToday";
 
 export const runtime = "nodejs";
@@ -27,8 +28,7 @@ export async function GET(req: Request) {
   }
 
   try {
-    const { data: pl } = await sb.from("players").select("team_id").eq("id", playerId).maybeSingle();
-    const teamId = (pl as { team_id?: string | null } | null)?.team_id ?? null;
+    const teamId = await ownTeamIdForPlayer(sb, playerId);
     if (!teamId) return NextResponse.json({ show: false });
 
     const today = new Date().toISOString().slice(0, 10);

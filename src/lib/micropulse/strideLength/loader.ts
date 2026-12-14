@@ -11,6 +11,7 @@ import {
   type StrideResult,
   type StrideSession,
 } from "@/lib/micropulse/strideLength";
+import { activeRoster } from "@/lib/micropulse/coachSignals/activeRoster";
 
 /**
  * strideLength/loader — the single place that assembles the inputs the stride
@@ -208,7 +209,7 @@ export async function loadTeamStrideVerdicts(
       .eq("team_id", args.teamId)
       .gte("match_date", startIso)
       .lte("match_date", args.date),
-    sb.from("players").select("id, full_name").eq("team_id", args.teamId).eq("is_active", true),
+    activeRoster(sb, args.teamId),
   ]);
 
   // Group rows + minutes by player.
