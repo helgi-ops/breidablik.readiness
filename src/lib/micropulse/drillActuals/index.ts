@@ -603,16 +603,36 @@ export function trustedCodeCards(groups: PeriodGroup[], cards: CodeCard[]): Code
   });
 }
 
+/** A period name without its code and set: "P01 Build Up Center L2" → "buildupcenter" (letters and digits only). */
+export function periodRestName(periodName: string | null | undefined): string {
+  return String(periodName ?? "").trim()
+    .replace(/^[A-Za-z]\d{2,3}(?![\dA-Za-z])/, "")
+    .replace(/\s+L\d{1,2}\s*$/i, "")
+    .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+/**
+ * The one name every period of a code carries after the code ("P01 Build Up Center L1/L2/L3" → "buildupcenter"),
+ * or null when they differ or it is too short to name a drill.
+ */
+export function sharedRestName(names: string[]): string | null {
+  const rest = [...new Set(names.map(periodRestName))];
+  return rest.length === 1 && rest[0].length >= 4 ? rest[0] : null;
+}
+
 /**
  * Drill code → drill id for the codes in a day's period names: the team's library, then the session's own
  * drills (a coach's personal drill used in the plan wins over a team drill with the same code). A code whose
- * periods name another pitch or format than its card is left out (trustedCodeCards).
+ * periods name another pitch or format than its card is left out (trustedCodeCards). When the rest of the
+ * period name IS another drill's name, the name wins over the code (2026-12-14: "P01 Build Up Center" is the
+ * coach's Build Up Center, not the library's P01 6v4 possession): a team drill of that name, else a coach's own
+ * drill with that code and name that this team has already run.
  */
 export async function loadCodeToDrill(sb: Sb, teamId: string, groups: PeriodGroup[], itemDrillIds: string[]): Promise<Map<string, string>> {
   const codes = [...new Set(groups.map((g) => parsePeriodCode(g.periodName)?.code).filter((c): c is string => !!c))];
   const out = new Map<string, string>();
   if (!codes.length) return out;
-  const cols = "id, drill_code, drill_format, field_length_m, field_width_m";
+  const cols = "id, drill_code, drill_name, drill_format, field_length_m, field_width_m";
   const { data: team } = await sb
     .from("drill_library")
     .select(cols)
@@ -620,6 +640,35 @@ export async function loadCodeToDrill(sb: Sb, teamId: string, groups: PeriodGrou
     .in("drill_code", codes)
     .is("deleted_at", null);
   for (const r of trustedCodeCards(groups, (team ?? []) as CodeCard[])) if (r.drill_code) out.set(r.drill_code, r.id);
+
+  // The name names the drill.
+  const restByCode = new Map<string, string>();
+  for (const c of codes) {
+    const rest = sharedRestName(groups.filter((g) => parsePeriodCode(g.periodName)?.code === c).map((g) => g.periodName));
+    if (rest) restByCode.set(c, rest);
+  }
+  if (restByCode.size) {
+    const cardName = new Map(((team ?? []) as Array<CodeCard & { drill_name?: string }>).map((r) => [r.id, r.drill_name ?? ""]));
+    const { data: names } = await sb.from("drill_library").select("id, drill_name").eq("team_id", teamId).is("deleted_at", null).limit(1000);
+    const teamByName = new Map<string, string[]>();
+    for (const d of (names ?? []) as Array<{ id: string; drill_name: string | null }>) {
+      const k = periodRestName(`X00 ${d.drill_name ?? ""}`);
+      if (k) teamByName.set(k, [...(teamByName.get(k) ?? []), d.id]);
+    }
+    for (const [c, rest] of restByCode) {
+      const mapped = out.get(c);
+      if (mapped && periodRestName(`X00 ${cardName.get(mapped) ?? ""}`) === rest) continue; // the card is the drill named
+      const hits = teamByName.get(rest) ?? [];
+      if (hits.length === 1) { out.set(c, hits[0]); continue; }
+      const { data: own } = await sb.from("drill_library").select("id, drill_name").eq("owner_type", "coach").eq("drill_code", c).is("deleted_at", null).limit(20);
+      for (const d of (own ?? []) as Array<{ id: string; drill_name: string | null }>) {
+        if (periodRestName(`X00 ${d.drill_name ?? ""}`) !== rest) continue;
+        // Only a drill this team has run (its own rows): never another club's drill.
+        const { data: used } = await sb.from("player_drill_load").select("drill_id").eq("team_id", teamId).eq("drill_id", d.id).limit(1);
+        if (used?.length) { out.set(c, d.id); break; }
+      }
+    }
+  }
   if (itemDrillIds.length) {
     const { data: own } = await sb
       .from("drill_library")

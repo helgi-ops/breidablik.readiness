@@ -52,3 +52,15 @@ describe("a reused drill code (2026-12-14)", () => {
     expect(trustedCodeCards([g("L08 SSG 11v11 60x38 L1"), g("L08 SSG 11v11 60x38 L2"), g("S12 SSG 5v5 25x30 L1")], cards).map((c) => c.id)).toEqual(["b"]);
   });
 });
+
+describe("the name names the drill (2026-12-14)", () => {
+  it("reads the drill name after the code and set", async () => {
+    const { periodRestName, sharedRestName } = await import("@/lib/micropulse/drillActuals");
+    expect(periodRestName("P01 Build Up Center L2")).toBe("buildupcenter");
+    expect(periodRestName("X00 Build-up center")).toBe("buildupcenter");
+    expect(periodRestName("L08 SSG 11v11 60x38 L6")).toBe(periodRestName("X00 SSG 11v11 60x38"));
+    expect(sharedRestName(["P01 Build Up Center L1", "P01 Build Up Center L3"])).toBe("buildupcenter");
+    expect(sharedRestName(["P01 Build Up Center L1", "P01 Rondo L2"])).toBeNull();
+    expect(sharedRestName(["S12 L1", "S12 L2"])).toBeNull();
+  });
+});

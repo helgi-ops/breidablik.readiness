@@ -7,6 +7,14 @@ import { BrandPage, Bullets, FactRow, Provenance, Section, Status, Table, Verdic
 import type { PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
 import { METRIC_LABEL, PER_MIN_DIGITS, PER_MIN_METRICS, type DrillReport, type MetricKey, type PerMinMetric } from "@/lib/micropulse/drillReport";
 import type { HrRead } from "@/lib/micropulse/drillReport/hr";
+import { STIMULUS_LABEL, STIMULUS_METHOD, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
+
+/** Type · HSR % · acc+brk % of the players' match level ("-" = no reading). */
+const typeCells = (s: StimulusRead | null | undefined): string[] => [
+  s?.type ? `${STIMULUS_LABEL[s.type].en}${s.short ? " (short)" : ""}` : "-",
+  s?.hsrPct != null ? `${s.hsrPct}%` : "-",
+  s?.adPct != null ? `${s.adPct}%` : "-",
+];
 
 const COLS: MetricKey[] = ["min", "pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
 const PLAN_TONE: Record<PvaStatus, Tone> = { on: "green", over: "amber", well_over: "red", under: "amber", well_under: "red", na: "neutral" };
@@ -110,6 +118,21 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate, usual, mat
     }
   }
 
+  // Drill type per drill and set (2026-12-14) — only when it could be read.
+  const showType = drills.units.some((u) => u.stimulus);
+  const typeRows: string[][] = [];
+  const typeIsSet: boolean[] = [];
+  if (showType) {
+    for (const u of drills.units) {
+      if (!u.stimulus) continue;
+      const plan = u.planned ? (u.asPlanned ? "as planned" : `planned ${STIMULUS_LABEL[u.planned.type].en.toLowerCase()}`) : "-";
+      const [t, h, a] = typeCells(u.stimulus);
+      typeRows.push([u.label, t, plan, h, a, String(u.stimulus.players)]);
+      typeIsSet.push(false);
+      if (u.sets.length > 1) u.sets.forEach((s, i) => { const [st, sh, sa] = typeCells(s.stimulus); typeRows.push([`    Set ${s.boutNo ?? i + 1}`, st, "", sh, sa, s.stimulus ? String(s.stimulus.players) : "-"]); typeIsSet.push(true); });
+    }
+  }
+
   const planned = drills.units.filter((u) => u.plan);
   const players = [
     ...drills.units.flatMap((u) => u.stoodOut.map((s) => `${s.name} - ${u.label}: ${Math.round(Math.abs(s.ratio - 1) * 100)}% ${s.direction === "under" ? "below" : "above"} the squad's intensity`)),
@@ -149,6 +172,23 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate, usual, mat
       {showPm ? (
         <Section title="Each drill and set - per minute" hint="Each total ÷ the drill's (or set's) minutes, per player - so a short and a long drill compare fairly. Shown, not judged." wrap={false}>
           <Table cols={pmCols} rows={pmRows} size={7.75} dense rowTone={(i) => (pmIsSet[i] ? null : "neutral")} />
+        </Section>
+      ) : null}
+
+      {showType ? (
+        <Section title="Type of each drill and set" hint="Against each player's own match level per minute: high-speed running and accelerations + braking, as a % of his matches. Locomotive / mixed / mechanical / light. Shown, not judged.">
+          <Bullets size={8} items={drills.units.filter((u) => u.stimulusText).map((u) => `${u.label} - ${u.stimulusText!.en}`)} />
+        </Section>
+      ) : null}
+      {showType ? (
+        <Section title="Type per set" hint="High-speed running and accelerations + braking as a % of the players' own match level per minute. Short = under 3 min: a few metres move it a lot." wrap={false}>
+          <Table
+            cols={[{ label: "Drill / set", flex: 2.2 }, { label: "Type", flex: 1.3 }, { label: "Planned", flex: 1.2 }, { label: "High-speed running", flex: 1, align: "right" }, { label: "Acc + braking", flex: 1, align: "right" }, { label: "Players read", width: 56, align: "right" }]}
+            rows={typeRows}
+            size={7.75}
+            dense
+            rowTone={(i) => (typeIsSet[i] ? null : "neutral")}
+          />
         </Section>
       ) : null}
 
@@ -194,7 +234,7 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate, usual, mat
         </Section>
       ) : null}
 
-      <Provenance>{`How it's calculated: ${drills.method.en}${showHr ? ` ${drills.hr.method.en}` : ""}`}</Provenance>
+      <Provenance>{`How it's calculated: ${drills.method.en}${showHr ? ` ${drills.hr.method.en}` : ""}${showType ? ` ${STIMULUS_METHOD.en}` : ""}`}</Provenance>
     </BrandPage>
   );
 }

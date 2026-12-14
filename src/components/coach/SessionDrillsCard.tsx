@@ -13,6 +13,7 @@ import { useLang } from "@/lib/lang";
 import type { PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
 import { METRIC_LABEL, PER_MIN_DIGITS, PER_MIN_METRICS, type DrillReport, type MetricKey, type Metrics, type PerMinMetric } from "@/lib/micropulse/drillReport";
 import type { HrRead } from "@/lib/micropulse/drillReport/hr";
+import { STIMULUS_LABEL, STIMULUS_METHOD, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 
 type Bi = { en: string; is: string };
 
@@ -31,6 +32,18 @@ const fmt = (n: number | null | undefined, k?: MetricKey, IS = false) => {
   if (k === "min") { const s = (Math.round(n * 10) / 10).toFixed(1); return IS ? s.replace(".", ",") : s; }
   return Math.round(n).toLocaleString("en-US");
 };
+
+/** The type a drill or set played as, with its two numbers on hover. A word, never a colour. */
+function TypeTag({ s, IS, short = false }: { s: StimulusRead | null | undefined; IS: boolean; short?: boolean }) {
+  if (!s?.type) return <span className="text-slate-300">—</span>;
+  const w = IS ? STIMULUS_LABEL[s.type].is : STIMULUS_LABEL[s.type].en;
+  const nums = [s.hsrPct != null ? `${IS ? "háhraðahlaup" : "high-speed running"} ${s.hsrPct}%` : null, s.adPct != null ? `${IS ? "hraðaaukningar + hemlanir" : "accelerations + braking"} ${s.adPct}%` : null].filter(Boolean).join(" · ");
+  return (
+    <span title={`${nums} ${IS ? "af leikstigi leikmannanna á mínútu" : "of the players' match level per minute"}`} className="whitespace-nowrap">
+      {w}{!short && s.hsrPct != null ? <span className="ml-1 font-normal text-slate-400">{s.hsrPct}% · {s.adPct ?? "—"}%</span> : null}
+    </span>
+  );
+}
 
 /** The four heart-rate cells of a drill or set row: average, % of max, peak, minutes high (per player). "—" = no belts. */
 function HrCells({ hr, cls, IS }: { hr: HrRead | null; cls: string; IS: boolean }) {
@@ -74,6 +87,8 @@ export default function SessionDrillsCard({ drills, bare = false }: { drills: Dr
   const missed = drills.units.flatMap((u) => u.missedSets.map((m) => ({ ...m, drill: u.label })));
   // Heart-rate columns only on days with belts in the periods (recorded from 1 Dec 2026).
   const showHr = drills.units.some((u) => u.hr);
+  // Drill type columns only when the type could be read (players with a match level).
+  const showType = drills.units.some((u) => u.stimulus);
   const isPm = (k: MetricKey): k is PerMinMetric => (PER_MIN_METRICS as readonly MetricKey[]).includes(k);
   const cellOf = (m: Metrics, pm: Record<PerMinMetric, number | null> | undefined, k: MetricKey) => {
     if (!perMinView || !isPm(k)) return fmt(m[k], k, IS);
@@ -102,6 +117,7 @@ export default function SessionDrillsCard({ drills, bare = false }: { drills: Dr
                 <tr className="border-b border-slate-200 text-left text-slate-500">
                   <th className="py-1 pr-2 font-medium">{L({ en: "Drill / set", is: "Æfing / sett" })}</th>
                   <th className="py-1 pr-2 text-right font-medium">{L({ en: "Players", is: "Leikm." })}</th>
+                  {showType && <th className="py-1 pr-2 font-medium" title={L({ en: "Type · high-speed running % · accelerations + braking % of the players' match level per minute", is: "Gerð · háhraðahlaup % · hraðaaukningar + hemlanir % af leikstigi leikmannanna á mínútu" })}>{L({ en: "Type · HSR · acc+brk", is: "Gerð · háhr. · hr+hem" })}</th>}
                   {COLS.map((k) => <th key={k} className="py-1 pr-2 text-right font-medium">{headOf(k)}</th>)}
                   {!perMinView && <th className="py-1 pr-2 text-right font-medium" title={L({ en: "Player Load per minute", is: "Player Load á mínútu" })}>{L({ en: "PL/min", is: "PL/mín" })}</th>}
                   <th className="py-1 pr-2 text-right font-medium">{L({ en: "Share of PL", is: "Hlutur PL" })}</th>
@@ -121,6 +137,7 @@ export default function SessionDrillsCard({ drills, bare = false }: { drills: Dr
                     <tr className="border-b border-slate-100 font-semibold text-slate-800">
                       <td className="py-1 pr-2">{u.label}{!u.tied && <span className="ml-1 text-[10px] font-normal text-slate-400">{L({ en: "(not tied to a drill)", is: "(ekki tengt æfingu)" })}</span>}</td>
                       <td className="py-1 pr-2 text-right tabular-nums">{u.players}</td>
+                      {showType && <td className="py-1 pr-2"><TypeTag s={u.stimulus} IS={IS} /></td>}
                       {COLS.map((k) => <td key={k} className="py-1 pr-2 text-right tabular-nums">{cellOf(u.m, u.pm, k)}</td>)}
                       {!perMinView && <td className="py-1 pr-2 text-right tabular-nums">{u.plPerMin == null ? "—" : u.plPerMin.toFixed(1)}</td>}
                       <td className="py-1 pr-2 text-right tabular-nums">{u.share.pl == null ? "—" : `${Math.round(u.share.pl)}%`}</td>
@@ -130,6 +147,7 @@ export default function SessionDrillsCard({ drills, bare = false }: { drills: Dr
                       <tr key={`${u.key}-${i}`} className="text-slate-500">
                         <td className="py-0.5 pl-4 pr-2">{L({ en: "Set", is: "Sett" })} {s.boutNo ?? i + 1}</td>
                         <td className="py-0.5 pr-2 text-right tabular-nums">{s.players}</td>
+                        {showType && <td className="py-0.5 pr-2"><TypeTag s={s.stimulus} IS={IS} /></td>}
                         {COLS.map((k) => <td key={k} className="py-0.5 pr-2 text-right tabular-nums">{cellOf(s.m, s.pm, k)}</td>)}
                         {!perMinView && <td className="py-0.5 pr-2 text-right tabular-nums">{s.plPerMin == null ? "—" : s.plPerMin.toFixed(1)}</td>}
                         <td className="py-0.5 pr-2 text-right" />
@@ -142,6 +160,18 @@ export default function SessionDrillsCard({ drills, bare = false }: { drills: Dr
             </table>
             <p className="mt-1 text-[10.5px] text-slate-400">{L({ en: "Per player: a set is the mean of the players in it; a drill adds its sets up.", is: "Á leikmann: sett er meðaltal leikmanna í því; æfing er summa settanna." })}{showHr ? ` ${L({ en: "Heart rate: the mean of the players with a belt; a drill weights each player's sets by minutes; peak = the highest beat; — = no belts.", is: "Púls: meðaltal leikmanna með belti; æfing vegur sett hvers leikmanns eftir mínútum; hæsti púls = hæsta slag; — = engin belti." })}` : ""}</p>
           </div>
+
+          {showType && (
+            <div>
+              <div className="mb-1 text-[12px] font-semibold text-slate-800">{L({ en: "Type of each drill", is: "Gerð hverrar æfingar" })}</div>
+              <ul className="space-y-1 text-[11.5px] text-slate-700">
+                {drills.units.filter((u) => u.stimulusText).map((u) => (
+                  <li key={u.key}><span className="font-medium">{u.label}</span> — {L(u.stimulusText!)}</li>
+                ))}
+              </ul>
+              <p className="mt-1 text-[10.5px] leading-snug text-slate-400">{L(STIMULUS_METHOD)}</p>
+            </div>
+          )}
 
           {(planned.length > 0 || drills.notRun.length > 0) && (
             <div>
@@ -225,6 +255,7 @@ export default function SessionDrillsCard({ drills, bare = false }: { drills: Dr
               <div className={`h-full rounded ${u.warmup ? "bg-slate-300" : "bg-[#2740e6]"}`} style={{ width: `${Math.min(100, u.share.pl ?? 0)}%` }} />
             </div>
             <span className="w-24 shrink-0 text-right tabular-nums text-slate-500">{u.share.pl != null ? `${Math.round(u.share.pl)}%` : "—"} · {fmt(u.m.min, "min", IS)} {L({ en: "min", is: "mín" })}</span>
+            {showType && <span className="w-20 shrink-0 text-[11px] font-medium text-slate-600">{u.stimulus ? <TypeTag s={u.stimulus} IS={IS} short /> : ""}</span>}
           </div>
         ))}
       </div>

@@ -12,6 +12,7 @@ import { statusOf, type PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsAct
 import { positionGroup } from "@/lib/micropulse/positionStyle";
 import { ENOUGH_LABEL, OUTLIER_OVER_VS_SQUAD, OUTLIER_UNDER_VS_SQUAD, type Bi, type EnoughVar } from "@/lib/micropulse/sessionEnough";
 import { drillExplosive, drillKind, KIND_LABEL, type DrillKind } from "@/lib/micropulse/explosiveEfforts";
+import type { PlannedStimulus, StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 import { HR_METHOD, combineSamples, hottestDrillFact, hrSampleOf, squadHr, type HrRead, type HrSample, type PlayerHrMax } from "./hr";
 
 /** One player's row for one period (player_drill_load). */
@@ -67,6 +68,9 @@ export type LibDrill = {
   neutrals?: number | null;
   total_players?: number | null;
   area_per_player_m2?: number | null;
+  /** Library type (mechanical / mixed / locomotive / technical) and format, for the planned type. */
+  stimulus_type?: string | null;
+  drill_format?: string | null;
 };
 
 export type PlanItem = { drill_id: string; drill_name: string; sets: number; actual_spec?: ActualSpec | null };
@@ -181,6 +185,8 @@ export type DrillSet = {
   /** Players with the period who rested in it (restingKeys) — left out of the set's numbers. */
   resting: number;
   m: Metrics; plPerMin: number | null; hr: HrRead | null; pm: Record<PerMinMetric, number | null>;
+  /** Mechanical / mixed / locomotive / light against the players' match level (attachStimulus; loader only). */
+  stimulus?: StimulusRead | null;
 };
 export type StoodOut = { playerId: string; name: string; direction: "under" | "over"; ratio: number };
 export type MissedSets = { playerId: string; name: string; ran: number; of: number };
@@ -220,6 +226,11 @@ export type DrillUnit = {
   missedSets: MissedSets[];
   /** The squad's heart rate in the drill (null = no belts). */
   hr: HrRead | null;
+  /** Drill type (attachStimulus; loader only): what it played as, what it was planned as, the plain sentence. */
+  stimulus?: StimulusRead | null;
+  planned?: PlannedStimulus | null;
+  stimulusText?: Bi | null;
+  asPlanned?: boolean | null;
 };
 
 export type DrillReport = {
