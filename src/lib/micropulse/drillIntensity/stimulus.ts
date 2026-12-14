@@ -9,13 +9,17 @@
  * the run, at least RATE_MIN_MATCHES of them. Same columns on both sides (checked 2026-12-14: a day's drill rows add up
  * to its whole-day row within ~10%).
  *
- * The type (MicroPulse's cut-offs, read from Riboli 2020 and de Dios-Álvarez 2024 — not a number from a study):
- *   - LOCOMOTIVE: high-speed running ≥ 80% of match level per minute (the game reaches match running; Riboli 2020
- *     sizes pitches to reach 100%).
- *   - MIXED: high-speed running 40–80%.
- *   - MECHANICAL: high-speed running under 40% AND accelerations + braking ≥ 150% of match level (tight space: many
- *     starts and stops, little high-speed running — de Dios-Álvarez 2024).
- *   - LIGHT: under 40% and under 150% — neither (technical, a walk-through, a big overload).
+ * The type (MicroPulse's cut-offs — not a number from a study; calibrated 2026-12-14 with the coach's approval on
+ * Breiðablik's drills with a known pitch, anchored on the literature's space per player: under ~100 m² per player
+ * small games load starts and stops and miss high-speed running, from ~160 m² they reach match running — Riboli 2020,
+ * de Dios-Álvarez 2024, and the SSG systematic review on task constraints):
+ *   - LOCOMOTIVE: high-speed running ≥ 55% of match level per minute. Big games (≥160 m²/player) read 55–93% at
+ *     Breiðablik; at the first cut-off of 80% only 1 of 5 counted (SSG 10v10 89×68 59%, 11v11 72×68 63%).
+ *   - MIXED: high-speed running 35–55% (Build-up, 8v8 58×41, 6v4 possession 60×30, 10v10 on a narrow 90×45).
+ *   - MECHANICAL: high-speed running under 35% AND accelerations + braking ≥ 150% of match level (tight space: many
+ *     starts and stops, little high-speed running — S12 5v5 25×30 28% / 352%, P08 9v9+3 38×38 8% / 233%).
+ *   - LIGHT: under 35% and under 150% — neither (rondos and boxes read 128–142%: technical, a walk-through, a big
+ *     overload). First cut-offs (80 / 40 / 150) were set the same day before the calibration.
  * Breiðablik, autumn 2026 (players in play): S12 5v5 25×30 HSR 25% / acc+brk 567% → mechanical; L11 10v10 85×61 HSR
  * 88% / 232% → locomotive; P08 possession 9v9+3 HSR 7% / 404% → mechanical. Every drill is far above the match on
  * accelerations (a match has long quiet spells), which is why the running side decides first.
@@ -29,9 +33,9 @@ export type Bi = { en: string; is: string };
 export type MeasuredStimulus = "mechanical" | "mixed" | "locomotive" | "light";
 
 /** High-speed running per minute at or above this % of the match → locomotive. */
-export const LOCO_HSR_PCT = 80;
+export const LOCO_HSR_PCT = 55;
 /** High-speed running per minute at or above this % (and under LOCO_HSR_PCT) → mixed. */
-export const MIXED_HSR_PCT = 40;
+export const MIXED_HSR_PCT = 35;
 /** Under MIXED_HSR_PCT, accelerations + braking per minute at or above this % of the match → mechanical, else light. */
 export const MECH_AD_PCT = 150;
 /** A player's match rate needs at least this many matches of 45+ min in the year before. */
@@ -334,8 +338,8 @@ export function stimulusVerdict(planned: PlannedStimulus | null, s: StimulusRead
 }
 
 export const STIMULUS_METHOD: Bi = {
-  en: `Type = what the drill gave each player against his own match minutes, per minute: high-speed running (speed bands 5 + 6) and accelerations + braking (Catapult's IMA counts), only the sets he played, against his matches of ${RATE_MIN_MATCH_MINUTES}+ minutes in the year before (at least ${RATE_MIN_MATCHES}; a player with fewer is read against the squad's match level, the median of the players, and it is said so); then the mean of the players. Locomotive = high-speed running ${LOCO_HSR_PCT}% of match level or more; mixed = ${MIXED_HSR_PCT}–${LOCO_HSR_PCT}%; mechanical = under ${MIXED_HSR_PCT}% with accelerations + braking ${MECH_AD_PCT}% or more; light = neither. The cut-offs are MicroPulse's reading of Riboli 2020 (PLoS One 15(9):e0229194: space per player to reach match running) and de Dios-Álvarez 2024 (Biol Sport 41(1):95–106: small pitches give starts and stops, little high-speed running), not a number from a study. Planned = the drill's type in the library, else read from its pitch size per player. Shown, not judged.`,
-  is: `Gerð = það sem drillið gaf hverjum leikmanni miðað við hans eigin leikmínútur, á mínútu: háhraðahlaup (hraðabönd 5 + 6) og hraðaaukningar + hemlanir (IMA-talningar Catapult), aðeins settin sem hann spilaði, miðað við leiki hans með ${RATE_MIN_MATCH_MINUTES}+ mínútur árið á undan (minnst ${RATE_MIN_MATCHES}; leikmaður með færri er borinn við leikstig hópsins, miðgildi leikmannanna, og það sagt); svo meðaltal leikmannanna. Hlaupaálag = háhraðahlaup ${LOCO_HSR_PCT}% af leikstigi eða meira; blandað = ${MIXED_HSR_PCT}–${LOCO_HSR_PCT}%; vélrænt = undir ${MIXED_HSR_PCT}% með ${MECH_AD_PCT}% hraðaaukningar + hemlanir eða meira; létt = hvorugt. Mörkin eru lestur MicroPulse á Riboli 2020 (PLoS One 15(9):e0229194: pláss á leikmann til að ná hlaupum leiks) og de Dios-Álvarez 2024 (Biol Sport 41(1):95–106: litlir vellir gefa hraðanir og stopp, lítið háhraðahlaup), ekki tala úr rannsókn. Áætlað = gerð drillsins í safninu, annars lesið úr stærð vallar á leikmann. Sýnt, ekki dæmt.`,
+  en: `Type = what the drill gave each player against his own match minutes, per minute: high-speed running (speed bands 5 + 6) and accelerations + braking (Catapult's IMA counts), only the sets he played, against his matches of ${RATE_MIN_MATCH_MINUTES}+ minutes in the year before (at least ${RATE_MIN_MATCHES}; a player with fewer is read against the squad's match level, the median of the players, and it is said so); then the mean of the players. Locomotive = high-speed running ${LOCO_HSR_PCT}% of match level or more; mixed = ${MIXED_HSR_PCT}–${LOCO_HSR_PCT}%; mechanical = under ${MIXED_HSR_PCT}% with accelerations + braking ${MECH_AD_PCT}% or more; light = neither. The cut-offs are MicroPulse's, not a number from a study: set on Breiðablik's drills with a known pitch (December 2026) so that games under ~100 m² per player read mechanical and games from ~160 m² read locomotive, as the research on space per player finds — Riboli 2020 (PLoS One 15(9):e0229194) and de Dios-Álvarez 2024 (Biol Sport 41(1):95–106). Few runs so far; they will be checked again as more drills are run. Planned = the drill's type in the library, else read from its pitch size per player. Shown, not judged.`,
+  is: `Gerð = það sem drillið gaf hverjum leikmanni miðað við hans eigin leikmínútur, á mínútu: háhraðahlaup (hraðabönd 5 + 6) og hraðaaukningar + hemlanir (IMA-talningar Catapult), aðeins settin sem hann spilaði, miðað við leiki hans með ${RATE_MIN_MATCH_MINUTES}+ mínútur árið á undan (minnst ${RATE_MIN_MATCHES}; leikmaður með færri er borinn við leikstig hópsins, miðgildi leikmannanna, og það sagt); svo meðaltal leikmannanna. Hlaupaálag = háhraðahlaup ${LOCO_HSR_PCT}% af leikstigi eða meira; blandað = ${MIXED_HSR_PCT}–${LOCO_HSR_PCT}%; vélrænt = undir ${MIXED_HSR_PCT}% með ${MECH_AD_PCT}% hraðaaukningar + hemlanir eða meira; létt = hvorugt. Mörkin eru MicroPulse, ekki tala úr rannsókn: stillt á drillum Breiðabliks með þekkta vallarstærð (desember 2026) svo að leikir undir ~100 m² á leikmann lesist vélrænir og leikir frá ~160 m² hlaupaálag, eins og rannsóknir á plássi á leikmann sýna — Riboli 2020 (PLoS One 15(9):e0229194) og de Dios-Álvarez 2024 (Biol Sport 41(1):95–106). Fáar keyrslur enn; þau verða skoðuð aftur þegar fleiri drill hafa verið keyrð. Áætlað = gerð drillsins í safninu, annars lesið úr stærð vallar á leikmann. Sýnt, ekki dæmt.`,
 };
 
 /** Why a set (or run) is the type it is, in plain words: the two numbers against the cut-offs, and how the players split. */

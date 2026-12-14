@@ -16,8 +16,10 @@ const row = (o: Partial<DrillLoadRow>): DrillLoadRow => ({
 describe("classifyStimulus", () => {
   it("decides on the running side first, then the starts and stops", () => {
     expect(classifyStimulus(88, 230)).toBe("locomotive");
-    expect(classifyStimulus(80, 0)).toBe("locomotive");
-    expect(classifyStimulus(55, 70)).toBe("mixed");
+    expect(classifyStimulus(55, 0)).toBe("locomotive");
+    expect(classifyStimulus(54, 70)).toBe("mixed");
+    expect(classifyStimulus(35, 400)).toBe("mixed");
+    expect(classifyStimulus(34, 400)).toBe("mechanical");
     expect(classifyStimulus(25, 560)).toBe("mechanical");
     expect(classifyStimulus(12, 45)).toBe("light");
     expect(classifyStimulus(null, 300)).toBeNull();
@@ -67,8 +69,8 @@ describe("stimulusOfRows", () => {
   });
 
   it("averages runs and classifies the mean", () => {
-    const m = meanStimulus([{ type: "locomotive", hsrPct: 90, adPct: 120, players: 10, missing: 1 }, { type: "mixed", hsrPct: 60, adPct: 100, players: 12, missing: 0 }, null]);
-    expect(m).toMatchObject({ type: "mixed", hsrPct: 75, adPct: 110, runs: 2 });
+    const m = meanStimulus([{ type: "locomotive", hsrPct: 60, adPct: 120, players: 10, missing: 1 }, { type: "mechanical", hsrPct: 30, adPct: 200, players: 12, missing: 0 }, null]);
+    expect(m).toMatchObject({ type: "mixed", hsrPct: 45, adPct: 160, runs: 2 });
   });
 });
 
@@ -81,9 +83,9 @@ describe("planned against played", () => {
   });
 
   it("says what it needed when it missed", () => {
-    const v = stimulusVerdict({ type: "locomotive", source: "pitch", why: null }, { type: "mixed", hsrPct: 55, adPct: 70, players: 12, missing: 5 })!;
+    const v = stimulusVerdict({ type: "locomotive", source: "pitch", why: null }, { type: "mixed", hsrPct: 45, adPct: 70, players: 12, missing: 5 })!;
     expect(v.asPlanned).toBe(false);
-    expect(v.text.en).toBe("Planned locomotive (from its pitch size), played mixed: high-speed running 55% · accelerations + braking 70% of the players' own match level per minute. Locomotive needs high-speed running of 80% or more; a longer pitch or more space per player gives more (Riboli 2020).");
+    expect(v.text.en).toBe("Planned locomotive (from its pitch size), played mixed: high-speed running 45% · accelerations + braking 70% of the players' own match level per minute. Locomotive needs high-speed running of 55% or more; a longer pitch or more space per player gives more (Riboli 2020).");
     const ok = stimulusVerdict({ type: "mechanical", source: "library", why: null }, { type: "mechanical", hsrPct: 30, adPct: 344, players: 11, missing: 7 })!;
     expect(ok.asPlanned).toBe(true);
     expect(ok.text.is).toBe("Eins og áætlað: vélrænt — háhraðahlaup 30% · hraðaaukningar + hemlanir 344% af leikstigi leikmannanna sjálfra á mínútu.");

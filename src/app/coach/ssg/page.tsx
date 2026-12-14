@@ -26,7 +26,7 @@ import {
   INTENSITY_DIGITS, INTENSITY_METRICS, STEADY_RUNS, shortDrillName,
   peakText, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric,
 } from "@/lib/micropulse/drillIntensity";
-import { STIMULUS_LABEL, STIMULUS_METHOD, stimulusReason, type MeasuredStimulus, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
+import { LOCO_HSR_PCT, MECH_AD_PCT, MIXED_HSR_PCT, STIMULUS_LABEL, STIMULUS_METHOD, stimulusReason, type MeasuredStimulus, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 
 const CARD = "rounded-2xl bg-white shadow-card";
 const COLS: MetricKey[] = ["pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
@@ -567,7 +567,7 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
           <p className="mt-2 text-[12px] text-slate-500">
             {T(`Grey rows have fewer than ${STEADY_RUNS} runs. The small range under load is the lowest and the highest run.`, `Gráar línur eru með færri en ${STEADY_RUNS} keyrslur. Bilið undir álagi er lægsta og hæsta keyrslan.`)}
             {hasPeak ? T(" Match peak: load (and distance) per minute as a % of each player's own hardest minutes of the same length in his matches of 45+ min — 100% = as hard as his match peak.", " Toppur í leik: álag (og vegalengd) á mínútu sem % af erfiðustu mínútum hvers leikmanns, jafnlöngum, í leikjum hans með 45+ mín. — 100% = jafn erfitt og toppurinn hans í leik.") : null}
-            {hasType ? T(" Type: high-speed running (HSR) and accelerations + braking per minute as a % of the players' own match level — locomotive from 80% HSR, mixed 40–80%, mechanical under 40% with 150%+ accelerations + braking.", " Gerð: háhraðahlaup og hraðaaukningar + hemlanir á mínútu sem % af leikstigi leikmannanna sjálfra — hlaupaálag frá 80% háhraðahlaupi, blandað 40–80%, vélrænt undir 40% með 150%+ hraðaaukningum + hemlunum.") : null}
+            {hasType ? T(` Type: high-speed running (HSR) and accelerations + braking per minute as a % of the players' own match level — locomotive from ${LOCO_HSR_PCT}% HSR, mixed ${MIXED_HSR_PCT}–${LOCO_HSR_PCT}%, mechanical under ${MIXED_HSR_PCT}% with ${MECH_AD_PCT}%+ accelerations + braking.`, ` Gerð: háhraðahlaup og hraðaaukningar + hemlanir á mínútu sem % af leikstigi leikmannanna sjálfra — hlaupaálag frá ${LOCO_HSR_PCT}% háhraðahlaupi, blandað ${MIXED_HSR_PCT}–${LOCO_HSR_PCT}%, vélrænt undir ${MIXED_HSR_PCT}% með ${MECH_AD_PCT}%+ hraðaaukningum + hemlunum.`) : null}
           </p>
         </section>
       ) : null}
