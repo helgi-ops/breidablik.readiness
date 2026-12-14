@@ -23,8 +23,9 @@
  *     or more weekly sets per exercise are not shown to beat 5–9 (Ralston 2017).
  *   - When heavy work is out. Jump, hamstring strength and muscle damage are still off 72 h after a match (Silva 2018,
  *     77 studies); a heavy session can lower performance for 48 h or longer (Harrison 2019); professional teams put the
- *     week's highest load 72 h before the match (Los Arcos 2017). So: heavy on MD-4 and MD-3, and on MD-5 only when
- *     there was no match the days before (the MD-5 label already means that, see `fetchMdContextInfo`).
+ *     week's highest load 72 h before the match (Los Arcos 2017). So: heavy on MD-4 and MD-3, and a smaller dose on MD-5.
+ *     The engine's own count makes a day MD-5 only when there was no match the days before (`fetchMdContextInfo`);
+ *     since 2026-12-14 the coach's week plan can also set MD-5 two days after a match (the coach decides last).
  *   - Contrast rounds. No training study compares numbers of rounds (Lesinski 2014 says so outright); studies used
  *     1–5 a session, most often 2–4, and 3–4 for French contrast (Hernández-Preciado 2018; Elbadry 2019). The rounds here follow
  *     the heavy lift's sets, so the pairs match.
@@ -52,8 +53,8 @@ export const HEAVY_REPS_MAX = 6;
 
 /**
  * Heavy lower-body reps per day in a week with a match. MD-4 is the main day (furthest from the next match and 72 h
- * after the last one), MD-3 the last heavy day (72 h before the match). MD-5 only exists in a week with no match the
- * weekend before: a smaller extra day.
+ * after the last one), MD-3 the last heavy day (72 h before the match). MD-5 is a smaller extra day (the engine's count
+ * gives it only with no match the weekend before; the coach's week plan can set it after one).
  *   in season:  9 + 6 = 15 a week (21 with MD-5) — above the 12 that kept strength.
  *   pre-season: 12 + 9 = 21 a week (27 with MD-5) — under the 32 that built strength with nothing else in the week.
  */
@@ -503,7 +504,7 @@ export function weekRuleAudit(args: {
   const weekReps = (matchWeek["MD-4"] ?? 0) + (matchWeek["MD-3"] ?? 0);
   const week = noMatch
     ? { en: `${noMatch.weekTotal} heavy reps this week on ${noMatch.heavyDates.length} day${noMatch.heavyDates.length === 1 ? "" : "s"}`, is: `${noMatch.weekTotal} þungar endurtekningar í vikunni á ${noMatch.heavyDates.length} ${noMatch.heavyDates.length === 1 ? "degi" : "dögum"}` }
-    : { en: `${md} is a heavy day; the week holds ${weekReps} heavy reps on MD-4 and MD-3${md === "MD-5" ? `, and ${matchWeek["MD-5"]} more today because there was no match the days before` : ""}`, is: `${md} er þungur dagur; vikan hefur ${weekReps} þungar endurtekningar á MD-4 og MD-3${md === "MD-5" ? `, og ${matchWeek["MD-5"]} í viðbót í dag því enginn leikur var dagana á undan` : ""}` };
+    : { en: `${md} is a heavy day; the week holds ${weekReps} heavy reps on MD-4 and MD-3${md === "MD-5" ? `, and ${matchWeek["MD-5"]} more today on MD-5, a smaller extra day` : ""}`, is: `${md} er þungur dagur; vikan hefur ${weekReps} þungar endurtekningar á MD-4 og MD-3${md === "MD-5" ? `, og ${matchWeek["MD-5"]} í viðbót í dag á MD-5, minni aukadegi` : ""}` };
   const was = applied.from === applied.to ? { en: "", is: "" } : { en: ` (the method alone gives ${applied.from})`, is: ` (aðferðin ein gefur ${applied.from})` };
   const of = { en: `${applied.to} of the day's ${dayReps} reps`, is: `${applied.to} af ${dayReps} endurtekningum dagsins` };
   const cap =

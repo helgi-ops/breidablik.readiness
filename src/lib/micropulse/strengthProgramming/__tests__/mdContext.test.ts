@@ -7,7 +7,7 @@ import { fetchMdContextInfo } from "../../playerContext/domains";
  *   match_schedule → .select().eq().gte().lte()  → { data: [{ match_date }] }
  *   week_plans     → .select().eq().gte().lte()  → { data: [{ day_date, day_type }] }
  * Neither ends in .order() any more (post-match-aware rewrite reads a −4…+5 window from both). */
-function sb(opts: { fixtures?: string[]; plans?: Array<{ day_date: string; day_type: string }> }): SupabaseClient {
+function sb(opts: { fixtures?: string[]; plans?: Array<{ day_date: string; day_type: string }>; intents?: string[] }): SupabaseClient {
   const chain = (rows: unknown[]) => {
     const q: Record<string, unknown> = {};
     q.select = () => q;
@@ -16,11 +16,21 @@ function sb(opts: { fixtures?: string[]; plans?: Array<{ day_date: string; day_t
     q.lte = () => Promise.resolve({ data: rows, error: null });
     return q;
   };
+  // coach_week_setup → .select().eq().eq().maybeSingle() → the week's day intents (2026-12-14).
+  const weekSetup = () => {
+    const q: Record<string, unknown> = {};
+    q.select = () => q;
+    q.eq = () => q;
+    q.maybeSingle = () => Promise.resolve({ data: opts.intents ? { no_match_intents: opts.intents } : null, error: null });
+    return q;
+  };
   return {
     from: (table: string) =>
       table === "match_schedule"
         ? chain((opts.fixtures ?? []).map((d) => ({ match_date: d })))
-        : chain(opts.plans ?? []),
+        : table === "coach_week_setup"
+          ? weekSetup()
+          : chain(opts.plans ?? []),
   } as unknown as SupabaseClient;
 }
 
@@ -112,5 +122,29 @@ describe("fetchMdContextInfo — \"no match nearby\" (2026-11-17: in pre-/off-se
   it("a game 5 days ahead or 4 days back is near", async () => {
     expect((await fetchMdContextInfo(sb({ fixtures: ["2026-09-15"] }), "team1", "2026-09-10", null)).noMatchNearby).toBe(false);
     expect((await fetchMdContextInfo(sb({ fixtures: ["2026-09-06"] }), "team1", "2026-09-10", null)).noMatchNearby).toBe(false);
+  });
+});
+
+describe("fetchMdContext — the coach's week plan (2026-12-14)", () => {
+  // Mon 14 Dec 2026: friendly Sat 12, next match Sat 19; the week plan has FORCE_LIGHT on Monday.
+  const WEEK = ["FORCE_LIGHT", "FORCE", "NEURAL_VELOCITY", "ACTIVATION", "ACTIVATION", "GAME", "OFF"];
+  const FIX = ["2026-12-12", "2026-12-19"];
+
+  it("a training day in the week plan takes the Micro cycle's MD day: Monday = MD-5, not MD+2", async () => {
+    expect(await resolveAutoMdContext(sb({ fixtures: FIX, intents: WEEK }), "team1", "2026-12-14")).toBe("MD-5");
+    expect(await resolveAutoMdContext(sb({ fixtures: FIX, intents: WEEK }), "team1", "2026-12-15")).toBe("MD-4");
+  });
+
+  it("no week plan → the engine's own count (MD+2), as before", async () => {
+    expect(await resolveAutoMdContext(sb({ fixtures: FIX }), "team1", "2026-12-14")).toBe("MD+2");
+  });
+
+  it("the day after a match stays MD+1 whatever the plan says", async () => {
+    expect(await resolveAutoMdContext(sb({ fixtures: ["2026-12-13", "2026-12-19"], intents: WEEK }), "team1", "2026-12-14")).toBe("MD+1");
+  });
+
+  it("an OFF day in the plan keeps the engine's count", async () => {
+    const off = ["OFF", ...WEEK.slice(1)];
+    expect(await resolveAutoMdContext(sb({ fixtures: FIX, intents: off }), "team1", "2026-12-14")).toBe("MD+2");
   });
 });

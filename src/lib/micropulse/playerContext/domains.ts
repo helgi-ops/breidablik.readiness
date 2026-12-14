@@ -35,6 +35,7 @@ import type { CatapultDailyLoadRow } from "@/lib/micropulse/externalLoad/types";
 import { oneRowPerDate } from "@/lib/micropulse/load/oneRowPerDate";
 import { resolveWeekPhase } from "@/lib/micropulse/weekSetup/weekPhaseServer";
 import { CONGESTION_PAST_MIN_MINUTES, CONGESTION_SPAN_DAYS, isCongestedWeek } from "../strengthProgramming/congestion";
+import { fetchWeekIntents, weekOf, weekPlanMd } from "../strengthProgramming/weekPlanMd";
 
 /** Corrective compensation → the strength emphasis it corroborates (CONFIRM-vs-ADD
  *  de-dup when the strength blocks already emphasise the same quality). */
@@ -601,25 +602,27 @@ export async function fetchMdContextInfo(
     //     which the old forward-only query could never produce.
     // NOTE: week_plans column is `day_date` (an earlier draft used the wrong name,
     // which silently broke detection → everything fell back to MD-3).
-    const [fixtures, plans] = await Promise.all([
+    // Read 6 days each way so today's whole week (Mon–Sun) is in for the week plan; the count below uses −4…+5.
+    const { weekStart } = weekOf(todayIso);
+    const [fixtures, plans, weekIntents] = await Promise.all([
       sb.from("match_schedule").select("match_date").eq("team_id", teamId)
-        .gte("match_date", isoAt(-4)).lte("match_date", isoAt(5)),
+        .gte("match_date", isoAt(-6)).lte("match_date", isoAt(6)),
       sb.from("week_plans").select("day_date, day_type").eq("team_id", teamId)
-        .gte("day_date", isoAt(-4)).lte("day_date", isoAt(5)),
+        .gte("day_date", isoAt(-6)).lte("day_date", isoAt(6)),
+      fetchWeekIntents(sb, teamId, weekStart),
     ]);
 
-    const gameDates = new Set<string>();
+    const allGames = new Set<string>();
     for (const r of (fixtures.data ?? []) as Array<{ match_date: string | null }>) {
-      if (r.match_date) gameDates.add(r.match_date);
+      if (r.match_date) allGames.add(String(r.match_date).slice(0, 10));
     }
     for (const r of (plans.data ?? []) as Array<{ day_date: string; day_type: string | null }>) {
-      if (String(r.day_type ?? "").toUpperCase() === "GAME") gameDates.add(r.day_date);
+      if (String(r.day_type ?? "").toUpperCase() === "GAME") allGames.add(String(r.day_date).slice(0, 10));
     }
-    if (gameDates.size === 0) return { mdContext: "MD-3", noMatchNearby: true }; // nothing scheduled either side → safe default
+    const offsetOf = (d: string) => Math.round((new Date(`${d}T00:00:00Z`).getTime() - todayMs) / DAY);
+    const offsets = [...allGames].map(offsetOf).filter((o) => o >= -4 && o <= 5);
+    if (offsets.length === 0) return { mdContext: "MD-3", noMatchNearby: true }; // nothing scheduled either side → safe default
 
-    const offsets = [...gameDates].map((d) =>
-      Math.round((new Date(`${d}T00:00:00Z`).getTime() - todayMs) / DAY),
-    );
     if (offsets.includes(0)) return md("OFF"); // matchday — no strength
 
     const nextIn = offsets.filter((o) => o > 0).sort((a, b) => a - b)[0] ?? null;          // days to next game
@@ -629,10 +632,16 @@ export async function fetchMdContextInfo(
     // the next game (MD-4..MD-1); then the extended recovery days (MD+2 / MD+3 / MD+4).
     // The far-out build day (MD-5) and far-out recovery day (MD+4) sit at the MARGINS of
     // the chain, AFTER the existing branches — so no normal-cadence day changes label
-    // (e.g. day-2 of a 7-day week stays MD+2, not MD-5). MD-5 therefore only fires when
-    // there is a game in 5 days and no recent match in the last 4 (a build day after a
-    // long gap); MD+4 only when a match was 4 days ago and nothing is imminent.
+    // (e.g. day-2 of a 7-day week stays MD+2, not MD-5). In the engine's own count MD-5 only
+    // fires when there is a game in 5 days and no recent match in the last 4 (a build day after
+    // a long gap); MD+4 only when a match was 4 days ago and nothing is imminent. A training day
+    // the coach set in the week plan overrides the count (below), so the coach's plan can make
+    // that Monday MD-5 (2026-12-14).
     if (lastAgo === 1) return md("MD+1");
+    // A training day the coach set in a week with a match: the week plan's MD day, as the Micro cycle shows it
+    // (2026-12-14; Monday after a Saturday friendly with the next match on Saturday = MD-5, not MD+2).
+    const planned = weekPlanMd(todayIso, weekIntents, [...allGames]);
+    if (planned) return md(planned);
     if (nextIn !== null && nextIn >= 1 && nextIn <= 4) return md(`MD-${nextIn}` as MdContext);
     if (lastAgo === 2) return md("MD+2");
     if (lastAgo === 3) return md("MD+3");
