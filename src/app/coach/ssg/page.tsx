@@ -26,7 +26,7 @@ import {
   INTENSITY_DIGITS, INTENSITY_METRICS, STEADY_RUNS, shortDrillName,
   peakText, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric,
 } from "@/lib/micropulse/drillIntensity";
-import { LOCO_HSR_PCT, MECH_AD_PCT, MIXED_HSR_PCT, STIMULUS_LABEL, STIMULUS_METHOD, stimulusReason, type MeasuredStimulus, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
+import { LOCO_HSR_PCT, MECH_AD_PCT, MIXED_HSR_PCT, STIMULUS_LABEL, STIMULUS_METHOD, stimulusReason, type MeasuredStimulus, type StimulusHitRate, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 
 const CARD = "rounded-2xl bg-white shadow-card";
 const COLS: MetricKey[] = ["pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
@@ -37,7 +37,7 @@ const isPm = (k: MetricKey): k is PerMinMetric => (PER_MIN_METRICS as readonly M
 const dec = (n: number, digits: number, is: boolean) => { const s = n.toFixed(digits); return is ? s.replace(".", ",") : s; };
 
 /** The type a drill, run or set played as, with its two numbers under it (or why there is no type). */
-function TypeCell({ s, L, T, planned }: { s: StimulusRead | null | undefined; L: (b: Bi) => string; T: (en: string, isText: string) => string; planned?: string | null }) {
+function TypeCell({ s, L, T, planned, hit }: { s: StimulusRead | null | undefined; L: (b: Bi) => string; T: (en: string, isText: string) => string; planned?: string | null; hit?: StimulusHitRate | null }) {
   if (!s) return <span className="text-slate-400" title={T("No match minutes to read against", "Engar leikmínútur til að bera saman við")}>—</span>;
   const nums = `${s.hsrPct != null ? `${T("HSR", "Háhr.")} ${s.hsrPct}%` : ""}${s.hsrPct != null && s.adPct != null ? " · " : ""}${s.adPct != null ? `${T("acc+brk", "hr+hem")} ${s.adPct}%` : ""}`;
   const t = s.type as MeasuredStimulus | null;
@@ -54,6 +54,11 @@ function TypeCell({ s, L, T, planned }: { s: StimulusRead | null | undefined; L:
         </span>
       ) : null}
       {nums ? <span className="block text-[10.5px] font-normal text-slate-500" title={T("Per minute, as a % of the players' own match level", "Á mínútu, sem % af leikstigi leikmannanna sjálfra")}>{nums}</span> : null}
+      {hit && hit.hits != null ? (
+        <span className={`block text-[10.5px] font-medium ${hit.enough ? "text-[#2740e6]" : "text-slate-400"}`} title={L(hit.text)}>
+          {T("planned type", "áætluð gerð")} {L(hit.short)}{hit.enough ? "" : ` (${T("few", "fáar")})`}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -534,7 +539,7 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
                           <span className="block text-[11px] text-slate-500">{T("last", "síðast")} {ssgDay(x.lastDate, lang)}</span>
                         </td>
                         <td className="px-2 py-2 text-right tabular-nums">{x.minPerRun == null ? "—" : dec(x.minPerRun, 1, is)}</td>
-                        {hasType ? <td className="px-2 py-2 text-left" title={x.stimulusRead ? L(x.stimulusRead.text) : undefined}><TypeCell s={x.measured} L={L} T={T} planned={x.planned?.type ?? null} /></td> : null}
+                        {hasType ? <td className="px-2 py-2 text-left" title={x.stimulusRead ? L(x.stimulusRead.text) : undefined}><TypeCell s={x.measured} L={L} T={T} planned={x.planned?.type ?? null} hit={x.hitRate} /></td> : null}
                         {hasPeak ? (
                           <td className={`px-2 py-2 text-right tabular-nums ${sortBy === "peak" ? "font-semibold text-slate-900" : ""}`}>
                             {x.peakAvg?.pl == null ? "—" : `${x.peakAvg.pl}%`}
@@ -724,6 +729,11 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
               {d.measured?.runs ? <span className="ml-1.5 font-normal normal-case tracking-normal text-slate-500">· {d.measured.runs === 1 ? T("1 run", "1 keyrsla") : T(`mean of ${d.measured.runs} runs`, `meðaltal ${d.measured.runs} keyrslna`)}</span> : null}
             </p>
             <p className="mt-1 text-[14px] leading-relaxed text-slate-800">{L(d.stimulusRead.text)}</p>
+            {d.hitRate && d.measured && d.measured.runs > 1 ? (
+              <p className="mt-1 text-[14px] leading-relaxed text-slate-800">
+                <span className="font-semibold">{T("Run by run", "Keyrsla fyrir keyrslu")}:</span> {L(d.hitRate.text)}
+              </p>
+            ) : null}
             {d.measured && (d.measured.squadRef || d.measured.missing) ? (
               <p className="mt-1 text-[12px] text-slate-500">
                 {T(`${d.measured.players} players read`, `${d.measured.players} leikmenn lesnir`)}

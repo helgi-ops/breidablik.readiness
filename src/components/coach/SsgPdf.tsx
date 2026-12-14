@@ -302,6 +302,7 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
           <Card>
             <Label>{`${T("Did it give what was planned?", "Gaf það það sem var áætlað?")}${d.measured?.runs ? ` · ${d.measured.runs === 1 ? T("1 run", "1 keyrsla") : T(`mean of ${d.measured.runs} runs`, `meðaltal ${d.measured.runs} keyrslna`)}` : ""}`}</Label>
             <Body size={8.5} mt={2}>{L(d.stimulusRead.text)}</Body>
+            {d.hitRate && d.measured && d.measured.runs > 1 ? <Body size={8.5} mt={2}>{`${T("Run by run", "Keyrsla fyrir keyrslu")}: ${L(d.hitRate.text)}`}</Body> : null}
             {d.measured && (d.measured.squadRef || d.measured.missing) ? (
               <Body size={7.5} color={C.mute} mt={2}>{`${T(`${d.measured.players} players read`, `${d.measured.players} leikmenn lesnir`)}${d.measured.squadRef ? T(`; ${d.measured.squadRef} with fewer than 3 matches of 45+ min against the squad's match level`, `; ${d.measured.squadRef} með færri en 3 leiki með 45+ mín. miðað við leikstig hópsins`) : ""}${d.measured.missing ? T(`; ${d.measured.missing} with no match level left out`, `; ${d.measured.missing} án leikstigs ekki með`) : ""}.`}</Body>
             ) : null}

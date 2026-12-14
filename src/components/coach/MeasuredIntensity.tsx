@@ -65,6 +65,9 @@ export function MeasuredIntensityLine({ d, is, minutes, compact = false, link = 
 }) {
   if (!d) return null;
   const T = (en: string, isText: string) => (is ? isText : en);
+  const L = (x: { en: string; is: string }) => (is ? x.is : x.en);
+  // How often it gave its planned type, run by run (shown, never judged).
+  const hit = d.hitRate ?? null;
   const a = d.avg;
   const n = d.runs.length;
   const thin = n < STEADY_RUNS;
@@ -86,6 +89,12 @@ export function MeasuredIntensityLine({ d, is, minutes, compact = false, link = 
       <span className="text-slate-500"> · {n} {T(n === 1 ? "run" : "runs", n === 1 ? "keyrsla" : "keyrslur")}{thin ? ` (${T("few", "fáar")})` : ""}: </span>
       {parts.join(" · ")}
       {est != null ? <span className="text-slate-500"> · {T(`≈ ${est} load for ${dec(minutes as number, 0, is)} min at this rate`, `≈ ${est} álag á ${dec(minutes as number, 0, is)} mín á þessum hraða`)}</span> : null}
+      {hit && compact && hit.hits != null ? (
+        <span className={hit.enough ? "font-medium text-[#2740e6]" : "text-slate-500"} title={L(hit.text)}>
+          {" "}· {T("planned type", "áætluð gerð")} {L(hit.short)}{hit.enough ? "" : ` (${T("few", "fáar")})`}
+        </span>
+      ) : null}
+      {hit && !compact ? <span className="block text-slate-700">{L(hit.text)}</span> : null}
       {link ? (
         <>
           {" "}

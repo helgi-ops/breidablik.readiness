@@ -382,3 +382,60 @@ export function stimulusReason(s: StimulusRead): Bi {
   }
   return { en, is };
 }
+
+/** Runs a drill needs before its hit rate says what it usually gives (one or two runs show those days, Clubb 2022). */
+export const HIT_MIN_RUNS = 3;
+
+export type StimulusHitRate = {
+  /** Runs with a type (each run read on its own, not the mean of the runs). */
+  typed: number;
+  /** Of those, the runs that gave the planned type (null = no planned type). */
+  hits: number | null;
+  byType: Partial<Record<MeasuredStimulus, number>>;
+  /** HIT_MIN_RUNS typed runs or more. */
+  enough: boolean;
+  /** "Gave its planned type (mixed) in 2 of 4 runs — mechanical 1, locomotive 1." */
+  text: Bi;
+  /** "2 of 4" for a narrow column. */
+  short: Bi;
+};
+
+/**
+ * How often a drill gave what it was planned to give, run by run (2026-12-14, the coach: "hjálpa þjálfurum að sjá hvort
+ * að drillið væri að skila því sem áætlað var"). Each run is typed on its own (stimulusOfRows), so a drill that swings
+ * between mixed and mechanical says so instead of averaging into one type. Shown, never judged. Null = no typed run.
+ */
+export function stimulusHitRate(planned: PlannedStimulus | null, runs: ReadonlyArray<{ stimulus?: StimulusRead | null }>): StimulusHitRate | null {
+  const types = runs.map((r) => r.stimulus?.type ?? null).filter((t): t is MeasuredStimulus => t != null);
+  if (!types.length) return null;
+  const byType: Partial<Record<MeasuredStimulus, number>> = {};
+  for (const t of types) byType[t] = (byType[t] ?? 0) + 1;
+  const typed = types.length, enough = typed >= HIT_MIN_RUNS;
+  const hits = planned ? types.filter((t) => samePlan(planned.type, t)).length : null;
+  const order: MeasuredStimulus[] = ["mechanical", "mixed", "locomotive", "light"];
+  const others = (lang: "en" | "is") => order
+    .filter((t) => byType[t] && !(planned && samePlan(planned.type, t)))
+    .map((t) => `${STIMULUS_LABEL[t][lang].toLowerCase()} ${byType[t]}`).join(", ");
+  const runWord = (n: number, lang: "en" | "is") => (lang === "en" ? (n === 1 ? "run" : "runs") : (n === 1 ? "keyrslu" : "keyrslum"));
+  const few: Bi = enough ? { en: "", is: "" } : {
+    en: ` Too few runs to say what it usually gives (${HIT_MIN_RUNS} needed).`,
+    is: ` Of fáar keyrslur til að segja hvað það gefur að jafnaði (${HIT_MIN_RUNS} þarf).`,
+  };
+  if (!planned || hits == null) {
+    return {
+      typed, hits: null, byType, enough,
+      text: { en: `Played as: ${others("en")}. No planned type to read it against.${few.en}`, is: `Spilaðist: ${others("is")}. Engin áætluð gerð til að bera saman við.${few.is}` },
+      short: { en: "no plan", is: "engin áætlun" },
+    };
+  }
+  const want = STIMULUS_LABEL[planned.type];
+  const rest = { en: others("en"), is: others("is") };
+  return {
+    typed, hits, byType, enough,
+    text: {
+      en: `Gave its planned type (${want.en.toLowerCase()}) in ${hits} of ${typed} ${runWord(typed, "en")}${rest.en ? ` — ${rest.en}` : ""}.${few.en}`,
+      is: `Gaf áætlaða gerð (${want.is.toLowerCase()}) í ${hits} af ${typed} ${runWord(typed, "is")}${rest.is ? ` — ${rest.is}` : ""}.${few.is}`,
+    },
+    short: { en: `${hits} of ${typed}`, is: `${hits} af ${typed}` },
+  };
+}

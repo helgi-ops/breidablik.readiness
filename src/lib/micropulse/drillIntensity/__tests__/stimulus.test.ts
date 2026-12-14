@@ -91,3 +91,33 @@ describe("planned against played", () => {
     expect(ok.text.is).toBe("Eins og áætlað: vélrænt — háhraðahlaup 30% · hraðaaukningar + hemlanir 344% af leikstigi leikmannanna sjálfra á mínútu.");
   });
 });
+
+describe("stimulusHitRate", () => {
+  const run = (type: "mechanical" | "mixed" | "locomotive" | "light" | null) => ({ stimulus: type ? ({ type } as never) : null });
+  const mixed = { type: "mixed" as const, source: "pitch" as const, why: null };
+
+  it("counts each run on its own against the planned type and names the others", async () => {
+    const { stimulusHitRate } = await import("../stimulus");
+    const h = stimulusHitRate(mixed, [run("mixed"), run("locomotive"), run("mechanical"), run("mixed"), run(null)]);
+    expect(h?.typed).toBe(4);
+    expect(h?.hits).toBe(2);
+    expect(h?.enough).toBe(true);
+    expect(h?.text.en).toBe("Gave its planned type (mixed) in 2 of 4 runs — mechanical 1, locomotive 1.");
+    expect(h?.text.is).toBe("Gaf áætlaða gerð (blandað) í 2 af 4 keyrslum — vélrænt 1, hlaupaálag 1.");
+    expect(h?.short.en).toBe("2 of 4");
+  });
+
+  it("says when there are too few runs, and planned technical counts a light run as a hit", async () => {
+    const { stimulusHitRate } = await import("../stimulus");
+    const h = stimulusHitRate({ type: "technical", source: "library", why: null }, [run("light"), run("mixed")]);
+    expect(h?.hits).toBe(1);
+    expect(h?.enough).toBe(false);
+    expect(h?.text.en).toContain("Too few runs to say what it usually gives (3 needed).");
+  });
+
+  it("no planned type: lists what it played as; no typed run: null", async () => {
+    const { stimulusHitRate } = await import("../stimulus");
+    expect(stimulusHitRate(null, [run("mixed"), run("mixed"), run("light")])?.text.en).toBe("Played as: mixed 2, light / technical 1. No planned type to read it against.");
+    expect(stimulusHitRate(mixed, [run(null)])).toBeNull();
+  });
+});

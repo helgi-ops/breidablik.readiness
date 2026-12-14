@@ -16,7 +16,7 @@ import {
   buildDrillReport, metricsOf, perMinuteMetrics, PER_MIN_DIGITS, PER_MIN_METRICS, restingKeys, SET_CHANGE_PCT,
   type DrillLoadRow, type DrillSet, type LibDrill, type Metrics, type PerMinMetric, type ReportPlayer,
 } from "@/lib/micropulse/drillReport";
-import type { PlannedStimulus, StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
+import type { PlannedStimulus, StimulusHitRate, StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 import type { PeakRead } from "@/lib/micropulse/drillIntensity";
 import type { HrRead } from "@/lib/micropulse/drillReport/hr";
 import { positionGroup } from "@/lib/micropulse/positionStyle";
@@ -140,6 +140,8 @@ export type SsgDetail = {
   planned?: PlannedStimulus | null;
   measured?: (StimulusRead & { runs: number }) | null;
   stimulusRead?: { text: Bi; asPlanned: boolean | null } | null;
+  /** How often it gave the planned type, run by run (the loader adds it). */
+  hitRate?: StimulusHitRate | null;
   /** Names for the per-player set reads (the loader adds them). */
   playerNames?: Record<string, string>;
   /** What the cited study measured, in the library's own words. */
