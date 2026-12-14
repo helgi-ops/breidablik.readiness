@@ -135,8 +135,13 @@ export function hrLine(h: HrRead | null, lang: "en" | "is"): string {
 }
 
 /** The fact at the top of the heart-rate section: which drill ran hottest. */
+/** A drill needs this many belts to be named the hottest — one player's fitness run is not the squad (2026-12-14). */
+export const MIN_HOTTEST_BELTS = 3;
+/** A cool-down period: like a warm-up, never named the hottest drill or typed against a match. */
+export const isCoolDown = (label: string) => /\b(cool[\s-]?down|niðurskokk|niður\s?skokk|teygjur)\b/i.test(label);
+
 export function hottestDrillFact(units: Array<{ label: string; warmup: boolean; hr: HrRead | null }>): Bi | null {
-  const cands = units.filter((u) => !u.warmup && u.hr?.avg != null);
+  const cands = units.filter((u) => !u.warmup && !isCoolDown(u.label) && u.hr?.avg != null && u.hr.belts >= MIN_HOTTEST_BELTS);
   if (cands.length < 2) return null;
   const top = [...cands].sort((a, b) => (b.hr!.avg as number) - (a.hr!.avg as number))[0];
   const h = top.hr!;

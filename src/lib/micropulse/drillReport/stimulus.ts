@@ -10,9 +10,9 @@ import {
   type Bi, type MatchRateIndex,
 } from "@/lib/micropulse/drillIntensity/stimulus";
 import type { DrillLoadRow, DrillReport, LibDrill } from "./index";
+import { isCoolDown } from "./hr";
 
 export const MIN_TYPE_PLAYERS = 3;
-const COOL_DOWN = /\b(cool[\s-]?down|niðurskokk|niður\s?skokk|teygjur)\b/i;
 
 export function attachStimulus(report: DrillReport, rows: ReadonlyArray<DrillLoadRow>, drills: ReadonlyArray<LibDrill>, idx: MatchRateIndex): DrillReport {
   if (report.state !== "ok" || !idx.size) return report;
@@ -20,7 +20,7 @@ export function attachStimulus(report: DrillReport, rows: ReadonlyArray<DrillLoa
   const date = report.sessionDate;
   const named: { en: string[]; is: string[] } = { en: [], is: [] };
   for (const u of report.units) {
-    if (u.warmup || COOL_DOWN.test(u.label)) continue;
+    if (u.warmup || isCoolDown(u.label)) continue;
     const norms = new Set(u.sets.map((s) => s.norm));
     const day = rows.filter((r) => norms.has(r.period_norm));
     if (!day.length) continue;

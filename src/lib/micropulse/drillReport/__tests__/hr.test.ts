@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildDrillReport, type DrillLoadRow, type LibDrill, type ReportPlayer } from "../index";
-import { combineSamples, hrLine, squadHr, type HrSample, type PlayerHrMax } from "../hr";
+import { combineSamples, hottestDrillFact, hrLine, squadHr, type HrRead, type HrSample, type PlayerHrMax } from "../hr";
 import { combinePeriodHr, periodHrColumns } from "@/lib/micropulse/drillActuals";
 import { normalizeCatapultPeriodStats } from "@/lib/integrations/catapult/normalize";
 
@@ -76,7 +76,22 @@ describe("drill report heart rate", () => {
     expect(r.hr.session?.belts).toBe(1);
     expect(r.hr.session?.of).toBe(2);
     expect(r.hr.session?.tiers?.high).toBe(5);
-    expect(r.hr.fact?.en).toBe("Highest heart rate of the drills (warm-up aside): SSG, avg 165 bpm · 1 belt.");
+    // One belt per drill: no drill is named the hottest (MIN_HOTTEST_BELTS).
+    expect(r.hr.fact).toBeNull();
+  });
+
+  it("names the hottest drill only among drills with 3 belts or more", () => {
+    const read = (avg: number, belts: number) => ({ avg, belts, of: 18, peak: avg + 20, pctAvg: null, atMatchIntensity: false, tiers: null }) as unknown as HrRead;
+    const units = [
+      { label: "Individual Drill - Fitness", warmup: false, hr: read(190, 1) },
+      { label: "SSG", warmup: false, hr: read(165, 14) },
+      { label: "Rondo", warmup: false, hr: read(140, 12) },
+      { label: "Warm Up", warmup: true, hr: read(170, 14) },
+      { label: "Cool down", warmup: false, hr: read(175, 11) },
+    ];
+    expect(hottestDrillFact(units)?.en).toBe("Highest heart rate of the drills (warm-up aside): SSG, avg 165 bpm · 14 belts.");
+    // Only one drill left with enough belts: nothing to compare, no line.
+    expect(hottestDrillFact([units[0], units[1]])).toBeNull();
   });
 
   it("combineSamples with one part returns it unchanged", () => {
