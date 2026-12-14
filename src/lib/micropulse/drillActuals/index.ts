@@ -771,12 +771,24 @@ export function perBoutActual(a: DrillActual): DrillActual {
   return out;
 }
 
+/**
+ * The drill card shows the drill's LATEST run (every run is kept per day in player_drill_load and read in Drill
+ * intensity). Re-syncing an older day must not put that day's numbers on the card over a newer run's (pure).
+ */
+export function olderThanCard(dateISO: string | null, measuredOn: string | null | undefined): boolean {
+  return !!dateISO && !!measuredOn && dateISO < measuredOn.slice(0, 10);
+}
+
 export async function updateDrillTemplatesFromActuals(sb: Sb, items: SessionItem[], dateISO: string | null = null): Promise<number> {
   let updated = 0;
   for (const it of items) {
     const a = it.actual ? perBoutActual(it.actual) : null;
     const drillId = it.drill_id;
     if (!a || !drillId) continue;
+    if (dateISO) {
+      const { data: cur } = await sb.from("drill_library").select("measured_on").eq("id", drillId).maybeSingle();
+      if (olderThanCard(dateISO, (cur as { measured_on?: string | null } | null)?.measured_on)) continue;
+    }
     const patch = templatePatchFromActual(a, dateISO);
     if (!patch) continue;
     patch.updated_at = new Date().toISOString();
@@ -873,7 +885,74 @@ export async function writePlayerDrillLoad(
 
   const { error } = await sb.from("player_drill_load").upsert(rows, { onConflict: "player_id,session_date,period_norm,source" });
   if (error) return { ok: false, rows: 0, players: 0 };
+  // A period renamed in OpenField since the last sync of this day is written under its new name; its old row is
+  // the same numbers twice. Remove only such exact copies — never a different run, never another day.
+  try { await dropRenamedPeriodCopies(sb, { teamId: args.teamId, dateISO: args.dateISO, source }, rows as unknown as StoredPeriodRow[]); } catch { /* best effort */ }
   return { ok: true, rows: rows.length, players: players.size };
+}
+
+/** The fields that tell one stored period row from another. */
+export type StoredPeriodRow = {
+  player_id: string; period_norm: string; period_order: number | null;
+  distance_m: number | null; player_load: number | null; duration_min: number | null;
+  drill_id?: string | null; drill_code?: string | null; matched_by?: string | null;
+};
+
+const sameNum = (a: number | null | undefined, b: number | null | undefined) =>
+  a != null && b != null && Math.abs(Number(a) - Number(b)) < 0.01;
+
+/**
+ * Rows already stored for a day that are the same period as a row just written under another name (pure): same
+ * player, same place in the session, the same distance, Player Load and minutes. A real second run of a drill —
+ * another set, another day — always differs in its numbers, so it is never picked. A coach's manual match on the
+ * old name is carried to the new row when the new row has none.
+ */
+export function renamedPeriodCopies(stored: StoredPeriodRow[], written: StoredPeriodRow[]): {
+  drop: StoredPeriodRow[]; carryManual: Array<{ to: StoredPeriodRow; from: StoredPeriodRow }>;
+} {
+  const writtenKeys = new Set(written.map((w) => `${w.player_id}|${w.period_norm}`));
+  const drop: StoredPeriodRow[] = [];
+  const carryManual: Array<{ to: StoredPeriodRow; from: StoredPeriodRow }> = [];
+  for (const old of stored) {
+    if (writtenKeys.has(`${old.player_id}|${old.period_norm}`)) continue;
+    if (old.distance_m == null && old.player_load == null) continue; // nothing to compare on
+    const twin = written.find((w) =>
+      w.player_id === old.player_id && w.period_order === old.period_order && w.period_norm !== old.period_norm &&
+      (old.distance_m == null ? w.distance_m == null : sameNum(w.distance_m, old.distance_m)) &&
+      (old.player_load == null ? w.player_load == null : sameNum(w.player_load, old.player_load)) &&
+      (old.duration_min == null ? w.duration_min == null : sameNum(w.duration_min, old.duration_min)));
+    if (!twin) continue;
+    drop.push(old);
+    if (old.matched_by === "manual" && !twin.drill_id && old.drill_id) carryManual.push({ to: twin, from: old });
+  }
+  return { drop, carryManual };
+}
+
+export async function dropRenamedPeriodCopies(
+  sb: Sb, args: { teamId: string; dateISO: string; source: string }, written: StoredPeriodRow[],
+): Promise<number> {
+  if (!written.length) return 0;
+  const { data, error } = await sb
+    .from("player_drill_load")
+    .select("player_id, period_norm, period_order, distance_m, player_load, duration_min, drill_id, drill_code, matched_by")
+    .eq("team_id", args.teamId)
+    .eq("session_date", args.dateISO)
+    .eq("source", args.source);
+  if (error || !Array.isArray(data)) return 0;
+  const { drop, carryManual } = renamedPeriodCopies(data as StoredPeriodRow[], written);
+  for (const { to, from } of carryManual) {
+    await sb.from("player_drill_load")
+      .update({ drill_id: from.drill_id ?? null, drill_code: from.drill_code ?? null, matched_by: "manual" })
+      .eq("player_id", to.player_id).eq("session_date", args.dateISO).eq("period_norm", to.period_norm).eq("source", args.source);
+  }
+  let n = 0;
+  for (const r of drop) {
+    const { error: e } = await sb.from("player_drill_load").delete()
+      .eq("team_id", args.teamId).eq("player_id", r.player_id).eq("session_date", args.dateISO)
+      .eq("period_norm", r.period_norm).eq("source", args.source);
+    if (!e) n++;
+  }
+  return n;
 }
 
 /**
