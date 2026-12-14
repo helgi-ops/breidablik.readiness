@@ -195,7 +195,7 @@ export async function loadSeasonBlockInputs(sb: SupabaseClient, args: { teamId: 
   const [daily, srpe] = await Promise.all([
     loadTeamDayLoads(sb, args.teamId, yStart, yEnd),
     fetchAllPages<{ session_date: string; session_load_au: number | null; rpe: number | null; duration_min: number | null }>((from, to) =>
-      sb.from("player_session_rpe").select("session_date, session_load_au, rpe, duration_min").eq("team_id", args.teamId).gte("session_date", yStart).lte("session_date", yEnd).range(from, to)),
+      sb.from("player_session_rpe").select("session_date, session_load_au, rpe, duration_min").eq("team_id", args.teamId).gte("session_date", yStart).lte("session_date", yEnd).order("id").range(from, to)),
   ]);
   const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
   let dataStart: string | null = null, dataEnd: string | null = null;
@@ -288,7 +288,7 @@ export async function loadPeriodization(sb: SupabaseClient, args: { teamId: stri
   const DAILY_COLS = "date, player_id, player_load, total_distance, velocity_band5_total_distance, velocity_band6_total_distance, ima_accel, ima_decel, accelerations, decelerations, player_load_per_minute, max_velocity, ima_clock_gen2, accel_b2_3_tot_effs_gen2, decel_b2_3_tot_effs_gen2, ima_fr_ge18_stride_count, ima_fr_band58_total_distance, ima_fr_ge18_mp_total_distance, ima_fr_ge18_mp_stride_count, ima_cod_left_high, ima_cod_left_medium, ima_cod_left_low, ima_cod_right_high, ima_cod_right_medium, ima_cod_right_low, rhie_bouts, running_symmetry, metabolic_power";
   const daily = await fetchAllPages<Raw>((from, to) =>
     sb.from("player_external_load_daily").select(DAILY_COLS)
-      .eq("team_id", args.teamId).gte("date", yStart).lte("date", yEnd).order("date").range(from, to));
+      .eq("team_id", args.teamId).gte("date", yStart).lte("date", yEnd).order("date").order("player_id").order("source").range(from, to));
   const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
   // One GPS row → a session row (team + position baselines read these).
   const sessionOf = (r: Raw, isMatch: boolean): RawSession => {
@@ -339,7 +339,7 @@ export async function loadPeriodization(sb: SupabaseClient, args: { teamId: stri
 
   // sRPE (session_load_au = RPE × min) — the no-GPS fallback so the plan builds for EVERY club.
   const srpe = await fetchAllPages<{ session_date: string; session_load_au: number | null; rpe: number | null; duration_min: number | null }>((from, to) =>
-    sb.from("player_session_rpe").select("session_date, session_load_au, rpe, duration_min").eq("team_id", args.teamId).gte("session_date", yStart).lte("session_date", yEnd).range(from, to));
+    sb.from("player_session_rpe").select("session_date, session_load_au, rpe, duration_min").eq("team_id", args.teamId).gte("session_date", yStart).lte("session_date", yEnd).order("id").range(from, to));
   const srpeLoad: Array<{ date: string; load: number }> = [];
   for (const r of srpe) {
     const au = num(r.session_load_au) ?? (num(r.rpe) != null && num(r.duration_min) != null ? (r.rpe as number) * (r.duration_min as number) : null);
@@ -503,7 +503,7 @@ export async function loadPeriodization(sb: SupabaseClient, args: { teamId: stri
   const latestTests = ids.length
     ? latestTestsByPlayer(await fetchAllPages<{ player_id: string | null; test_date: string | null; test_type: string | null; result_value: number | null; result_unit: string | null }>((from, to) =>
         sb.from("player_fitness_test").select("player_id, test_date, test_type, result_value, result_unit")
-          .eq("team_id", args.teamId).order("test_date", { ascending: false }).range(from, to)))
+          .eq("team_id", args.teamId).order("test_date", { ascending: false }).order("id").range(from, to)))
     : new Map<string, LatestTest[]>();
   // Any Critical Speed test for the squad? (Breiðablik has none → the gap panel says so.)
   const { count: csCount } = await sb.from("player_cs_test").select("id", { count: "exact", head: true }).eq("team_id", args.teamId);
@@ -514,7 +514,7 @@ export async function loadPeriodization(sb: SupabaseClient, args: { teamId: stri
   if (ids.length) {
     const vbt = await fetchAllPages<{ player_id: string; session_date: string; exercise_name: string; load_kg: number | null; mean_velocity: number | null }>((from, to) =>
       sb.from("gymaware_vbt_sessions").select("player_id, session_date, exercise_name, load_kg, mean_velocity")
-        .in("player_id", ids).order("session_date", { ascending: false }).range(from, to));
+        .in("player_id", ids).order("session_date", { ascending: false }).order("id").range(from, to));
     for (const r of vbt) {
       const cur = vbtByPlayer.get(r.player_id);
       // keep the heaviest set from his most recent session date
@@ -552,7 +552,7 @@ export async function loadPeriodization(sb: SupabaseClient, args: { teamId: stri
   const minutesByPlayer = new Map<string, Array<{ date: string; minutes: number }>>();
   if (ids.length) {
     const mins = await fetchAllPages<{ player_id: string; match_date: string; minutes_played: number | null }>((from, to) =>
-      sb.from("match_player_minutes").select("player_id, match_date, minutes_played").eq("team_id", args.teamId).gte("match_date", yStart).lte("match_date", yEnd).range(from, to));
+      sb.from("match_player_minutes").select("player_id, match_date, minutes_played").eq("team_id", args.teamId).gte("match_date", yStart).lte("match_date", yEnd).order("player_id").order("match_date").range(from, to));
     for (const m of mins) {
       if (!m.player_id || !m.match_date || m.minutes_played == null) continue;
       minutesByKey.set(`${m.player_id}|${m.match_date}`, m.minutes_played);
@@ -573,9 +573,9 @@ export async function loadPeriodization(sb: SupabaseClient, args: { teamId: stri
     const pDates = [...new Set(((pfx ?? []) as Array<{ match_date: string | null }>).map((r) => r.match_date).filter((d): d is string => !!d))];
     if (pDates.length) {
       const [prevDaily, prevMins] = await Promise.all([
-        fetchAllPages<Raw>((from, to) => sb.from("player_external_load_daily").select(DAILY_COLS).eq("team_id", args.teamId).in("date", pDates).order("date").range(from, to)),
+        fetchAllPages<Raw>((from, to) => sb.from("player_external_load_daily").select(DAILY_COLS).eq("team_id", args.teamId).in("date", pDates).order("date").order("player_id").order("source").range(from, to)),
         fetchAllPages<{ player_id: string; match_date: string; minutes_played: number | null }>((from, to) =>
-          sb.from("match_player_minutes").select("player_id, match_date, minutes_played").eq("team_id", args.teamId).in("match_date", pDates).range(from, to)),
+          sb.from("match_player_minutes").select("player_id, match_date, minutes_played").eq("team_id", args.teamId).in("match_date", pDates).order("player_id").order("match_date").range(from, to)),
       ]);
       const prevMinByKey = new Map<string, number>();
       for (const m of prevMins) if (m.player_id && m.match_date && m.minutes_played != null) prevMinByKey.set(`${m.player_id}|${m.match_date}`, m.minutes_played);
