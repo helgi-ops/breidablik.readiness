@@ -2869,7 +2869,7 @@ export default function DevPlayerClient() {
               {activeTab === "strength" && (
                 <div className="space-y-3">
                   <DevPlayerStrengthTab />
-                  {/* Quick per-set log → feeds e1RM / kg targets / RPE autoregulation (non-VBT loop). */}
+                  {/* Quick per-set log (kg × reps, optional m/s) → feeds e1RM / kg targets and the suggested weight. */}
                   <PlayerStrengthLogCard />
                   {/* His working 1RM + working kg per lift (non-VBT loop; self-hides for VBT teams). */}
                   <PlayerWorkingLoadsCard />

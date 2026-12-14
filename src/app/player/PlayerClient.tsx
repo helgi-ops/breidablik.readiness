@@ -2870,18 +2870,19 @@ function SessionFocusScreen({
   // Chime + vibrate the moment the rest countdown reaches 0.
   useEffect(() => { if (restLeft === 0) playTimerDone(); }, [restLeft]);
 
-  // ── Inline per-set logging (non-VBT loop) ──────────────────────────────────
-  // As the player taps "Set complete" on a canonical barbell lift, persist weight × reps × RPE to
-  // player_strength_set_log (→ e1RM / working kg). Hidden for VBT teams, EXCEPT the bar-speed lifts (trap bar, BSS —
-  // VBT_LOAD_LIFTS): there the kg is prefilled with the suggested weight and an optional m/s box feeds the next
-  // suggestion (vbtLoad/server.ts reads these rows by exercise_id). Descriptive — never readiness.
+  // ── Inline per-set logging ─────────────────────────────────────────────────
+  // As the player taps "Set complete" on a loaded lift, persist weight × reps (+ optional mean bar speed, m/s) to
+  // player_strength_set_log (→ e1RM / working kg). Every team, VBT or not, and the loaded lift of a contrast / complex
+  // round too (2026-12-14, the coach: players log kg and speed; no RPE). The bar-speed lifts (trap bar, BSS —
+  // VBT_LOAD_LIFTS) get the suggested weight prefilled and their m/s feeds the next suggestion (vbtLoad/server.ts
+  // reads these rows by exercise_id). A failed save says so. Descriptive — never readiness.
   const todayIso = new Date().toISOString().slice(0, 10);
   const [logMeta, setLogMeta] = useState<{ hasVbt: boolean; working: Record<string, WorkingEntry>; last: Record<string, { date: string; kg: number }> } | null>(null);
   const [nextIdx, setNextIdx] = useState<Record<string, number>>({});
   const [logW, setLogW] = useState("");
   const [logR, setLogR] = useState("");
-  const [logRpe, setLogRpe] = useState("");
   const [logV, setLogV] = useState("");
+  const [logSaved, setLogSaved] = useState<"ok" | "failed" | null>(null);
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -2929,32 +2930,35 @@ function SessionFocusScreen({
           (cur.members.map((m) => restSecondsFromText(m.restText)).filter((x): x is number => x != null).sort((a, b) => b - a)[0] ?? 90)
         : 90;
 
-  // Loggable for a single canonical barbell lift on a non-VBT team, and for the bar-speed lifts on any team.
-  const liftCanon = baseEx ? canonicalLift(baseEx.name) : null;
-  const vbtLiftId = baseEx?.liftId && VBT_LOAD_LIFTS[baseEx.liftId] ? baseEx.liftId : null;
+  // The lift the log box is for: the single exercise, or in a contrast / complex round its loaded lift (a bar-speed
+  // lift first, else the first canonical barbell lift; a jump or a throw is not logged).
+  const isVbtEx = (e: ParsedExercise | null | undefined) => !!(e?.liftId && VBT_LOAD_LIFTS[e.liftId]);
+  const logEx: ParsedExercise | null = baseEx
+    ?? (cur?.kind === "complex" ? cur.members.find(isVbtEx) ?? cur.members.find((m) => !!canonicalLift(m.name)) ?? null : null);
+  const logStats = logEx ? (logEx === baseEx ? stats : parseFocusStats(reduceExercise(logEx, adjust ?? null))) : null;
+  const liftCanon = logEx ? canonicalLift(logEx.name) : null;
+  const vbtLiftId = isVbtEx(logEx) ? logEx!.liftId! : null;
   const logExId = vbtLiftId ?? (liftCanon ? liftCanon.replace(/[^a-z0-9]+/g, "_") : null);
-  const loggable = !!logExId && logMeta != null && (!!vbtLiftId || (!!liftCanon && !logMeta.hasVbt));
+  const loggable = !!logExId && !!logEx && logMeta != null;
   // Today's suggested weight for this lift (same maths as LoadSuggestLine) → the kg box.
   const vbtKg = (() => {
-    if (!vbtLiftId || !vbtLoad || !baseEx) return null;
-    const { zone } = resolveLiftZone(vbtLoad.md, vbtLiftId, baseEx.itemZone, baseEx.itemZoneGoal, baseEx.itemIntensity);
+    if (!vbtLiftId || !vbtLoad || !logEx) return null;
+    const { zone } = resolveLiftZone(vbtLoad.md, vbtLiftId, logEx.itemZone, logEx.itemZoneGoal, logEx.itemIntensity);
     return zone ? suggestLoad(vbtLoad.lifts[vbtLiftId]?.model ?? null, zone, vbtLoad.date)?.kg ?? null : null;
   })();
-  // Prefill the log inputs from the prescription when the exercise changes (reps + RPE from the dose;
-  // weight from the working kg at the prescribed %1RM when known). Weight the player types persists
+  // Prefill the log inputs from the prescription when the exercise changes (reps from the dose; weight from the
+  // suggested weight, else the working kg at the prescribed %1RM when known). Weight the player types persists
   // across sets of the same lift.
   useEffect(() => {
-    if (!loggable || !baseEx) return;
-    const repsNum = stats?.reps ? (stats.reps.match(/\d+/)?.[0] ?? "") : "";
-    const hay = `${baseEx.setsReps ?? ""} ${baseEx.note ?? ""} ${baseEx.method ?? ""}`;
-    const rpeM = hay.match(/rpe\s*(\d+(?:\.\d+)?)/i);
+    if (!loggable || !logEx) return;
+    const repsNum = logStats?.reps ? (logStats.reps.match(/\d+/)?.[0] ?? "") : "";
     let w = vbtKg != null ? String(vbtKg) : "";
-    const pctM = (stats?.load ?? "").match(/(\d+)\s*%/);
+    const pctM = (logStats?.load ?? "").match(/(\d+)\s*%/);
     if (!w && pctM && liftCanon && logMeta) {
       const kg = workingTargetKg(liftCanon, Number(pctM[1]), new Map(Object.entries(logMeta.working)))?.kg ?? null;
       if (kg != null) w = String(kg);
     }
-    setLogW(w); setLogR(repsNum); setLogRpe(rpeM ? rpeM[1] : ""); setLogV("");
+    setLogW(w); setLogR(repsNum); setLogV(""); setLogSaved(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clampedIdx, loggable]);
   // What he lifted last time in this lift (GymAware + his log for the bar-speed lifts, else his log) — shown beside kg.
@@ -2967,23 +2971,77 @@ function SessionFocusScreen({
     if (logW === "") setLogW(String(vbtKg));
   }
   const logCurrentSet = () => {
-    if (!loggable || !logExId || !baseEx) return;
-    const w = Number(logW), r = Number(logR), rp = logRpe === "" ? null : Number(logRpe);
+    if (!loggable || !logExId || !logEx) return;
+    const w = Number(logW.replace(",", ".")), r = Number(logR);
     if (!Number.isFinite(w) || w <= 0 || !Number.isFinite(r) || r <= 0) return; // need weight + reps
-    const v = vbtLiftId && logV.trim() ? Number(logV.replace(",", ".")) : null;
+    const v = logV.trim() ? Number(logV.replace(",", ".")) : null;
     const meanV = v != null && Number.isFinite(v) && v > 0 && v <= 3 ? v : null;
     setLogV(""); // speed is per set; the weight stays
     const setIndex = nextIdx[logExId] ?? doneSets;
     setNextIdx((p) => ({ ...p, [logExId]: setIndex + 1 }));
+    const name = splitExerciseLetter(logEx.name).rest || logEx.name;
     void (async () => {
-      const tok = (await getSupabaseClient().auth.getSession()).data.session?.access_token ?? null;
-      if (!tok) return;
-      await fetch("/api/player/strength-log", {
-        method: "POST", headers: { Authorization: `Bearer ${tok}`, "content-type": "application/json" },
-        body: JSON.stringify({ session_date: todayIso, exercise_id: logExId, exercise_name: baseEx.name, set_index: setIndex, weight_kg: w, reps: Math.round(r), rpe: rp, mean_velocity: meanV }),
-      }).catch(() => {});
+      try {
+        const tok = (await getSupabaseClient().auth.getSession()).data.session?.access_token ?? null;
+        if (!tok) { setLogSaved("failed"); return; }
+        const res = await fetch("/api/player/strength-log", {
+          method: "POST", headers: { Authorization: `Bearer ${tok}`, "content-type": "application/json" },
+          body: JSON.stringify({ session_date: todayIso, exercise_id: logExId, exercise_name: name, set_index: setIndex, weight_kg: w, reps: Math.round(r), mean_velocity: meanV }),
+        });
+        setLogSaved(res.ok ? "ok" : "failed");
+      } catch {
+        setLogSaved("failed");
+      }
     })();
   };
+
+  // The per-set log box (kg, reps, optional m/s): persists on "Set complete". One element for a single lift and for
+  // the loaded lift of a contrast / complex round.
+  const logBox = loggable && logEx ? (
+    <div className="rounded-xl border border-zinc-200 bg-white px-3.5 py-3">
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+        {isIS ? "Skrá sett" : "Log set"}
+        {cur?.kind === "complex" ? <span className="normal-case tracking-normal text-zinc-700"> · {focusExName(logEx.name)}</span> : null}
+      </div>
+      <div className="mt-2 flex flex-wrap items-end gap-2">
+        <label className="text-[11px] text-zinc-500">kg
+          <span className="mt-0.5 flex items-center gap-1.5">
+            <input value={logW} onChange={(e) => setLogW(e.target.value)} inputMode="decimal" className="block w-16 rounded border border-zinc-300 px-2 py-1 text-[13px] tabular-nums" />
+            {lastKg ? (
+              <span className="whitespace-nowrap text-[11px] text-zinc-500" title={lastKg.date}>
+                {isIS ? "síðast" : "last"} <b className="font-semibold tabular-nums text-zinc-700">{lastKg.kg} kg</b>{" "}
+                <span className="text-zinc-400">{new Date(`${lastKg.date}T12:00:00Z`).toLocaleDateString(isIS ? "is-IS" : "en-GB", { day: "numeric", month: "short" })}</span>
+              </span>
+            ) : null}
+          </span>
+        </label>
+        <label className="text-[11px] text-zinc-500">{isIS ? "endurt." : "reps"}
+          <input value={logR} onChange={(e) => setLogR(e.target.value)} inputMode="numeric" className="mt-0.5 block w-16 rounded border border-zinc-300 px-2 py-1 text-[13px] tabular-nums" />
+        </label>
+        <label className="text-[11px] text-zinc-500">m/s
+          <input value={logV} onChange={(e) => setLogV(e.target.value)} inputMode="decimal" placeholder="0.65" className="mt-0.5 block w-16 rounded border border-zinc-300 px-2 py-1 text-[13px] tabular-nums" />
+        </label>
+      </div>
+      {vbtLiftId && vbtKg != null ? (
+        <p className="mt-1.5 text-[11px] leading-relaxed text-[#1f33b8]">
+          {isIS ? `${vbtKg} kg = ráðlögð þyngd dagsins úr stangarhraðanum þínum. Breyttu ef þú lyftir annarri.` : `${vbtKg} kg = today's suggested weight from your bar speed. Change it if you lift a different weight.`}
+        </p>
+      ) : null}
+      <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
+        {isIS ? "m/s er valfrjálst (meðalhraði af skjánum)." : "m/s is optional (mean speed from the screen)."}
+        {vbtLiftId ? (isIS ? " Sett með hraða uppfæra ráðlögðu þyngdina." : " Sets with a speed update the suggested weight.") : null}
+      </p>
+      {logSaved === "failed" ? (
+        <p className="mt-1 text-[11px] font-medium text-[#a83e28]">{isIS ? "Síðasta sett vistaðist ekki. Athugaðu nettenginguna." : "The last set was not saved. Check your connection."}</p>
+      ) : logSaved === "ok" ? (
+        <p className="mt-1 text-[11px] font-medium text-[#1c7a4a]">{isIS ? "✓ Sett vistað" : "✓ Set saved"}</p>
+      ) : (
+        <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
+          {isIS ? "Vistast þegar þú ýtir á „Sett lokið“. Lýsandi — hefur ekki áhrif á readiness." : "Saved when you tap “Set complete”. Descriptive — no effect on readiness."}
+        </p>
+      )}
+    </div>
+  ) : null;
 
   const primaryMethod = cur?.kind === "single" ? cur.ex.method : cur?.kind === "complex" ? (cur.members.find((m) => m.method)?.method ?? null) : null;
   const methodDisplay = primaryMethod
@@ -3228,6 +3286,8 @@ function SessionFocusScreen({
                 ) : null}
 
                 {setCounter}
+
+                {logBox}
               </div>
             ) : baseEx ? (
               <div className="space-y-4">
@@ -3293,49 +3353,7 @@ function SessionFocusScreen({
 
                 {setCounter}
 
-                {/* Inline per-set log — persists on "Set complete" (non-VBT canonical lifts only). */}
-                {loggable ? (
-                  <div className="rounded-xl border border-zinc-200 bg-white px-3.5 py-3">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{isIS ? "Skrá sett" : "Log set"}</div>
-                    <div className="mt-2 flex flex-wrap items-end gap-2">
-                      <label className="text-[11px] text-zinc-500">kg
-                        <span className="mt-0.5 flex items-center gap-1.5">
-                          <input value={logW} onChange={(e) => setLogW(e.target.value)} inputMode="decimal" className="block w-16 rounded border border-zinc-300 px-2 py-1 text-[13px] tabular-nums" />
-                          {lastKg ? (
-                            <span className="whitespace-nowrap text-[11px] text-zinc-500" title={lastKg.date}>
-                              {isIS ? "síðast" : "last"} <b className="font-semibold tabular-nums text-zinc-700">{lastKg.kg} kg</b>{" "}
-                              <span className="text-zinc-400">{new Date(`${lastKg.date}T12:00:00Z`).toLocaleDateString(isIS ? "is-IS" : "en-GB", { day: "numeric", month: "short" })}</span>
-                            </span>
-                          ) : null}
-                        </span>
-                      </label>
-                      <label className="text-[11px] text-zinc-500">{isIS ? "endurt." : "reps"}
-                        <input value={logR} onChange={(e) => setLogR(e.target.value)} inputMode="numeric" className="mt-0.5 block w-16 rounded border border-zinc-300 px-2 py-1 text-[13px] tabular-nums" />
-                      </label>
-                      <label className="text-[11px] text-zinc-500">RPE
-                        <input value={logRpe} onChange={(e) => setLogRpe(e.target.value)} inputMode="decimal" placeholder="8" className="mt-0.5 block w-16 rounded border border-zinc-300 px-2 py-1 text-[13px] tabular-nums" />
-                      </label>
-                      {vbtLiftId ? (
-                        <label className="text-[11px] text-zinc-500">m/s
-                          <input value={logV} onChange={(e) => setLogV(e.target.value)} inputMode="decimal" placeholder="0.65" className="mt-0.5 block w-16 rounded border border-zinc-300 px-2 py-1 text-[13px] tabular-nums" />
-                        </label>
-                      ) : null}
-                    </div>
-                    {vbtLiftId && vbtKg != null ? (
-                      <p className="mt-1.5 text-[11px] leading-relaxed text-[#1f33b8]">
-                        {isIS ? `${vbtKg} kg = ráðlögð þyngd dagsins úr stangarhraðanum þínum. Breyttu ef þú lyftir annarri.` : `${vbtKg} kg = today's suggested weight from your bar speed. Change it if you lift a different weight.`}
-                      </p>
-                    ) : null}
-                    {vbtLiftId ? (
-                      <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
-                        {isIS ? "m/s er valfrjálst (meðalhraði af skjánum). Sett með hraða uppfæra ráðlögðu þyngdina." : "m/s is optional (mean speed from the screen). Sets with a speed update the suggested weight."}
-                      </p>
-                    ) : null}
-                    <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
-                      {isIS ? "Vistast þegar þú ýtir á „Sett lokið“. Lýsandi — hefur ekki áhrif á readiness." : "Saved when you tap “Set complete”. Descriptive — no effect on readiness."}
-                    </p>
-                  </div>
-                ) : null}
+                {logBox}
               </div>
             ) : (
               <div className="rounded-2xl border border-zinc-100 bg-zinc-50 px-4 py-3 text-sm text-zinc-500">{t.training.noItems}</div>
