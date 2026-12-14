@@ -7,10 +7,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { buildDrillIntensity, PEAK_LOOKBACK_DAYS, PEAK_MIN_MATCH_MINUTES, PEAK_WINDOWS, type DrillIntensity, type IntensityLib, type IntensityRow, type MatchPeak } from "./index";
+import { RATE_LOOKBACK_DAYS, RATE_MIN_MATCH_MINUTES, type MatchRateRow } from "./stimulus";
 
 /** The load columns the engine reads (no heart rate: it is not compared here). */
 const ROW_COLS = "session_date, player_id, period_norm, period_name, period_order, drill_id, drill_code, bout_no, matched_by, duration_min, player_load, distance_m, vel_b5, vel_b6, max_velocity, ima_accel, ima_decel, ima_cod_total, long_runs, explosive_efforts, explosive_efforts_b2";
-const DRILL_COLS = "id, drill_name, drill_code, category, drill_format, diagram_url, player_load, duration_min, rest_between_reps_s, field_length_m, field_width_m, outfield_players, neutrals, total_players, area_per_player_m2";
+const DRILL_COLS = "id, drill_name, drill_code, category, drill_format, diagram_url, stimulus_type, player_load, duration_min, rest_between_reps_s, field_length_m, field_width_m, outfield_players, neutrals, total_players, area_per_player_m2";
 const ID_CHUNK = 100;
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 
@@ -27,8 +28,9 @@ export async function loadDrillIntensity(sb: SupabaseClient, teamId: string): Pr
     const { data } = await sb.from("drill_library").select(DRILL_COLS).in("id", ids.slice(i, i + ID_CHUNK)).is("deleted_at", null);
     drills.push(...((data ?? []) as IntensityLib[]));
   }
-  const peaks = rows.length ? await loadMatchPeaks(sb, teamId, rows[rows.length - 1].session_date) : [];
-  return buildDrillIntensity({ drills, rows, peaks });
+  const first = rows.length ? rows[rows.length - 1].session_date : null;
+  const [peaks, rates] = first ? await Promise.all([loadMatchPeaks(sb, teamId, first), loadMatchRates(sb, teamId, first)]) : [[], []];
+  return buildDrillIntensity({ drills, rows, peaks, rates });
 }
 
 const DATE_CHUNK = 40;
@@ -70,4 +72,51 @@ export async function loadMatchPeaks(sb: SupabaseClient, teamId: string, firstRu
     }
   }
   return [...best.values()];
+}
+
+/**
+ * Each player's matches of 45+ minutes from a year before the first run on, with that day's high-speed running and
+ * accelerations + braking (player_external_load_daily), for the drill type (stimulus.ts). Only the columns needed —
+ * never the raw payload.
+ */
+export async function loadMatchRates(sb: SupabaseClient, teamId: string, firstRun: string): Promise<MatchRateRow[]> {
+  const d = new Date(`${firstRun}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - RATE_LOOKBACK_DAYS);
+  const from = d.toISOString().slice(0, 10);
+  type M = { player_id: string; match_date: string; minutes_played: number | string | null; is_dnp: boolean | null };
+  const played = await fetchAllPages<M>((f, t) =>
+    sb.from("match_player_minutes").select("player_id, match_date, minutes_played, is_dnp")
+      .eq("team_id", teamId).gte("minutes_played", RATE_MIN_MATCH_MINUTES).gte("match_date", from)
+      .order("match_date", { ascending: true }).order("player_id", { ascending: true })
+      .range(f, t) as unknown as Page<M>,
+  );
+  const mins = new Map<string, number>();
+  for (const m of played) if (!m.is_dnp && Number(m.minutes_played) >= RATE_MIN_MATCH_MINUTES) mins.set(`${m.player_id}::${m.match_date}`, Number(m.minutes_played));
+  if (!mins.size) return [];
+  const dates = [...new Set(played.map((m) => m.match_date))];
+  type L = { player_id: string; date: string; velocity_band5_total_distance: number | string | null; velocity_band6_total_distance: number | string | null; ima_accel: number | string | null; ima_decel: number | string | null };
+  // A day can have two rows (two sources): keep the one with the most high-speed running.
+  const out = new Map<string, MatchRateRow>();
+  const n = (v: unknown) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+  for (let i = 0; i < dates.length; i += DATE_CHUNK) {
+    const part = await fetchAllPages<L>((f, t) =>
+      sb.from("player_external_load_daily").select("player_id, date, velocity_band5_total_distance, velocity_band6_total_distance, ima_accel, ima_decel")
+        .eq("team_id", teamId).in("date", dates.slice(i, i + DATE_CHUNK))
+        .order("date", { ascending: true }).order("player_id", { ascending: true })
+        .range(f, t) as unknown as Page<L>,
+    );
+    for (const r of part) {
+      const minutes = mins.get(`${r.player_id}::${r.date}`);
+      if (minutes == null) continue;
+      const b5 = n(r.velocity_band5_total_distance), b6 = n(r.velocity_band6_total_distance), ac = n(r.ima_accel), de = n(r.ima_decel);
+      const row: MatchRateRow = {
+        player_id: r.player_id, date: r.date, minutes,
+        hsr: b5 == null && b6 == null ? null : (b5 ?? 0) + (b6 ?? 0),
+        ad: ac == null && de == null ? null : (ac ?? 0) + (de ?? 0),
+      };
+      const k = `${r.player_id}::${r.date}`, had = out.get(k);
+      if (!had || (row.hsr ?? -1) > (had.hsr ?? -1)) out.set(k, row);
+    }
+  }
+  return [...out.values()];
 }

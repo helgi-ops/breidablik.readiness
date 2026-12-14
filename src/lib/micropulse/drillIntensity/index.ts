@@ -10,9 +10,14 @@
  * Shown, never judged: no colour, no target and never the readiness colour. Rules, not AI. Pure; the loader reads.
  */
 import {
-  buildDrillReport, PER_MIN_DIGITS, PER_MIN_METRICS, SET_CHANGE_PCT,
+  buildDrillReport, PER_MIN_DIGITS, PER_MIN_METRICS, restingKeys, SET_CHANGE_PCT,
   type DrillLoadRow, type LibDrill, type PerMinMetric,
 } from "@/lib/micropulse/drillReport";
+
+import {
+  indexMatchRates, meanStimulus, plannedStimulus, STIMULUS_LABEL, stimulusOfRows, stimulusVerdict,
+  type MatchRateRow, type PlannedStimulus, type StimulusRead,
+} from "./stimulus";
 
 export type Bi = { en: string; is: string };
 
@@ -29,6 +34,8 @@ export type IntensityKind = "ssg" | "possession" | "running" | "warmup" | "other
 export type IntensityLib = LibDrill & {
   drill_format?: string | null;
   diagram_url?: string | null;
+  /** The library's planned type (mechanical / mixed / locomotive / technical). */
+  stimulus_type?: string | null;
 };
 export type IntensityRow = DrillLoadRow & { session_date: string };
 
@@ -55,6 +62,8 @@ export type IntensityRun = {
   pm: Record<IntensityMetric, number | null>;
   /** Against each player's own match peak (null = no match peaks to read against). */
   peak?: PeakRead | null;
+  /** What type it played as, against each player's own match level (stimulus.ts; null = no match levels). */
+  stimulus?: StimulusRead | null;
 };
 
 export type IntensityDrill = {
@@ -79,6 +88,12 @@ export type IntensityDrill = {
   plRange: { lo: number; hi: number } | null;
   /** Mean over the runs of % of the players' own match peak (null = none of its runs has match peaks). */
   peakAvg: { pl: number | null; dist: number | null; runs: number } | null;
+  /** What it is meant to give (library type, else its pitch size). */
+  planned: PlannedStimulus | null;
+  /** What it gave: the mean of its runs, classified (null = no run with match levels). */
+  measured: (StimulusRead & { runs: number }) | null;
+  /** Planned → played, in words; asPlanned null when there is nothing to compare. */
+  stimulusRead: { text: Bi; asPlanned: boolean | null } | null;
 };
 
 export type DrillIntensity = {
@@ -112,12 +127,12 @@ function kindOf(category: string | null | undefined, warmup: boolean): Intensity
 }
 
 export const INTENSITY_METHOD: Bi = {
-  en: `A run is one day's Catapult periods tied to the drill (by its code, by its name from Build Session, or by hand; periods tied only by their order are a guess and left out). A set is the mean per player who took part; a run is its sets added up. Per minute = those totals ÷ the minutes of the sets, per player, so rest between sets is not counted and a short drill reads fairly against a long one. The drill's number is the mean of its runs, each run weighing the same. High-speed running = speed bands 5 + 6, sprint = band 6, accelerations, braking and changes of direction = Catapult's IMA counts. Player Load per metre = load ÷ distance in each run, then the mean: it rises when there is a lot of turning, braking and contact for the ground covered, and it rose on smaller pitches together with the IMA counts (Green et al. 2022, Sci Med Footb 7(1):15–24). The same standardised game can read quite differently from one run to the next — high-speed running most of all (CV 51–103% in 11v11, 10v10 and 7v7+6), and distance and Player Load also vary a lot within a player, per minute too (Clubb, Towlson & Barrett 2022, PLoS One 17(1):e0262274) — so a drill with one or two runs shows what happened those days, not what it usually gives. Numbers compare within this system only (same units, same thresholds), never with another vendor or a study's players. Against the match peak: each set's load and distance per minute, per player, ÷ that player's own hardest minutes of about the same length in a match (Catapult's 1-, 3- and 5-minute peaks; a set under 2 min is read against 1 min, under 4 min against 3 min, longer against 5 min — the longest Catapult sends), the median of his matches of 45+ minutes in the year before the day; then the mean of the players. Comparing a game with the most demanding passages of a match of the same length follows Martín-García et al. 2019 (Biol Sport 36(2):171–180) and de Dios-Álvarez et al. 2024 (Biol Sport 41(1):95–106). Players without such a match are left out and counted. Shown, not judged: there is no target per drill.`,
-  is: `Keyrsla er Catapult-kaflar eins dags sem eru tengdir drillinu (með kóða, með heiti úr Build Session eða handvirkt; kaflar sem eru aðeins tengdir eftir röð eru ágiskun og ekki með). Sett er meðaltal á hvern leikmann sem tók þátt; keyrslan er summa settanna. Á mínútu = þessar summur ÷ mínútur settanna, á leikmann, svo hvíld milli setta telst ekki með og stutt drill ber sig sanngjarnt saman við langt. Tala drillsins er meðaltal keyrslnanna, hver keyrsla vegur jafnt. Háhraðahlaup = hraðabönd 5 + 6, sprettir = band 6, hraðaaukningar, hemlanir og stefnubreytingar = IMA-talningar Catapult. Player Load á metra = álag ÷ vegalengd í hverri keyrslu, svo meðaltalið: það hækkar þegar mikið er um snúninga, hemlanir og návígi miðað við vegalengdina, og það hækkaði á minni völlum ásamt IMA-talningunum (Green o.fl. 2022, Sci Med Footb 7(1):15–24). Sama staðlaða spilið getur komið mjög ólíkt út milli keyrslna — háhraðahlaup mest (CV 51–103% í 11v11, 10v10 og 7v7+6), og vegalengd og Player Load sveiflast líka mikið hjá sama leikmanni, líka á mínútu (Clubb, Towlson og Barrett 2022, PLoS One 17(1):e0262274) — svo drill með eina eða tvær keyrslur sýnir hvað gerðist þá daga, ekki hvað það gefur að jafnaði. Tölurnar eru bornar saman innan þessa kerfis eingöngu (sömu einingar, sömu þröskuldar), aldrei við annan framleiðanda eða leikmenn rannsóknar. Miðað við toppkafla í leik: álag og vegalengd hvers setts á mínútu, á leikmann, ÷ erfiðustu mínútur sama leikmanns í leik, álíka langar (1, 3 og 5 mínútna toppar Catapult; sett undir 2 mín. er borið við 1 mín., undir 4 mín. við 3 mín., lengra við 5 mín. — lengsta sem Catapult sendir), miðgildi leikja hans með 45+ mínútur árið á undan deginum; svo meðaltal leikmannanna. Að bera spil saman við erfiðustu kafla leiks af sömu lengd fylgir Martín-García o.fl. 2019 (Biol Sport 36(2):171–180) og de Dios-Álvarez o.fl. 2024 (Biol Sport 41(1):95–106). Leikmenn án slíks leiks eru ekki með og taldir. Sýnt, ekki dæmt: ekkert markmið er fyrir hvert drill.`,
+  en: `A run is one day's Catapult periods tied to the drill (by its code, by its name from Build Session, or by hand; periods tied only by their order are a guess and left out). A set is the mean per player who played it (a player far below the group in a set — the other half of a rotation, a sub waiting — rests in it and is left out of it); a run is its sets added up. Per minute = those totals ÷ the minutes of the sets, per player, so rest between sets is not counted and a short drill reads fairly against a long one. The drill's number is the mean of its runs, each run weighing the same. High-speed running = speed bands 5 + 6, sprint = band 6, accelerations, braking and changes of direction = Catapult's IMA counts. Player Load per metre = load ÷ distance in each run, then the mean: it rises when there is a lot of turning, braking and contact for the ground covered, and it rose on smaller pitches together with the IMA counts (Green et al. 2022, Sci Med Footb 7(1):15–24). The same standardised game can read quite differently from one run to the next — high-speed running most of all (CV 51–103% in 11v11, 10v10 and 7v7+6), and distance and Player Load also vary a lot within a player, per minute too (Clubb, Towlson & Barrett 2022, PLoS One 17(1):e0262274) — so a drill with one or two runs shows what happened those days, not what it usually gives. Numbers compare within this system only (same units, same thresholds), never with another vendor or a study's players. Against the match peak: each set's load and distance per minute, per player, ÷ that player's own hardest minutes of about the same length in a match (Catapult's 1-, 3- and 5-minute peaks; a set under 2 min is read against 1 min, under 4 min against 3 min, longer against 5 min — the longest Catapult sends), the median of his matches of 45+ minutes in the year before the day; then the mean of the players. Comparing a game with the most demanding passages of a match of the same length follows Martín-García et al. 2019 (Biol Sport 36(2):171–180) and de Dios-Álvarez et al. 2024 (Biol Sport 41(1):95–106). Players without such a match are left out and counted. Shown, not judged: there is no target per drill.`,
+  is: `Keyrsla er Catapult-kaflar eins dags sem eru tengdir drillinu (með kóða, með heiti úr Build Session eða handvirkt; kaflar sem eru aðeins tengdir eftir röð eru ágiskun og ekki með). Sett er meðaltal á hvern leikmann sem spilaði það (leikmaður langt undir hópnum í setti — hinn helmingur skiptingar, varamaður sem bíður — hvílir í því og er ekki með); keyrslan er summa settanna. Á mínútu = þessar summur ÷ mínútur settanna, á leikmann, svo hvíld milli setta telst ekki með og stutt drill ber sig sanngjarnt saman við langt. Tala drillsins er meðaltal keyrslnanna, hver keyrsla vegur jafnt. Háhraðahlaup = hraðabönd 5 + 6, sprettir = band 6, hraðaaukningar, hemlanir og stefnubreytingar = IMA-talningar Catapult. Player Load á metra = álag ÷ vegalengd í hverri keyrslu, svo meðaltalið: það hækkar þegar mikið er um snúninga, hemlanir og návígi miðað við vegalengdina, og það hækkaði á minni völlum ásamt IMA-talningunum (Green o.fl. 2022, Sci Med Footb 7(1):15–24). Sama staðlaða spilið getur komið mjög ólíkt út milli keyrslna — háhraðahlaup mest (CV 51–103% í 11v11, 10v10 og 7v7+6), og vegalengd og Player Load sveiflast líka mikið hjá sama leikmanni, líka á mínútu (Clubb, Towlson og Barrett 2022, PLoS One 17(1):e0262274) — svo drill með eina eða tvær keyrslur sýnir hvað gerðist þá daga, ekki hvað það gefur að jafnaði. Tölurnar eru bornar saman innan þessa kerfis eingöngu (sömu einingar, sömu þröskuldar), aldrei við annan framleiðanda eða leikmenn rannsóknar. Miðað við toppkafla í leik: álag og vegalengd hvers setts á mínútu, á leikmann, ÷ erfiðustu mínútur sama leikmanns í leik, álíka langar (1, 3 og 5 mínútna toppar Catapult; sett undir 2 mín. er borið við 1 mín., undir 4 mín. við 3 mín., lengra við 5 mín. — lengsta sem Catapult sendir), miðgildi leikja hans með 45+ mínútur árið á undan deginum; svo meðaltal leikmannanna. Að bera spil saman við erfiðustu kafla leiks af sömu lengd fylgir Martín-García o.fl. 2019 (Biol Sport 36(2):171–180) og de Dios-Álvarez o.fl. 2024 (Biol Sport 41(1):95–106). Leikmenn án slíks leiks eru ekki með og taldir. Sýnt, ekki dæmt: ekkert markmið er fyrir hvert drill.`,
 };
 
 /** Every drill with GPS runs, drill against drill. */
-export function buildDrillIntensity(args: { drills: IntensityLib[]; rows: IntensityRow[]; peaks?: MatchPeak[] }): DrillIntensity {
+export function buildDrillIntensity(args: { drills: IntensityLib[]; rows: IntensityRow[]; peaks?: MatchPeak[]; rates?: MatchRateRow[] }): DrillIntensity {
   const lib = new Map(args.drills.map((d) => [d.id, d]));
   const byDate = new Map<string, IntensityRow[]>();
   // Periods tied by order are the Post-Training report's guess, not a tie — they stay out of the comparison.
@@ -130,6 +145,7 @@ export function buildDrillIntensity(args: { drills: IntensityLib[]; rows: Intens
     byDate.set(r.session_date, xs);
   }
   const peaks = args.peaks?.length ? indexPeaks(args.peaks) : null;
+  const rates = args.rates?.length ? indexMatchRates(args.rates) : null;
 
   const runsOf = new Map<string, { runs: IntensityRun[]; warmup: boolean }>();
   for (const [date, rows] of byDate) {
@@ -139,8 +155,11 @@ export function buildDrillIntensity(args: { drills: IntensityLib[]; rows: Intens
       const pl = u.m.pl, dist = u.m.dist;
       const pm: Record<IntensityMetric, number | null> = { ...u.pm, plPerM: pl != null && dist != null && dist > 0 ? pl / dist : null };
       const acc = runsOf.get(u.drillId) ?? { runs: [], warmup: false };
-      const peak = peaks && kindOf(lib.get(u.drillId)?.category, u.warmup) !== "warmup" ? peakOfRun(rows.filter((r) => r.drill_id === u.drillId), date, peaks) : null;
-      acc.runs.push({ date, min: u.m.min, players: u.players, sets: u.sets.length, pm, peak });
+      const notWarmup = kindOf(lib.get(u.drillId)?.category, u.warmup) !== "warmup";
+      const own = rows.filter((r) => r.drill_id === u.drillId);
+      const peak = peaks && notWarmup ? peakOfRun(own, date, peaks) : null;
+      const stimulus = rates && notWarmup ? stimulusOfRows(own, date, rates) : null;
+      acc.runs.push({ date, min: u.m.min, players: u.players, sets: u.sets.length, pm, peak, stimulus });
       acc.warmup = acc.warmup || u.warmup;
       runsOf.set(u.drillId, acc);
     }
@@ -158,6 +177,8 @@ export function buildDrillIntensity(args: { drills: IntensityLib[]; rows: Intens
     const pls = runs.map((r) => r.pm.pl).filter((v): v is number => v != null);
     const mins = runs.map((r) => r.min).filter((v): v is number => v != null && v > 0);
     const len = num(d.field_length_m), wid = num(d.field_width_m);
+    const planned = warmup ? null : plannedStimulus(d);
+    const measured = warmup ? null : meanStimulus(runs.map((r) => r.stimulus));
     drills.push({
       id, name: d.drill_name, code: d.drill_code, category: d.category ?? null, kind: kindOf(d.category, warmup),
       lengthM: len, widthM: wid, areaPerPlayer: num(d.area_per_player_m2), diagramUrl: d.diagram_url ?? null,
@@ -172,6 +193,7 @@ export function buildDrillIntensity(args: { drills: IntensityLib[]; rows: Intens
         const m = (k: "pl" | "dist") => { const v = mean(pr.map((x) => x[k]).filter((y): y is number => y != null)); return v == null ? null : Math.round(v); };
         return { pl: m("pl"), dist: m("dist"), runs: pr.length };
       })(),
+      planned, measured, stimulusRead: stimulusVerdict(planned, measured),
     });
   }
   drills.sort((a, b) => (b.avg.pl ?? -1) - (a.avg.pl ?? -1) || a.name.localeCompare(b.name));
@@ -244,6 +266,24 @@ export function buildDrillIntensity(args: { drills: IntensityLib[]; rows: Intens
       : {
           en: `Closest to the players' own hardest match minutes of the same length: ${one(hi, "en")}; furthest: ${one(lo, "en")} — 100% = as hard per minute as their peak in a match.`,
           is: `Næst erfiðustu mínútum leikmannanna sjálfra í leik, jafnlöngum: ${one(hi, "is")}; fjærst: ${one(lo, "is")} — 100% = jafn erfitt á mínútu og toppurinn þeirra í leik.`,
+        });
+  }
+  // Planned type against what each drill played as.
+  const judgedType = main.filter((d) => d.stimulusRead?.asPlanned != null);
+  if (judgedType.length) {
+    const off = judgedType.filter((d) => d.stimulusRead!.asPlanned === false);
+    const typeName = (t: string, lang: "en" | "is") => (STIMULUS_LABEL as Record<string, Bi>)[t]?.[lang].toLowerCase() ?? t;
+    const offTxt = (lang: "en" | "is") => off.slice(0, 3).map((d) => lang === "en"
+      ? `${label(d)} (planned ${typeName(d.planned!.type, "en")}, played ${typeName(d.measured!.type as string, "en")})`
+      : `${label(d)} (áætlað ${typeName(d.planned!.type, "is")}, spilaðist ${typeName(d.measured!.type as string, "is")})`).join(", ");
+    facts.push(off.length
+      ? {
+          en: `${judgedType.length - off.length} of ${judgedType.length} drills played the type they were planned for; off: ${offTxt("en")}${off.length > 3 ? ` and ${off.length - 3} more` : ""}.`,
+          is: `${judgedType.length - off.length} af ${judgedType.length} drillum spiluðust eins og áætlað var; ekki: ${offTxt("is")}${off.length > 3 ? ` og ${off.length - 3} í viðbót` : ""}.`,
+        }
+      : {
+          en: `All ${judgedType.length} drills with a planned type played as planned (mechanical, mixed or locomotive, against the players' own match level).`,
+          is: `Öll ${judgedType.length} drill með áætlaða gerð spiluðust eins og áætlað var (vélrænt, blandað eða hlaupaálag, miðað við leikstig leikmannanna sjálfra).`,
         });
   }
   if (main.length) {
@@ -395,7 +435,10 @@ function peakOfRun(rows: IntensityRow[], date: string, peaks: PeakIndex): PeakRe
   const per = new Map<string, Acc>();
   const missing = new Set<string>();
   const windows = new Set<number>();
+  // A set the player rested in is not his set (restingKeys): it would read him far below his match peak.
+  const resting = restingKeys(rows);
   for (const r of rows) {
+    if (resting.has(`${r.period_norm}|${r.player_id}`)) continue;
     const dur = num(r.duration_min);
     if (dur == null || dur < 1) continue;
     const w = peakWindowFor(dur);

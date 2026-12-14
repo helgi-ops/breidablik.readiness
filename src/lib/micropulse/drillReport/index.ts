@@ -125,6 +125,39 @@ export function metricsOf(r: DrillLoadRow): Metrics {
   };
 }
 
+// ── Players resting in a set (2026-12-14) ───────────────────────────────────────────────────────────────────────
+/** A player whose distance per minute in a set is under this share of the playing group's is resting in that set
+ *  (the other half of a rotation, a sub waiting at the side): he wears the vest, so Catapult gives him the period, but
+ *  he did not play it. The playing group's level = the median of the faster half of the set. */
+export const RESTING_SHARE = 0.3;
+/** Below this many players with distance in a set, nobody is read as resting (too few to tell a group). */
+export const RESTING_MIN_PLAYERS = 4;
+
+/**
+ * The players resting in each set of one day, as "period_norm|player_id". S12 5v5 on 11 Dec 2026: 18 players in every
+ * set, 8–11 of them at 1–27 m/min (waiting) and the rest at 98–159 m/min (playing); a mean over all 18 halved the
+ * game's intensity. A tight rondo or a walk-through keeps everybody: nobody is far below the group.
+ */
+export function restingKeys(rows: ReadonlyArray<Pick<DrillLoadRow, "period_norm" | "player_id" | "distance_m" | "duration_min">>): Set<string> {
+  const bySet = new Map<string, Array<{ p: string; v: number }>>();
+  for (const r of rows) {
+    const d = num(r.distance_m), m = num(r.duration_min);
+    if (d == null || m == null || !(m > 0)) continue;
+    const xs = bySet.get(r.period_norm) ?? [];
+    xs.push({ p: r.player_id, v: d / m });
+    bySet.set(r.period_norm, xs);
+  }
+  const out = new Set<string>();
+  for (const [norm, xs] of bySet) {
+    if (xs.length < RESTING_MIN_PLAYERS) continue;
+    const sorted = xs.map((x) => x.v).sort((a, b) => b - a);
+    const level = median(sorted.slice(0, Math.ceil(sorted.length / 2)));
+    if (level == null || !(level > 0)) continue;
+    for (const x of xs) if (x.v < level * RESTING_SHARE) out.add(`${norm}|${x.p}`);
+  }
+  return out;
+}
+
 const emptyMetrics = (): Metrics => Object.fromEntries(METRIC_KEYS.map((k) => [k, null])) as Metrics;
 const perMin = (pl: number | null, min: number | null) => (pl != null && min != null && min > 0 ? Math.round((pl / min) * 100) / 100 : null);
 
@@ -138,7 +171,17 @@ export function perMinuteMetrics(m: Metrics): Record<PerMinMetric, number | null
   return Object.fromEntries(PER_MIN_METRICS.map((k) => [k, perMin(m[k], m.min)])) as Record<PerMinMetric, number | null>;
 }
 
-export type DrillSet = { label: string; boutNo: number | null; players: number; m: Metrics; plPerMin: number | null; hr: HrRead | null; pm: Record<PerMinMetric, number | null> };
+export type DrillSet = {
+  label: string;
+  /** The Catapult period behind the set. */
+  norm: string;
+  boutNo: number | null;
+  /** Players who played the set (the numbers are their mean). */
+  players: number;
+  /** Players with the period who rested in it (restingKeys) — left out of the set's numbers. */
+  resting: number;
+  m: Metrics; plPerMin: number | null; hr: HrRead | null; pm: Record<PerMinMetric, number | null>;
+};
 export type StoodOut = { playerId: string; name: string; direction: "under" | "over"; ratio: number };
 export type MissedSets = { playerId: string; name: string; ran: number; of: number };
 export type UnitPlan = {
@@ -235,8 +278,8 @@ export function buildDrillReport(args: {
   })();
 
   const method: Bi = {
-    en: "Each Catapult period is one set; periods named with a drill code and L1, L2 … are the sets of that drill. A set is the mean per player who took part; a drill is its sets added up (top speed: the highest). Shares are of the squad's total over all periods that day. Intensity = Player Load per minute. A player stands out at 0.8× or 1.2× the squad's median intensity in a drill (not with fewer than 5 players, not goalkeepers, and nobody when more than a third would). Shown, not judged: no study gives a target per drill.",
-    is: "Hver Catapult-kafli er eitt sett; kaflar með kóða æfingar og L1, L2 … eru sett þeirrar æfingar. Sett er meðaltal á hvern leikmann sem tók þátt; æfing er summa settanna (hámarkshraði: hæsta gildið). Hlutir eru af heildarálagi hópsins í öllum köflum dagsins. Ákefð = Player Load á mínútu. Leikmaður sker sig úr við 0,8× eða 1,2× miðgildi hópsins í æfingu (ekki með færri en 5 leikmönnum, ekki markmenn, og enginn ef fleiri en þriðjungur myndu gera það). Sýnt, ekki dæmt: engin rannsókn gefur markmið á hverja æfingu.",
+    en: "Each Catapult period is one set; periods named with a drill code and L1, L2 … are the sets of that drill. A set is the mean per player who played it — a player far below the playing group in a set (under 30% of its distance per minute: the other half of a rotation, a sub waiting) is resting and left out of that set; a drill is its sets added up (top speed: the highest). Shares are of the squad's total over all periods that day. Intensity = Player Load per minute. A player stands out at 0.8× or 1.2× the squad's median intensity in a drill (not with fewer than 5 players, not goalkeepers, and nobody when more than a third would). Shown, not judged: no study gives a target per drill.",
+    is: "Hver Catapult-kafli er eitt sett; kaflar með kóða æfingar og L1, L2 … eru sett þeirrar æfingar. Sett er meðaltal á hvern leikmann sem spilaði það — leikmaður langt undir hópnum sem spilar settið (undir 30% af vegalengd hans á mínútu: hinn helmingur skiptingar, varamaður sem bíður) hvílir og er ekki með í því setti; æfing er summa settanna (hámarkshraði: hæsta gildið). Hlutir eru af heildarálagi hópsins í öllum köflum dagsins. Ákefð = Player Load á mínútu. Leikmaður sker sig úr við 0,8× eða 1,2× miðgildi hópsins í æfingu (ekki með færri en 5 leikmönnum, ekki markmenn, og enginn ef fleiri en þriðjungur myndu gera það). Sýnt, ekki dæmt: engin rannsókn gefur markmið á hverja æfingu.",
   };
 
   if (!rows.length) {
@@ -249,7 +292,10 @@ export function buildDrillReport(args: {
   }
 
   // ── Group: a drill (every period tied to it) or, untied, the period on its own. Sets = periods.
-  type SetAcc = { norm: string; name: string; boutNo: number | null; order: number; byPlayer: Map<string, Metrics>; hrByPlayer: Map<string, HrSample | null> };
+  // byPlayer = every player with the period (his load counts in the day's shares and he was there); active = those
+  // who played the set (the set's numbers, intensity and who stood out).
+  type SetAcc = { norm: string; name: string; boutNo: number | null; order: number; byPlayer: Map<string, Metrics>; active: Map<string, Metrics>; hrByPlayer: Map<string, HrSample | null> };
+  const resting = restingKeys(rows);
   type UnitAcc = { key: string; drillId: string | null; code: string | null; name: string; order: number; sets: Map<string, SetAcc> };
   const units = new Map<string, UnitAcc>();
   for (const r of rows) {
@@ -263,12 +309,15 @@ export function buildDrillReport(args: {
     u.order = Math.min(u.order, order);
     let s = u.sets.get(r.period_norm);
     if (!s) {
-      s = { norm: r.period_norm, name: r.period_name ?? r.period_norm, boutNo: num(r.bout_no) ?? parsePeriodCode(r.period_name)?.bout ?? null, order, byPlayer: new Map(), hrByPlayer: new Map() };
+      s = { norm: r.period_norm, name: r.period_name ?? r.period_norm, boutNo: num(r.bout_no) ?? parsePeriodCode(r.period_name)?.bout ?? null, order, byPlayer: new Map(), active: new Map(), hrByPlayer: new Map() };
       u.sets.set(r.period_norm, s);
     }
     s.order = Math.min(s.order, order);
     s.byPlayer.set(r.player_id, metricsOf(r));
-    s.hrByPlayer.set(r.player_id, hrSampleOf(r, num(r.duration_min)));
+    if (!resting.has(`${r.period_norm}|${r.player_id}`)) {
+      s.active.set(r.player_id, metricsOf(r));
+      s.hrByPlayer.set(r.player_id, hrSampleOf(r, num(r.duration_min)));
+    }
   }
 
   // Squad totals over every period, for the shares.
@@ -290,10 +339,10 @@ export function buildDrillReport(args: {
     const setRows: DrillSet[] = sets.map((s) => {
       const m = emptyMetrics();
       for (const k of METRIC_KEYS) {
-        const vals = [...s.byPlayer.values()].map((x) => x[k]).filter((v): v is number => v != null);
+        const vals = [...s.active.values()].map((x) => x[k]).filter((v): v is number => v != null);
         m[k] = vals.length ? r1(PEAK.has(k) ? Math.max(...vals) : vals.reduce((a, b) => a + b, 0) / vals.length) : null;
       }
-      return { label: s.boutNo != null ? `L${s.boutNo}` : s.name, boutNo: s.boutNo, players: s.byPlayer.size, m, plPerMin: perMin(m.pl, m.min), hr: squadHr(s.hrByPlayer, hrMax), pm: perMinuteMetrics(m) };
+      return { label: s.boutNo != null ? `L${s.boutNo}` : s.name, norm: s.norm, boutNo: s.boutNo, players: s.active.size, resting: s.byPlayer.size - s.active.size, m, plPerMin: perMin(m.pl, m.min), hr: squadHr(s.hrByPlayer, hrMax), pm: perMinuteMetrics(m) };
     });
     const m = emptyMetrics();
     for (const k of METRIC_KEYS) {
@@ -325,7 +374,7 @@ export function buildDrillReport(args: {
     const intensity = new Map<string, number>();
     for (const p of field) {
       let pl = 0, mn = 0;
-      for (const s of sets) { const x = s.byPlayer.get(p); if (x?.pl != null && x.min != null && x.min > 0) { pl += x.pl; mn += x.min; } }
+      for (const s of sets) { const x = s.active.get(p); if (x?.pl != null && x.min != null && x.min > 0) { pl += x.pl; mn += x.min; } }
       if (mn > 0) intensity.set(p, pl / mn);
     }
     let stoodOut: StoodOut[] = [];

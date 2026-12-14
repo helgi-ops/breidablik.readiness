@@ -6,7 +6,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { peakByRun, type IntensityRow } from "@/lib/micropulse/drillIntensity";
-import { loadMatchPeaks } from "@/lib/micropulse/drillIntensity/loader";
+import { loadMatchPeaks, loadMatchRates } from "@/lib/micropulse/drillIntensity/loader";
+import { indexMatchRates, meanStimulus, plannedStimulus, stimulusBySet, stimulusOfRows, stimulusVerdict } from "@/lib/micropulse/drillIntensity/stimulus";
 import { ROW_COLS } from "@/lib/micropulse/drillReport/loader";
 import type { LibDrill, ReportPlayer } from "@/lib/micropulse/drillReport";
 import {
@@ -121,9 +122,19 @@ export async function loadSsgDetail(sb: SupabaseClient, teamId: string, formatId
   if (detail.runs.length && row.category !== "warmup") {
     const tied = rows.filter((r) => r.matched_by !== "order");
     const first = rows.reduce((a, r) => (r.session_date < a ? r.session_date : a), rows[0].session_date);
-    const peaks = await loadMatchPeaks(sb, teamId, first);
+    const [peaks, rates] = await Promise.all([loadMatchPeaks(sb, teamId, first), loadMatchRates(sb, teamId, first)]);
     const by = peakByRun(tied as unknown as IntensityRow[], peaks);
     for (const r of detail.runs) r.peak = by.get(r.date) ?? null;
+    // Mechanical / mixed / locomotive: each run and each of its sets, then planned → played over the runs.
+    const idx = indexMatchRates(rates);
+    for (const r of detail.runs) {
+      const day = tied.filter((x) => x.session_date === r.date);
+      r.stimulus = idx.size ? stimulusOfRows(day, r.date, idx) : null;
+      r.setStimulus = idx.size ? Object.fromEntries(stimulusBySet(day, r.date, idx)) : {};
+    }
+    detail.planned = plannedStimulus(row);
+    detail.measured = meanStimulus(detail.runs.map((r) => r.stimulus));
+    detail.stimulusRead = stimulusVerdict(detail.planned, detail.measured);
   }
   return detail;
 }

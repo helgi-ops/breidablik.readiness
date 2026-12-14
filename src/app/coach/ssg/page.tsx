@@ -26,6 +26,7 @@ import {
   INTENSITY_DIGITS, INTENSITY_METRICS, STEADY_RUNS, shortDrillName,
   peakText, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric,
 } from "@/lib/micropulse/drillIntensity";
+import { SET_TYPE_MIN_MINUTES, STIMULUS_LABEL, STIMULUS_METHOD, type MeasuredStimulus, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 
 const CARD = "rounded-2xl bg-white shadow-card";
 const COLS: MetricKey[] = ["pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
@@ -34,6 +35,27 @@ type View = "compare" | "ssg";
 
 const isPm = (k: MetricKey): k is PerMinMetric => (PER_MIN_METRICS as readonly MetricKey[]).includes(k);
 const dec = (n: number, digits: number, is: boolean) => { const s = n.toFixed(digits); return is ? s.replace(".", ",") : s; };
+
+/** The type a drill, run or set played as, with its two numbers under it (or why there is no type). */
+function TypeCell({ s, L, T, planned }: { s: StimulusRead | null | undefined; L: (b: Bi) => string; T: (en: string, isText: string) => string; planned?: string | null }) {
+  if (!s) return <span className="text-slate-400" title={T("No match minutes to read against", "Engar leikmínútur til að bera saman við")}>—</span>;
+  const nums = `${s.hsrPct != null ? `${T("HSR", "Háhr.")} ${s.hsrPct}%` : ""}${s.hsrPct != null && s.adPct != null ? " · " : ""}${s.adPct != null ? `${T("acc+brk", "hr+hem")} ${s.adPct}%` : ""}`;
+  const t = s.type as MeasuredStimulus | null;
+  const off = planned && t ? !(planned === t || (planned === "technical" && t === "light")) : false;
+  return (
+    <span className="block whitespace-nowrap">
+      <span className="font-medium text-slate-900">
+        {t ? L(STIMULUS_LABEL[t]) : s.short ? T(`Set under ${SET_TYPE_MIN_MINUTES} min`, `Sett undir ${SET_TYPE_MIN_MINUTES} mín`) : "—"}
+      </span>
+      {planned ? (
+        <span className="block text-[10.5px] font-normal text-slate-500">
+          {off ? T(`planned ${L(STIMULUS_LABEL[planned as MeasuredStimulus]).toLowerCase()}`, `áætlað ${L(STIMULUS_LABEL[planned as MeasuredStimulus]).toLowerCase()}`) : T("as planned", "eins og áætlað")}
+        </span>
+      ) : null}
+      {nums ? <span className="block text-[10.5px] font-normal text-slate-500" title={T("Per minute, as a % of the players' own match level", "Á mínútu, sem % af leikstigi leikmannanna sjálfra")}>{nums}</span> : null}
+    </span>
+  );
+}
 
 function pitchLine(f: SsgFormat, is: boolean): string {
   const parts: string[] = [];
@@ -354,6 +376,7 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
   const kinds = React.useMemo(() => (["ssg", "possession", "running", "other", "warmup"] as IntensityKind[]).filter((k) => d.drills.some((x) => x.kind === k)), [d]);
   const cols = React.useMemo(() => INTENSITY_METRICS.filter((k) => d.drills.some((x) => x.avg[k] != null)), [d]);
   const hasPeak = d.drills.some((x) => x.peakAvg?.pl != null);
+  const hasType = d.drills.some((x) => x.measured != null);
   const sortVal = (x: IntensityDrill) => (sortBy === "peak" ? x.peakAvg?.pl ?? null : x.avg[sortBy]);
   const rows = React.useMemo(() => {
     const xs = d.drills.filter((x) => (kind === "all" ? x.kind !== "warmup" : x.kind === kind));
@@ -418,6 +441,9 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
                     <th scope="col" className="px-2 py-2 text-left font-medium">{T("Drill", "Drill")}</th>
                     <th scope="col" className="px-2 py-2 text-right font-medium">{T("Runs", "Keyrslur")}</th>
                     <th scope="col" className="px-2 py-2 text-right font-medium" title={T("Minutes per player in a run (median)", "Mínútur á leikmann í keyrslu (miðgildi)")}>{T("Min", "Mín")}</th>
+                    {hasType ? (
+                      <th scope="col" className="px-2 py-2 text-left font-medium" title={T("What it played as — mechanical, mixed or locomotive — against the players' own match level per minute; and against what it was planned for.", "Hvernig það spilaðist — vélrænt, blandað eða hlaupaálag — miðað við leikstig leikmannanna sjálfra á mínútu; og miðað við það sem var áætlað.")}>{T("Type", "Gerð")}</th>
+                    ) : null}
                     {hasPeak ? (
                       <th scope="col" aria-sort={sortBy === "peak" ? "descending" : "none"} className="px-1 py-1 text-right font-medium">
                         <button type="button" onClick={() => setSortBy("peak")}
@@ -459,6 +485,7 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
                           <span className="block text-[11px] text-slate-500">{T("last", "síðast")} {ssgDay(x.lastDate, lang)}</span>
                         </td>
                         <td className="px-2 py-2 text-right tabular-nums">{x.minPerRun == null ? "—" : dec(x.minPerRun, 1, is)}</td>
+                        {hasType ? <td className="px-2 py-2 text-left" title={x.stimulusRead ? L(x.stimulusRead.text) : undefined}><TypeCell s={x.measured} L={L} T={T} planned={x.planned?.type ?? null} /></td> : null}
                         {hasPeak ? (
                           <td className={`px-2 py-2 text-right tabular-nums ${sortBy === "peak" ? "font-semibold text-slate-900" : ""}`}>
                             {x.peakAvg?.pl == null ? "—" : `${x.peakAvg.pl}%`}
@@ -491,12 +518,14 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
           <p className="mt-2 text-[12px] text-slate-500">
             {T(`Grey rows have fewer than ${STEADY_RUNS} runs. The small range under load is the lowest and the highest run.`, `Gráar línur eru með færri en ${STEADY_RUNS} keyrslur. Bilið undir álagi er lægsta og hæsta keyrslan.`)}
             {hasPeak ? T(" Match peak: load (and distance) per minute as a % of each player's own hardest minutes of the same length in his matches of 45+ min — 100% = as hard as his match peak.", " Toppur í leik: álag (og vegalengd) á mínútu sem % af erfiðustu mínútum hvers leikmanns, jafnlöngum, í leikjum hans með 45+ mín. — 100% = jafn erfitt og toppurinn hans í leik.") : null}
+            {hasType ? T(" Type: high-speed running (HSR) and accelerations + braking per minute as a % of the players' own match level — locomotive from 80% HSR, mixed 40–80%, mechanical under 40% with 150%+ accelerations + braking.", " Gerð: háhraðahlaup og hraðaaukningar + hemlanir á mínútu sem % af leikstigi leikmannanna sjálfra — hlaupaálag frá 80% háhraðahlaupi, blandað 40–80%, vélrænt undir 40% með 150%+ hraðaaukningum + hemlunum.") : null}
           </p>
         </section>
       ) : null}
 
       <ShowDetails label={{ EN: "How this is counted", IS: "Hvernig þetta er talið" }}>
         <p className="text-[13px] leading-relaxed text-slate-600">{L(d.method)}</p>
+        <p className="mt-2 text-[13px] leading-relaxed text-slate-600">{L(STIMULUS_METHOD)}</p>
       </ShowDetails>
     </>
   );
@@ -608,6 +637,8 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
   const chips = [f.format, pitchLine(f, is), f.players != null ? `${f.players} ${T("outfield players", "útileikmenn")}` : null, f.reps].filter((x): x is string => !!x);
 
   const showPeak = d.runs.some((r) => r.peak?.pl != null);
+  const showType = d.runs.some((r) => r.stimulus != null);
+  const setTypes = d.runs.some((r) => r.setStimulus && Object.keys(r.setStimulus).length);
   return (
     <>
       <section className={`${CARD} grid gap-4 p-4 md:grid-cols-[minmax(0,340px)_1fr] md:p-5`}>
@@ -636,6 +667,18 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
       <section className={`${CARD} p-4 md:p-5`}>
         <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{T("Rules compute — not AI · shown, not judged", "Reglur reikna — ekki AI · sýnt, ekki dæmt")}</p>
         <p className="mt-2 font-[family-name:var(--font-display)] text-[19px] font-semibold leading-snug text-slate-900">{L(d.verdict)}</p>
+        {d.stimulusRead ? (
+          <div className="mt-3 rounded-xl bg-[#f4f6ff] px-3.5 py-2.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#2740e6]">
+              {T("Did it give what was planned?", "Gaf það það sem var áætlað?")}
+              {d.measured?.runs ? <span className="ml-1.5 font-normal normal-case tracking-normal text-slate-500">· {d.measured.runs === 1 ? T("1 run", "1 keyrsla") : T(`mean of ${d.measured.runs} runs`, `meðaltal ${d.measured.runs} keyrslna`)}</span> : null}
+            </p>
+            <p className="mt-1 text-[14px] leading-relaxed text-slate-800">{L(d.stimulusRead.text)}</p>
+            {d.measured && d.measured.missing ? (
+              <p className="mt-1 text-[12px] text-slate-500">{T(`${d.measured.players} players read; ${d.measured.missing} without 3 matches of 45+ min in the year before left out.`, `${d.measured.players} leikmenn lesnir; ${d.measured.missing} án 3 leikja með 45+ mín. árið á undan ekki með.`)}</p>
+            ) : null}
+          </div>
+        ) : null}
         <Facts facts={d.facts} L={L} />
         <p className="mt-2 text-[12px] text-slate-500">{T("Confidence", "Vissa")}: {L(d.confidence)}</p>
       </section>
@@ -664,6 +707,7 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
                   <th scope="col" className="px-2 py-2 text-right font-medium">{T("Sets", "Sett")}</th>
                   <th scope="col" className="px-2 py-2 text-right font-medium">{T("Min", "Mín")}</th>
                   <th scope="col" className="px-2 py-2 text-right font-medium">{T("Players", "Leikm.")}</th>
+                  {showType ? <th scope="col" className="px-2 py-2 text-left font-medium">{T("Type", "Gerð")}</th> : null}
                   {showPeak ? <th scope="col" className="px-2 py-2 text-right font-medium" title={T("Load per minute as a % of each player's own hardest minutes of the same length in a match (distance per minute under it), median of his 45+ min matches in the year before. 100% = as hard as his match peak.", "Álag á mínútu sem % af erfiðustu mínútum hvers leikmanns í leik, jafnlöngum (vegalengd á mínútu undir), miðgildi leikja hans með 45+ mín. árið á undan. 100% = jafn erfitt og toppurinn hans í leik.")}>{T("Match peak", "Toppur í leik")}</th> : null}
                   {cols.map((k) => <th key={k} scope="col" className="px-2 py-2 text-right font-medium">{head(k)}</th>)}
                   <th scope="col" className="px-2 py-2 text-right font-medium">{T("Top speed (km/h)", "Hámarkshraði (km/klst)")}</th>
@@ -680,6 +724,7 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
                     <td className="px-2 py-2 text-right tabular-nums">{r.sets}</td>
                     <td className="px-2 py-2 text-right tabular-nums">{r.m.min == null ? "—" : dec(r.m.min, 1, is)}</td>
                     <td className="px-2 py-2 text-right tabular-nums">{r.players}</td>
+                    {showType ? <td className="px-2 py-2 text-left font-normal"><TypeCell s={r.stimulus} L={L} T={T} planned={d.planned?.type ?? null} /></td> : null}
                     {showPeak ? (
                       <td className="px-2 py-2 text-right tabular-nums" title={r.peak ? L(peakText(r.peak)) : undefined}>
                         {r.peak?.pl == null ? "—" : `${r.peak.pl}%`}
@@ -705,40 +750,56 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
         </section>
       ) : null}
 
+      {d.runs.length ? (
+        <section className={`${CARD} p-4 md:p-5`}>
+          <h2 className="text-[16px] font-semibold text-slate-900">{T("Every set", "Hvert sett")} <span className="font-normal text-slate-500">· {d.runs.reduce((n, r) => n + r.setRows.length, 0)} {T("sets in", "sett í")} {d.runs.length} {d.runs.length === 1 ? T("run", "keyrslu") : T("runs", "keyrslum")}</span></h2>
+          <p className="mt-1 text-[12px] text-slate-500">
+            {T("Each set is the mean of the players who played it. Players far below the group in a set (the other half of a rotation, a sub waiting) rest in it and are counted apart.", "Hvert sett er meðaltal leikmannanna sem spiluðu það. Leikmenn langt undir hópnum í setti (hinn helmingur skiptingar, varamaður sem bíður) hvíla í því og eru taldir sér.")}
+            {setTypes ? T(` Type per set from ${SET_TYPE_MIN_MINUTES} min: a shorter set gets its numbers but no type — a few metres of high-speed running swing it too much.`, ` Gerð á sett frá ${SET_TYPE_MIN_MINUTES} mín.: styttra sett fær tölurnar en enga gerð — nokkrir metrar af háhraðahlaupi sveifla henni of mikið.`) : null}
+          </p>
+          <div className="mt-2 space-y-2">
+            {d.runs.map((r, ri) => (
+              <details key={r.date} open={ri === 0} className="rounded-xl border border-slate-200 px-3 py-2">
+                <summary className="cursor-pointer text-[13.5px] font-semibold text-slate-900">
+                  {ssgDay(r.date, lang)} {r.date.slice(0, 4)} · {r.setRows.length} {r.setRows.length === 1 ? T("set", "sett") : T("sets", "sett")}
+                  {r.stimulus?.type ? <span className="ml-2 font-normal text-slate-600">· {L(STIMULUS_LABEL[r.stimulus.type])}</span> : null}
+                  {r.setChangePct != null && Math.abs(r.setChangePct) >= RUN_CHANGE_PCT
+                    ? <span className="ml-2 font-normal text-slate-500">· {T(`last set ${delta(r.setChangePct)} against the first (load per minute)`, `síðasta sett ${delta(r.setChangePct)} miðað við það fyrsta (álag á mínútu)`)}</span> : null}
+                </summary>
+                <div className="mt-1 overflow-x-auto">
+                  <table className="w-full min-w-[720px] text-[12px]">
+                    <thead className="border-b border-slate-200 text-slate-500">
+                      <tr>
+                        <th scope="col" className="py-1 pr-2 text-left font-medium">{T("Set", "Sett")}</th>
+                        <th scope="col" className="py-1 pr-2 text-right font-medium" title={T("Played the set · rested in it", "Spiluðu settið · hvíldu í því")}>{T("Played · rested", "Spiluðu · hvíldu")}</th>
+                        <th scope="col" className="py-1 pr-2 text-right font-medium">{T("Min", "Mín")}</th>
+                        {setTypes ? <th scope="col" className="py-1 pr-2 text-left font-medium">{T("Type", "Gerð")}</th> : null}
+                        {cols.map((k) => <th key={k} scope="col" className="py-1 pr-2 text-right font-medium">{head(k)}</th>)}
+                        <th scope="col" className="py-1 text-right font-medium">{T("Top speed", "Hámarkshr.")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {r.setRows.map((st, i) => (
+                        <tr key={st.norm ?? i} className="border-b border-slate-50 text-slate-700">
+                          <td className="py-1 pr-2">{st.boutNo ?? i + 1}</td>
+                          <td className="py-1 pr-2 text-right tabular-nums">{st.players}{st.resting ? <span className="text-slate-400"> · {st.resting}</span> : null}</td>
+                          <td className="py-1 pr-2 text-right tabular-nums">{st.m.min == null ? "—" : dec(st.m.min, 1, is)}</td>
+                          {setTypes ? <td className="py-1 pr-2 text-left"><TypeCell s={r.setStimulus?.[st.norm]} L={L} T={T} /></td> : null}
+                          {cols.map((k) => <td key={k} className="py-1 pr-2 text-right tabular-nums">{cell(st.m, st.pm, k)}</td>)}
+                          <td className="py-1 text-right tabular-nums">{st.m.maxV == null ? "—" : dec(st.m.maxV, 1, is)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       <ShowDetails>
         <div className="space-y-5">
-          {d.runs.slice(0, 2).filter((r) => r.setRows.length > 1).map((r) => (
-            <div key={r.date}>
-              <h3 className="text-[13.5px] font-semibold text-slate-900">
-                {T("The sets", "Settin")} · {ssgDay(r.date, lang)}
-                {r.setChangePct != null && Math.abs(r.setChangePct) >= RUN_CHANGE_PCT
-                  ? <span className="ml-2 font-normal text-slate-500">{T(`last set ${delta(r.setChangePct)} against the first (load per minute)`, `síðasta sett ${delta(r.setChangePct)} miðað við það fyrsta (álag á mínútu)`)}</span> : null}
-              </h3>
-              <div className="mt-1 overflow-x-auto">
-                <table className="w-full min-w-[640px] text-[12px]">
-                  <thead className="border-b border-slate-200 text-slate-500">
-                    <tr>
-                      <th scope="col" className="py-1 pr-2 text-left font-medium">{T("Set", "Sett")}</th>
-                      <th scope="col" className="py-1 pr-2 text-right font-medium">{T("Players", "Leikm.")}</th>
-                      <th scope="col" className="py-1 pr-2 text-right font-medium">{T("Min", "Mín")}</th>
-                      {cols.map((k) => <th key={k} scope="col" className="py-1 pr-2 text-right font-medium">{head(k)}</th>)}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {r.setRows.map((s, i) => (
-                      <tr key={i} className="border-b border-slate-50 text-slate-700">
-                        <td className="py-1 pr-2">{s.boutNo ?? i + 1}</td>
-                        <td className="py-1 pr-2 text-right tabular-nums">{s.players}</td>
-                        <td className="py-1 pr-2 text-right tabular-nums">{s.m.min == null ? "—" : dec(s.m.min, 1, is)}</td>
-                        {cols.map((k) => <td key={k} className="py-1 pr-2 text-right tabular-nums">{cell(s.m, s.pm, k)}</td>)}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ))}
-
           {d.compare && d.compare.players.length ? (
             <div>
               <h3 className="text-[13.5px] font-semibold text-slate-900">
@@ -807,6 +868,7 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
           <div>
             <h3 className="text-[13.5px] font-semibold text-slate-900">{T("How this is counted", "Hvernig þetta er talið")}</h3>
             <p className="mt-1 text-[13px] leading-relaxed text-slate-600">{L(d.method)}</p>
+            <p className="mt-2 text-[13px] leading-relaxed text-slate-600">{L(STIMULUS_METHOD)}</p>
           </div>
         </div>
       </ShowDetails>

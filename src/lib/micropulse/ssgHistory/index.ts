@@ -13,9 +13,10 @@
 import { parseNamedSet } from "@/lib/micropulse/drillCatalogue";
 import { isWarmupPeriod } from "@/lib/micropulse/drillActuals/unmatched";
 import {
-  buildDrillReport, metricsOf, perMinuteMetrics, PER_MIN_DIGITS, PER_MIN_METRICS, SET_CHANGE_PCT,
+  buildDrillReport, metricsOf, perMinuteMetrics, PER_MIN_DIGITS, PER_MIN_METRICS, restingKeys, SET_CHANGE_PCT,
   type DrillLoadRow, type DrillSet, type LibDrill, type Metrics, type PerMinMetric, type ReportPlayer,
 } from "@/lib/micropulse/drillReport";
+import type { PlannedStimulus, StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 import type { PeakRead } from "@/lib/micropulse/drillIntensity";
 import type { HrRead } from "@/lib/micropulse/drillReport/hr";
 import { positionGroup } from "@/lib/micropulse/positionStyle";
@@ -105,6 +106,10 @@ export type SsgRun = {
   vsPrev: Partial<Record<PerMinMetric, number | null>>;
   /** Against the players' own match peak (drillIntensity; the loader adds it, null = no match peaks). */
   peak?: PeakRead | null;
+  /** What type the run played as, against the players' own match level (stimulus.ts; the loader adds it). */
+  stimulus?: StimulusRead | null;
+  /** The same per set, by the set's period (DrillSet.norm). */
+  setStimulus?: Record<string, StimulusRead>;
 };
 
 export type SsgPlayerCompare = {
@@ -131,6 +136,10 @@ export type SsgCompare = {
 
 export type SsgDetail = {
   format: SsgFormat;
+  /** What the drill is meant to give and what its runs gave (the loader adds them). */
+  planned?: PlannedStimulus | null;
+  measured?: (StimulusRead & { runs: number }) | null;
+  stimulusRead?: { text: Bi; asPlanned: boolean | null } | null;
   /** What the cited study measured, in the library's own words. */
   description: string | null;
   runs: SsgRun[]; // newest first
@@ -187,8 +196,8 @@ export function looksLikeSsg(name: string | null | undefined): boolean {
 }
 
 export const SSG_METHOD: Bi = {
-  en: `A run is one day's Catapult periods tied to the game. Periods tie themselves when their name starts with the game's code (e.g. “M07 L1”, “M07 L2”), or when the session was built in Build Session and the period carries the drill's name; any other period is tied here by hand. Each run is kept on its own, and a new run never replaces an older one. A set is the mean per player who took part; the run is its sets added up (top speed: the highest). Runs differ in sets and minutes, so they are compared per minute, per player. “More” or “less intense” = Player Load per minute moved ${RUN_CHANGE_PCT}% or more against the run before (the same number as between sets in the Post-Training report); below that the two runs read as about the same. The pitch and the rules are the game's own in the library: a game run on another pitch size is another game. The same standardised game varies a lot from run to run (high-speed running CV 51–103% in 11v11, 10v10 and 7v7+6; distance and Player Load vary a lot within a player, per minute too — Clubb, Towlson & Barrett 2022, PLoS One 17(1):e0262274), so one run says little and the trend over several runs says more. Shown, not judged: no study gives a target for a club's own run of a format, and the studies' numbers are their players', not ours.`,
-  is: `Keyrsla er Catapult-kaflar eins dags sem eru tengdir spilinu. Kaflar tengjast sjálfir þegar heiti þeirra byrjar á kóða spilsins (t.d. „M07 L1“, „M07 L2“), eða þegar æfingin var sett upp í Build Session og kaflinn ber heiti æfingarinnar; aðra kafla tengir þú hér með einum smelli. Hver keyrsla er geymd sér og ný keyrsla kemur aldrei í stað eldri. Sett er meðaltal á hvern leikmann sem tók þátt; keyrslan er summa settanna (hámarkshraði: hæsta gildið). Keyrslur eru mislangar og með mismörg sett, svo þær eru bornar saman á mínútu, á leikmann. „Ákafari“ eða „rólegri“ = Player Load á mínútu færðist um ${RUN_CHANGE_PCT}% eða meira miðað við keyrsluna á undan (sama tala og milli setta í æfingaskýrslunni); undir því teljast keyrslurnar álíka. Völlurinn og reglurnar eru þær sem spilið hefur í safninu: spil á annarri vallarstærð er annað spil. Sama staðlaða spilið sveiflast mikið milli keyrslna (háhraðahlaup CV 51–103% í 11v11, 10v10 og 7v7+6; vegalengd og Player Load sveiflast mikið hjá sama leikmanni, líka á mínútu — Clubb, Towlson og Barrett 2022, PLoS One 17(1):e0262274), svo ein keyrsla segir lítið og þróun yfir margar keyrslur segir meira. Sýnt, ekki dæmt: engin rannsókn gefur markmið fyrir eigin keyrslu félags á spili, og tölur rannsóknanna eiga við þeirra leikmenn, ekki okkar.`,
+  en: `A run is one day's Catapult periods tied to the game. Periods tie themselves when their name starts with the game's code (e.g. “M07 L1”, “M07 L2”), or when the session was built in Build Session and the period carries the drill's name; any other period is tied here by hand. Each run is kept on its own, and a new run never replaces an older one. A set is the mean per player who played it (a player far below the group in a set — the other half of a rotation, a sub waiting — rests in it and is left out of it); the run is its sets added up (top speed: the highest). Runs differ in sets and minutes, so they are compared per minute, per player. “More” or “less intense” = Player Load per minute moved ${RUN_CHANGE_PCT}% or more against the run before (the same number as between sets in the Post-Training report); below that the two runs read as about the same. The pitch and the rules are the game's own in the library: a game run on another pitch size is another game. The same standardised game varies a lot from run to run (high-speed running CV 51–103% in 11v11, 10v10 and 7v7+6; distance and Player Load vary a lot within a player, per minute too — Clubb, Towlson & Barrett 2022, PLoS One 17(1):e0262274), so one run says little and the trend over several runs says more. Shown, not judged: no study gives a target for a club's own run of a format, and the studies' numbers are their players', not ours.`,
+  is: `Keyrsla er Catapult-kaflar eins dags sem eru tengdir spilinu. Kaflar tengjast sjálfir þegar heiti þeirra byrjar á kóða spilsins (t.d. „M07 L1“, „M07 L2“), eða þegar æfingin var sett upp í Build Session og kaflinn ber heiti æfingarinnar; aðra kafla tengir þú hér með einum smelli. Hver keyrsla er geymd sér og ný keyrsla kemur aldrei í stað eldri. Sett er meðaltal á hvern leikmann sem spilaði það (leikmaður langt undir hópnum í setti — hinn helmingur skiptingar, varamaður sem bíður — hvílir í því og er ekki með); keyrslan er summa settanna (hámarkshraði: hæsta gildið). Keyrslur eru mislangar og með mismörg sett, svo þær eru bornar saman á mínútu, á leikmann. „Ákafari“ eða „rólegri“ = Player Load á mínútu færðist um ${RUN_CHANGE_PCT}% eða meira miðað við keyrsluna á undan (sama tala og milli setta í æfingaskýrslunni); undir því teljast keyrslurnar álíka. Völlurinn og reglurnar eru þær sem spilið hefur í safninu: spil á annarri vallarstærð er annað spil. Sama staðlaða spilið sveiflast mikið milli keyrslna (háhraðahlaup CV 51–103% í 11v11, 10v10 og 7v7+6; vegalengd og Player Load sveiflast mikið hjá sama leikmanni, líka á mínútu — Clubb, Towlson og Barrett 2022, PLoS One 17(1):e0262274), svo ein keyrsla segir lítið og þróun yfir margar keyrslur segir meira. Sýnt, ekki dæmt: engin rannsókn gefur markmið fyrir eigin keyrslu félags á spili, og tölur rannsóknanna eiga við þeirra leikmenn, ekki okkar.`,
 };
 
 /** The overview: every small-sided game with how often it has been run, and the periods waiting to be tied. */
@@ -317,7 +326,11 @@ export function buildSsgDetail(args: {
   // Per player and day: the sets added up, then per minute.
   const perPlayer = (date: string) => {
     const acc = new Map<string, { pl: number | null; dist: number | null; min: number | null }>();
-    for (const r of byDate.get(date) ?? []) {
+    const dayRows = byDate.get(date) ?? [];
+    // Only the sets he played: a set he rested in (restingKeys) would thin his rate.
+    const resting = restingKeys(dayRows);
+    for (const r of dayRows) {
+      if (resting.has(`${r.period_norm}|${r.player_id}`)) continue;
       const m = metricsOf(r);
       const a = acc.get(r.player_id) ?? { pl: null, dist: null, min: null };
       // Only minutes that carry a load count, so a set without a reading doesn't thin the rate.
