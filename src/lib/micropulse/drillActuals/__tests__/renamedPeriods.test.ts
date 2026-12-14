@@ -35,3 +35,20 @@ describe("olderThanCard", () => {
     expect(olderThanCard("2026-12-07", null)).toBe(false);
   });
 });
+
+describe("a reused drill code (2026-12-14)", () => {
+  it("does not trust a code whose periods name another pitch than the card", async () => {
+    const { nameClashesWithCard } = await import("@/lib/micropulse/drillCatalogue");
+    const { trustedCodeCards } = await import("@/lib/micropulse/drillActuals");
+    const l08 = { drill_format: "10v10+GK", field_length_m: "90.0", field_width_m: "45.0" };
+    expect(nameClashesWithCard("L08 SSG 11v11 60x38 L1", l08)).toBe(true);
+    // Same drill written the other way round, keeper counted, or no pitch in the name: trusted.
+    expect(nameClashesWithCard("S12 SSG 5v5 25x30 L3", { drill_format: "5v5", field_length_m: 30, field_width_m: 25 })).toBe(false);
+    expect(nameClashesWithCard("L08 11v11 45x90 L2", l08)).toBe(false);
+    expect(nameClashesWithCard("L08 L2", l08)).toBe(false);
+    expect(nameClashesWithCard("L08 8v8 L2", l08)).toBe(true);
+    const g = (periodName: string) => ({ periodName }) as never;
+    const cards = [{ id: "a", drill_code: "L08", ...l08 }, { id: "b", drill_code: "S12", drill_format: "5v5", field_length_m: 30, field_width_m: 25 }];
+    expect(trustedCodeCards([g("L08 SSG 11v11 60x38 L1"), g("L08 SSG 11v11 60x38 L2"), g("S12 SSG 5v5 25x30 L1")], cards).map((c) => c.id)).toEqual(["b"]);
+  });
+});

@@ -98,6 +98,42 @@ export function parsePeriodCode(name: string | null | undefined): { code: string
   return { code: `${letter}${m[2]}`, bout: b ? Number(b[1]) : null };
 }
 
+/** The pitch and format a drill card holds, to check a period name against. */
+export type CardShape = { drill_format?: string | null; field_length_m?: number | string | null; field_width_m?: number | string | null };
+
+const pitchOf = (s: string): [number, number] | null => {
+  const m = s.match(/(?<![\d.])(\d{2,3})\s*[x×]\s*(\d{2,3})(?![\d.])/i);
+  return m ? [Number(m[1]), Number(m[2])].sort((a, b) => a - b) as [number, number] : null;
+};
+const sideOf = (s: string): number | null => {
+  const m = s.match(/(?<!\d)(\d{1,2})\s*v\s*(\d{1,2})(?!\d)/i);
+  return m ? Math.max(Number(m[1]), Number(m[2])) : null;
+};
+
+/**
+ * True when a period name carries its own pitch ("… 60x38 …") or format ("11v11") that the library card with the
+ * same code does not have — the coach reused a code that is already another drill (2026-12-14: "L08 SSG 11v11
+ * 60x38" against the library's L08, 10v10+GK on 90 × 45 m). A pitch differs by more than 3 m (or 10%) on a side;
+ * a format by a player or more a side, counting a keeper either way ("11v11" = "10v10+GK"). A name without a
+ * pitch or format never clashes.
+ */
+export function nameClashesWithCard(periodName: string | null | undefined, card: CardShape): boolean {
+  const name = String(periodName ?? "").replace(/^[A-Za-z]\d{2,3}(?![\dA-Za-z])/, "");
+  const np = pitchOf(name);
+  const cl = Number(card.field_length_m), cw = Number(card.field_width_m);
+  if (np && cl > 0 && cw > 0) {
+    const cp = [cl, cw].sort((a, b) => a - b);
+    if (np.some((v, i) => Math.abs(v - cp[i]) > Math.max(3, cp[i] * 0.1))) return true;
+  }
+  const ns = sideOf(name);
+  const cs = sideOf(String(card.drill_format ?? ""));
+  if (ns != null && cs != null) {
+    const gk = /\+\s*GK/i.test(String(card.drill_format ?? "")) ? 1 : 0;
+    if (Math.min(Math.abs(ns - cs), Math.abs(ns - (cs + gk))) >= 1) return true;
+  }
+  return false;
+}
+
 /**
  * A set written as the drill's name plus a number: "SSG 11v11 3" → { base: "SSG 11v11", set: 3 }. Only a whole
  * number 1–99 after a space at the very end counts, and the base must hold a letter, so "11v11" or "4v4" alone is

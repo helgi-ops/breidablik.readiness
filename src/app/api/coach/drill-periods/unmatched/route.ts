@@ -51,11 +51,23 @@ export async function GET(req: NextRequest) {
       for (const d of (data ?? []) as Array<{ id: string; drill_name: string; drill_code: string | null }>) names.set(d.id, { name: d.drill_name, code: d.drill_code });
     }
 
+    // Codes read from untied periods that ARE in the library: the period names another pitch or format than
+    // the card (a reused code), so say which drill the code already is.
+    const unknown = [...new Set(periods.map((p) => p.unknownCode).filter((c): c is string => !!c))];
+    const codeCards: Record<string, { name: string; pitch: string | null }> = {};
+    if (unknown.length) {
+      const { data } = await sb.from("drill_library").select("drill_code, drill_name, field_length_m, field_width_m")
+        .eq("team_id", teamId).in("drill_code", unknown).is("deleted_at", null);
+      for (const d of (data ?? []) as Array<{ drill_code: string; drill_name: string; field_length_m: number | null; field_width_m: number | null }>) {
+        codeCards[d.drill_code] = { name: d.drill_name, pitch: d.field_length_m && d.field_width_m ? `${Math.round(Number(d.field_length_m))} × ${Math.round(Number(d.field_width_m))} m` : null };
+      }
+    }
     return NextResponse.json({
       ok: true,
       days,
       from,
       kpi,
+      codeCards,
       periods: periods.map((p) => ({ ...p, drillName: p.drillId ? names.get(p.drillId)?.name ?? null : null, drillCode: p.drillId ? names.get(p.drillId)?.code ?? null : null })),
     });
   } catch (e) {

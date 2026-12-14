@@ -6,6 +6,8 @@
  * 2. One game: every run, the latest against the one before, the sets and the players in both runs; each run
  *    against the players' own match peak (2026-12-11).
  * 3. Drill against drill (2026-12-11): every drill with GPS runs, per player per minute, and against the match peak.
+ * Each drill, run and set also carries its type — mechanical / mixed / locomotive / light — and what it was planned
+ * to give (2026-12-14, drillIntensity/stimulus: the same words and numbers as the screen).
  *
  * Layered read, same words as the screen (ssgHistory engine): <Verdict> (rule-based) → <FactRow> / the plain facts →
  * tables → how it is counted. Shown, never judged: no traffic-light tone anywhere, and never the readiness colour.
@@ -16,6 +18,7 @@ import { Document, Image, Text, View } from "@react-pdf/renderer";
 import { METRIC_LABEL, PER_MIN_DIGITS, PER_MIN_METRICS, type MetricKey, type Metrics, type PerMinMetric } from "@/lib/micropulse/drillReport";
 import { INTENSITY_DIGITS, peakText, shortDrillName, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric } from "@/lib/micropulse/drillIntensity";
 import { ssgDay, type Bi, type SsgCandidate, type SsgDetail, type SsgFormat, type SsgFormatSummary, type SsgOverview, type SsgRun } from "@/lib/micropulse/ssgHistory";
+import { STIMULUS_LABEL, STIMULUS_METHOD, samePlan, stimulusReason, type MeasuredStimulus, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 import { Body, BrandPage, Bullets, C, Card, FactRow, Label, Section, Table, Verdict, fb, fileSafe, renderPdfBlob, saveBlob, type Col } from "@/components/pdf/brand";
 
 type Lang = "EN" | "IS";
@@ -197,6 +200,28 @@ function Stacked({ value, change }: { value: string; change: string | null }) {
   );
 }
 
+/** The type a drill, run or set played as; under it its two numbers (% of the players' match level) and, when given,
+ *  the plan. A word, never a colour. */
+function TypeCell({ s, is, planned }: { s: StimulusRead | null | undefined; is: boolean; planned?: string | null }) {
+  const T = (en: string, isText: string) => (is ? isText : en);
+  if (!s) return <Text style={[fb(400), { fontSize: 8.25, color: C.mute }]}>-</Text>;
+  const t = s.type as MeasuredStimulus | null;
+  const label = t ? (is ? STIMULUS_LABEL[t].is : STIMULUS_LABEL[t].en) : "-";
+  const nums = [s.hsrPct != null ? `${T("HSR", "Háhr.")} ${s.hsrPct}%` : null, s.adPct != null ? `${T("acc+brk", "hr+hem")} ${s.adPct}%` : null].filter(Boolean).join(" · ");
+  const plan = planned && t
+    ? samePlan(planned as Parameters<typeof samePlan>[0], t)
+      ? T("as planned", "eins og áætlað")
+      : `${T("planned", "áætlað")} ${(is ? STIMULUS_LABEL[planned as MeasuredStimulus]?.is : STIMULUS_LABEL[planned as MeasuredStimulus]?.en)?.toLowerCase() ?? planned}`
+    : null;
+  return (
+    <View>
+      <Text style={[fb(600), { fontSize: 8.25 }]}>{`${label}${s.short ? ` (${T("short", "stutt")})` : ""}`}</Text>
+      {plan ? <Text style={[fb(400), { fontSize: 6.75, color: C.mute, marginTop: 0.5 }]}>{plan}</Text> : null}
+      {nums ? <Text style={[fb(400), { fontSize: 6.75, color: C.mute, marginTop: 0.5 }]}>{nums}</Text> : null}
+    </View>
+  );
+}
+
 export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic | null; teamName: string | null; lang: Lang }) {
   const is = lang === "IS";
   const lg = is ? "is" : "en";
@@ -206,6 +231,8 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
   const cols = COLS.filter((k) => d.runs.some((r) => r.m[k] != null));
   const showHr = d.runs.some((r) => r.hr?.avg != null);
   const showPeak = d.runs.some((r) => r.peak?.pl != null);
+  const showType = d.runs.some((r) => r.stimulus != null);
+  const setTypes = d.runs.some((r) => r.setStimulus && Object.keys(r.setStimulus).length);
   const head = (k: MetricKey) => (is ? METRIC_LABEL[k].is : METRIC_LABEL[k].en).replace(/ \(m\)$/, "");
   const rate = (pm: Record<PerMinMetric, number | null>, k: MetricKey) => { const v = isPm(k) ? pm[k] : null; return v == null ? "-" : dec(v, PER_MIN_DIGITS[k as PerMinMetric], is); };
   const total = (m: Metrics, k: MetricKey) => (m[k] == null ? "-" : Math.round(m[k] as number).toLocaleString("en-US"));
@@ -216,6 +243,7 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
     { label: T("Sets", "Sett"), flex: 0.6, align: "right" },
     { label: T("Min", "Mín"), flex: 0.7, align: "right" },
     { label: T("Players", "Leikm."), flex: 0.8, align: "right" },
+    ...(showType ? [{ label: T("Type", "Gerð"), flex: 1.4 } as Col] : []),
     ...(showPeak ? [{ label: T("Match peak", "Toppur í leik"), flex: 0.9, align: "right" } as Col] : []),
     ...cols.map((k): Col => ({ label: head(k), flex: 1, align: "right" })),
     { label: T("Top speed (km/h)", "Hámarkshraði (km/klst)"), flex: 1, align: "right" },
@@ -223,6 +251,7 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
   ];
   const baseCells = (r: SsgRun, i: number): React.ReactNode[] => [
     `${day(r.date)}${i === 0 ? ` · ${T("latest", "síðast")}` : ""}`, String(r.sets), r.m.min == null ? "-" : dec(r.m.min, 1, is), String(r.players),
+    ...(showType ? [<TypeCell key="type" s={r.stimulus} is={is} planned={d.planned?.type ?? null} />] : []),
     ...(showPeak ? [<Stacked key="peak" value={r.peak?.pl == null ? "-" : `${r.peak.pl}%`} change={r.peak?.dist != null ? T(`${r.peak.dist}% dist.`, `${r.peak.dist}% vegal.`) : null} />] : []),
   ];
   const tailCells = (r: SsgRun) => [r.m.maxV == null ? "-" : dec(r.m.maxV, 1, is), ...(showHr ? [r.hr?.avg != null ? String(r.hr.avg) : "-"] : [])];
@@ -269,6 +298,15 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
           ...d.facts.map((x) => forPrint(L(x))),
           ...(last?.peak ? [`${T("Match peak", "Toppur í leik")} (${ssgDay(last.date, lg)}): ${L(peakText(last.peak))}`] : []),
         ]} /> : null}
+        {d.stimulusRead ? (
+          <Card>
+            <Label>{`${T("Did it give what was planned?", "Gaf það það sem var áætlað?")}${d.measured?.runs ? ` · ${d.measured.runs === 1 ? T("1 run", "1 keyrsla") : T(`mean of ${d.measured.runs} runs`, `meðaltal ${d.measured.runs} keyrslna`)}` : ""}`}</Label>
+            <Body size={8.5} mt={2}>{L(d.stimulusRead.text)}</Body>
+            {d.measured && (d.measured.squadRef || d.measured.missing) ? (
+              <Body size={7.5} color={C.mute} mt={2}>{`${T(`${d.measured.players} players read`, `${d.measured.players} leikmenn lesnir`)}${d.measured.squadRef ? T(`; ${d.measured.squadRef} with fewer than 3 matches of 45+ min against the squad's match level`, `; ${d.measured.squadRef} með færri en 3 leiki með 45+ mín. miðað við leikstig hópsins`) : ""}${d.measured.missing ? T(`; ${d.measured.missing} with no match level left out`, `; ${d.measured.missing} án leikstigs ekki með`) : ""}.`}</Body>
+            ) : null}
+          </Card>
+        ) : null}
         <Body size={8} color={C.mute} mt={3}>{`${T("Confidence", "Vissa")}: ${L(d.confidence)}`}</Body>
 
         <View wrap={false} style={{ flexDirection: "row", gap: 12, marginTop: 10, marginBottom: 6 }}>
@@ -313,21 +351,42 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
           </>
         ) : null}
 
-        {d.runs.slice(0, 2).filter((r) => r.setRows.length > 1).map((r) => (
-          <Section key={r.date} title={`${T("The sets", "Settin")} · ${day(r.date)}`} hint={T("Per player per minute.", "Á leikmann á mínútu.")} mt={2} wrap={false}>
+        {d.runs.map((r) => (
+          <Section key={r.date} title={`${T("Every set", "Hvert sett")} · ${day(r.date)}${r.stimulus?.type ? ` · ${is ? STIMULUS_LABEL[r.stimulus.type].is : STIMULUS_LABEL[r.stimulus.type].en}` : ""}`}
+            hint={T("Per player per minute, the players who played the set; those far below the group (the other half of a rotation) rested in it and are counted apart. Type per set from each player's own match level; a short set is marked — a few metres of high-speed running move it a lot.", "Á leikmann á mínútu, leikmennirnir sem spiluðu settið; þeir sem voru langt undir hópnum (hinn helmingur skiptingar) hvíldu í því og eru taldir sér. Gerð á sett miðað við leikstig hvers leikmanns; stutt sett er merkt — nokkrir metrar af háhraðahlaupi hreyfa það mikið.")}
+            mt={2} wrap={false}>
             <Table
               cols={[
-                { label: T("Set", "Sett"), flex: 0.6 },
-                { label: T("Players", "Leikm."), flex: 0.8, align: "right" },
-                { label: T("Min", "Mín"), flex: 0.7, align: "right" },
+                { label: T("Set", "Sett"), flex: 0.5 },
+                { label: T("Played · rested", "Spiluðu · hvíldu"), flex: 1, align: "right" },
+                { label: T("Min", "Mín"), flex: 0.6, align: "right" },
+                ...(setTypes ? [{ label: T("Type", "Gerð"), flex: 1.5 } as Col] : []),
                 ...cols.map((k): Col => ({ label: head(k), flex: 1, align: "right" })),
+                { label: T("Top speed", "Hámarkshr."), flex: 0.8, align: "right" },
               ]}
-              rows={r.setRows.map((s, i) => [String(s.boutNo ?? i + 1), String(s.players), s.m.min == null ? "-" : dec(s.m.min, 1, is), ...cols.map((k) => rate(s.pm, k))])}
+              rows={r.setRows.map((st, i) => [
+                String(st.boutNo ?? i + 1),
+                `${st.players}${st.resting ? ` · ${st.resting}` : ""}`,
+                st.m.min == null ? "-" : dec(st.m.min, 1, is),
+                ...(setTypes ? [<TypeCell key="type" s={r.setStimulus?.[st.norm]} is={is} />] : []),
+                ...cols.map((k) => rate(st.pm, k)),
+                st.m.maxV == null ? "-" : dec(st.m.maxV, 1, is),
+              ])}
               size={8.25}
               dense
             />
           </Section>
         ))}
+        {/* Why each set got its type: its own section that may break across pages (a long list inside the
+            unbreakable table section overflows the page and react-pdf then stacks the text). */}
+        {setTypes ? d.runs.filter((r) => r.setRows.some((st) => r.setStimulus?.[st.norm])).map((r) => (
+          <Section key={`why-${r.date}`} title={`${T("Why each set got its type", "Hvers vegna hvert sett fékk sína gerð")} · ${day(r.date)}`} mt={2}>
+            <Bullets size={7.5} items={r.setRows.map((st, i) => {
+              const ss = r.setStimulus?.[st.norm];
+              return ss ? `${T("Set", "Sett")} ${st.boutNo ?? i + 1}: ${L(stimulusReason(ss))}` : null;
+            }).filter((x): x is string => !!x)} />
+          </Section>
+        )) : null}
 
         {d.compare && d.compare.players.length ? (
           <Section
@@ -370,6 +429,7 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
 
         <Section title={T("How this is counted", "Hvernig þetta er talið")} wrap={false}>
           <Body size={8}>{L(d.method)}</Body>
+          {showType || setTypes ? <Body size={8} mt={3}>{L(STIMULUS_METHOD)}</Body> : null}
         </Section>
       </BrandPage>
     </Document>
@@ -405,6 +465,7 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
   const lg = is ? "is" : "en";
   const cols = PM_COLS.filter((c) => drills.some((x) => x.avg[c.k] != null));
   const showPeak = drills.some((x) => x.peakAvg?.pl != null);
+  const showType = drills.some((x) => x.measured != null);
   const thinN = drills.filter((x) => x.runs.length < 3).length;
   return (
     <Document title={`${T("Drill intensity", "Ákefð drilla")}${teamName ? ` · ${teamName}` : ""}`} author="MicroPulse">
@@ -424,8 +485,8 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
         <Section
           title={`${T("Drill against drill", "Drill á móti drilli")} · ${drills.length}`}
           hint={T(
-            `Per player per minute (load per m: per metre), the mean of the drill's runs.${showPeak ? " Match peak = load per minute as a % of each player's own hardest minutes of the same length in a match (distance under it); 100% = as hard as his match peak." : ""}${thinN ? ` ${thinN} drills have fewer than 3 runs (marked *): read with care.` : ""}`,
-            `Á leikmann á mínútu (álag á m: á metra), meðaltal keyrslna drillsins.${showPeak ? " Toppur í leik = álag á mínútu sem % af erfiðustu mínútum hvers leikmanns í leik, jafnlöngum (vegalengd undir); 100% = jafn erfitt og toppurinn hans í leik." : ""}${thinN ? ` ${thinN} drill eru með færri en 3 keyrslur (merkt *): lestu varlega.` : ""}`,
+            `Per player per minute (load per m: per metre), the mean of the drill's runs.${showType ? " Type = what it played as against the players' own match level per minute (high-speed running and accelerations + braking), and against what it was planned for." : ""}${showPeak ? " Match peak = load per minute as a % of each player's own hardest minutes of the same length in a match (distance under it); 100% = as hard as his match peak." : ""}${thinN ? ` ${thinN} drills have fewer than 3 runs (marked *): read with care.` : ""}`,
+            `Á leikmann á mínútu (álag á m: á metra), meðaltal keyrslna drillsins.${showType ? " Gerð = hvernig það spilaðist miðað við leikstig leikmannanna sjálfra á mínútu (háhraðahlaup og hraðaaukningar + hemlanir), og miðað við það sem var áætlað." : ""}${showPeak ? " Toppur í leik = álag á mínútu sem % af erfiðustu mínútum hvers leikmanns í leik, jafnlöngum (vegalengd undir); 100% = jafn erfitt og toppurinn hans í leik." : ""}${thinN ? ` ${thinN} drill eru með færri en 3 keyrslur (merkt *): lestu varlega.` : ""}`,
           )}
           mt={6}
         >
@@ -434,6 +495,7 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
               { label: T("Drill", "Drill"), flex: 3 },
               { label: T("Runs", "Keyrslur"), flex: 0.9, align: "right" },
               { label: T("Min", "Mín"), flex: 0.6, align: "right" },
+              ...(showType ? [{ label: T("Type", "Gerð"), flex: 1.4 } as Col] : []),
               ...(showPeak ? [{ label: T("Match peak", "Toppur í leik"), flex: 1, align: "right" } as Col] : []),
               ...cols.map((c): Col => ({ label: is ? c.is : c.en, flex: 0.85, align: "right" })),
             ]}
@@ -446,6 +508,7 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
               </View>,
               <Stacked key="r" value={String(x.runs.length)} change={`${T("last", "síðast")} ${ssgDay(x.lastDate, lg)}`} />,
               x.minPerRun == null ? "-" : dec(x.minPerRun, 1, is),
+              ...(showType ? [<TypeCell key="t" s={x.measured} is={is} planned={x.planned?.type ?? null} />] : []),
               ...(showPeak ? [<Stacked key="p" value={x.peakAvg?.pl == null ? "-" : `${x.peakAvg.pl}%`} change={x.peakAvg?.dist != null ? T(`${x.peakAvg.dist}% dist.`, `${x.peakAvg.dist}% vegal.`) : null} />] : []),
               ...cols.map((c) => (x.avg[c.k] == null ? "-" : dec(x.avg[c.k] as number, INTENSITY_DIGITS[c.k], is))),
             ])}
@@ -455,6 +518,7 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
 
         <Section title={T("How this is counted", "Hvernig þetta er talið")} wrap={false}>
           <Body size={8}>{L(d.method)}</Body>
+          {showType ? <Body size={8} mt={3}>{L(STIMULUS_METHOD)}</Body> : null}
         </Section>
       </BrandPage>
     </Document>

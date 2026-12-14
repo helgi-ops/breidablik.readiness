@@ -21,7 +21,7 @@
 
 import { bandsAtOrAbove } from "@/lib/integrations/catapult/freeRunningBands";
 import { LONG_RUN_MIN_S } from "@/lib/micropulse/longRuns";
-import { parseNamedSet, parsePeriodCode, periodBoutNo } from "@/lib/micropulse/drillCatalogue";
+import { nameClashesWithCard, parseNamedSet, parsePeriodCode, periodBoutNo, type CardShape } from "@/lib/micropulse/drillCatalogue";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- accept any Supabase client (admin or server)
 type Sb = any;
@@ -585,29 +585,49 @@ export function matchPeriodsToItems(
   return { items: result, matchedCount, unmatchedPeriods, codeMatches, setMatches };
 }
 
+type CodeCard = CardShape & { id: string; drill_code: string | null };
+
+/**
+ * Codes whose periods all name a pitch or format the card does not have: the coach reused a code that is
+ * another drill, so the code is not trusted and the periods stay unmatched (Unmatched periods says why).
+ */
+export function trustedCodeCards(groups: PeriodGroup[], cards: CodeCard[]): CodeCard[] {
+  const namesByCode = new Map<string, string[]>();
+  for (const g of groups) {
+    const c = parsePeriodCode(g.periodName)?.code;
+    if (c) namesByCode.set(c, [...(namesByCode.get(c) ?? []), g.periodName]);
+  }
+  return cards.filter((r) => {
+    const names = r.drill_code ? namesByCode.get(r.drill_code) ?? [] : [];
+    return !(names.length && names.every((n) => nameClashesWithCard(n, r)));
+  });
+}
+
 /**
  * Drill code → drill id for the codes in a day's period names: the team's library, then the session's own
- * drills (a coach's personal drill used in the plan wins over a team drill with the same code).
+ * drills (a coach's personal drill used in the plan wins over a team drill with the same code). A code whose
+ * periods name another pitch or format than its card is left out (trustedCodeCards).
  */
 export async function loadCodeToDrill(sb: Sb, teamId: string, groups: PeriodGroup[], itemDrillIds: string[]): Promise<Map<string, string>> {
   const codes = [...new Set(groups.map((g) => parsePeriodCode(g.periodName)?.code).filter((c): c is string => !!c))];
   const out = new Map<string, string>();
   if (!codes.length) return out;
+  const cols = "id, drill_code, drill_format, field_length_m, field_width_m";
   const { data: team } = await sb
     .from("drill_library")
-    .select("id, drill_code")
+    .select(cols)
     .eq("team_id", teamId)
     .in("drill_code", codes)
     .is("deleted_at", null);
-  for (const r of (team ?? []) as Array<{ id: string; drill_code: string | null }>) if (r.drill_code) out.set(r.drill_code, r.id);
+  for (const r of trustedCodeCards(groups, (team ?? []) as CodeCard[])) if (r.drill_code) out.set(r.drill_code, r.id);
   if (itemDrillIds.length) {
     const { data: own } = await sb
       .from("drill_library")
-      .select("id, drill_code")
+      .select(cols)
       .in("id", itemDrillIds)
       .in("drill_code", codes)
       .is("deleted_at", null);
-    for (const r of (own ?? []) as Array<{ id: string; drill_code: string | null }>) if (r.drill_code) out.set(r.drill_code, r.id);
+    for (const r of trustedCodeCards(groups, (own ?? []) as CodeCard[])) if (r.drill_code) out.set(r.drill_code, r.id);
   }
   return out;
 }

@@ -35,6 +35,7 @@ const COPY = {
     factMinutes: (m: number, t: number) => `${m} of ${t} min tied (warm-up not counted).`,
     factHow: "Name periods with the drill code (e.g. “S04 4v4+2 30x25 L2”) and they tie themselves.",
     unknownCode: (c: string) => `Code ${c} is not in the library`,
+    codeTaken: (c: string, name: string, pitch: string | null) => `Code ${c} is already "${name}"${pitch ? ` (${pitch})` : ""} in the library, and this period names another pitch or format - tie it to the right drill, or add the drill to the library with a free code and rename the periods`,
     allTied: "Every training period is tied to a drill.",
     tie: "Tie to drill",
     untie: "Remove",
@@ -58,6 +59,7 @@ const COPY = {
     factMinutes: (m: number, t: number) => `${m} af ${t} mín tengdar (upphitun ekki talin).`,
     factHow: "Nefndu kafla með kóða æfingar (t.d. „S04 4v4+2 30x25 L2“) og þeir tengjast sjálfir.",
     unknownCode: (c: string) => `Kóðinn ${c} er ekki í safninu`,
+    codeTaken: (c: string, name: string, pitch: string | null) => `Kóðinn ${c} er þegar „${name}“${pitch ? ` (${pitch})` : ""} í safninu og þessi kafli nefnir annan völl eða leikform - tengdu hann við rétta drillið, eða settu drillið í safnið með lausum kóða og endurnefndu kaflana`,
     allTied: "Allir æfingakaflar eru tengdir æfingu.",
     tie: "Tengja við æfingu",
     untie: "Taka af",
@@ -79,13 +81,15 @@ async function token(): Promise<string | null> {
   return data?.session?.access_token ?? null;
 }
 
-async function fetchPeriods(teamId: string): Promise<{ periods: Period[]; kpi: Kpi } | null> {
+type CodeCards = Record<string, { name: string; pitch: string | null }>;
+
+async function fetchPeriods(teamId: string): Promise<{ periods: Period[]; kpi: Kpi; codeCards: CodeCards } | null> {
   const tok = await token();
   if (!tok) return null;
   const res = await fetch(`/api/coach/drill-periods/unmatched?team_id=${encodeURIComponent(teamId)}&days=7`, { headers: { Authorization: `Bearer ${tok}` } });
   const j = await res.json().catch(() => null);
   if (!res.ok || !j?.ok) return null;
-  return { periods: j.periods as Period[], kpi: j.kpi as Kpi };
+  return { periods: j.periods as Period[], kpi: j.kpi as Kpi, codeCards: (j.codeCards ?? {}) as CodeCards };
 }
 
 const fmtDate = (iso: string, is: boolean) =>
@@ -97,6 +101,7 @@ export default function UnmatchedPeriods({ teamId }: { teamId: string }) {
   const is = lang === "IS";
   const [periods, setPeriods] = useState<Period[] | null>(null);
   const [kpi, setKpi] = useState<Kpi | null>(null);
+  const [codeCards, setCodeCards] = useState<CodeCards>({});
   const [error, setError] = useState<string | null>(null);
   const [drills, setDrills] = useState<LibDrill[]>([]);
   const [picking, setPicking] = useState<string | null>(null); // date::norm
@@ -104,11 +109,12 @@ export default function UnmatchedPeriods({ teamId }: { teamId: string }) {
   const [busy, setBusy] = useState(false);
   const [showAll, setShowAll] = useState(false);
 
-  const apply = useCallback((r: { periods: Period[]; kpi: Kpi } | null) => {
+  const apply = useCallback((r: { periods: Period[]; kpi: Kpi; codeCards: CodeCards } | null) => {
     if (!r) { setError(t.err); return; }
     setError(null);
     setPeriods(r.periods);
     setKpi(r.kpi);
+    setCodeCards(r.codeCards);
   }, [t.err]);
   const load = useCallback(async () => apply(await fetchPeriods(teamId)), [apply, teamId]);
 
@@ -168,6 +174,7 @@ export default function UnmatchedPeriods({ teamId }: { teamId: string }) {
   const tone = kpi.pct == null ? "#14181c" : onGoal ? "#1c7a4a" : kpi.pct >= 80 ? "#de9328" : "#a83e28";
   const todo = periods.filter((p) => !p.drillId && !p.warmup);
   const unknown = [...new Set(todo.map((p) => p.unknownCode).filter((c): c is string => !!c))];
+  const codeText = (c: string) => (codeCards[c] ? t.codeTaken(c, codeCards[c].name, codeCards[c].pitch) : t.unknownCode(c));
   const byDate = new Map<string, Period[]>();
   for (const p of showAll ? periods : todo) byDate.set(p.date, [...(byDate.get(p.date) ?? []), p]);
 
@@ -181,7 +188,7 @@ export default function UnmatchedPeriods({ teamId }: { teamId: string }) {
         <ul className="mt-2 space-y-0.5 text-sm text-slate-700">
           <li>{kpi.unmatchedCount ? t.factUnmatched(kpi.unmatchedCount) : t.allTied}</li>
           {kpi.totalMin > 0 && <li>{t.factMinutes(kpi.matchedMin, kpi.totalMin)}</li>}
-          {unknown.length > 0 && <li className="text-[#8a5a14]">{unknown.map((c) => t.unknownCode(c)).join(" · ")}</li>}
+          {unknown.length > 0 && <li className="text-[#8a5a14]">{unknown.map((c) => codeText(c)).join(" · ")}</li>}
           <li className="text-slate-500">{t.factHow}</li>
         </ul>
       </div>
@@ -201,7 +208,7 @@ export default function UnmatchedPeriods({ teamId }: { teamId: string }) {
                     <div className="text-[11px] text-slate-500">
                       {p.minutes != null ? `${p.minutes} ${t.min} · ` : ""}{p.players} {t.players}
                       {p.warmup && ` · ${t.warmup}`}
-                      {p.unknownCode && ` · ${t.unknownCode(p.unknownCode)}`}
+                      {p.unknownCode && ` · ${codeText(p.unknownCode)}`}
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2 text-[11px]">
