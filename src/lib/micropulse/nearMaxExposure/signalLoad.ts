@@ -58,7 +58,7 @@ async function loadRosterReads(sb: SupabaseClient, rosterIn: RosterRow[], todayI
         .in("player_id", ids).in("source", GPS_SOURCES)
         .gte("date", fromIso).lte("date", todayIso)
         .order("date", { ascending: true }).order("player_id", { ascending: true })
-        .range(a, b)),
+        .order("source").range(a, b)),
     sb.from("player_fitness_test").select("player_id, test_date, result_value")
       .in("player_id", ids).eq("test_type", "sprint_max").order("test_date", { ascending: false }).limit(2000),
     sb.from("player_injuries").select("player_id, status").in("player_id", ids).in("status", UNAVAILABLE_STATUS).limit(2000),

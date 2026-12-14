@@ -126,7 +126,7 @@ export async function loadTransferRawInput(teamId: string, playerId: string, day
     .in("source", ["catapult", "manual", "titan", "kinexon"])
     .gte("date", start)
     .lte("date", end)
-    .range(from, to));
+    .order("player_id").order("date").order("source").range(from, to));
   const load: LoadDaily[] = oneRowPerDate(rawLoad ?? []).map((r) => ({
     date: r.date,
     isMatch: matchDateSet.has(String(r.date)),
@@ -254,7 +254,7 @@ export async function loadDrillRows(playerId: string, start: string, end: string
   const rows = await fetchAllPages<DrillDbRow>((from, to) => sb
     .from("player_drill_load")
     .select("session_date, period_name, period_norm, period_order, duration_min, distance_m, player_load, player_load_per_min, hir_total, max_velocity, ima_accel, ima_decel, ima_cod_total, metabolic_power_peak, jumps")
-    .eq("player_id", playerId).gte("session_date", start).lte("session_date", end).range(from, to));
+    .eq("player_id", playerId).gte("session_date", start).lte("session_date", end).order("player_id").order("session_date").order("period_norm").order("source").range(from, to));
   return (rows ?? []).map((r) => ({
     date: String(r.session_date), periodName: r.period_name, periodNorm: r.period_norm, periodOrder: num(r.period_order),
     durationMin: num(r.duration_min), distanceM: num(r.distance_m), playerLoad: num(r.player_load), playerLoadPerMin: num(r.player_load_per_min),

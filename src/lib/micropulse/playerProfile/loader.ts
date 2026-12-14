@@ -144,7 +144,7 @@ export async function loadPlayerProfile(sb: SupabaseClient, playerId: string, to
             .select("date, max_velocity, max_vel, player_load, total_distance")
             .eq("player_id", playerId).in("source", GPS_SOURCES)
             .gte("date", fromIso).lte("date", todayIso)
-            .order("date", { ascending: true }).range(a, b))
+            .order("date", { ascending: true }).order("player_id").order("source").range(a, b))
       : Promise.resolve([] as Record<string, unknown>[]),
   ]);
   const rows = byPlayer.get(playerId) ?? emptyRows();

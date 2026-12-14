@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
     .select("session_date, period_name, period_order, player_load_per_min, duration_min")
     .eq("player_id", playerId)
     .order("session_date", { ascending: false })
-    .range(from, to));
+    .order("player_id").order("period_norm").order("source").range(from, to));
 
   // Exclude the whole-session total rows — they aren't a "drill".
   const drills = (raw ?? []).filter((r) => !isSessionTotalName(r.period_name));

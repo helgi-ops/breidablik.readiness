@@ -48,7 +48,7 @@ export async function loadHalfPeriodRows(sb: SupabaseClient, teamId: string, sta
     )
     // No id column: player + date + period is the stable page order (one half-period per player per match day).
     .order("player_id").order("session_date").order("period_name")
-    .range(from, to) as unknown as PromiseLike<{ data: DbRow[] | null; error: { message: string } | null }>);
+    .order("period_norm").order("source").range(from, to) as unknown as PromiseLike<{ data: DbRow[] | null; error: { message: string } | null }>);
 
   const rows: HalfPeriodRow[] = [];
   for (const r of data) {

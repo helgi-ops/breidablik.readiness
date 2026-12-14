@@ -28,7 +28,7 @@ export async function loadTeamHrvReads(sb: SupabaseClient, teamId: string): Prom
       .select("player_id, measurement_date, hrv_rmssd_ms, resting_hr_bpm")
       .in("player_id", roster.map((p) => p.id))
       .gte("measurement_date", start)
-      .order("measurement_date", { ascending: true }).range(from, to));
+      .order("measurement_date", { ascending: true }).order("id").range(from, to));
   if (rows.length === 0) return [];
 
   const byPlayer = new Map<string, HrvDaily[]>();

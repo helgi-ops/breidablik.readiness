@@ -309,7 +309,7 @@ export async function fetchCatapultRows(
       .gte("date", startDate)
       .lte("date", date)
       .order("date", { ascending: true })
-      .range(from, to) as unknown as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>,
+      .order("player_id").order("source").range(from, to) as unknown as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>,
   );
 
   const normalizedByPlayer = new Map<string, ReturnType<typeof normalizeCatapultDailyLoadRow>[]>();

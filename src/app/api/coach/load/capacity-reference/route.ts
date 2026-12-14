@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
     .from("player_drill_load")
     .select("player_id, period_name, player_load_per_min, duration_min")
     .eq("team_id", teamId)
-    .range(from, to));
+    .order("player_id").order("session_date").order("period_norm").order("source").range(from, to));
 
   const byPlayer = new Map<string, DrillLoad[]>();
   for (const r of rows ?? []) {

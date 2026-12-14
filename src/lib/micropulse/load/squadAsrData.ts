@@ -36,16 +36,16 @@ export interface SquadMasMss {
 export async function loadSquadMasMss(sb: SupabaseClient, teamId: string): Promise<SquadMasMss> {
   const [runTests, fitRuns, mvRows, sprintRows] = await Promise.all([
     fetchAllPages<RunningTestRow>((from, to) =>
-      sb.from("player_running_test").select("player_id, test_date, duration_s, distance_m").eq("team_id", teamId).range(from, to)),
+      sb.from("player_running_test").select("player_id, test_date, duration_s, distance_m").eq("team_id", teamId).order("id").range(from, to)),
     fetchAllPages<FitnessRunRow>((from, to) =>
-      sb.from("player_fitness_test").select("player_id, test_date, test_type, result_value").eq("team_id", teamId).in("test_type", MAS_RUN_TYPES).range(from, to)),
+      sb.from("player_fitness_test").select("player_id, test_date, test_type, result_value").eq("team_id", teamId).in("test_type", MAS_RUN_TYPES).order("id").range(from, to)),
     fetchAllPages<{ player_id: string; max_velocity: number | null; max_vel: number | null }>((from, to) =>
       sb.from("player_external_load_daily").select("player_id, max_velocity, max_vel")
         .eq("team_id", teamId).in("source", ["catapult", "manual", "titan", "kinexon"])
         // Fixed order, or pages can repeat one row and skip another (see resolveMss).
         .order("player_id").order("date").order("source").range(from, to)),
     fetchAllPages<{ player_id: string; result_value: number | string | null }>((from, to) =>
-      sb.from("player_fitness_test").select("player_id, result_value").eq("team_id", teamId).eq("test_type", "sprint_max").range(from, to)),
+      sb.from("player_fitness_test").select("player_id, result_value").eq("team_id", teamId).eq("test_type", "sprint_max").order("id").range(from, to)),
   ]);
 
   const masRunsByPlayer = new Map<string, MasRunCandidate[]>();

@@ -140,7 +140,7 @@ async function gpsDays(sb: Sb, playerId: string, kind: GpsKind, from: string, to
   if (kind === "top_speed") {
     const rows = await fetchAllPages<Record<string, unknown>>((a, b) =>
       sb.from("player_external_load_daily").select("date, max_velocity, max_vel, player_load, total_distance")
-        .eq("player_id", playerId).in("source", GPS_SOURCES).gte("date", from).lte("date", to).order("date", { ascending: true }).range(a, b));
+        .eq("player_id", playerId).in("source", GPS_SOURCES).gte("date", from).lte("date", to).order("date", { ascending: true }).order("player_id").order("source").range(a, b));
     const days = mergeSpeedDays(rows.map((r) => ({
       date: String(r.date ?? "").slice(0, 10),
       maxVelocity: r.max_velocity == null ? null : Number(r.max_velocity), maxVel: r.max_vel == null ? null : Number(r.max_vel),
@@ -154,7 +154,7 @@ async function gpsDays(sb: Sb, playerId: string, kind: GpsKind, from: string, to
     : ["ima_band3_accel_count", "max_acceleration"] as const;
   const rows = await fetchAllPages<Record<string, unknown>>((a, b) =>
     sb.from("player_external_load_daily").select(`date, ${band3Col}, ${peakCol}`)
-      .eq("player_id", playerId).in("source", GPS_SOURCES).gte("date", from).lte("date", to).order("date", { ascending: true }).range(a, b));
+      .eq("player_id", playerId).in("source", GPS_SOURCES).gte("date", from).lte("date", to).order("date", { ascending: true }).order("player_id").order("source").range(a, b));
   return effortDays(rows.map((r) => ({
     date: String(r.date ?? ""),
     band3: r[band3Col] == null ? null : Number(r[band3Col]),

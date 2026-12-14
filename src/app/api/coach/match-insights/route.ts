@@ -170,7 +170,7 @@ export async function GET(req: NextRequest) {
         supabase.from("player_external_load_daily").select(extCols)
           .eq("team_id", teamId).eq("source", "catapult")
           .in("date", mm.matchDates).in("player_id", playerIds)
-          .range(from, to) as unknown as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>)
+          .order("player_id").order("date").order("source").range(from, to) as unknown as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>)
     : [];
   const rawByKey = new Map<string, Record<string, unknown>>();
   for (const r of rawRows) rawByKey.set(`${r.player_id}|${r.date}`, r);

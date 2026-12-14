@@ -94,7 +94,7 @@ export async function GET(req: NextRequest) {
   const fxUntil = (() => { const d = new Date(`${refDate}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); })();
   const [rows, { data: fx }] = await Promise.all([
     fetchAllPages<Row>((from, to) =>
-      sb.from("player_external_load_daily").select(cols).eq("team_id", teamId).gte("date", since).lte("date", refDate).range(from, to),
+      sb.from("player_external_load_daily").select(cols).eq("team_id", teamId).gte("date", since).lte("date", refDate).order("player_id").order("date").order("source").range(from, to),
     ).catch(() => [] as Row[]),
     sb.from("match_schedule").select("match_date").eq("team_id", teamId).gte("match_date", fxSince).lte("match_date", fxUntil),
   ]);

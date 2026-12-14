@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
       .eq("team_id", teamId)
       .not("player_id", "is", null)
       .order("match_date", { ascending: false })
-      .range(from, to),
+      .order("id").range(from, to),
   );
   const allRows: MatchRow[] = raw
     .filter((r) => r.player_id)

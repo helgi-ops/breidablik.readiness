@@ -20,7 +20,7 @@ export async function loadDrillReport(sb: SupabaseClient, teamId: string, date: 
     sb.from("player_drill_load").select(ROW_COLS)
       .eq("team_id", teamId).eq("session_date", date)
       .order("period_order", { ascending: true }).order("period_norm", { ascending: true }).order("player_id", { ascending: true })
-      .range(from, to) as unknown as PromiseLike<{ data: DrillLoadRow[] | null; error: { message: string } | null }>,
+      .order("session_date").order("source").range(from, to) as unknown as PromiseLike<{ data: DrillLoadRow[] | null; error: { message: string } | null }>,
   );
 
   const { data: sessions } = await sb
@@ -65,7 +65,7 @@ export async function loadDrillReport(sb: SupabaseClient, teamId: string, date: 
           .gte("date", from.toISOString().slice(0, 10)).lte("date", date)
           .not("max_heart_rate", "is", null)
           .order("date", { ascending: true }).order("player_id", { ascending: true })
-          .range(f, t) as unknown as PromiseLike<{ data: Array<{ player_id: string; max_heart_rate: number | null }> | null; error: { message: string } | null }>,
+          .order("source").range(f, t) as unknown as PromiseLike<{ data: Array<{ player_id: string; max_heart_rate: number | null }> | null; error: { message: string } | null }>,
       ).catch(() => [] as Array<{ player_id: string; max_heart_rate: number | null }>),
       sb.from("player_external_load_daily").select(DAY_HR_COLS).eq("team_id", teamId).in("player_id", playerIds).eq("date", date),
     ]);

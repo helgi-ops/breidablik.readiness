@@ -71,7 +71,7 @@ export async function loadSsgOverview(sb: SupabaseClient, teamId: string, today:
       sb.from("player_drill_load").select(LIGHT_COLS)
         .eq("team_id", teamId).in("drill_id", chunk)
         .order("session_date", { ascending: false }).order("period_norm", { ascending: true }).order("player_id", { ascending: true })
-        .range(f, t) as unknown as Page<SsgLightRow>,
+        .order("source").range(f, t) as unknown as Page<SsgLightRow>,
     ))),
     // Periods not tied to any drill whose name says SSG or carries an "NvN" format (the engine checks again).
     fetchAllPages<SsgLightRow>((f, t) =>
@@ -79,7 +79,7 @@ export async function loadSsgOverview(sb: SupabaseClient, teamId: string, today:
         .eq("team_id", teamId).is("drill_id", null).gte("session_date", fromISO)
         .filter("period_name", "imatch", "(ssg|[0-9]+ ?v ?[0-9]+)")
         .order("session_date", { ascending: false }).order("period_norm", { ascending: true }).order("player_id", { ascending: true })
-        .range(f, t) as unknown as Page<SsgLightRow>,
+        .order("source").range(f, t) as unknown as Page<SsgLightRow>,
     ),
   ]);
 
@@ -98,7 +98,7 @@ export async function loadSsgDetail(sb: SupabaseClient, teamId: string, formatId
       sb.from("player_drill_load").select(`session_date, ${ROW_COLS}`)
         .eq("team_id", teamId).eq("drill_id", formatId)
         .order("session_date", { ascending: false }).order("period_order", { ascending: true }).order("period_norm", { ascending: true }).order("player_id", { ascending: true })
-        .range(f, t) as unknown as Page<SsgRow>,
+        .order("source").range(f, t) as unknown as Page<SsgRow>,
     ),
     sb.from("teams").select("sport").eq("id", teamId).maybeSingle(),
   ]);

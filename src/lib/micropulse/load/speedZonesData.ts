@@ -201,7 +201,7 @@ export async function loadHsrCapacity(teamId: string, playerId: string, zones: S
     fetchAllPages<{ date: string | null; velocity_band5_total_distance: number | null; velocity_band6_total_distance: number | null }>((from, to) =>
       sb.from("player_external_load_daily")
         .select("date, velocity_band5_total_distance, velocity_band6_total_distance")
-        .eq("team_id", teamId).eq("player_id", playerId).in("source", ["catapult", "manual", "titan", "kinexon"]).range(from, to)),
+        .eq("team_id", teamId).eq("player_id", playerId).in("source", ["catapult", "manual", "titan", "kinexon"]).order("player_id").order("date").order("source").range(from, to)),
     sb.from("match_player_minutes").select("match_date, minutes_played")
       .eq("team_id", teamId).eq("player_id", playerId).order("match_date", { ascending: false }).limit(200),
   ]);
