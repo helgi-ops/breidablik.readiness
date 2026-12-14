@@ -8,7 +8,7 @@
  * explanation scoped to whatever is selected. The client sends only the
  * selection (playerId + optional matchDate) to the narrative route — the server
  * re-computes every number, so the AI can only rephrase real figures. Labelled
- * AI; rules decide, AI explains. Conditioning / rotation context (Akenhead 2013;
+ * AI; rules decide, AI explains. Match-context / rotation context (Akenhead 2013;
  * Mohr 2003) — never a readiness verdict or injury prediction.
  */
 
@@ -267,8 +267,8 @@ export default function MatchIntensityPlayerModal({
           {/* Framing footer */}
           <p className="text-[10px] leading-snug text-slate-400">
             {is
-              ? "Háákefðar hreyfing minnkar yfir hálfleiki (Akenhead 2013; Mohr o.fl. 2003). Úthalds-/skiptinga-innsæi — ekki meiðslaspá og hreyfir aldrei readiness-litinn."
-              : "High-intensity output declines across match halves (Akenhead 2013; Mohr et al. 2003). A conditioning/rotation insight — not injury prediction, and it never moves the readiness colour."}
+              ? "Háákefðar hreyfing minnkar yfir hálfleiki (Akenhead 2013; Mohr o.fl. 2003). Innsæi um leikinn og skiptingar, ekki um form: það ræðst mest af stöðu leiks og taktík (Bok o.fl. 2026). Form er metið með prófum. Ekki meiðslaspá og hreyfir aldrei readiness-litinn."
+              : "High-intensity output declines across match halves (Akenhead 2013; Mohr et al. 2003). A match-context / rotation insight, not a fitness one: it is driven mostly by game state and tactics (Bok et al. 2026). Fitness is judged by the tests. Not injury prediction, and it never moves the readiness colour."}
           </p>
         </div>
       </div>

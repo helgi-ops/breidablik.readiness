@@ -304,7 +304,7 @@ export default function PlayerGameReportCard({ lang = "IS" }: { lang?: "IS" | "E
               {isIS ? (
                 <><span className="font-semibold text-emerald-700">Vél (GPS)</span> = hve mikið þú hleypur (hráa aflið, eins og hestöfl). <span className="font-semibold text-violet-700">Stýring (IMA)</span> = hvernig þú hreyfir þig — snöggar hröðunir, hemlanir, stefnubreytingar, stökk. Tveir geta haft sömu vél en gjörólíka stýringu. <span className="text-zinc-400">(hugmynd: Niklas Virtanen, &bdquo;Data as a language&ldquo;, Catapult)</span></>
               ) : (
-                <><span className="font-semibold text-emerald-700">Engine (GPS)</span> = how much running you bring (raw output, like horsepower). <span className="font-semibold text-violet-700">Driver (IMA)</span> = how you move — sharp accelerations, decelerations, changes of direction, jumps. Two players can have the same engine but a very different driver. <span className="text-zinc-400">(concept: Niklas Virtanen, “Data as a language”, Catapult)</span></>
+                <><span className="font-semibold text-emerald-700">Engine (GPS)</span> = how much running you did in this game (depends on your role and the game, not a fitness test). <span className="font-semibold text-violet-700">Driver (IMA)</span> = how you move — sharp accelerations, decelerations, changes of direction, jumps. Two players can have the same engine but a very different driver. <span className="text-zinc-400">(concept: Niklas Virtanen, “Data as a language”, Catapult)</span></>
               )}
             </div>
           )}

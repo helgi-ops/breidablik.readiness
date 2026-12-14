@@ -68,7 +68,7 @@ function plainRead(shape: CurveShapeRead, unit: string, is: boolean, longMedian?
   // (2) Action — synthesised from where his SUSTAINED output ranks (honest, no over-claim).
   const level = lPct ?? sPct;
   const action = level == null ? ""
-    : level < 45 ? (is ? "Afköst hans hér liggja undir liðinu — forgangsraðaðu þrekþjálfun til að hækka þakið." : "His output here sits below the squad — prioritise running conditioning to raise the ceiling.")
+    : level < 45 ? (is ? "Afköst hans hér liggja undir liðinu — hlutverk og æfingar móta þetta; skoðaðu MAS- og sprettpróf áður en þrekþjálfun er aukin." : "His output here sits below the squad — role and drills shape this; check his MAS and sprint tests before adding conditioning.")
     : level >= 60 ? (is ? "Yfir liðinu — áreiðanlegur kostur þegar þarf viðvarandi hlaup." : "Above the squad — a reliable option when you need sustained running.")
     : (is ? "Um miðju liðsins í viðvarandi hlaupi." : "Around squad average for sustained running.");
 

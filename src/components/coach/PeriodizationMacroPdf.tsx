@@ -15,6 +15,7 @@ import { MacroSection, shortDate, tx, type HubPhaseRow, type PeriodizationHubPay
 import type { SquadAsrRead } from "@/lib/micropulse/load/squadAsr";
 import { SquadAsrHubSection } from "@/components/coach/SquadAsrPdf";
 import { BrandPage, C, FactRow, Provenance, Section, Table, Verdict, fb, fileSafe, renderPdfBlob, saveBlob } from "@/components/pdf/brand";
+import { fixtureKind } from "@/lib/micropulse/periodization/fixtureKind";
 
 type Lang = "EN" | "IS";
 
@@ -65,7 +66,7 @@ function MacroDoc({ p, lang }: { p: PeriodizationMacroPayload; lang: Lang }) {
   const bi = (b: Bi) => tx(is ? b.is : b.en);
   const d = (iso: string) => shortDate(iso, lang);
   const seasonWeeks = p.phases.reduce((a, ph) => a + ph.weeks, 0);
-  const league = p.fixtures.filter((f) => !f.isFriendly);
+  const league = p.fixtures.filter((f) => fixtureKind(f) === "league");
   const friendlies = p.fixtures.filter((f) => f.isFriendly);
   const coachGoals = p.blocks.filter((b) => b.goalByCoach).length;
 
@@ -144,7 +145,7 @@ function MacroDoc({ p, lang }: { p: PeriodizationMacroPayload; lang: Lang }) {
               rows={p.fixtures.map((f) => [
                 d(f.date),
                 f.opponent ? tx(f.opponent) : "-",
-                f.isFriendly ? (is ? "Æfingaleikur" : "Friendly") : (is ? "Deildarleikur" : "League"),
+                f.isFriendly ? (is ? "Æfingaleikur" : "Friendly") : fixtureKind(f) === "preseason_cup" ? (is ? "Undirbúningsmót" : "Pre-season cup") : (is ? "Deildarleikur" : "League"),
                 tx(`${f.competition ?? ""}${f.date === p.firstLeagueGame ? (is ? " (fyrsti deildarleikur)" : " (first league game)") : ""}`) || "-",
               ])}
             />

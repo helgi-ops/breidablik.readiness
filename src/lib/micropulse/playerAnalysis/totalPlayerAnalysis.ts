@@ -81,11 +81,13 @@ export function buildCrossLinks(footballer: PlayerAnalysis | null, athlete: Athl
   const gymTop = Math.max(strength ?? -1, vbt ?? -1);
   const gymSide = (strength ?? -1) >= (vbt ?? -1) ? { label: "Max strength", labelIs: "Hámarkskraftur", v: strength } : { label: "Power output", labelIs: "Aflframleiðsla", v: vbt };
   if (gymTop >= CROSS_HIGH_PCTL && (lo(speed) || lo(work))) {
-    const pitch = lo(speed) ? { label: "Speed", labelIs: "Hraði", v: speed } : { label: "Work capacity", labelIs: "Vinnugeta", v: work };
+    const pitch = lo(speed) ? { label: "Speed", labelIs: "Hraði", v: speed } : { label: "Running output in games", labelIs: "Hlaupaafköst í leikjum", v: work };
     links.push({
-      id: "gym_not_on_pitch", severity: "watch",
-      en: "Gym strength isn't translating to the pitch — strong in the weight room, lower sprint/running output in games.",
-      is: "Ræktarstyrkur skilar sér ekki á völlinn — sterkur í lyftingum en minni spretta/hlaup í leikjum.",
+      // Reworded 2026-12-09 (Bok et al. 2026): game running output is driven by role and tactics, so it cannot show
+      // whether gym work "transfers". Described as a contrast to look into with the tests, never as a verdict.
+      id: "gym_not_on_pitch", severity: "insight",
+      en: "Strong in the weight room, lower sprint/running output than the squad in sessions and games. Game running depends on role and tactics, so check the sprint and MAS tests before reading it as a physical gap.",
+      is: "Sterkur í lyftingum en minni spretta/hlaup en liðið á æfingum og í leikjum. Hlaup í leik ráðast af hlutverki og taktík, svo skoðaðu sprett- og MAS-próf áður en þetta er lesið sem líkamlegur veikleiki.",
       evidence: [
         { en: `${gymSide.label} ${pct(gymSide.v)}`, is: `${gymSide.labelIs} ${pctIs(gymSide.v)}` },
         { en: `${pitch.label} ${pct(pitch.v)}`, is: `${pitch.labelIs} ${pctIs(pitch.v)}` },
@@ -97,10 +99,10 @@ export function buildCrossLinks(footballer: PlayerAnalysis | null, athlete: Athl
   if (hi(work) && lo(attacking)) {
     links.push({
       id: "ground_no_endproduct", severity: "insight",
-      en: "Covers the ground but low end-product — high work capacity, attacking output below the squad.",
+      en: "Covers the ground but low end-product — high running output in games, attacking output below the squad.",
       is: "Vinnur mikið en lítil lokaafurð — mikil vinnugeta en sóknarafurð undir liðinu.",
       evidence: [
-        { en: `Work capacity ${pct(work)}`, is: `Vinnugeta ${pctIs(work)}` },
+        { en: `Running output in games ${pct(work)}`, is: `Hlaupaafköst í leikjum ${pctIs(work)}` },
         { en: `Attacking ${pct(attacking)}`, is: `Sókn ${pctIs(attacking)}` },
       ],
     });
@@ -149,7 +151,7 @@ export function buildCrossLinks(footballer: PlayerAnalysis | null, athlete: Athl
       is: "Mikið þol en dalar meira en liðið í seinni hálfleik — skoðaðu mínútur, hlutverk og stöðu leiksins, ekki bara formið.",
       evidence: [
         { en: `Aerobic endurance ${pct(aerobic)}`, is: `Loftháð úthald ${pctIs(aerobic)}` },
-        { en: `Holds up over a match ${pct(durability)}`, is: `Heldur út leikinn ${pctIs(durability)}` },
+        { en: `Second-half intensity ${pct(durability)}`, is: `Ákefð í seinni hálfleik ${pctIs(durability)}` },
       ],
     });
   }

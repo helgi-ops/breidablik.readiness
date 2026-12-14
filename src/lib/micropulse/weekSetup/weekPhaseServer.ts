@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { detectSeasonPhases, fixtureIsFriendly } from "@/lib/micropulse/periodization";
+import { countsTowardSeason, detectSeasonPhases } from "@/lib/micropulse/periodization";
 import { loadSeasonDataStart, loadSeasonFixtures } from "@/lib/micropulse/periodization/loader";
 import { seasonPlanCandidates } from "@/lib/micropulse/strengthProgramming/resolveCurrentBlock";
 import { macroPhaseForWeek, mondayOfWeek, weekPhaseOf, type MacroPhaseSpan, type WeekSeasonPhase } from "./weekPhase";
@@ -43,7 +43,7 @@ async function seasonPhases(sb: SupabaseClient, teamId: string, seasonYear: numb
   }
   // The load-data start only matters when the coach's pre-season start doesn't apply (detectSeasonPhases: a coach
   // start counts only before the first competitive fixture).
-  const first = fixtures.filter((f) => f.date && !fixtureIsFriendly(f)).map((f) => f.date).sort()[0]
+  const first = fixtures.filter((f) => f.date && countsTowardSeason(f)).map((f) => f.date).sort()[0]
     ?? fixtures.map((f) => f.date).sort()[0];
   const coachPre = !!(ov.preseasonStart && ov.preseasonStart < first);
   const dataStart = coachPre ? null : await loadSeasonDataStart(sb, { teamId, yStart, yEnd });

@@ -14,7 +14,7 @@ test("endurance CF: durable-engine verdict + 3 tagged facts + all three reconcil
   const s = buildPhysicalStory(enduranceCF);
   assert.ok(s.hasData);
   assert.match(s.verdict.en, /Centre-forward/);
-  assert.match(s.verdict.en, /durable endurance engine/);
+  assert.match(s.verdict.en, /steady-output engine/);
   assert.match(s.verdict.en, /laterally/);           // multidirectional style clause
   assert.equal(s.facts.length, 3);
   assert.ok(s.facts.some((f) => /82%/.test(f.text.en) && f.anchor === "pc-curve")); // durability fact, tagged to power curve

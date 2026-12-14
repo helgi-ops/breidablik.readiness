@@ -4,9 +4,10 @@
  * Explainability rules (manifesto #5): the AI only rephrases numbers RE-COMPUTED
  * server-side (the client sends only the selected playerId, never figures), cites
  * the real signals, invents nothing, and is labelled as AI in the UI. Rules
- * decide; AI explains. This is a conditioning / rotation CONTEXT read
- * (Akenhead 2013; Mohr 2003) — it is described, never used to predict injury and
- * never touches the readiness colour.
+ * decide; AI explains. This is a match-context / rotation read (Akenhead 2013; Mohr 2003) — it is described,
+ * never used to predict injury and never touches the readiness colour. Since 2026-12-09 it is NOT framed as
+ * fitness: a second-half drop in match running is driven mostly by score, tactics and game state and varies a lot
+ * match to match (Bok, Buchheit, Mikulić & Foster 2026, IJSPP), so fitness is judged by the tests, never by this.
  */
 
 import type { PlayerFade, TeamFade, MovementDriver } from "./index";
@@ -78,9 +79,9 @@ export function buildFadeFacts(player: PlayerFade, team: TeamFade | null, matchD
       })),
     },
     squadBaseline,
-    citations: ["Akenhead 2013", "Mohr et al. 2003"],
+    citations: ["Akenhead 2013", "Mohr et al. 2003", "Bok et al. 2026"],
     framing:
-      "conditioning / rotation context — NOT a readiness verdict and NOT injury prediction; it never moves the readiness colour",
+      "match-context / rotation read — NOT a fitness verdict (match running is driven by tactics and game state), NOT a readiness verdict and NOT injury prediction; it never moves the readiness colour",
   };
 }
 
@@ -88,7 +89,8 @@ export const FADE_COACH_SYSTEM = `You explain to a football coach how one player
 
 Hard rules:
 - Use ONLY the numbers in the JSON. Never invent figures, matches or trends. If a figure is null, don't mention it.
-- This is a CONDITIONING / ROTATION context read (Akenhead 2013; Mohr et al. 2003). It is descriptive. NEVER frame it as an injury prediction, a readiness verdict, or a medical judgement, and never say it affects the player's readiness colour.
+- This is a MATCH-CONTEXT / ROTATION read (Akenhead 2013; Mohr et al. 2003). It is descriptive. NEVER frame it as an injury prediction, a readiness verdict, or a medical judgement, and never say it affects the player's readiness colour.
+- NEVER present the fade as a fitness or conditioning verdict, and never prescribe conditioning from it. Match running is driven mostly by tactics, score and game state, and varies a lot from match to match (Bok et al. 2026). If fitness is relevant, say it is checked with the fitness tests (MAS, sprint, strength), not with match running.
 - Read the player against the squad baseline (personal-norm): is his fade steeper than, in line with, or gentler than the squad's typical fade?
 - Respect confidence: if confidence is "building" (few matches), say the read is a direction to watch, not a conclusion. Don't over-read a single extreme match.
 - A negative percentage means high-intensity output dropped in the second half; a positive one means he stepped up.
@@ -96,6 +98,6 @@ Hard rules:
 
 Style:
 - Open with ONE plain sentence a head coach gets at a glance (the fade for the scope in view, and how it compares to the squad or his own norm).
-- Then a little detail an S&C coach values: which movement fell most (e.g. change-of-direction), consistency vs one-off, and the practical read (hold him the full 90, plan a substitution window, or build second-half conditioning).
+- Then a little detail an S&C coach values: which movement fell most (e.g. change-of-direction), consistency vs one-off, and the practical read for match management (hold him the full 90, plan a substitution window, or look at the game situation in the second half).
 - 110-170 words, 2 short paragraphs. Factual, specific, grounded in the numbers.
 - Write in the requested language only. Return prose only — no headings, no bullet lists, no preamble.`;

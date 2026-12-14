@@ -65,9 +65,9 @@ const ENGINE_ADJ: Record<string, Bi> = {
 /** durability phrasing from the power-curve retention %. */
 function durability(retention: number | null | undefined): Bi | null {
   if (retention == null) return null;
-  if (retention >= 55) return { en: "durable endurance engine", is: "þolmikla úthaldsvél" };
+  if (retention >= 55) return { en: "steady-output engine", is: "jafna afkastavél" };
   if (retention <= 40) return { en: "front-loaded, explosive engine", is: "framhlaðna, sprengikrafts-vél" };
-  return { en: "moderately durable engine", is: "hóflega þolmikla vél" };
+  return { en: "moderately steady engine", is: "hóflega jafna vél" };
 }
 
 function dominantDir(s: StoryInput["season"]): { key: "forward" | "backward" | "lateral"; label: Bi } | null {

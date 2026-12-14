@@ -143,7 +143,8 @@ export function buildMatchNarrative(input: NarrativeInput): MatchNarrative {
         const mag = magnitude(m.cohenD ?? 0, lang);
         const tentative = !confident;
         points.push({
-          tone: higherWins ? "pos" : "neg",
+          // Neutral, not green/red (2026-12-09, Bok et al. 2026): more running in wins is not a sign of "good".
+          tone: "neutral",
           text: is
             ? `${tentative ? "Vísbending: " : ""}${label(m.metric)} var ${higherWins ? "hærra í sigrum" : "hærra í töpum"} — S ${fmt(m.win.mean, 1)} vs T ${fmt(m.loss.mean, 1)} (${mag} munur, d=${fmt(m.cohenD, 2)}).`
             : `${tentative ? "Early signal: " : ""}${label(m.metric)} was ${higherWins ? "higher in wins" : "higher in losses"} — W ${fmt(m.win.mean, 1)} vs L ${fmt(m.loss.mean, 1)} (${mag} gap, d=${fmt(m.cohenD, 2)}).`,
@@ -159,7 +160,7 @@ export function buildMatchNarrative(input: NarrativeInput): MatchNarrative {
   if (topResultCorr) {
     const pos = topResultCorr.direction === "positive";
     points.push({
-      tone: pos ? "pos" : "neg",
+      tone: "neutral",
       text: is
         ? `Yfir leikina fylgdi ${pos ? "meira" : "minna"} af ${label(topResultCorr.key)} betri úrslitum (r=${fmt(topResultCorr.r, 2)}, n=${topResultCorr.n}).`
         : `Across matches, ${pos ? "more" : "less"} ${label(topResultCorr.key)} went with better results (r=${fmt(topResultCorr.r, 2)}, n=${topResultCorr.n}).`,
@@ -191,8 +192,8 @@ export function buildMatchNarrative(input: NarrativeInput): MatchNarrative {
   points.push({
     tone: "caveat",
     text: is
-      ? "Þetta les þín eigin gögn — fylgni, ekki orsök eða spá. Það breytir aldrei readiness-dómnum."
-      : "This reads your own data — associations, not cause or prediction. It never changes a readiness verdict.",
+      ? "Þetta les þín eigin gögn — fylgni, ekki orsök eða spá. Hlaup í leik fylgja stöðu leiks og taktík (lið sem er undir hleypur öðruvísi), svo þetta þýðir ekki að meira hlaup vinni leiki og segir ekkert um form (Bok o.fl. 2026). Það breytir aldrei readiness-dómnum."
+      : "This reads your own data — associations, not cause or prediction. Match running follows the score and tactics (a team chasing a game runs differently), so this does not mean running more wins games, and it says nothing about fitness (Bok et al. 2026). It never changes a readiness verdict.",
   });
 
   return { headline, points };
@@ -257,8 +258,8 @@ export function summarizeResultCorrelations(input: {
 
   const sentences: string[] = [];
   sentences.push(is
-    ? `Yfir ${matches} metna leiki lítur sigur svona út (mynstur í tölunum, ekki orsök): liðið vann oftar þegar það gerði ${did}. Skýrasta tengslið er ${sw}.`
-    : `Across your ${matches} graded matches, this is what winning tended to look like — a pattern in the numbers, not a cause: the team won more often when it did ${did}. The clearest of these is a ${sw} link.`);
+    ? `Yfir ${matches} metna leiki hljóp liðið öðruvísi í sigrum en töpum (mynstur, ekki orsök): í sigrum var ${did}. Skýrasta tengslið er ${sw}. Hlaupin fylgja oftast stöðu leiksins frekar en að ráða úrslitum.`
+    : `Across your ${matches} graded matches, the team ran differently in wins and losses — a pattern, not a cause: wins came with ${did}. The clearest of these is a ${sw} link. Running usually follows the game state rather than deciding the result.`);
 
   if (seasonXg.available) {
     const sx = seasonXg.correlations
@@ -267,8 +268,8 @@ export function summarizeResultCorrelations(input: {
     if (sx) {
       const pos = sx.r > 0;
       sentences.push(is
-        ? `Yfir hópinn skapa leikmenn sem gera ${pos ? "meira" : "minna"} af ${plainLabel(label(sx.key))} að jafnaði ${pos ? "fleiri" : "færri"} færi yfir tímabilið.`
-        : `Across the squad, players who do ${pos ? "more" : "less"} ${plainLabel(label(sx.key))} tend to create ${pos ? "more" : "fewer"} chances over the season.`);
+        ? `Yfir hópinn skapa leikmenn sem gera ${pos ? "meira" : "minna"} af ${plainLabel(label(sx.key))} að jafnaði ${pos ? "fleiri" : "færri"} færi yfir tímabilið — að mestu áhrif leikstöðu (sóknarmenn bæði hlaupa og skapa meira).`
+        : `Across the squad, players who do ${pos ? "more" : "less"} ${plainLabel(label(sx.key))} tend to create ${pos ? "more" : "fewer"} chances over the season — mostly a position effect (attackers both run and create more).`);
     }
   }
 
@@ -277,8 +278,8 @@ export function summarizeResultCorrelations(input: {
     : `Remember that with ${matches} matches these are tendencies, not proof.`);
   const strongName = plainLabel(label(strong[0].key));
   sentences.push(is
-    ? `→ Fyrir þjálfun: notaðu sterkasta tengslið (${strongName}) sem kveikju til að horfa á einn sigur og eitt tap aftur — athugaðu hvort það standist áður en of mikið er lesið í það.`
-    : `→ For training: use the strongest link (${strongName}) as a prompt to watch a win and a loss back — check whether it holds up before reading too much into it.`);
+    ? `→ Til að skoða: notaðu sterkasta tengslið (${strongName}) sem kveikju til að horfa á einn sigur og eitt tap aftur og finna taktísku ástæðuna. Þetta er ekki markmið um að hlaupa meira.`
+    : `→ To look at: use the strongest link (${strongName}) as a prompt to watch a win and a loss back and find the tactical reason. It is not a target to run more.`);
   return sentences.join(" ");
 }
 
@@ -332,8 +333,8 @@ export function summarizeStatMovement(input: {
     ? " Munaðu að þetta eru tilhneigingar, ekki orsakir."
     : " Remember these are tendencies, not causes.";
   const coaching = is
-    ? " → Fyrir þjálfun: skimaðu töfluna eftir leiknum sem passar ekki við mynstrið, og farðu yfir hann fyrst."
-    : " → For training: scan the table for the match that doesn't fit the pattern, and review that one back first.";
+    ? " → Til að skoða: skimaðu töfluna eftir leiknum sem passar ekki við mynstrið, og farðu yfir hann fyrst."
+    : " → To look at: scan the table for the match that doesn't fit the pattern, and review that one back first.";
   return lead + joinList(clauses, lang) + "." + caveat + coaching;
 }
 
@@ -397,8 +398,8 @@ export function summarizeWinLoss(input: {
     ? "Munaðu: þetta lýsir því hvernig sigrar og töp litu út — ekki uppskrift að sigri."
     : "Remember, this describes what your wins and losses looked like — it isn't a recipe for winning.");
   sentences.push(is
-    ? `→ Fyrir þjálfun: ${topName} er skýrasti munurinn — umræðuefni fyrir hópinn: er þetta þannig sem þið viljið spila, eða bara hvernig þeir leikir þróuðust?`
-    : `→ For training: ${topName} is the sharpest split — one to raise with the group: is that how you want to play, or just how those games happened to go?`);
+    ? `→ Til að skoða: ${topName} er skýrasti munurinn — umræðuefni um leikstíl: er þetta þannig sem þið viljið spila, eða bara hvernig þeir leikir þróuðust (staða leiks)? Það er ekki mælikvarði á form.`
+    : `→ To look at: ${topName} is the sharpest split — a playing-style question: is that how you want to play, or just how those games went (game state)? It is not a fitness measure.`);
   return sentences.join(" ");
 }
 
@@ -453,10 +454,10 @@ export function summarizeFirstHalfFade(input: {
     : "Remember this is a single match, so read it as a snapshot; the per-player view shows who drove it.");
   sentences.push(faded
     ? (is
-      ? `→ Fyrir þjálfun: fallið undir lokin í ${topDrop} er þar sem úthald og leikstjórnun koma fram — þess virði að athuga hvort það voru þreyttir fætur eða liðið að klára leikinn.`
-      : `→ For training: the late fall in ${topDrop} is where end-of-match fitness and game-management show up — worth checking whether it was tired legs or the team seeing the game out.`)
+      ? `→ Til að skoða: fallið undir lokin í ${topDrop} ræðst oftast af stöðu leiks og leikstjórnun — skoðaðu stöðuna og skiptingarnar. Form er metið með prófum, ekki með hlaupum í einum leik.`
+      : `→ To look at: the late fall in ${topDrop} is usually driven by the score and game management — check the game state and substitutions. Fitness is judged by the tests, not by one match's running.`)
     : (is
-      ? "→ Fyrir þjálfun: að halda stiginu fram á flaut er góðs viti — þess virði að staðfesta að það haldi gegn sterkari liðum."
-      : "→ For training: carrying the level to the whistle is a good sign — worth confirming it holds against the stronger sides."));
+      ? "→ Til að skoða: liðið hélt stiginu fram á flaut í þessum leik. Það ræðst mikið af stöðu leiks, svo lestu það ekki sem mat á formi."
+      : "→ To look at: the team kept its level to the whistle in this match. That depends a lot on the game state, so don't read it as a fitness verdict."));
   return sentences.join(" ");
 }

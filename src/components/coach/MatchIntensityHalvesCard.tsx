@@ -5,7 +5,7 @@
  *
  * How a player's high-intensity movement fades from the first half to the
  * second, per minute (unequal halves/subs/stoppage confound raw totals), from
- * the per-period rows already in `player_drill_load`. A conditioning / rotation
+ * the per-period rows already in `player_drill_load`. A match-context / rotation
  * CONTEXT signal (Akenhead 2013; Mohr 2003) — NOT a readiness verdict and NOT
  * injury prediction; it never touches the readiness colour or the daily
  * decision. Layered read: verdict → plain why → confidence → per-match detail.
@@ -113,8 +113,8 @@ export default function MatchIntensityHalvesCard() {
           </h2>
           <p className="mt-0.5 max-w-2xl text-[11px] text-slate-500">
             {is
-              ? "Hversu mikið háákefðar hreyfing dettur niður í seinni hálfleik, á mínútu (ekki hráar heildir). Samhengi um úthald/skiptingar — ekki readiness-dómur eða meiðslaspá."
-              : "How much high-intensity movement drops in the second half, per minute (not raw totals). A conditioning/rotation context read — not a readiness verdict or injury prediction."}
+              ? "Hversu mikið háákefðar hreyfing dettur niður í seinni hálfleik, á mínútu (ekki hráar heildir). Samhengi leiksins og skiptingar — ekki mat á formi (hlaup í leik ráðast mest af taktík og stöðu leiks), ekki readiness-dómur eða meiðslaspá."
+              : "How much high-intensity movement drops in the second half, per minute (not raw totals). A match-context / rotation read — not a fitness verdict (match running is driven mostly by tactics and game state), not a readiness verdict or injury prediction."}
           </p>
         </div>
         <CoachTutorialButton slug="match-intensity" label={{ en: "How to read", is: "Hvernig á að lesa" }} />
@@ -171,8 +171,8 @@ export default function MatchIntensityHalvesCard() {
             <div className="mt-1"><HalfBars h1={team.h1HighPerMin} h2={team.h2HighPerMin} is={is} /></div>
             <div className="mt-2 text-[11px] text-slate-500">
               {is
-                ? "Dæmigerða úthalds-undirskrift liðsins yfir hálfleiki. Veldu leikmann að neðan til að sjá hann nánar."
-                : "The squad's typical endurance signature across halves. Pick a player below to see him in detail."}
+                ? "Dæmigert mynstur liðsins yfir hálfleiki. Veldu leikmann að neðan til að sjá hann nánar."
+                : "The squad's typical pattern across halves. Pick a player below to see him in detail."}
             </div>
           </div>
 
@@ -222,8 +222,8 @@ export default function MatchIntensityHalvesCard() {
       {!loading && !err && (team || noHalfData) && (
         <p className="mt-3 text-[10px] leading-snug text-slate-400">
           {is
-            ? "Háákefðar hreyfing minnkar yfir hálfleiki (Akenhead 2013; Mohr o.fl. 2003). Þetta er úthalds-/skiptinga-innsæi — ekki meiðslaspá og hreyfir aldrei readiness-litinn."
-            : "High-intensity output declines across match halves (Akenhead 2013; Mohr et al. 2003). A conditioning/rotation insight — not injury prediction, and it never moves the readiness colour."}
+            ? "Háákefðar hreyfing minnkar yfir hálfleiki (Akenhead 2013; Mohr o.fl. 2003). Þetta er innsæi um leikinn og skiptingar, ekki um form: það ræðst mest af stöðu leiks og taktík og sveiflast mikið milli leikja (Bok o.fl. 2026). Form er metið með prófum. Ekki meiðslaspá og hreyfir aldrei readiness-litinn."
+            : "High-intensity output declines across match halves (Akenhead 2013; Mohr et al. 2003). A match-context / rotation insight, not a fitness one: it is driven mostly by game state and tactics and varies a lot between matches (Bok et al. 2026). Fitness is judged by the tests. Not injury prediction, and it never moves the readiness colour."}
           {days ? <span className="ml-1">· {is ? "gluggi" : "window"} {days}d</span> : null}
         </p>
       )}

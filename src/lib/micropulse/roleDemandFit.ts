@@ -234,7 +234,7 @@ export function computeRoleDemandFit(input: RoleDemandFitInput): RoleDemandFitRe
   const roleEn = roleLabel.en, roleIs = roleLabel.is;
   const enginePhrase: Bi = engineBand === "elite" ? { en: `Elite ${roleEn} engine`, is: `Elite ${roleIs}-vél` }
     : engineBand === "solid" ? { en: `Solid ${roleEn} engine`, is: `Traust ${roleIs}-vél` }
-    : engineBand === "below" ? { en: `Below-par engine for a ${roleEn}`, is: `Vél undir pari fyrir ${roleIs}` }
+    : engineBand === "below" ? { en: `Below-par running output for a ${roleEn} (role and tactics shape this — check his tests)`, is: `Hlaupaafköst undir pari fyrir ${roleIs} (hlutverk og leikskipulag móta þetta — skoðaðu prófin)` }
     : { en: `${cap(roleEn)} — not enough engine data`, is: `${cap(roleIs)} — ekki nóg vélar-gögn` };
   const driverPhrase: Bi | null = driverFit === "fits" ? { en: "matched to his role", is: "í takt við hlutverkið" }
     : driverFit === "atypical" ? { en: "though his movement style is unusual for it", is: "þó hreyfistíll hans sé óvenjulegur fyrir það" } : null;

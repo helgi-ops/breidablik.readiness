@@ -5,7 +5,7 @@
  * single most-recent match's 1st half vs 2nd half, with a fade chip (amber = 2nd-half drop). Reads
  * `firstHalfFade` from /api/coach/team/match-intensity-halves (the same endpoint the season-wide
  * Match Movement fade card uses, different response key). GPS/IMA-based → honest empty state for
- * no-GPS teams. Descriptive conditioning context — never touches the readiness colour or decision.
+ * no-GPS teams. Descriptive match context (not a fitness read — Bok et al. 2026) — never touches the readiness colour or decision.
  */
 
 import * as React from "react";
@@ -30,11 +30,11 @@ const LABELS: Record<string, { EN: string; IS: string }> = {
 const T = {
   EN: { title: "First half vs second half", match: "Match", players: "players", h1: "H1", h2: "H2",
     empty: "No half-by-half movement for the last match yet — needs GPS/IMA session periods named by half.",
-    showPlayers: "Per player", hidePlayers: "Hide per player", purpose: "Did the team hold its intensity, or fade after the break? Per-minute movement, first half vs second. Amber = a 2nd-half drop. Conditioning context — it never changes the readiness verdict.",
+    showPlayers: "Per player", hidePlayers: "Hide per player", purpose: "Did the team hold its intensity, or fade after the break? Per-minute movement, first half vs second. Amber = a 2nd-half drop. Match context, not a fitness read (it depends mostly on score and tactics) — it never changes the readiness verdict.",
     fallback: "No half-by-half data for the match you picked — showing the most recent match with it instead." },
   IS: { title: "Fyrri vs seinni hálfleikur", match: "Leikur", players: "leikmenn", h1: "F", h2: "S",
     empty: "Engin hálfleikja-skipting fyrir síðasta leik enn — þarf GPS/IMA tímabil nefnd eftir hálfleik.",
-    showPlayers: "Per leikmaður", hidePlayers: "Fela per leikmann", purpose: "Hélt liðið ákefðinni eða dofnaði eftir hlé? Hreyfing á mínútu, fyrri vs seinni. Gult = fall í seinni hálfleik. Ástands-samhengi — breytir aldrei readiness-dómnum.",
+    showPlayers: "Per leikmaður", hidePlayers: "Fela per leikmann", purpose: "Hélt liðið ákefðinni eða dofnaði eftir hlé? Hreyfing á mínútu, fyrri vs seinni. Gult = fall í seinni hálfleik. Samhengi leiksins, ekki mat á formi (ræðst mest af stöðu og taktík) — breytir aldrei readiness-dómnum.",
     fallback: "Engin hálfleikja-gögn fyrir leikinn sem þú valdir — sýni nýjasta leikinn með slíkum gögnum í staðinn." },
 } as const;
 

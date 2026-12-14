@@ -65,8 +65,8 @@ export const UNDERCONDITIONED_PCTL = 35;
 const CITATION = "Monod & Scherrer 1965 (power-duration) · Delaney 2017 (peak locomotor demands)";
 
 const CAVEAT: Bi = {
-  en: "Curve shape reads the power curve from the Catapult peak-period feed — how much of his shortest-window peak he holds over his longest window (retention = long ÷ short). The windows are whatever the feed reports (1/3/5 min today; set wider ones in OpenField's MII config to span short-burst → sustained). Explosive = high short peak that fades fast; Engine = holds a high fraction over long windows; Under-conditioned = a low ceiling at every window vs his peers. Retention thresholds are provisional until calibrated on real curves. Descriptive — it never changes the readiness verdict or the daily plan.",
-  is: "Kúrfu-lögun les afl-kúrfuna úr Catapult peak-period straumnum — hversu miklu af hámarki stysta gluggans hann heldur yfir lengsta gluggann (retention = langur ÷ stuttur). Gluggarnir eru þeir sem straumurinn skilar (1/3/5 mín núna; stilltu víðari í MII-stillingu OpenField til að spanna skammtíma-sprengju → úthald). Explosive = hátt skammtíma-hámark sem dvínar hratt; Engine = heldur háu hlutfalli yfir langa glugga; Under-conditioned = lágt þak í öllum gluggum m.v. jafningja. Retention-mörkin eru til bráðabirgða þar til þau eru kvörðuð á raunverulegum kúrfum. Lýsandi — breytir aldrei readiness-dómnum eða dagsáætluninni.",
+  en: "Curve shape reads the power curve from the Catapult peak-period feed — how much of his shortest-window peak he holds over his longest window (retention = long ÷ short). The windows are whatever the feed reports (1/3/5 min today; set wider ones in OpenField's MII config to span short-burst → sustained). Explosive = high short peak that fades fast; Engine = holds a high fraction over long windows; Low ceiling = a low peak at every window vs his peers — role and drills shape this, so it is a prompt to check his tests, not a conditioning verdict (Bok et al. 2026). Retention thresholds are provisional until calibrated on real curves. Descriptive — it never changes the readiness verdict or the daily plan.",
+  is: "Kúrfu-lögun les afl-kúrfuna úr Catapult peak-period straumnum — hversu miklu af hámarki stysta gluggans hann heldur yfir lengsta gluggann (retention = langur ÷ stuttur). Gluggarnir eru þeir sem straumurinn skilar (1/3/5 mín núna; stilltu víðari í MII-stillingu OpenField til að spanna skammtíma-sprengju → úthald). Explosive = hátt skammtíma-hámark sem dvínar hratt; Engine = heldur háu hlutfalli yfir langa glugga; Lágt þak = lágt hámark í öllum gluggum m.v. jafningja — hlutverk og æfingar móta þetta, svo það er ábending um að skoða prófin, ekki dómur um þrek (Bok o.fl. 2026). Retention-mörkin eru til bráðabirgða þar til þau eru kvörðuð á raunverulegum kúrfum. Lýsandi — breytir aldrei readiness-dómnum eða dagsáætluninni.",
 };
 
 function verdictFor(shape: CurveShape, metric: string): Bi {
@@ -83,8 +83,10 @@ function verdictFor(shape: CurveShape, metric: string): Bi {
       };
     case "under_conditioned":
       return {
-        en: `Under-conditioned — a low ${metric} ceiling across every window vs his peers. A development priority, not a shape preference.`,
-        is: `Under-conditioned — lágt ${metric} þak í öllum gluggum m.v. jafningja. Þróunar-forgangur, ekki lögunar-val.`,
+        // Reworded 2026-12-09 (Bok et al. 2026): session/match peak windows depend on role, drill and tactics, so a low
+        // ceiling here is a prompt to test, not a conditioning verdict.
+        en: `Low ceiling — a low ${metric} peak across every window vs his peers, in sessions and games. Role and drills shape this, so check his MAS and sprint tests before calling it a conditioning gap.`,
+        is: `Lágt þak — lágt ${metric} hámark í öllum gluggum m.v. jafningja, á æfingum og í leikjum. Hlutverk og æfingar móta þetta, svo skoðaðu MAS- og sprettpróf áður en það er kallað þrekveikleiki.`,
       };
     case "balanced":
       return {

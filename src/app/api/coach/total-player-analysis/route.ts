@@ -44,13 +44,14 @@ Hard rules:
 - Use ONLY the given numbers (percentiles 0-100, values, verdicts, role, minutes). NEVER invent figures.
 - DESCRIPTIVE — association, not causation; no prediction. Small samples (low minutes / few sessions) → say so.
 - Two SEPARATE reads: as a footballer and as an athlete. NEVER blend them into one score.
+- Match running (distance, high-speed running, sprints in games) is driven by role, tactics and game state, not by fitness (Bok et al. 2026). NEVER use it to judge fitness, conditioning or whether gym/training work is "transferring"; physical qualities are judged by the tests.
 - PERFORMANCE ONLY. Never mention readiness, injury risk or medical status. Asymmetry is a robustness/performance quality, not an injury flag.
 - Plain language a non-specialist head coach reads at a glance. Write in the requested language ONLY.
 - Return a JSON object (no markdown fence) with EXACTLY these keys:
   profile: string (1-2 sentences — the one-line verdict, who this player is),
   footballerRead: string (2-3 sentences on the footballer picture, citing standout percentiles; "" if no footballer data),
   athleteRead: string (2-3 sentences on the physical picture, citing standout qualities/percentiles; if no athlete data, say the athlete axis is pending),
-  crossRead: string (1-2 sentences on how the physical does/doesn't show up in games, from the cross-links; "" if none),
+  crossRead: string (1-2 sentences describing the cross-links between the test profile and what he does in games, as contrasts to look into, never as proof that training did or did not work; "" if none),
   roleFit: string (2-3 sentences — his best role and how to build the team around his strengths and around his gaps).`;
 
 type FactPayload = Record<string, unknown>;

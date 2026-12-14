@@ -183,7 +183,8 @@ const EXPLAINERS: Record<string, { EN: ExplainCopy; IS: ExplainCopy }> = {
         "“W” and “L” are the average per-minute value in wins vs in losses.",
         "“(med …)” is the median — the middle match. When it sits far from the average, one or two outlier games are pulling the average; trust the median more there.",
         "d (Cohen's d) is how big the gap is: ~0.2 small, ~0.5 moderate, 0.8+ large.",
-        "Green = higher in wins; red = higher in losses.",
+        "The tag says whether the value was higher in wins or in losses. It is grey on purpose: match running follows the score and tactics (a team chasing a game runs differently), so higher is not “better”, and running more does not win games (Bok et al. 2026).",
+        "This never says anything about fitness — fitness is judged by the tests (MAS, sprint, strength).",
         "The “W · L” count (top-right) is the sample; with fewer than ~3 of either it's flagged not-confident.",
         "GPS running metrics (distance, high-speed, sprint, top speed) are always kept in the list.",
         "An association — not proof that moving that way causes results.",
@@ -195,7 +196,8 @@ const EXPLAINERS: Record<string, { EN: ExplainCopy; IS: ExplainCopy }> = {
         "„S“ og „T“ eru meðalgildið á mínútu í sigrum vs í töpum.",
         "„(miðg …)“ er miðgildið — miðjuleikurinn. Þegar það er langt frá meðaltalinu eru einn eða tveir útlagaleikir að toga meðaltalið; treystu miðgildinu meira þar.",
         "d (Cohen's d) er stærð munarins: ~0,2 lítill, ~0,5 miðlungs, 0,8+ stór.",
-        "Grænt = hærra í sigrum; rautt = hærra í töpum.",
+        "Merkið segir hvort gildið var hærra í sigrum eða töpum. Það er grátt viljandi: hlaup í leik fylgja stöðu leiks og taktík (lið sem er undir hleypur öðruvísi), svo hærra er ekki „betra“ og meira hlaup vinnur ekki leiki (Bok o.fl. 2026).",
+        "Þetta segir aldrei neitt um form — form er metið með prófum (MAS, sprettur, styrkur).",
         "„S · T“ talan (efst til hægri) er úrtakið; með færri en ~3 af hvoru er það merkt óöruggt.",
         "GPS-hlaupatölur (vegalengd, háhraði, sprettur, hámarkshraði) eru alltaf hafðar með.",
         "Fylgni — ekki sönnun þess að hreyfingin valdi úrslitunum.",
@@ -814,7 +816,8 @@ export default function MatchInsightsPage() {
                             {t.loss} {fmt(m.loss.mean, 1)}
                             {m.loss.median != null ? <span className="ml-1 text-red-600/70">({t.med} {fmt(m.loss.median, 1)})</span> : null}
                           </span>
-                          <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${higherWins ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
+                          {/* Neutral chip (2026-12-09): more running in wins is not "good" — running follows the game state (Bok et al. 2026). */}
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
                             d={fmt(m.cohenD, 2)} · {higherWins ? t.higherInWins : t.higherInLosses}
                           </span>
                         </span>

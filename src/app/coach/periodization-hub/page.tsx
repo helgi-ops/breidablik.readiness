@@ -40,7 +40,7 @@ import { strengthConfigForPhase, type SeasonPhaseKey, type CoachStrengthRules } 
 import { preseasonStrengthWeeks, schemeHead } from "@/lib/micropulse/strengthProgramming/preseasonStrength";
 import { STRUCTURE_LABEL, sanitizeMdStructures, type MdStructures, type NoMatchWeek } from "@/lib/micropulse/strengthProgramming/structures";
 import { preseasonMatchExposure, NORMATIVE_MATCH_KPI, type PreseasonWeekTarget } from "@/lib/micropulse/periodization/preseasonStart";
-import { weeklyTargetFromMatch } from "@/lib/micropulse/periodization";
+import { weeklyTargetFromMatch, PRESEASON_CUP_LABEL } from "@/lib/micropulse/periodization";
 import { upcomingInternationalBreaks, intlBreakKey, type IntlBreak } from "@/lib/micropulse/internationalBreaks";
 import { standardTrainingDays, weeklyKpiMultiple, kpiPathway, matchesPerWeek, kpiTmRefRange } from "@/lib/micropulse/periodization/plannedVolume";
 import { buildPlannedVolume, inSeasonWeekMultiple } from "@/lib/micropulse/periodization/inSeasonStandardWeek";
@@ -1857,7 +1857,7 @@ export default function PeriodizationHubPage() {
                 <input type="date" value={nextPreStart} onChange={(e) => setNextPreStart(e.target.value)} className="h-10 w-full rounded-lg border border-slate-300 px-2.5 text-[13px] font-medium text-slate-900" />
               </label>
             </div>
-            <p className="mt-2 text-[11px] leading-snug text-slate-400"><b className="font-semibold text-slate-500">{is ? "Tímabili lýkur" : "Season ends"}</b> {is ? "= lok keppninnar (→ off-season). Undirbúningur endar við fyrsta deildarleikinn (æfingaleikir teljast ekki með)." : "= end of competition (→ off-season). Pre-season ends at the first league game (friendlies don't count)."}</p>
+            <p className="mt-2 text-[11px] leading-snug text-slate-400"><b className="font-semibold text-slate-500">{is ? "Tímabili lýkur" : "Season ends"}</b> {is ? "= lok keppninnar (→ off-season). Undirbúningur endar við fyrsta deildarleikinn (æfingaleikir og Lengjubikar teljast ekki með)." : "= end of competition (→ off-season). Pre-season ends at the first league game (friendlies and pre-season cups like Lengjubikarinn don't count)."}</p>
             {/* Block length + the one Save on their own row. */}
             <div className="mt-3 flex flex-wrap items-end gap-x-5 gap-y-2">
               <div className="flex flex-col gap-1">
@@ -1891,7 +1891,7 @@ export default function PeriodizationHubPage() {
           {/* 2 — GAMES + BREAKS: the fixture list and the breaks live here (Meso + Micro only read them). */}
           <MacroFixturesCard is={is} seasonYear={plan.seasonYear} fixtures={plan.fixtureList ?? []} upcoming={plan.upcomingFixtureList ?? []}
             nextSeasonYear={plan.nextSeasonYear ?? null} todayIso={todayIso}
-            onAdd={(date, kind, opponent) => writeFixture(date, "upsert", { isFriendly: kind === "friendly", opponent: opponent || undefined })}
+            onAdd={(date, kind, opponent) => writeFixture(date, "upsert", { isFriendly: kind === "friendly", opponent: opponent || undefined, competition: kind === "cup" ? PRESEASON_CUP_LABEL : undefined })}
             onRemove={(date) => writeFixture(date, "delete")}
             onOpenYear={switchYear}
             importSlot={isBasketball ? <KkiFixturesImport onImported={() => void load(preStart, seasonEnd)} /> : undefined} />

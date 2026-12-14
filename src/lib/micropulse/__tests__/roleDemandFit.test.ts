@@ -75,7 +75,7 @@ describe("computeRoleDemandFit — discrimination (must not rate everyone elite)
     expect(r.engine.band).toBe("below");
     expect(r.driver.fit).toBe("atypical"); // "volume" is not what a winger expects
     expect(r.output.read).toBe("under");
-    expect(r.verdict.en).toContain("Below-par engine");
+    expect(r.verdict.en).toContain("Below-par running output");
   });
 
   it("a solid (not elite) engine bands in the middle", () => {

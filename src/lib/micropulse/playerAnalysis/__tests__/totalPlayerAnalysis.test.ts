@@ -63,7 +63,7 @@ describe("buildCrossLinks", () => {
 
   it("fit but fades: high aerobic, low holds-up-over-a-match; cites both numbers", () => {
     const l = buildCrossLinks(null, athlete({ aerobic_endurance: 80, match_durability: 20 })).find((x) => x.id === "fit_but_fades")!;
-    expect(l.evidence.map((e) => e.en)).toEqual(["Aerobic endurance 80th %ile", "Holds up over a match 20th %ile"]);
+    expect(l.evidence.map((e) => e.en)).toEqual(["Aerobic endurance 80th %ile", "Second-half intensity 20th %ile"]);
   });
 
   it("test vs game: quick 10 m with few accelerations, sharp 505 with few changes of direction", () => {

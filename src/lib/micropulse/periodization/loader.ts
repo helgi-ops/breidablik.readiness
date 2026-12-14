@@ -7,7 +7,7 @@ import {
   valdVolumeCap, strengthSchemeFor, teamAverages, positionGroup, dataTier,
   classifyMatchWeek, congestedWeeks, matchAxisTargets, computeMatchUnit, NEAR_FULL_MIN_MINUTES, hasNoGpsReading, weeklyTargetFromMatch, calibrateImaShares, type ImaShareCalibration,
   type SeasonPhase, type MesoBlock, type WeekLoad, type IntervalZone, type VbtRead, type DataGap,
-  mdOffsetLabel, activeValdTrimLift, fixtureIsFriendly,
+  mdOffsetLabel, activeValdTrimLift, fixtureIsFriendly, countsTowardSeason,
   type ValdCap, type ValdTrimLift, type StrengthDefault, type TeamAverages, type SessionRow, type Bi, type TierRead, type MatchWeekType, type MatchAxes,
   type PlayerMatchRow, type MatchUnit, type WeekTargetPlan, type MdDemandBucket, type MdDemandProfile,
 } from "./index";
@@ -116,10 +116,10 @@ export async function loadSeasonFixtures(
   let estimatedOpener: string | null = null;
   if (fixtures.length === 0) {
     const { data: prevFx } = await sb.from("match_schedule")
-      .select("match_date, is_friendly").eq("team_id", args.teamId)
+      .select("match_date, competition, is_friendly").eq("team_id", args.teamId)
       .gte("match_date", `${seasonYear - 1}-01-01`).lte("match_date", `${seasonYear - 1}-12-31`).order("match_date");
-    const prevOpener = ((prevFx ?? []) as Array<{ match_date: string; is_friendly: boolean | null }>)
-      .filter((r) => r.is_friendly !== true).map((r) => r.match_date).sort()[0] ?? null;
+    const prevOpener = ((prevFx ?? []) as Array<{ match_date: string; competition: string | null; is_friendly: boolean | null }>)
+      .filter((r) => countsTowardSeason({ competition: r.competition, isFriendly: r.is_friendly })).map((r) => r.match_date).sort()[0] ?? null;
     if (prevOpener && /^\d{4}-\d{2}-\d{2}$/.test(prevOpener)) {
       const cand = `${seasonYear}${prevOpener.slice(4)}`; // same month-day, this season year
       estimatedOpener = Number.isNaN(Date.parse(`${cand}T00:00:00Z`)) ? `${seasonYear}-02-28` : cand; // Feb-29 guard
@@ -212,14 +212,15 @@ export async function loadPeriodization(sb: SupabaseClient, args: { teamId: stri
   const { data: nextFxRows } = await sb.from("match_schedule")
     .select("match_date, opponent, competition, is_friendly").eq("team_id", args.teamId)
     .gt("match_date", yEnd).order("match_date").limit(20);
-  let nextFirstFixture = ((nextFxRows ?? []) as Array<{ match_date: string; is_friendly: boolean | null }>)
-    .filter((r) => r.is_friendly !== true).map((r) => r.match_date).sort()[0] ?? null;
+  // League games only — a pre-season cup (Lengjubikarinn) is played inside the pre-season, it doesn't end it.
+  let nextFirstFixture = ((nextFxRows ?? []) as Array<{ match_date: string; competition: string | null; is_friendly: boolean | null }>)
+    .filter((r) => countsTowardSeason({ competition: r.competition, isFriendly: r.is_friendly })).map((r) => r.match_date).sort()[0] ?? null;
   // KSÍ publishes late: when the NEXT season has no fixtures yet, ESTIMATE its opener from THIS season's
   // first competitive game + 1 year, so the UPCOMING pre-season counts to it (not a fixed 10 weeks). Only
   // when this season has its own real fixtures (don't cascade estimates off an estimated season).
   let nextFirstFixtureEstimated = false;
   if (!nextFirstFixture && !fixturesEstimated) {
-    const thisOpener = fixtures.filter((f) => f.isFriendly !== true).map((f) => f.date).sort()[0] ?? null;
+    const thisOpener = fixtures.filter((f) => countsTowardSeason(f)).map((f) => f.date).sort()[0] ?? null;
     if (thisOpener && /^\d{4}-\d{2}-\d{2}$/.test(thisOpener)) {
       const cand = `${seasonYear + 1}${thisOpener.slice(4)}`;
       nextFirstFixture = Number.isNaN(Date.parse(`${cand}T00:00:00Z`)) ? `${seasonYear + 1}-02-28` : cand;

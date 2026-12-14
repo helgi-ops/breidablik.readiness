@@ -12,6 +12,7 @@
  */
 
 import * as React from "react";
+import { fixtureKind, PRESEASON_CUP_LABEL } from "@/lib/micropulse/periodization/fixtureKind";
 
 export type MacroFixture = { date: string; opponent: string | null; competition: string | null; isFriendly: boolean };
 export type MacroBreak = { id: string; start_date: string; end_date: string; label: string | null };
@@ -29,9 +30,11 @@ function weekday(iso: string, is: boolean): string {
   return d.toLocaleDateString(is ? "is-IS" : "en-GB", { weekday: "short", timeZone: "UTC" });
 }
 
-/** The first league (non-friendly) game in a list, or null. */
+const kindOf = (f: MacroFixture) => fixtureKind({ competition: f.competition, isFriendly: f.isFriendly });
+
+/** The first LEAGUE game in a list, or null. Friendlies and pre-season cups (Lengjubikarinn) don't count. */
 export function firstLeagueGame(list: MacroFixture[]): MacroFixture | null {
-  return [...list].filter((f) => !f.isFriendly).sort((a, b) => (a.date < b.date ? -1 : 1))[0] ?? null;
+  return [...list].filter((f) => kindOf(f) === "league").sort((a, b) => (a.date < b.date ? -1 : 1))[0] ?? null;
 }
 
 // ─── Checklist ────────────────────────────────────────────────────────────────────────────────────────────
@@ -108,14 +111,14 @@ export function MacroFixturesCard({ is, seasonYear, fixtures, upcoming, nextSeas
   upcoming: MacroFixture[];
   nextSeasonYear: number | null;
   todayIso: string;
-  onAdd: (date: string, kind: "friendly" | "league", opponent: string) => Promise<boolean>;
+  onAdd: (date: string, kind: "friendly" | "cup" | "league", opponent: string) => Promise<boolean>;
   onRemove: (date: string) => Promise<boolean>;
   onOpenYear?: (year: number) => void;
   /** e.g. the KKÍ link import, rendered under the add form. */
   importSlot?: React.ReactNode;
 }) {
   const [date, setDate] = React.useState("");
-  const [kind, setKind] = React.useState<"friendly" | "league">("friendly");
+  const [kind, setKind] = React.useState<"friendly" | "cup" | "league">("friendly");
   const [opponent, setOpponent] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [showAll, setShowAll] = React.useState(false);
@@ -123,7 +126,8 @@ export function MacroFixturesCard({ is, seasonYear, fixtures, upcoming, nextSeas
   const sorted = [...fixtures].sort((a, b) => (a.date < b.date ? -1 : 1));
   const league = firstLeagueGame(sorted);
   const friendlies = sorted.filter((f) => f.isFriendly && (!league || f.date < league.date)).length;
-  const leagueCount = sorted.filter((f) => !f.isFriendly).length;
+  const cupCount = sorted.filter((f) => kindOf(f) === "preseason_cup").length;
+  const leagueCount = sorted.filter((f) => kindOf(f) === "league").length;
   // Upcoming games first: a long league list collapses to the next 8 (played ones stay behind "show all").
   const upcomingFirst = sorted.filter((f) => f.date >= todayIso);
   const shown = showAll ? sorted : (upcomingFirst.length ? upcomingFirst : sorted).slice(0, 8);
@@ -149,15 +153,20 @@ export function MacroFixturesCard({ is, seasonYear, fixtures, upcoming, nextSeas
       </div>
       <p className="mt-1.5 text-[13px] font-semibold text-slate-800">{verdict}</p>
       <p className="mt-0.5 text-[12px] text-slate-600">{is
-        ? `${leagueCount} deildar-/keppnisleik${leagueCount === 1 ? "ur" : "ir"} · ${friendlies} æfingaleik${friendlies === 1 ? "ur" : "ir"} í undirbúningi. Æfingaleikir enda ekki undirbúninginn.`
-        : `${leagueCount} league/cup game${leagueCount === 1 ? "" : "s"} · ${friendlies} friendl${friendlies === 1 ? "y" : "ies"} in pre-season. Friendlies don't end the pre-season.`}</p>
+        ? `${leagueCount} deildarleik${leagueCount === 1 ? "ur" : "ir"} · ${cupCount ? `${cupCount} í undirbúningsmóti (Lengjubikar) · ` : ""}${friendlies} æfingaleik${friendlies === 1 ? "ur" : "ir"}. Æfingaleikir og undirbúningsmót enda ekki undirbúninginn.`
+        : `${leagueCount} league game${leagueCount === 1 ? "" : "s"} · ${cupCount ? `${cupCount} pre-season cup · ` : ""}${friendlies} friendl${friendlies === 1 ? "y" : "ies"}. Friendlies and pre-season cups don't end the pre-season.`}</p>
 
       {sorted.length > 0 && (
         <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200">
           {shown.map((f) => (
             <li key={f.date} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5">
               <span className="w-24 text-[13px] font-semibold tabular-nums text-slate-800">{weekday(f.date, is)} {shortDate(f.date, is)}</span>
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${f.isFriendly ? "bg-slate-100 text-slate-600" : "bg-[#2740e6]/10 text-[#2740e6]"}`}>{f.isFriendly ? (is ? "Æfingaleikur" : "Friendly") : (is ? "Deild/keppni" : "League/cup")}</span>
+              {(() => {
+                const k = kindOf(f);
+                const cls = k === "friendly" ? "bg-slate-100 text-slate-600" : k === "preseason_cup" ? "bg-[#de9328]/15 text-[#9a6210]" : "bg-[#2740e6]/10 text-[#2740e6]";
+                const txt = k === "friendly" ? (is ? "Æfingaleikur" : "Friendly") : k === "preseason_cup" ? (is ? "Undirbúningsmót" : "Pre-season cup") : (is ? "Deild/keppni" : "League/cup");
+                return <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{txt}</span>;
+              })()}
               <span className="min-w-0 flex-1 truncate text-[13px] text-slate-600">{f.opponent && f.opponent !== "Friendly" && f.opponent !== "TBD" ? f.opponent : ""}{league && f.date === league.date ? <b className="ml-1 text-[12px] text-[#2740e6]">{is ? "· fyrsti deildarleikur" : "· first league game"}</b> : null}</span>
               <button type="button" onClick={() => void onRemove(f.date)} title={is ? "Eyða leik" : "Remove game"} aria-label={is ? "Eyða leik" : "Remove game"} className="rounded px-1.5 text-[13px] text-slate-400 hover:bg-[#a83e28]/10 hover:text-[#a83e28]">✕</button>
             </li>
@@ -175,8 +184,9 @@ export function MacroFixturesCard({ is, seasonYear, fixtures, upcoming, nextSeas
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={input} />
         </label>
         <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-600">{is ? "Tegund" : "Type"}
-          <select value={kind} onChange={(e) => setKind(e.target.value as "friendly" | "league")} className={input}>
+          <select value={kind} onChange={(e) => setKind(e.target.value as "friendly" | "cup" | "league")} className={input}>
             <option value="friendly">{is ? "Æfingaleikur" : "Friendly"}</option>
+            <option value="cup">{is ? `Undirbúningsmót (${PRESEASON_CUP_LABEL})` : `Pre-season cup (${PRESEASON_CUP_LABEL})`}</option>
             <option value="league">{is ? "Deildar-/keppnisleikur" : "League/cup game"}</option>
           </select>
         </label>

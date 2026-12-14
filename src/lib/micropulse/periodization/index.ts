@@ -12,6 +12,7 @@
 import { checkThreeInARow, type WeekRuleDay } from "@/lib/micropulse/weekSetup/weekRules";
 import { strengthForBlockGoal } from "@/lib/micropulse/strengthProgramming/seasonPhaseStrength";
 import { CAL_SHARE_HI, CAL_SHARE_HI_REF, CAL_SHARE_IMA, CAL_SHARE_IMA_REF, LIGHT_WEEK_VOL, holdsStandardWeek, type HiEvidence, type HiVar, type ImaTrainingDayType, type ImaVar } from "./imaStandard";
+import { countsTowardSeason, isFriendlyLabel } from "./fixtureKind";
 
 export type Bi = { en: string; is: string };
 
@@ -21,12 +22,10 @@ export type Fixture = { date: string; competition?: string | null; isHome?: bool
 /** A friendly / pre-season game does NOT start the competitive season — it's a training fixture. The coach
  *  marks it explicitly (`match_schedule.is_friendly`); the `competition` label is a fallback for imported
  *  games. Null/empty + unmarked = a real competitive fixture, so only tagged games are excluded. */
-const FRIENDLY_RE = /friendl|æfinga|undirb|pre.?season|vin[aá]tt|test|trial/i;
-export const isFriendlyFixture = (competition?: string | null): boolean => !!competition && FRIENDLY_RE.test(competition);
-/** Whether a fixture is a friendly. The explicit `isFriendly` flag is authoritative when set (so a league
- *  game stays competitive whatever its label says); the competition-label regex is only a fallback for a
- *  fixture with no flag (e.g. an older import). */
-export const fixtureIsFriendly = (f: Fixture): boolean => (f.isFriendly == null ? isFriendlyFixture(f.competition) : f.isFriendly === true);
+// Friendly / pre-season cup / league classification lives in ./fixtureKind (pure, client-safe). A pre-season
+// cup (Lengjubikarinn) is a real match day but does NOT end the pre-season — only a league game does.
+export { countsTowardSeason, fixtureIsFriendly, fixtureKind, isPreseasonCupLabel, PRESEASON_CUP_LABEL, type FixtureKind } from "./fixtureKind";
+export const isFriendlyFixture = (competition?: string | null): boolean => isFriendlyLabel(competition);
 export type SeasonPhase = {
   key: "preseason" | "competitive" | "offseason";
   label: Bi; start: string; end: string; weeks: number; matches: number; rationale: Bi;
@@ -47,7 +46,8 @@ export function detectSeasonPhases(fixtures: Fixture[], dataStart: string | null
   // The pre-season → competitive boundary is the first COMPETITIVE fixture: friendlies / pre-season games
   // (tagged in the `competition` label) do NOT start the season. Fall back to all fixtures only if every
   // one is a friendly (so the plan still resolves).
-  const compDates = fixtures.filter((f) => f.date && !fixtureIsFriendly(f)).map((f) => f.date).sort();
+  // League games only: friendlies and pre-season cups (Lengjubikarinn) are played inside the pre-season.
+  const compDates = fixtures.filter((f) => f.date && countsTowardSeason(f)).map((f) => f.date).sort();
   const first = compDates[0] ?? dates[0];
   const last = compDates[compDates.length - 1] ?? dates[dates.length - 1];
   const compCount = compDates.length || dates.length;
