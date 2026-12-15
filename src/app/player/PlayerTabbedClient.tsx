@@ -1084,7 +1084,15 @@ function PlayerRttProgressPortal({ activeTab, lang }: { activeTab: DevPlayerTab;
 // id + team from the profile, then mounts the self-fetching card; the card itself
 // self-hides on clean days (no flagged signal), so an empty slot is harmless.
 
-function PlayerSignalPackPortal({ activeTab, lang }: { activeTab: DevPlayerTab; lang?: "IS" | "EN" }) {
+/**
+ * Where the day's information cards live (2026-12-15, the coach: Today had too much on it): expected load, the day's
+ * recap, watch recovery, supporting signals and "top speed due" sit at the top of the Dashboard. Teams without a
+ * Dashboard (FREE) keep them on Today, else they would be gone. Null until the team row is read, so nothing flashes.
+ */
+type InfoTab = "today" | "dashboard" | null;
+const INFO_SLOT_IDS = ["dev-today-load-slot", "dev-today-recap-slot", "dev-signal-pack-slot"];
+
+function PlayerSignalPackPortal({ activeTab, infoTab, lang }: { activeTab: DevPlayerTab; infoTab: InfoTab; lang?: "IS" | "EN" }) {
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
   const [ids, setIds] = useState<{ playerId: string; teamId: string } | null>(null);
 
@@ -1160,10 +1168,12 @@ function PlayerSignalPackPortal({ activeTab, lang }: { activeTab: DevPlayerTab; 
     return () => { cancelled = true; window.clearTimeout(t); observer?.disconnect(); };
   }, [ids]);
 
-  if (!mountNode || activeTab !== "today" || !ids) return null;
+  // Kept mounted (hidden by the layout) on Today, so the cards are already read when the Dashboard opens and nothing
+  // pushes the GPS numbers down after the "My numbers" button has scrolled to them.
+  if (!mountNode || !ids || !infoTab || (activeTab !== infoTab && activeTab !== "today")) return null;
 
   return createPortal(
-    <div className="mt-3 space-y-3">
+    <div className="space-y-3">
       {/* The goal plan card moved off Today (2026-12-15, the coach: it sat above the session and Today was too full):
           it is now in See more → My goal (PlayerGoalSheet). */}
       {/* Always-on daily recovery readout (self-hides when no watch data). */}
@@ -1335,7 +1345,7 @@ function PlayerTeamSessionPortal({ activeTab, lang }: { activeTab: DevPlayerTab;
 // the sessions page — the football-session detail lives next to the coach's
 // posted session, not on the Today tab.
 
-function PlayerTodayLoadPortal({ activeTab, lang, clubThemeColor }: { activeTab: DevPlayerTab; lang?: "IS" | "EN"; clubThemeColor?: string | null }) {
+function PlayerTodayLoadPortal({ activeTab, infoTab, lang, clubThemeColor }: { activeTab: DevPlayerTab; infoTab: InfoTab; lang?: "IS" | "EN"; clubThemeColor?: string | null }) {
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
   const [data, setData] = useState<TodayLoad | null>(null);
   const is = lang === "IS";
@@ -1386,7 +1396,7 @@ function PlayerTodayLoadPortal({ activeTab, lang, clubThemeColor }: { activeTab:
     return () => { cancelled = true; window.clearTimeout(t); observer?.disconnect(); };
   }, [data?.show]);
 
-  if (!mountNode || activeTab !== "today" || !data?.show) return null;
+  if (!mountNode || activeTab !== infoTab || !data?.show) return null;
 
   const accent = clubThemeColor ?? "#2b8a54";
 
@@ -1521,7 +1531,7 @@ function PlayerGpsButtonPortal({ activeTab, lang, onOpen }: { activeTab: DevPlay
   );
 }
 
-function PlayerTodayRecapPortal({ activeTab, lang, clubThemeColor }: { activeTab: DevPlayerTab; lang?: "IS" | "EN"; clubThemeColor?: string | null }) {
+function PlayerTodayRecapPortal({ activeTab, infoTab, lang, clubThemeColor }: { activeTab: DevPlayerTab; infoTab: InfoTab; lang?: "IS" | "EN"; clubThemeColor?: string | null }) {
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
   const [data, setData] = useState<TodayRecap | null>(null);
   const [showDetails, setShowDetails] = useState(false);
@@ -1573,7 +1583,7 @@ function PlayerTodayRecapPortal({ activeTab, lang, clubThemeColor }: { activeTab
     return () => { cancelled = true; window.clearTimeout(t); observer?.disconnect(); };
   }, [data?.show]);
 
-  if (!mountNode || activeTab !== "today" || !data?.show) return null;
+  if (!mountNode || activeTab !== infoTab || !data?.show) return null;
 
   const accent = clubThemeColor ?? "#2b8a54";
   const md = data.mdLabel ?? "";
@@ -2420,6 +2430,7 @@ export default function DevPlayerClient() {
 
   // ── Plan tier + club branding + player info for chat ──────────────────────────────
   const [planTier, setPlanTier] = useState<PlanTier>("FREE");
+  const [tierKnown, setTierKnown] = useState(false);
   // Only set once the team row is read, so a failed lookup never locks a paying team (freeLock.ts).
   const [freeLocked, setFreeLocked] = useState(false);
   const [clubThemeColor, setClubThemeColor] = useState<string | null>(null);
@@ -2451,6 +2462,7 @@ export default function DevPlayerClient() {
 
       if (alive && team) {
         setPlanTier((team.plan_tier as PlanTier) ?? "FREE");
+        setTierKnown(true);
         setFreeLocked(isFreeLocked((team.plan_tier ?? "FREE") as PlanTier, team.team_type ?? null));
         setClubThemeColor(team.club_theme_color ?? null);
         setTeamIsBasketball(String(team.sport ?? "").toLowerCase() === "basketball");
@@ -2462,6 +2474,7 @@ export default function DevPlayerClient() {
 
   const isAtLeastPro = planTier === "PRO" || planTier === "ELITE";
   const isElite = planTier === "ELITE";
+  const infoTab: InfoTab = !tierKnown ? null : isAtLeastPro ? "dashboard" : "today";
   const isPwa = usePwaMode();
   // Re-read when the player leaves the chat tab, so messages just read stop counting.
   const unreadChatCount = useUnreadCount(chatPlayerId, "player", activeTab === "chat");
@@ -2644,15 +2657,17 @@ export default function DevPlayerClient() {
           if (
             card.id === "dev-gps-button-slot" ||
             card.id === "dev-rtt-progress-slot" ||
-            card.id === "dev-today-load-slot" ||
-            card.id === "dev-today-recap-slot" ||
             card.id === "dev-today-more-slot" ||
             card.id === "dev-setup-steps-slot" ||
             card.id === "dev-rpe-reminder-slot" ||
-            card.id === "dev-signal-pack-slot" ||
             card.id === "dev-nudge-prefs-slot"
           ) {
             card.style.display = showToday ? "" : "none";
+            continue;
+          }
+          // The day's information cards: on the Dashboard (Pro), on Today for teams without one.
+          if (INFO_SLOT_IDS.includes(card.id)) {
+            card.style.display = infoTab != null && activeTab === infoTab ? "" : "none";
             continue;
           }
           // Default: hide unknown legacy cards so tabs stay focused.
@@ -2678,7 +2693,7 @@ export default function DevPlayerClient() {
       // placed below the whole grid (after the session). This effect re-runs on
       // DOM mutations, so the order converges and stays stable. It only moves
       // known slots and never removes anything, so the worst case is a no-op.
-      if (showToday) {
+      if (showToday || showDashboard) {
         // (0) Force the ate-command anchor to sit right after the decision card.
         // The portal's own placement only retries for ~2s, so if the decision
         // card stabilises later the slot can get stuck after the header — which
@@ -2697,7 +2712,8 @@ export default function DevPlayerClient() {
           decisionCard.parentElement.insertBefore(ateSlot, decisionCard.nextSibling);
         }
 
-        // (1) Left column, after the decision card: GPS button → RTP → outlook → recap. Each
+        // (1) Left column, after the decision card: GPS button → RTP → outlook → recap → signals (the last three
+        // show on the Dashboard, above its numbers). Each
         // of these portals anchors off the ate-slot, so re-chain them here.
         const chainParent = ateSlot.parentElement ?? null;
         if (ateSlot && chainParent) {
@@ -2705,8 +2721,7 @@ export default function DevPlayerClient() {
           for (const id of [
             "dev-gps-button-slot",
             "dev-rtt-progress-slot",
-            "dev-today-load-slot",
-            "dev-today-recap-slot",
+            ...INFO_SLOT_IDS,
           ]) {
             const el = document.getElementById(id);
             if (!el) continue;
@@ -2726,7 +2741,7 @@ export default function DevPlayerClient() {
         // nudge-prefs stays last (it self-appends as the wrapper's lastChild).
         // This puts the RPE row and reminders under the session, per the spec.
         const contentWrapper = mainGrid.parentElement;
-        if (contentWrapper) {
+        if (showToday && contentWrapper) {
           let prevAfterGrid: ChildNode = mainGrid;
           for (const id of ["dev-setup-steps-slot", "dev-rpe-reminder-slot", "dev-today-more-slot"]) {
             const el = document.getElementById(id);
@@ -2761,7 +2776,7 @@ export default function DevPlayerClient() {
       clearTimeout(safetyTimer);
       observer?.disconnect();
     };
-  }, [activeTab, isPwa]);
+  }, [activeTab, isPwa, infoTab]);
 
   function setTab(tab: DevPlayerTab) {
     // Block navigation to locked tabs
@@ -2886,11 +2901,11 @@ export default function DevPlayerClient() {
       {/* Today's expected load — a forward-looking "what's coming today" outlook
           (effort band, duration, focus, % of a match) + the player's own target.
           Self-hides on off-days / when there's no plan. Not gated by wellness. */}
-      <PlayerTodayLoadPortal activeTab={activeTab} lang={lang as "IS" | "EN"} clubThemeColor={clubThemeColor} />
+      <PlayerTodayLoadPortal activeTab={activeTab} infoTab={infoTab} lang={lang as "IS" | "EN"} clubThemeColor={clubThemeColor} />
       {/* Today recap — the evening "close the loop": predicted vs actual + one
           honest insight. Appears only once a real session lands (self-hides
           otherwise). Health-first framing; over-plan is a recovery nudge. */}
-      <PlayerTodayRecapPortal activeTab={activeTab} lang={lang as "IS" | "EN"} clubThemeColor={clubThemeColor} />
+      <PlayerTodayRecapPortal activeTab={activeTab} infoTab={infoTab} lang={lang as "IS" | "EN"} clubThemeColor={clubThemeColor} />
       {/* "My numbers — GPS and movement": one button under the decision that opens the Dashboard's GPS / IMA numbers on
           the latest GPS day (players could not find them). Mounted after the other decision-anchored cards so it lands
           right under the decision. GPS is Pro (FREE clubs: none); basketball has no GPS pager. */}
@@ -2915,7 +2930,7 @@ export default function DevPlayerClient() {
       {/* Explainable Signal Pack — player-voiced cited supporting signals on the
           player's own norm. Portal-injected (the visible Today is portal-composed);
           self-hides on clean days. */}
-      <PlayerSignalPackPortal activeTab={activeTab} lang={lang as "IS" | "EN"} />
+      <PlayerSignalPackPortal activeTab={activeTab} infoTab={infoTab} lang={lang as "IS" | "EN"} />
       {/* Next published team session — a daily nudge that taps through to the
           full session detail. Overview/browse lives at /player/sessions. */}
       <PlayerTeamSessionPortal activeTab={activeTab} lang={lang as "IS" | "EN"} />

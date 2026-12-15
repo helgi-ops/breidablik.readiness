@@ -5131,7 +5131,18 @@ export default function PlayerClient() {
       const inReach = !!date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= day && new Date(`${date}T00:00:00.000Z`) >= earliest;
       // A day in the pager's reach: move to it. None (no GPS lately): stay where the pager is and just scroll.
       if (inReach && date !== gpsDate) { setGpsDate(date); void reloadGpsForDate(date); }
-      window.setTimeout(() => document.getElementById("player-gps-numbers")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+      // The tab switch can take a moment: scroll once the numbers are on screen (a hidden element can't be scrolled to).
+      let tries = 0;
+      const scroll = () => {
+        const el = document.getElementById("player-gps-numbers");
+        if (el?.offsetParent) {
+          // The header and the tabs stay stuck at the top: stop below them, not under them.
+          const stuck = [document.querySelector<HTMLElement>('[data-player-card="header"]'), document.getElementById("dev-player-tabs-slot")];
+          el.style.scrollMarginTop = `${stuck.reduce((h, x) => h + (x?.offsetHeight ?? 0), 0) + 40}px`;
+          el.scrollIntoView({ behavior: "smooth", block: "start" });
+        } else if (++tries < 30) window.setTimeout(scroll, 100);
+      };
+      window.setTimeout(scroll, 120);
     };
     window.addEventListener("micropulse:gps-date", onGpsDate);
     return () => window.removeEventListener("micropulse:gps-date", onGpsDate);
