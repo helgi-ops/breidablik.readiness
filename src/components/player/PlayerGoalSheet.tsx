@@ -28,6 +28,8 @@
 import * as React from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { GOAL_URL, dropSetupReply, getSetupReply } from "./setupReplyCache";
+import PlayerGoalTodayCard from "./PlayerGoalTodayCard";
+import ClientErrorBoundary from "@/components/util/ClientErrorBoundary";
 import { setGoalSkipped } from "./setupGoalSkip";
 import type { Bi, GoalQuality } from "@/lib/micropulse/goalPlan/types";
 import { PLAYER_NOTE_MAX } from "@/lib/micropulse/goalPlan/requests";
@@ -484,7 +486,11 @@ export function GoalSheetBody({ lang, onStarted, inFlow = false }: { lang?: "IS"
   );
 }
 
-/** "My goal" (Today → See more): the goal sheet in its modal. `onStarted`: a goal was just started or asked for. */
+/**
+ * "My goal" (Today → See more): the goal sheet in its modal. `onStarted`: a goal was just started or asked for.
+ * Since 2026-12-15 it also holds the goal plan's session for today (PlayerGoalTodayCard — self-hides without a plan),
+ * which used to sit on Today above the team session.
+ */
 export default function PlayerGoalSheet({ lang, onClose, onStarted }: { lang?: "IS" | "EN"; onClose: () => void; onStarted?: () => void }) {
   const is = lang === "IS";
   const T = (en: string, isText: string) => (is ? isText : en);
@@ -497,6 +503,9 @@ export default function PlayerGoalSheet({ lang, onClose, onStarted }: { lang?: "
             <h2 className="mt-0.5 text-lg font-semibold text-slate-900">{T("What do you want to improve?", "Hvað viltu bæta?")}</h2>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100" aria-label={T("Close", "Loka")}>✕</button>
+        </div>
+        <div className="mb-4 empty:hidden">
+          <ClientErrorBoundary><PlayerGoalTodayCard lang={lang} /></ClientErrorBoundary>
         </div>
         <GoalSheetBody lang={lang} onStarted={onStarted} />
       </div>

@@ -55,7 +55,6 @@ import PlayerBreakBanner from "@/components/player/PlayerBreakBanner";
 import PlayerSignalPackCard from "@/components/player/PlayerSignalPackCard";
 import PlayerRecoveryTodayCard from "@/components/player/PlayerRecoveryTodayCard";
 import PlayerTopSpeedDueCard from "@/components/player/PlayerTopSpeedDueCard";
-import PlayerGoalTodayCard from "@/components/player/PlayerGoalTodayCard";
 import ClientErrorBoundary from "@/components/util/ClientErrorBoundary";
 import { useTeamMode } from "@/lib/useTeamMode";
 import { isGpsOnly } from "@/lib/teamMode";
@@ -1165,11 +1164,8 @@ function PlayerSignalPackPortal({ activeTab, lang }: { activeTab: DevPlayerTab; 
 
   return createPortal(
     <div className="mt-3 space-y-3">
-      {/* The player's goal plan (lota 3): an add-on below the day's session, never the session itself.
-          Self-hides when there is no approved plan; boundaried so it can never blank Today. */}
-      <ClientErrorBoundary>
-        <PlayerGoalTodayCard lang={lang === "IS" ? "IS" : "EN"} />
-      </ClientErrorBoundary>
+      {/* The goal plan card moved off Today (2026-12-15, the coach: it sat above the session and Today was too full):
+          it is now in See more → My goal (PlayerGoalSheet). */}
       {/* Always-on daily recovery readout (self-hides when no watch data). */}
       <PlayerRecoveryTodayCard playerId={ids.playerId} lang={lang === "IS" ? "IS" : "EN"} />
       {/* Exception-only supporting signals (self-hides on clean days). */}
@@ -2646,6 +2642,7 @@ export default function DevPlayerClient() {
           // outlook / recap slots live in this left column too, so they are
           // whitelisted here alongside the more / RPE / nudge slots.
           if (
+            card.id === "dev-gps-button-slot" ||
             card.id === "dev-rtt-progress-slot" ||
             card.id === "dev-today-load-slot" ||
             card.id === "dev-today-recap-slot" ||
@@ -2700,12 +2697,13 @@ export default function DevPlayerClient() {
           decisionCard.parentElement.insertBefore(ateSlot, decisionCard.nextSibling);
         }
 
-        // (1) Left column, after the decision card: RTP → outlook → recap. Each
+        // (1) Left column, after the decision card: GPS button → RTP → outlook → recap. Each
         // of these portals anchors off the ate-slot, so re-chain them here.
         const chainParent = ateSlot.parentElement ?? null;
         if (ateSlot && chainParent) {
           let prevSlot: HTMLElement = ateSlot;
           for (const id of [
+            "dev-gps-button-slot",
             "dev-rtt-progress-slot",
             "dev-today-load-slot",
             "dev-today-recap-slot",
