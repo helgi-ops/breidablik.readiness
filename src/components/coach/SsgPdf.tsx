@@ -261,6 +261,7 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
 
   // The three numbers of the latest run a coach reads first, with the change against the run before.
   const last = d.runs[0] ?? null;
+  const why = d.runs.find((r) => r.why)?.why ?? null;
   const prev = d.runs[1] ?? null;
   const factOf = (k: PerMinMetric, label: string, unit: string) => {
     const v = last?.pm[k];
@@ -314,6 +315,15 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
         ) : null}
         <Body size={8} color={C.mute} mt={3}>{`${T("Confidence", "Vissa")}: ${L(d.confidence)}`}</Body>
 
+        {why ? (
+          <Card>
+            <Label>{`${T(`Why it played ${L(STIMULUS_LABEL[why.type]).toLowerCase()}`, `Hvers vegna það spilaðist sem ${L(STIMULUS_LABEL[why.type]).toLowerCase()}`)} · ${ssgDay(why.date, lg)}`}</Label>
+            <Body size={9} mt={2}>{forPrint(L(why.headline))}</Body>
+            {why.points.map((p) => <Body key={p.key} size={8.5} mt={2}>{forPrint(`${L(p.label)}: ${L(p.text)}`)}</Body>)}
+            <Body size={7.5} color={C.mute} mt={2}>{forPrint(`${T("What this can't tell", "Það sem þetta sýnir ekki")}: ${L(why.blind)}`)}</Body>
+          </Card>
+        ) : null}
+
         <View wrap={false} style={{ flexDirection: "row", gap: 12, marginTop: 10, marginBottom: 6 }}>
           {pic ? (
             // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt
@@ -321,7 +331,7 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
           ) : null}
           <View style={{ flex: 1 }}>
             <Card>
-              <Label>{T("From the library - what the study measured", "Úr safninu - það sem rannsóknin mældi")}</Label>
+              <Label>{f.guide ? T("From the library - what the study measured", "Úr safninu - það sem rannsóknin mældi") : T("From the library", "Úr safninu")}</Label>
               <Body size={8.5} mt={2}>{d.description?.trim() || T("No description in the library.", "Engin lýsing í safninu.")}</Body>
               {f.code && d.runs.length ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 7 }}>

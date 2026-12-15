@@ -15,6 +15,7 @@
 import * as React from "react";
 import Link from "next/link";
 import ShowDetails from "@/components/common/ShowDetails";
+import DrillWhyCard from "@/components/coach/DrillWhyCard";
 import { useLang } from "@/lib/lang";
 import { authFetch } from "@/lib/client/authFetch";
 import { METRIC_LABEL, PER_MIN_DIGITS, PER_MIN_METRICS, type MetricKey, type Metrics, type PerMinMetric } from "@/lib/micropulse/drillReport";
@@ -27,7 +28,7 @@ import {
   peakText, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric,
 } from "@/lib/micropulse/drillIntensity";
 import { WEEK_GOAL_LABEL, WEEK_STATUS_TEXT, type DrillWeek } from "@/lib/micropulse/drillIntensity/week";
-import { LOCO_HSR_PCT, MECH_AD_PCT, MIXED_HSR_PCT, STIMULUS_LABEL, STIMULUS_METHOD, stimulusReason, type MeasuredStimulus, type StimulusHitRate, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
+import { LOCO_HSR_PCT, MECH_AD_PCT, MIXED_HSR_PCT, STIMULUS_LABEL, STIMULUS_METHOD, stimulusReason, type MeasuredStimulus, type StimulusHitRate, type StimulusPlayer, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 
 const CARD = "rounded-2xl bg-white shadow-card";
 const COLS: MetricKey[] = ["pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
@@ -67,13 +68,21 @@ function TypeCell({ s, L, T, planned, hit }: { s: StimulusRead | null | undefine
 /** One set, deeper: why it is the type it is, and every player — his load, running and starts and stops per minute,
  *  against his own match level, and his own type. Players who rested are listed last, never counted. */
 function SetDeep({ s, names, L, T, is }: { s: StimulusRead; names: Record<string, string>; L: (b: Bi) => string; T: (en: string, isText: string) => string; is: boolean }) {
-  const rows = s.perPlayer ?? [];
-  const n = (v: number | null, d: number) => (v == null ? "—" : dec(v, d, is));
-  const pct = (v: number | null) => (v == null ? "—" : `${v}%`);
   return (
     <div className="space-y-2">
       <p className="text-[13px] leading-relaxed text-slate-800">{L(stimulusReason(s))}</p>
-      {rows.length ? (
+      <PlayerTable rows={s.perPlayer ?? []} names={names} L={L} T={T} is={is} />
+      <p className="text-[11.5px] text-slate-500">{T("Per minute of the set, against each player's own matches of 45+ min in the year before; a player with fewer than 3 such matches against the squad's (“squad match”). The set's type is the mean of the players who played it.", "Á mínútu settsins, miðað við leiki hvers leikmanns með 45+ mín. árið á undan; leikmaður með færri en 3 slíka leiki miðað við hópinn („leikur hóps“). Gerð settsins er meðaltal leikmannanna sem spiluðu það.")}</p>
+    </div>
+  );
+}
+
+/** Players of a set or a run against their own match level, per minute. */
+function PlayerTable({ rows, names, L, T, is }: { rows: StimulusPlayer[]; names: Record<string, string>; L: (b: Bi) => string; T: (en: string, isText: string) => string; is: boolean }) {
+  const n = (v: number | null, d: number) => (v == null ? "—" : dec(v, d, is));
+  const pct = (v: number | null) => (v == null ? "—" : `${v}%`);
+  if (!rows.length) return null;
+  return (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-[12px]">
             <thead className="border-b border-slate-200 text-slate-500">
@@ -106,9 +115,6 @@ function SetDeep({ s, names, L, T, is }: { s: StimulusRead; names: Record<string
             </tbody>
           </table>
         </div>
-      ) : null}
-      <p className="text-[11.5px] text-slate-500">{T("Per minute of the set, against each player's own matches of 45+ min in the year before; a player with fewer than 3 such matches against the squad's (“squad match”). The set's type is the mean of the players who played it.", "Á mínútu settsins, miðað við leiki hvers leikmanns með 45+ mín. árið á undan; leikmaður með færri en 3 slíka leiki miðað við hópinn („leikur hóps“). Gerð settsins er meðaltal leikmannanna sem spiluðu það.")}</p>
-    </div>
   );
 }
 
@@ -815,7 +821,7 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
           </div>
           {d.description ? (
             <>
-              <p className="mt-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{T("From the library — what the study measured", "Úr safninu — það sem rannsóknin mældi")}</p>
+              <p className="mt-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{f.guide ? T("From the library — what the study measured", "Úr safninu — það sem rannsóknin mældi") : T("From the library", "Úr safninu")}</p>
               <p className="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-slate-600">{d.description}</p>
             </>
           ) : null}
@@ -855,6 +861,8 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
         <Facts facts={d.facts} L={L} />
         <p className="mt-2 text-[12px] text-slate-500">{T("Confidence", "Vissa")}: {L(d.confidence)}</p>
       </section>
+
+      <DrillWhyCard runs={d.runs} is={is} renderPlayers={(rows) => <PlayerTable rows={rows} names={d.playerNames ?? {}} L={L} T={T} is={is} />} />
 
       {d.runs.length ? (
         <section className={`${CARD} p-4 md:p-5`}>

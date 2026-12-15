@@ -5,8 +5,9 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
-import { peakByRun, type IntensityRow } from "@/lib/micropulse/drillIntensity";
-import { loadMatchPeaks, loadMatchRates } from "@/lib/micropulse/drillIntensity/loader";
+import { buildDrillIntensity, peakByRun, type IntensityDrill, type IntensityLib, type IntensityRow } from "@/lib/micropulse/drillIntensity";
+import { buildDrillWhy, sameSpace, SAME_SPACE_PCT, whyRun, type WhyDrill } from "@/lib/micropulse/drillIntensity/why";
+import { DRILL_COLS, loadMatchPeaks, loadMatchRates, ROW_COLS as NEAR_ROW_COLS } from "@/lib/micropulse/drillIntensity/loader";
 import { indexMatchRates, meanStimulus, pitchFix, plannedStimulus, stimulusBySet, stimulusHitRate, stimulusOfRows, stimulusVerdict } from "@/lib/micropulse/drillIntensity/stimulus";
 import { ROW_COLS } from "@/lib/micropulse/drillReport/loader";
 import type { LibDrill, ReportPlayer } from "@/lib/micropulse/drillReport";
@@ -87,6 +88,27 @@ export async function loadSsgOverview(sb: SupabaseClient, teamId: string, today:
   return buildSsgOverview({ formats, tied: tiedParts.flat(), untied });
 }
 
+/** The team's other games on about the same space (why.ts), with their rows: its own library and its own rows only. */
+async function loadNear(sb: SupabaseClient, teamId: string, drill: WhyDrill): Promise<{ drills: IntensityLib[]; rows: IntensityRow[] }> {
+  const a = drill.areaPerPlayer, none = { drills: [], rows: [] };
+  if (!a || !["ssg", "possession"].includes(drill.category ?? "")) return none;
+  const { data } = await sb.from("drill_library").select(DRILL_COLS)
+    .eq("team_id", teamId).in("category", ["ssg", "possession"]).neq("id", drill.id)
+    .gte("area_per_player_m2", a * (1 - SAME_SPACE_PCT / 100)).lte("area_per_player_m2", a * (1 + SAME_SPACE_PCT / 100))
+    .is("deleted_at", null).order("id").limit(ID_CHUNK);
+  const drills = (data ?? []) as IntensityLib[];
+  if (!drills.length) return none;
+  const rows = await fetchAllPages<IntensityRow>((f, t) =>
+    sb.from("player_drill_load").select(NEAR_ROW_COLS)
+      .eq("team_id", teamId).in("drill_id", drills.map((d) => d.id))
+      .order("session_date", { ascending: false }).order("period_order", { ascending: true }).order("period_norm", { ascending: true }).order("player_id", { ascending: true })
+      .order("source").range(f, t) as unknown as Page<IntensityRow>,
+  );
+  return { drills, rows };
+}
+
+const whyDrillOf = (d: IntensityDrill): WhyDrill => ({ id: d.id, code: d.code, name: d.name, category: d.category, format: d.drillFormat ?? null, lengthM: d.lengthM, widthM: d.widthM, areaPerPlayer: d.areaPerPlayer });
+
 /**
  * One drill with every run (2026-12-11: any drill, not only small-sided games). Null unless the drill is in this
  * team's own library or the team has rows tied to it (a coach-owned drill the team ran — as the Post-Training report
@@ -121,7 +143,10 @@ export async function loadSsgDetail(sb: SupabaseClient, teamId: string, formatId
   // Each run against the players' own match peak (warm-ups are not read against a match).
   if (detail.runs.length && row.category !== "warmup") {
     const tied = rows.filter((r) => r.matched_by !== "order");
-    const first = rows.reduce((a, r) => (r.session_date < a ? r.session_date : a), rows[0].session_date);
+    const me: WhyDrill = { id: row.id, code: row.drill_code, name: row.drill_name, category: row.category, format: row.drill_format, lengthM: num(row.field_length_m), widthM: num(row.field_width_m), areaPerPlayer: num(row.area_per_player_m2) };
+    // Beside the drill, never needed for its own numbers: without it the page still reads.
+    const near = await loadNear(sb, teamId, me).catch(() => ({ drills: [], rows: [] }));
+    const first = [...rows, ...near.rows].reduce((a, r) => (r.session_date < a ? r.session_date : a), rows[0].session_date);
     const [peaks, rates] = await Promise.all([loadMatchPeaks(sb, teamId, first), loadMatchRates(sb, teamId, first)]);
     const by = peakByRun(tied as unknown as IntensityRow[], peaks);
     for (const r of detail.runs) r.peak = by.get(r.date) ?? null;
@@ -133,6 +158,21 @@ export async function loadSsgDetail(sb: SupabaseClient, teamId: string, formatId
       r.setStimulus = idx.size ? Object.fromEntries(stimulusBySet(day, r.date, idx)) : {};
     }
     detail.planned = plannedStimulus(row);
+    // Why each run played as it did: its own sets and players, the run before, the team's other drills on the same space.
+    if (idx.size) {
+      const nearRuns = near.rows.length
+        ? sameSpace(me, buildDrillIntensity({ drills: near.drills, rows: near.rows, rates }).drills).map((d) => whyRun("space", whyDrillOf(d), d.runs[0]))
+        : [];
+      detail.runs.forEach((r, i) => {
+        const prev = detail.runs[i + 1];
+        r.why = buildDrillWhy({
+          drill: me, planned: detail.planned ?? null, idx, near: nearRuns,
+          rows: tied.filter((x) => x.session_date === r.date),
+          run: { date: r.date, sets: r.sets, min: r.m.min, maxV: r.m.maxV, pm: r.pm, stimulus: r.stimulus ?? null },
+          before: prev ? whyRun("before", me, { date: prev.date, sets: prev.sets, min: prev.m.min, pm: prev.pm, stimulus: prev.stimulus }) : null,
+        });
+      });
+    }
     detail.measured = meanStimulus(detail.runs.map((r) => r.stimulus));
     detail.stimulusRead = stimulusVerdict(detail.planned, detail.measured);
     detail.hitRate = stimulusHitRate(detail.planned ?? null, detail.runs);

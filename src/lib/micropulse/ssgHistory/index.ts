@@ -17,6 +17,7 @@ import {
   type DrillLoadRow, type DrillSet, type LibDrill, type Metrics, type PerMinMetric, type ReportPlayer,
 } from "@/lib/micropulse/drillReport";
 import type { PlannedStimulus, StimulusHitRate, StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
+import type { DrillWhy } from "@/lib/micropulse/drillIntensity/why";
 import type { PeakRead } from "@/lib/micropulse/drillIntensity";
 import type { HrRead } from "@/lib/micropulse/drillReport/hr";
 import { positionGroup } from "@/lib/micropulse/positionStyle";
@@ -110,6 +111,8 @@ export type SsgRun = {
   stimulus?: StimulusRead | null;
   /** The same per set, by the set's period (DrillSet.norm). */
   setStimulus?: Record<string, StimulusRead>;
+  /** Why it played as that type, taken apart (drillIntensity/why.ts; the loader adds it). */
+  why?: DrillWhy | null;
 };
 
 export type SsgPlayerCompare = {

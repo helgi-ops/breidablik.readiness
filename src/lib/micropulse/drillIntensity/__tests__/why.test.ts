@@ -1,0 +1,85 @@
+import { describe, it, expect } from "vitest";
+import type { DrillLoadRow } from "@/lib/micropulse/drillReport";
+import { indexMatchRates, stimulusOfRows, type MatchRateRow, type PlannedStimulus } from "../stimulus";
+import { buildDrillWhy, sameSpace, whyRun, type WhyDrill } from "../why";
+
+const DATE = "2026-12-15";
+const P = ["p1", "p2", "p3", "p4"];
+// Match: 120 m, 8 m high-speed and 2 starts and stops a minute.
+const rates: MatchRateRow[] = P.flatMap((p) => ["2026-09-01", "2026-09-08", "2026-09-15"].map((date) => ({ player_id: p, date, minutes: 90, hsr: 720, ad: 180, dist: 10800 })));
+const idx = indexMatchRates(rates);
+const row = (p: string, set: number, hsr: number, o: Partial<DrillLoadRow> = {}): DrillLoadRow => ({
+  player_id: p, period_norm: `l${set}`, period_name: `P11 L${set}`, period_order: set, drill_id: "d", drill_code: "P11", bout_no: set, matched_by: "code",
+  duration_min: 3, player_load: 42, distance_m: 420, vel_b5: hsr, vel_b6: 0, max_velocity: 25, ima_accel: 3, ima_decel: 6, ima_cod_total: 20, long_runs: 0, ...o,
+});
+const drill: WhyDrill = { id: "d", code: "P11", name: "Possession 10v7+1", category: "possession", format: "10v7+1", lengthM: 40, widthM: 30, areaPerPlayer: 66.67 };
+const mixed: PlannedStimulus = { type: "mixed", source: "pitch", why: null };
+const why = (rows: DrillLoadRow[], o: { planned?: PlannedStimulus | null; near?: ReturnType<typeof whyRun>[]; before?: ReturnType<typeof whyRun>; drill?: WhyDrill } = {}) => {
+  const sets = new Set(rows.map((r) => r.period_norm)).size, min = sets * 3;
+  const per = (k: "vel_b5" | "distance_m" | "ima_accel" | "ima_decel") => rows.reduce((s, r) => s + Number(r[k]), 0) / new Set(rows.map((r) => r.player_id)).size / min;
+  return buildDrillWhy({
+    drill: o.drill ?? drill, planned: o.planned === undefined ? mixed : o.planned, idx, rows, near: o.near, before: o.before,
+    run: { date: DATE, sets, min, maxV: 27, pm: { dist: per("distance_m"), hsr: per("vel_b5"), sprint: 0, accel: per("ima_accel"), decel: per("ima_decel"), cod: 6.7 }, stimulus: stimulusOfRows(rows, DATE, idx) },
+  });
+};
+const text = (w: ReturnType<typeof why>, k: string) => w?.points.find((p) => p.key === k)?.text.en ?? "";
+
+describe("buildDrillWhy", () => {
+  it("says which number decided it, and splits the running into pace and high-speed share", () => {
+    // 18 m in 3 min = 6 m a minute = 75% of 8.
+    const w = why(P.flatMap((p) => [row(p, 1, 18), row(p, 2, 18), row(p, 3, 18)]));
+    expect(w?.type).toBe("locomotive");
+    expect(w?.headline.en).toContain("6.0 m a minute per player against 8.0");
+    expect(w?.headline.en).toContain("75%");
+    expect(w?.sums.map((s) => [s.key, s.pct])).toEqual([["dist", 117], ["share", 64], ["hsr", 75], ["ad", 150]]);
+    expect(text(w, "running")).toContain("more than in a match (120)");
+    expect(text(w, "running")).toContain("less than in a match (6.7%)");
+    // 150% is enough for mechanical, but the running is read first.
+    expect(text(w, "starts")).toContain("that is read first");
+    expect(text(w, "spread")).toContain("No single set decides it.");
+  });
+
+  it("gives the metres that would have changed it, and adds up", () => {
+    const w = why(P.flatMap((p) => [row(p, 1, 18), row(p, 2, 18), row(p, 3, 18)]));
+    // 75% → 55% of 8 m over 9 min = 14.4 m less than 54.
+    expect(text(w, "flip")).toContain("Under about 40 m of high-speed running per player over the 9.0 min (it was 54 m), 5 m less in each set, would have made it mixed.");
+  });
+
+  it("names the set that decides the type", () => {
+    const w = why(P.flatMap((p) => [row(p, 1, 60), row(p, 2, 10), row(p, 3, 8)]), { planned: null });
+    expect(w?.type).toBe("locomotive");
+    expect(text(w, "spread")).toContain("1 of 3 sets read locomotive");
+    expect(text(w, "spread")).toContain("Without set 1 it would have read mixed");
+  });
+
+  it("says a drill sits on the line instead of rounding to the same metres", () => {
+    const w = why(P.flatMap((p) => [row(p, 1, 8.5), row(p, 2, 8.5)]));
+    expect(w?.type).toBe("mixed");
+    expect(text(w, "flip")).toContain("right on the line between mechanical and mixed");
+  });
+
+  it("reads the space against the other drills, and asks to check the pitch when it ran more than the space gives", () => {
+    const rows = P.flatMap((p) => [row(p, 1, 18), row(p, 2, 18)]);
+    const p08 = whyRun("space", { ...drill, id: "x", code: "P08", format: "9v9+3" }, { date: "2026-12-11", sets: 3, min: 8.4, pm: { dist: 113, hsr: 0.7 }, stimulus: { type: "mechanical", hsrPct: 8, adPct: 233, players: 18, missing: 0 } });
+    const w = why(rows, { near: [p08] });
+    expect(text(w, "space")).toContain("67 m² per player usually gives mixed, not locomotive.");
+    expect(text(w, "space")).toContain("P08 (9v9+3, 11 Dec) mechanical, high-speed running 8%");
+    expect(text(w, "space")).toContain("the space alone does not explain it");
+    expect(text(w, "space")).toContain("bigger than 40 × 30 m");
+    expect(w?.runs.map((r) => r.who)).toEqual(["this", "space"]);
+    expect(w?.blind.en).toContain("who was in the 10 and who in the 7");
+    // A drill whose space fits is not questioned.
+    expect(text(why(rows, { drill: { ...drill, areaPerPlayer: 190 } }), "space")).not.toContain("Worth checking");
+  });
+
+  it("has nothing to say without a type", () => {
+    expect(buildDrillWhy({ drill, planned: null, idx: indexMatchRates([]), rows: [row("p1", 1, 5)], run: { date: DATE, sets: 1, min: 3, maxV: null, pm: {}, stimulus: null } })).toBeNull();
+  });
+});
+
+describe("sameSpace", () => {
+  it("takes games and possession within 15%, nearest first, never the drill itself", () => {
+    const o = (id: string, areaPerPlayer: number | null, category = "ssg") => ({ id, areaPerPlayer, category });
+    expect(sameSpace(drill, [o("a", 75), o("b", 68), o("c", 90), o("d", 66.67), o("e", 67, "running"), o("f", null)]).map((x) => x.id)).toEqual(["b", "a"]);
+  });
+});

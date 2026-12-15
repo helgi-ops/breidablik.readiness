@@ -68,7 +68,9 @@ export function classifyStimulus(hsrPct: number | null, adPct: number | null): M
 }
 
 /** One player's match: his minutes and that day's totals (player_external_load_daily). */
-export type MatchRateRow = { player_id: string; date: string; minutes: number; hsr: number | null; ad: number | null };
+export type MatchRateRow = { player_id: string; date: string; minutes: number; hsr: number | null; ad: number | null;
+  /** The day's distance (m), for the drill's pace against a match (why.ts). Never used for the type. */
+  dist?: number | null };
 
 export type MatchRateIndex = Map<string, MatchRateRow[]>;
 export function indexMatchRates(rows: MatchRateRow[]): MatchRateIndex {
@@ -85,17 +87,17 @@ export function indexMatchRates(rows: MatchRateRow[]): MatchRateIndex {
 const daysBefore = (date: string, n: number) => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
 
 /** A player's match level per minute as known before `date` (summed totals ÷ summed minutes); null under the minimum. */
-export function ownMatchRate(rows: ReadonlyArray<MatchRateRow> | undefined, date: string): { hsr: number | null; ad: number | null; n: number } | null {
+export function ownMatchRate(rows: ReadonlyArray<MatchRateRow> | undefined, date: string): { hsr: number | null; ad: number | null; dist: number | null; n: number } | null {
   if (!rows?.length) return null;
   const from = daysBefore(date, RATE_LOOKBACK_DAYS);
   const xs = rows.filter((r) => r.date < date && r.date >= from);
   if (xs.length < RATE_MIN_MATCHES) return null;
-  const rate = (k: "hsr" | "ad") => {
+  const rate = (k: "hsr" | "ad" | "dist") => {
     const has = xs.filter((r) => r[k] != null);
     const min = has.reduce((s, r) => s + r.minutes, 0);
     return has.length >= RATE_MIN_MATCHES && min > 0 ? has.reduce((s, r) => s + (r[k] as number), 0) / min : null;
   };
-  return { hsr: rate("hsr"), ad: rate("ad"), n: xs.length };
+  return { hsr: rate("hsr"), ad: rate("ad"), dist: rate("dist"), n: xs.length };
 }
 
 /** One player in a set (or a run): his own numbers per minute and against his own match level. */
@@ -116,6 +118,8 @@ export type StimulusPlayer = {
   /** His match level per minute (what the % is of). */
   matchHsrPerMin: number | null;
   matchAdPerMin: number | null;
+  /** His match distance per minute (why.ts; never part of the type). */
+  matchDistPerMin?: number | null;
   /** Whose match level: his own, or the squad's (he has fewer than RATE_MIN_MATCHES matches of 45+ min). */
   matchRef: "own" | "squad" | null;
   type: MeasuredStimulus | null;
@@ -126,16 +130,17 @@ export type StimulusPlayer = {
  * his own (fewer than RATE_MIN_MATCHES matches of 45+ min — a new signing, a young player) is read against this, and
  * it is said so, rather than dropped: otherwise a set of 7 players was typed from 2 (S12, 11 Dec 2026).
  */
-export function squadMatchRate(idx: MatchRateIndex, date: string): { hsr: number | null; ad: number | null; n: number } | null {
-  const hs: number[] = [], as: number[] = [];
+export function squadMatchRate(idx: MatchRateIndex, date: string): { hsr: number | null; ad: number | null; dist: number | null; n: number } | null {
+  const hs: number[] = [], as: number[] = [], ds: number[] = [];
   for (const rows of idx.values()) {
     const own = ownMatchRate(rows, date);
     if (own?.hsr != null) hs.push(own.hsr);
     if (own?.ad != null) as.push(own.ad);
+    if (own?.dist != null) ds.push(own.dist);
   }
   const med = (xs: number[]) => { if (!xs.length) return null; const v = [...xs].sort((a, b) => a - b); const m = Math.floor(v.length / 2); return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
   if (hs.length < RATE_MIN_MATCHES && as.length < RATE_MIN_MATCHES) return null;
-  return { hsr: hs.length >= RATE_MIN_MATCHES ? med(hs) : null, ad: as.length >= RATE_MIN_MATCHES ? med(as) : null, n: Math.max(hs.length, as.length) };
+  return { hsr: hs.length >= RATE_MIN_MATCHES ? med(hs) : null, ad: as.length >= RATE_MIN_MATCHES ? med(as) : null, dist: ds.length >= RATE_MIN_MATCHES ? med(ds) : null, n: Math.max(hs.length, as.length) };
 }
 
 export type StimulusRead = {
@@ -184,7 +189,7 @@ function accumulate(rows: ReadonlyArray<Row>, keep: (r: Row) => boolean): Map<st
   return per;
 }
 
-type Ref = { hsr: number | null; ad: number | null } | null;
+type Ref = { hsr: number | null; ad: number | null; dist?: number | null } | null;
 /** His own match level, else the squad's. */
 function refFor(idx: MatchRateIndex, p: string, date: string, squad: Ref): { ref: Ref; by: "own" | "squad" | null } {
   const own = ownMatchRate(idx.get(p), date);
@@ -201,7 +206,7 @@ function playerRead(playerId: string, a: Acc, own: Ref, by: "own" | "squad" | nu
     playerId, resting, min: r1(a.min),
     plPerMin: r1(rate(a.pl, a.plMin)), distPerMin: r1(rate(a.dist, a.distMin), 0),
     hsrPerMin: r1(hsrPerMin), adPerMin: r1(adPerMin, 2), hsrPct, adPct,
-    matchHsrPerMin: r1(own?.hsr ?? null), matchAdPerMin: r1(own?.ad ?? null, 2), matchRef: by,
+    matchHsrPerMin: r1(own?.hsr ?? null), matchAdPerMin: r1(own?.ad ?? null, 2), matchDistPerMin: r1(own?.dist ?? null, 0), matchRef: by,
     type: resting ? null : classifyStimulus(hsrPct, adPct),
   };
 }
@@ -253,6 +258,15 @@ export function stimulusBySet(rows: ReadonlyArray<Row>, date: string, idx: Match
     out.set(norm, { ...s, min: r1(med), short: med != null && med < SHORT_SET_MINUTES, perPlayer: [...played, ...rested], mix });
   }
   return out;
+}
+
+/** Every player of a run (all his sets added up, only the ones he played) against his match level, hardest
+ *  high-speed running first. */
+export function stimulusPlayers(rows: ReadonlyArray<Row>, date: string, idx: MatchRateIndex): StimulusPlayer[] {
+  const resting = restingKeys(rows), squad = squadMatchRate(idx, date);
+  return [...accumulate(rows, (r) => !resting.has(`${r.period_norm}|${r.player_id}`))]
+    .map(([p, a]) => { const { ref, by } = refFor(idx, p, date, squad); return playerRead(p, a, ref, by, false); })
+    .sort((a, b) => (b.hsrPct ?? -1) - (a.hsrPct ?? -1) || (b.hsrPerMin ?? -1) - (a.hsrPerMin ?? -1));
 }
 
 /** The mean of several runs' reads (each run weighs the same), classified again. */
