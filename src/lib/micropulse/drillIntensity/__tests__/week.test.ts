@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import { buildDrillWeeks, mondayOf, type WeekDayInput } from "../week";
 import type { IntensityDrill } from "../index";
 
-const read = (type: "mechanical" | "mixed" | "locomotive" | "light") => ({ type, hsrPct: 40, adPct: 150, players: 10, missing: 0, matches: 5, why: null } as never);
-const drill = (id: string, planned: string | null, runs: Array<[string, "mechanical" | "mixed" | "locomotive" | "light", number]>, extra: Partial<IntensityDrill> = {}): IntensityDrill => ({
+const read = (type: "mechanical" | "mixed" | "locomotive" | "light", hsrPct = 40) => ({ type, hsrPct, adPct: 150, players: 10, missing: 0, matches: 5, why: null } as never);
+const drill = (id: string, planned: string | null, runs: Array<[string, "mechanical" | "mixed" | "locomotive" | "light", number, number?]>, extra: Partial<IntensityDrill> = {}): IntensityDrill => ({
   id, name: `Drill ${id}`, code: id, category: "ssg", kind: "ssg", lengthM: null, widthM: null, areaPerPlayer: null, diagramUrl: null,
-  runs: runs.map(([date, t, min]) => ({ date, min, players: 10, sets: 1, pm: {} as never, stimulus: read(t) })),
+  runs: runs.map(([date, t, min, hsr]) => ({ date, min, players: 10, sets: 1, pm: {} as never, stimulus: read(t, hsr) })),
   lastDate: runs[0]?.[0] ?? "", minPerRun: null, players: null, avg: {} as never, plRange: null, peakAvg: null,
   planned: planned ? { type: planned as never, source: "library", why: null } : null, measured: null, stimulusRead: null, hitRate: null,
-  pitchFix: { en: "To make it mixed: …", is: "Til að fá blandað: …" }, ...extra,
+  // The drill's mean sits on plan: the week must read the pitch from the day's own run.
+  pitchFix: null, ...extra,
 });
 const day = (date: string, goal: WeekDayInput["goal"], mdLabel: string | null = null, match = false): WeekDayInput => ({ date, mdLabel, goal, goalSource: goal ? "week_setup" : null, match });
 
@@ -22,7 +23,7 @@ describe("drill week", () => {
   it("tells a drill that missed its type from a drill picked for another type, and adds the days of a goal up", () => {
     const weeks = buildDrillWeeks(
       [
-        drill("M24", "mixed", [["2026-12-07", "mechanical", 22], ["2026-12-08", "mixed", 20]]),
+        drill("M24", "mixed", [["2026-12-07", "mechanical", 22, 25], ["2026-12-08", "mixed", 20]], { lengthM: 60, widthM: 38, areaPerPlayer: 114, drillFormat: "10v10" }),
         drill("P01", "mixed", [["2026-12-07", "mixed", 19]]),
         drill("L11", "locomotive", [["2026-12-09", "locomotive", 28]]),
         drill("S12", "mechanical", [["2026-12-09", "mechanical", 10], ["2026-12-11", "mechanical", 10]]),
@@ -38,7 +39,7 @@ describe("drill week", () => {
     const mon = w.days[0];
     expect(mon.line.en).toBe("MD-5 · mixed day: 1 of 2 drills gave it (19 of 41 min).");
     expect(mon.drills.map((x) => [x.code, x.status])).toEqual([["M24", "missed"], ["P01", "on"], ["T01", "light"]]);
-    expect(mon.drills[0].pitchFix?.en).toContain("To make it mixed");
+    expect(mon.drills[0].pitchFix?.en).toMatch(/^To make it mixed: about 145 m² per player \(now 114\)/);
     const wed = w.days.find((d) => d.date === "2026-12-09")!;
     expect(wed.drills.find((x) => x.code === "S12")?.status).toBe("other_plan");
     expect(w.facts[0].en).toMatch(/^Meant to give the day's type and did not: M24/);

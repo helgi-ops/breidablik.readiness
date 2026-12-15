@@ -6,6 +6,8 @@
  * 2. One game: every run, the latest against the one before, the sets and the players in both runs; each run
  *    against the players' own match peak (2026-12-11).
  * 3. Drill against drill (2026-12-11): every drill with GPS runs, per player per minute, and against the match peak.
+ * 4. The week, planned against played (2026-12-15): each training day's goal against what each drill played as,
+ *    with the pitch suggestion under a drill that missed (drillIntensity/week: the same words as the screen).
  * Each drill, run and set also carries its type — mechanical / mixed / locomotive / light — and what it was planned
  * to give (2026-12-14, drillIntensity/stimulus: the same words and numbers as the screen).
  *
@@ -19,7 +21,8 @@ import { METRIC_LABEL, PER_MIN_DIGITS, PER_MIN_METRICS, type MetricKey, type Met
 import { INTENSITY_DIGITS, peakText, shortDrillName, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric } from "@/lib/micropulse/drillIntensity";
 import { ssgDay, type Bi, type SsgCandidate, type SsgDetail, type SsgFormat, type SsgFormatSummary, type SsgOverview, type SsgRun } from "@/lib/micropulse/ssgHistory";
 import { STIMULUS_LABEL, STIMULUS_METHOD, samePlan, stimulusReason, type MeasuredStimulus, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
-import { Body, BrandPage, Bullets, C, Card, FactRow, Label, Section, Table, Verdict, fb, fileSafe, renderPdfBlob, saveBlob, type Col } from "@/components/pdf/brand";
+import { WEEK_GOAL_LABEL, WEEK_STATUS_TEXT, type DrillWeek } from "@/lib/micropulse/drillIntensity/week";
+import { Body, BrandPage, Bullets, C, Card, FactRow, Label, Section, Table, Verdict, clean, fb, fileSafe, renderPdfBlob, saveBlob, type Col } from "@/components/pdf/brand";
 
 type Lang = "EN" | "IS";
 const COLS: MetricKey[] = ["pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
@@ -527,6 +530,68 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
   );
 }
 
+// ── 4. The week, planned against played ──────────────────────────────────────
+export function DrillWeekDoc({ w, method, teamName, lang }: { w: DrillWeek; method: Bi; teamName: string | null; lang: Lang }) {
+  const is = lang === "IS";
+  const T = (en: string, isText: string) => (is ? isText : en);
+  const L = (b: Bi) => (is ? b.is : b.en);
+  const loc = is ? "is-IS" : "en-GB";
+  const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00:00Z`).toLocaleDateString(loc, { ...o, timeZone: "UTC" });
+  const end = new Date(Date.parse(`${w.weekStart}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+  const range = `${fmt(w.weekStart, { day: "numeric", month: "short" })} - ${fmt(end, { day: "numeric", month: "short", year: "numeric" })}`;
+  const typeName = (t: string | null) => (t ? L(STIMULUS_LABEL[t as MeasuredStimulus] ?? { en: t, is: t }) : "-");
+  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+  return (
+    <Document title={`${T("The week: planned against played", "Vikan: áætlað á móti spiluðu")}${teamName ? ` · ${teamName}` : ""}`} author="MicroPulse">
+      <BrandPage
+        doc={T("The week: planned against played", "Vikan: áætlað á móti spiluðu")}
+        context={teamName ?? undefined}
+        title={T("The week: planned against played", "Vikan: áætlað á móti spiluðu")}
+        kicker={T("Each day's goal against what its drills gave", "Markmið hvers dags á móti því sem drillin gáfu")}
+        subtitle={`${teamName ? `${teamName} · ` : ""}${T("Week of", "Vika")} ${range}`}
+        note={T("Rules compute - not AI. Shown, not judged against a target. Never the readiness colour.", "Reglur reikna - ekki AI. Sýnt, ekki metið á móti markmiði. Aldrei readiness-liturinn.")}
+      >
+        <Verdict label={T("Rules compute - not AI - shown, not judged", "Reglur reikna - ekki AI - sýnt, ekki dæmt")} headline={L(w.verdict)} />
+        {w.facts.length ? <Bullets items={w.facts.map(L)} /> : null}
+        <Body size={8} color={C.mute} mt={3}>{`${T("Confidence", "Vissa")}: ${L(w.confidence)}`}</Body>
+
+        {w.days.map((d, k) => {
+          const head = [d.mdLabel, d.goal ? L(WEEK_GOAL_LABEL[d.goal] ?? { en: d.goal, is: d.goal }) : null].filter(Boolean).join(" · ");
+          return (
+            <Section key={d.date} title={`${cap(fmt(d.date, { weekday: "long", day: "numeric", month: "short" }))}${head ? ` · ${head}` : ""}`} hint={L(d.line)} mt={k === 0 ? 8 : 4}>
+              <Table
+                cols={[
+                  { label: T("Drill", "Drill"), flex: 3.6 },
+                  { label: T("Planned", "Áætlað"), flex: 1.1 },
+                  { label: T("Played", "Spilaðist"), flex: 1.1 },
+                  { label: T("Min", "Mín"), flex: 0.55, align: "right" },
+                  { label: T("What happened", "Hvað gerðist"), flex: 1.8 },
+                ]}
+                rows={d.drills.map((x) => [
+                  <View key="n">
+                    <Text style={[fb(600), { fontSize: 8.25 }]}>{clean(`${x.code ? `${x.code} ` : ""}${x.name}`)}</Text>
+                    {x.pitchFix ? <Text style={[fb(400), { fontSize: 7, color: C.mute, marginTop: 1, lineHeight: 1.3 }]}>{clean(`${T("Pitch", "Völlur")}: ${L(x.pitchFix)}`)}</Text> : null}
+                  </View>,
+                  typeName(x.planned),
+                  typeName(x.played),
+                  x.min == null ? "-" : String(Math.round(x.min)),
+                  <Text key="s" style={[fb(x.status === "missed" || x.status === "other_plan" ? 600 : 400), { fontSize: 8.25, color: x.status === "missed" || x.status === "other_plan" ? C.ink : C.mute }]}>{clean(L(WEEK_STATUS_TEXT[x.status]))}</Text>,
+                ])}
+                size={8.25}
+              />
+            </Section>
+          );
+        })}
+
+        <Section title={T("How this is counted", "Hvernig þetta er talið")} wrap={false}>
+          <Body size={8}>{L(method)}</Body>
+          <Body size={8} mt={3}>{L(STIMULUS_METHOD)}</Body>
+        </Section>
+      </BrandPage>
+    </Document>
+  );
+}
+
 // ── Downloads ────────────────────────────────────────────────────────────────
 export async function downloadSsgGamesPdf(overview: SsgOverview, games: SsgFormatSummary[], scopeLabel: string, teamName: string | null, lang: Lang) {
   const pics = await loadPictures(games, 520);
@@ -544,4 +609,9 @@ export async function downloadSsgGamePdf(d: SsgDetail, teamName: string | null, 
 export async function downloadDrillIntensityPdf(d: DrillIntensity, drills: IntensityDrill[], scopeLabel: string, sortLabel: string, teamName: string | null, lang: Lang) {
   const blob = await renderPdfBlob(() => <DrillIntensityDoc d={d} drills={drills} scopeLabel={scopeLabel} sortLabel={sortLabel} teamName={teamName} lang={lang} />);
   saveBlob(blob, `${fileSafe(`${teamName ?? "team"} ${lang === "IS" ? "akefd drilla" : "drill intensity"}`).toLowerCase()}.pdf`);
+}
+
+export async function downloadDrillWeekPdf(w: DrillWeek, method: Bi, teamName: string | null, lang: Lang) {
+  const blob = await renderPdfBlob(() => <DrillWeekDoc w={w} method={method} teamName={teamName} lang={lang} />);
+  saveBlob(blob, `${fileSafe(`${teamName ?? "team"} ${lang === "IS" ? "vikan" : "week"} ${w.weekStart}`).toLowerCase()}.pdf`);
 }

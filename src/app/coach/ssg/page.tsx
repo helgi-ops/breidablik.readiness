@@ -26,7 +26,7 @@ import {
   INTENSITY_DIGITS, INTENSITY_METRICS, STEADY_RUNS, shortDrillName,
   peakText, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric,
 } from "@/lib/micropulse/drillIntensity";
-import type { DrillWeek, WeekDrill } from "@/lib/micropulse/drillIntensity/week";
+import { WEEK_GOAL_LABEL, WEEK_STATUS_TEXT, type DrillWeek } from "@/lib/micropulse/drillIntensity/week";
 import { LOCO_HSR_PCT, MECH_AD_PCT, MIXED_HSR_PCT, STIMULUS_LABEL, STIMULUS_METHOD, stimulusReason, type MeasuredStimulus, type StimulusHitRate, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 
 const CARD = "rounded-2xl bg-white shadow-card";
@@ -352,7 +352,7 @@ export default function SsgPage() {
       ) : view === "compare" ? (
         intensity ? <IntensityView d={intensity} is={is} L={L} T={T} onOpen={(id) => open(id)} teamName={teamName} /> : null
       ) : view === "week" ? (
-        weeks ? <WeekView weeks={weeks.weeks} method={weeks.method} is={is} L={L} T={T} onOpen={(id) => open(id)} /> : null
+        weeks ? <WeekView weeks={weeks.weeks} method={weeks.method} is={is} L={L} T={T} onOpen={(id) => open(id)} teamName={teamName} /> : null
       ) : overview ? (
         <>
           {/* (0) + (1) */}
@@ -414,27 +414,13 @@ export default function SsgPage() {
   );
 }
 
-const STATUS_TEXT: Record<WeekDrill["status"], { en: string; is: string }> = {
-  on: { en: "gave the day's type", is: "gaf gerð dagsins" },
-  missed: { en: "missed its type", is: "missti gerðina" },
-  other_plan: { en: "planned for another type", is: "skipulagt fyrir aðra gerð" },
-  light: { en: "light / technical — not counted", is: "létt / tækni — ekki talið" },
-  untyped: { en: "no type to read", is: "engin gerð til að lesa" },
-  not_judged: { en: "shown, not judged", is: "sýnt, ekki metið" },
-};
-const GOAL_LABEL: Record<string, { en: string; is: string }> = {
-  mechanical: { en: "Mechanical day", is: "Vélrænn dagur" },
-  locomotive: { en: "Locomotive day", is: "Hlaupadagur" },
-  mixed: { en: "Mixed day", is: "Blandaður dagur" },
-  activation: { en: "Activation day", is: "Virkjunardagur" },
-  topup: { en: "Top-up day", is: "Uppbótardagur" },
-};
 
 /** Lið 3: each training day's goal against what its drills played as, one week at a time. */
-function WeekView({ weeks, method, is, L, T, onOpen }: {
-  weeks: DrillWeek[]; method: Bi; is: boolean; L: (b: Bi) => string; T: (en: string, isText: string) => string; onOpen: (id: string) => void;
+function WeekView({ weeks, method, is, L, T, onOpen, teamName }: {
+  weeks: DrillWeek[]; method: Bi; is: boolean; L: (b: Bi) => string; T: (en: string, isText: string) => string; onOpen: (id: string) => void; teamName: string | null;
 }) {
   const [i, setI] = React.useState(0);
+  const [pdfBusy, setPdfBusy] = React.useState(false);
   if (!weeks.length) return <p className="text-[13px] text-slate-500">{T("No drill has a run with GPS yet.", "Ekkert drill er með keyrslu með GPS enn.")}</p>;
   const w = weeks[Math.min(i, weeks.length - 1)];
   const dayName = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(is ? "is-IS" : "en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
@@ -447,6 +433,20 @@ function WeekView({ weeks, method, is, L, T, onOpen }: {
         <button type="button" disabled={i >= weeks.length - 1} onClick={() => setI(i + 1)} className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">← {T("Earlier", "Fyrr")}</button>
         <span className="font-semibold text-slate-900">{T("Week of", "Vika")} {short(w.weekStart)} – {short(end)}</span>
         <button type="button" disabled={i === 0} onClick={() => setI(i - 1)} className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">{T("Later", "Síðar")} →</button>
+        <button type="button" disabled={pdfBusy}
+          onClick={async () => {
+            if (pdfBusy) return;
+            setPdfBusy(true);
+            try {
+              const { downloadDrillWeekPdf } = await import("@/components/coach/SsgPdf");
+              await downloadDrillWeekPdf(w, method, teamName, is ? "IS" : "EN");
+            } catch (e) {
+              console.warn("Week PDF failed:", e);
+            } finally { setPdfBusy(false); }
+          }}
+          className="ml-auto rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+          {pdfBusy ? T("Making PDF…", "Bý til PDF…") : T("PDF of this week", "PDF af þessari viku")}
+        </button>
       </div>
 
       {/* (0) + (1) */}
@@ -462,7 +462,7 @@ function WeekView({ weeks, method, is, L, T, onOpen }: {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-[15px] font-semibold capitalize text-slate-900">{dayName(d.date)}</h2>
             <span className="text-[12px] text-slate-500">
-              {d.mdLabel ?? ""}{d.mdLabel && d.goal ? " · " : ""}{d.goal ? L(GOAL_LABEL[d.goal] ?? { en: d.goal, is: d.goal }) : ""}
+              {d.mdLabel ?? ""}{d.mdLabel && d.goal ? " · " : ""}{d.goal ? L(WEEK_GOAL_LABEL[d.goal] ?? { en: d.goal, is: d.goal }) : ""}
             </span>
           </div>
           <p className="mt-1 text-[13.5px] text-slate-700">{L(d.line)}</p>
@@ -473,7 +473,7 @@ function WeekView({ weeks, method, is, L, T, onOpen }: {
                   <button type="button" onClick={() => onOpen(x.id)} className="font-medium text-[#2740e6] hover:underline">{x.code ? `${x.code} · ` : ""}{x.name}</button>
                   <span className="text-slate-600">{T("planned", "áætlað")} {typeName(x.planned)} → {T("played", "spilaðist")} {typeName(x.played)}</span>
                   {x.min != null ? <span className="text-slate-500">{Math.round(x.min)} {T("min", "mín.")}</span> : null}
-                  <span className={`rounded px-1.5 py-0.5 text-[11.5px] font-semibold ${x.status === "missed" || x.status === "other_plan" ? "bg-[#2740e6]/10 text-[#2740e6]" : "bg-slate-100 text-slate-600"}`}>{L(STATUS_TEXT[x.status])}</span>
+                  <span className={`rounded px-1.5 py-0.5 text-[11.5px] font-semibold ${x.status === "missed" || x.status === "other_plan" ? "bg-[#2740e6]/10 text-[#2740e6]" : "bg-slate-100 text-slate-600"}`}>{L(WEEK_STATUS_TEXT[x.status])}</span>
                 </div>
                 {x.pitchFix ? <p className="mt-0.5 text-[12.5px] text-slate-600"><span className="font-semibold">{T("Pitch", "Völlur")}:</span> {L(x.pitchFix)}</p> : null}
               </li>

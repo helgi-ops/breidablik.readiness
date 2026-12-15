@@ -12,7 +12,7 @@
 import type { EnoughDayType } from "@/lib/micropulse/sessionEnough";
 import { isCoolDown } from "@/lib/micropulse/drillReport/hr";
 import { shortDrillName, type Bi, type IntensityDrill } from "./index";
-import { STIMULUS_LABEL, type MeasuredStimulus } from "./stimulus";
+import { pitchFix, STIMULUS_LABEL, type MeasuredStimulus } from "./stimulus";
 
 /** Day goals the week is judged on. */
 export type WeekGoal = "mechanical" | "locomotive" | "mixed";
@@ -33,7 +33,7 @@ export type WeekDrill = {
   played: MeasuredStimulus | null;
   min: number | null;
   status: WeekDrillStatus;
-  /** For a missed drill: the pitch that would more likely give its type (from the drill page; a suggestion). */
+  /** For a missed drill: the pitch that would more likely give its type, read from that day's run (a suggestion). */
   pitchFix: Bi | null;
 };
 export type WeekDay = {
@@ -91,10 +91,32 @@ const wd = (date: string, lang: "en" | "is") => {
   return `${names[d.getUTCDay()]} ${d.getUTCDate()}.${d.getUTCMonth() + 1}`;
 };
 
+/** What happened to each drill, in words (screen + PDF). */
+export const WEEK_STATUS_TEXT: Record<WeekDrillStatus, Bi> = {
+  on: { en: "gave the day's type", is: "gaf gerð dagsins" },
+  missed: { en: "missed its type", is: "missti gerðina" },
+  other_plan: { en: "planned for another type", is: "skipulagt fyrir aðra gerð" },
+  light: { en: "light / technical — not counted", is: "létt / tækni — ekki talið" },
+  untyped: { en: "no type to read", is: "engin gerð til að lesa" },
+  not_judged: { en: "shown, not judged", is: "sýnt, ekki metið" },
+};
+/** The day's goal, as a heading (screen + PDF). */
+export const WEEK_GOAL_LABEL: Record<string, Bi> = {
+  mechanical: { en: "Mechanical day", is: "Vélrænn dagur" },
+  locomotive: { en: "Locomotive day", is: "Hlaupadagur" },
+  mixed: { en: "Mixed day", is: "Blandaður dagur" },
+  activation: { en: "Activation day", is: "Virkjunardagur" },
+  topup: { en: "Top-up day", is: "Uppbótardagur" },
+};
+
 export const WEEK_METHOD: Bi = {
   en: "Each training day's goal comes from Week setup, else the Meso plan, else the MD day (MD-4 mechanical, MD-3 and MD-2 locomotive). Each drill's type is what it played as that day, each player against his own match level (high-speed running and accelerations + braking per minute; see the drill-type page). A drill counts when it was meant to be, or played as, mechanical, mixed or locomotive; warm-ups, cool-downs and technical drills that played light are listed, not counted. \"Missed\" = it was meant to give the day's type and did not (look at the pitch, players or rules); \"other plan\" = it was meant to give another type (look at the choice of drill). Activation and top-up days are shown, not judged. Shown, not judged against a target.",
   is: "Markmið hvers æfingadags kemur úr vikuuppsetningu, annars úr Meso-áætlun, annars af MD-deginum (MD-4 vélrænt, MD-3 og MD-2 hlaupaálag). Gerð hvers drills er það sem það spilaðist sem þann dag, hver leikmaður miðað við eigið leikstig (háhraðahlaup og hraðanir + hemlanir á mínútu; sjá síðuna um gerð drilla). Drill telst með þegar það átti að vera, eða spilaðist sem, vélrænt, blandað eða hlaupaálag; upphitun, niðurskokk og tæknidrill sem spiluðust létt eru sýnd, ekki talin. „Missti“ = það átti að gefa gerð dagsins og gerði það ekki (skoðaðu völl, fjölda eða reglur); „önnur áætlun“ = það átti að gefa aðra gerð (skoðaðu val á drilli). Virkjunar- og uppbótardagar eru sýndir, ekki metnir. Sýnt, ekki metið á móti markmiði.",
 };
+
+/** The pitch suggestion from the day's own run — not the drill's mean, which can sit on plan when one day missed. */
+const runFix = (d: IntensityDrill, s: IntensityDrill["measured"] | IntensityDrill["runs"][number]["stimulus"] | null) =>
+  pitchFix(d.planned, s ?? null, { category: d.category, drill_format: d.drillFormat ?? null, field_length_m: d.lengthM, field_width_m: d.widthM, area_per_player_m2: d.areaPerPlayer });
 
 /** Every week with drill runs, newest first. */
 export function buildDrillWeeks(drills: IntensityDrill[], days: WeekDayInput[]): DrillWeek[] {
@@ -115,7 +137,7 @@ export function buildDrillWeeks(drills: IntensityDrill[], days: WeekDayInput[]):
       else if (planned === goal) status = "missed";
       else status = "other_plan";
       const list = byDate.get(r.date) ?? [];
-      list.push({ id: d.id, name: shortDrillName(d.name), code: d.code, planned, played, min: r.min, status, pitchFix: status === "missed" ? d.pitchFix : null });
+      list.push({ id: d.id, name: shortDrillName(d.name), code: d.code, planned, played, min: r.min, status, pitchFix: status === "missed" ? runFix(d, r.stimulus ?? null) : null });
       byDate.set(r.date, list);
     }
   }
