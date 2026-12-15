@@ -14,7 +14,7 @@
 import { restingKeys, type DrillLoadRow, type PerMinMetric } from "@/lib/micropulse/drillReport";
 import { isSpaceGame, suggestStimulusFromArea } from "@/lib/micropulse/pitchSession/ssgPitch";
 import {
-  classifyStimulus, LOCO_HSR_PCT, MECH_AD_PCT, MIXED_HSR_PCT, samePlan, STIMULUS_LABEL, stimulusBySet, stimulusOfRows, stimulusPlayers,
+  classifyStimulus, LOCO_HSR_PCT, MECH_AD_PCT, MIXED_HSR_PCT, samePlan, SHORT_SET_MINUTES, STIMULUS_LABEL, stimulusBySet, stimulusOfRows, stimulusPlayers,
   type Bi, type MatchRateIndex, type MeasuredStimulus, type PlannedStimulus, type StimulusPlayer, type StimulusRead,
 } from "./stimulus";
 
@@ -66,6 +66,8 @@ export type DrillWhy = {
   points: WhyPoint[];
   /** What the numbers cannot tell. */
   blind: Bi;
+  /** How many players it was read on, against which match level, and whether it was short. */
+  confidence: Bi;
   /** The sums: the drill against the players' matches, per minute. */
   sums: WhySum[];
   /** This run first, then the run before, then the team's other drills on about the same space. */
@@ -99,13 +101,22 @@ export function whyRun(who: WhyRun["who"], d: WhyDrill, r: { date: string; sets:
   };
 }
 
+/** A library drill with its runs, as the explanation reads it. */
+export const whyDrillOf = (d: { id: string; code: string | null; name: string; category: string | null; drillFormat?: string | null; lengthM: number | null; widthM: number | null; areaPerPlayer: number | null }): WhyDrill =>
+  ({ id: d.id, code: d.code, name: d.name, category: d.category, format: d.drillFormat ?? null, lengthM: d.lengthM, widthM: d.widthM, areaPerPlayer: d.areaPerPlayer });
+
+type InSpace = { id: string; category: string | null; areaPerPlayer: number | null };
+const spaceOff = (drill: InSpace, o: InSpace) => Math.abs((o.areaPerPlayer as number) / (drill.areaPerPlayer as number) - 1) * 100;
+
+/** Another game or possession within SAME_SPACE_PCT of this one's m² per player. */
+export const inSpace = (drill: InSpace, o: InSpace): boolean =>
+  o.id !== drill.id && isSpaceGame(drill.category) && isSpaceGame(o.category) && !!drill.areaPerPlayer && drill.areaPerPlayer > 0 && !!o.areaPerPlayer && o.areaPerPlayer > 0 && spaceOff(drill, o) <= SAME_SPACE_PCT;
+
 /** The drills within SAME_SPACE_PCT of this one's m² per player, nearest first. Games and possession only. */
-export function sameSpace<D extends { id: string; category: string | null; areaPerPlayer: number | null }>(drill: WhyDrill, others: ReadonlyArray<D>): D[] {
-  const a = drill.areaPerPlayer;
-  if (!a || !(a > 0) || !isSpaceGame(drill.category)) return [];
-  const off = (o: D) => Math.abs((o.areaPerPlayer as number) / a - 1) * 100;
+export function sameSpace<D extends InSpace>(drill: WhyDrill, others: ReadonlyArray<D>): D[] {
+  const off = (o: D) => spaceOff(drill, o);
   return others
-    .filter((o) => o.id !== drill.id && isSpaceGame(o.category) && o.areaPerPlayer != null && o.areaPerPlayer > 0 && off(o) <= SAME_SPACE_PCT)
+    .filter((o) => inSpace(drill, o))
     .sort((x, y) => off(x) - off(y)).slice(0, SAME_SPACE_MAX);
 }
 
@@ -279,6 +290,11 @@ function flipPoint(s: StimulusRead, planned: PlannedStimulus | null, pm: Pm, min
   const label: Bi = { en: "What would have changed it", is: "Hvað hefði breytt þessu" };
   if (type === "light" && a != null && match.ad && (planned?.type === "mechanical" || MECH_AD_PCT - a < MIXED_HSR_PCT - h)) {
     const more = ((MECH_AD_PCT - a) / 100) * match.ad, now = (num(pm.accel) ?? 0) + (num(pm.decel) ?? 0);
+    // Too close to tell apart at one decimal ("2.6 (it was 2.6)").
+    if (f(now + more, 1, "en") === f(now, 1, "en")) return { key: "flip", label, text: {
+      en: `It sits right under the line for mechanical (accelerations + braking ${a}%, the line is ${MECH_AD_PCT}%): a few more starts and stops would have changed the type.`,
+      is: `Það er rétt undir mörkunum fyrir vélrænt (hraðaaukningar + hemlanir ${a}%, mörkin eru ${MECH_AD_PCT}%): fáeinar hraðanir og stopp í viðbót hefðu breytt gerðinni.`,
+    } };
     return { key: "flip", label, text: { en: `About ${f(now + more, 1, "en")} accelerations and braking efforts a minute per player (it was ${f(now, 1, "en")}) would have made it mechanical.`, is: `Um ${f(now + more, 1, "is")} hraðaaukningar og hemlanir á mínútu á leikmann (voru ${f(now, 1, "is")}) hefðu gert það vélrænt.` } };
   }
   const hsr = num(pm.hsr);
@@ -357,7 +373,12 @@ export function buildDrillWhy(args: {
     en: `GPS does not see the rules, the touches or the coaching${uneven ? `, or who was in the ${uneven[1]} and who in the ${uneven[2]}` : ""}. The type and its numbers are measured; how it differs from other drills or runs is a difference, not a proven cause.`,
     is: `GPS sér ekki reglurnar, snertingarnar eða hvatninguna${uneven ? `, né hverjir voru í ${uneven[1]} manna liðinu og hverjir í ${uneven[2]}` : ""}. Gerðin og tölurnar á bak við hana eru mældar; munurinn á öðrum drillum eða keyrslum er munur, ekki sönnuð orsök.`,
   };
-  return { date: run.date, type: s.type, headline: headlineOf(s, run.pm, match), points, blind, sums, runs: [me, ...(args.before ? [args.before] : []), ...near], players };
+  const short = run.min != null && run.min < SHORT_SET_MINUTES;
+  const confidence: Bi = {
+    en: `${s.players} players read${s.squadRef ? `, ${s.squadRef} of them with fewer than 3 matches of 45+ min and so against the squad's match level` : ""}.${s.missing ? ` ${s.missing} without a match level left out.` : ""}${short ? ` Only ${f(run.min as number, 1, "en")} min: a few metres move the type a lot.` : ""}`,
+    is: `${s.players} leikmenn lesnir${s.squadRef ? `, þar af ${s.squadRef} með færri en 3 leiki með 45+ mín. og því miðað við leikstig hópsins` : ""}.${s.missing ? ` ${s.missing} án leikstigs ekki með.` : ""}${short ? ` Aðeins ${f(run.min as number, 1, "is")} mín.: fáeinir metrar breyta gerðinni mikið.` : ""}`,
+  };
+  return { date: run.date, type: s.type, headline: headlineOf(s, run.pm, match), points, blind, confidence, sums, runs: [me, ...(args.before ? [args.before] : []), ...near], players };
 }
 
 export const WHY_METHOD: Bi = {

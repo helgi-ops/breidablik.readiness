@@ -13,6 +13,7 @@ import { positionGroup } from "@/lib/micropulse/positionStyle";
 import { ENOUGH_LABEL, OUTLIER_OVER_VS_SQUAD, OUTLIER_UNDER_VS_SQUAD, type Bi, type EnoughVar } from "@/lib/micropulse/sessionEnough";
 import { drillExplosive, drillKind, KIND_LABEL, type DrillKind } from "@/lib/micropulse/explosiveEfforts";
 import type { PlannedStimulus, StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
+import type { DrillWhy } from "@/lib/micropulse/drillIntensity/why";
 import { HR_METHOD, combineSamples, hottestDrillFact, hrSampleOf, squadHr, type HrRead, type HrSample, type PlayerHrMax } from "./hr";
 
 /** One player's row for one period (player_drill_load). */
@@ -233,6 +234,8 @@ export type DrillUnit = {
   /** When it missed the planned type: the pitch that would more likely give it (pitchFix; a suggestion). */
   pitchFix?: Bi | null;
   asPlanned?: boolean | null;
+  /** Why it played as it did (attachWhy; loader only). Its player list is left empty here. */
+  why?: DrillWhy | null;
 };
 
 export type DrillReport = {

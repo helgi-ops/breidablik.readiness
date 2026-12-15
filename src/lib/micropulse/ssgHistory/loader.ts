@@ -5,9 +5,10 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
-import { buildDrillIntensity, peakByRun, type IntensityDrill, type IntensityLib, type IntensityRow } from "@/lib/micropulse/drillIntensity";
-import { buildDrillWhy, sameSpace, SAME_SPACE_PCT, whyRun, type WhyDrill } from "@/lib/micropulse/drillIntensity/why";
-import { DRILL_COLS, loadMatchPeaks, loadMatchRates, ROW_COLS as NEAR_ROW_COLS } from "@/lib/micropulse/drillIntensity/loader";
+import { buildDrillIntensity, peakByRun, type IntensityLib, type IntensityRow } from "@/lib/micropulse/drillIntensity";
+import { buildDrillWhy, sameSpace, whyDrillOf, whyRun, type WhyDrill } from "@/lib/micropulse/drillIntensity/why";
+import { loadRunsOf, loadSpaceGames } from "@/lib/micropulse/drillIntensity/whyLoader";
+import { loadMatchPeaks, loadMatchRates } from "@/lib/micropulse/drillIntensity/loader";
 import { indexMatchRates, meanStimulus, pitchFix, plannedStimulus, stimulusBySet, stimulusHitRate, stimulusOfRows, stimulusVerdict } from "@/lib/micropulse/drillIntensity/stimulus";
 import { ROW_COLS } from "@/lib/micropulse/drillReport/loader";
 import type { LibDrill, ReportPlayer } from "@/lib/micropulse/drillReport";
@@ -90,24 +91,9 @@ export async function loadSsgOverview(sb: SupabaseClient, teamId: string, today:
 
 /** The team's other games on about the same space (why.ts), with their rows: its own library and its own rows only. */
 async function loadNear(sb: SupabaseClient, teamId: string, drill: WhyDrill): Promise<{ drills: IntensityLib[]; rows: IntensityRow[] }> {
-  const a = drill.areaPerPlayer, none = { drills: [], rows: [] };
-  if (!a || !["ssg", "possession"].includes(drill.category ?? "")) return none;
-  const { data } = await sb.from("drill_library").select(DRILL_COLS)
-    .eq("team_id", teamId).in("category", ["ssg", "possession"]).neq("id", drill.id)
-    .gte("area_per_player_m2", a * (1 - SAME_SPACE_PCT / 100)).lte("area_per_player_m2", a * (1 + SAME_SPACE_PCT / 100))
-    .is("deleted_at", null).order("id").limit(ID_CHUNK);
-  const drills = (data ?? []) as IntensityLib[];
-  if (!drills.length) return none;
-  const rows = await fetchAllPages<IntensityRow>((f, t) =>
-    sb.from("player_drill_load").select(NEAR_ROW_COLS)
-      .eq("team_id", teamId).in("drill_id", drills.map((d) => d.id))
-      .order("session_date", { ascending: false }).order("period_order", { ascending: true }).order("period_norm", { ascending: true }).order("player_id", { ascending: true })
-      .order("source").range(f, t) as unknown as Page<IntensityRow>,
-  );
-  return { drills, rows };
+  const drills = await loadSpaceGames(sb, teamId, [drill]);
+  return { drills, rows: drills.length ? await loadRunsOf(sb, teamId, drills.map((d) => d.id)) : [] };
 }
-
-const whyDrillOf = (d: IntensityDrill): WhyDrill => ({ id: d.id, code: d.code, name: d.name, category: d.category, format: d.drillFormat ?? null, lengthM: d.lengthM, widthM: d.widthM, areaPerPlayer: d.areaPerPlayer });
 
 /**
  * One drill with every run (2026-12-11: any drill, not only small-sided games). Null unless the drill is in this

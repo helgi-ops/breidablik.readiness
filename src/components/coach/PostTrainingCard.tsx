@@ -26,6 +26,8 @@ import { ChevronDown, Download, Lightbulb } from "lucide-react";
 import PagePurpose from "@/components/coach/PagePurpose";
 import SessionEnoughCard from "@/components/coach/SessionEnoughCard";
 import SessionDrillsCard from "@/components/coach/SessionDrillsCard";
+import { DrillWhyPoints, DrillWhySums } from "@/components/coach/DrillWhyCard";
+import { STIMULUS_LABEL } from "@/lib/micropulse/drillIntensity/stimulus";
 import SessionHeartRate from "@/components/coach/SessionHeartRate";
 import { useMeasuredIntensity } from "@/components/coach/MeasuredIntensity";
 import { peakForReport, usualForReport, type Bi as IntensityBi, type UsualRead } from "@/lib/micropulse/drillIntensity";
@@ -726,6 +728,22 @@ export default function PostTrainingCard({ date, onDateChange }: { date?: string
                         {u.setChangePct != null && Math.abs(u.setChangePct) >= 10 && (
                           <span>{T(`last set ${Math.round(Math.abs(u.setChangePct))}% ${u.setChangePct < 0 ? "less" : "more"} intense than the first`, `síðasta sett ${Math.round(Math.abs(u.setChangePct))}% ${u.setChangePct < 0 ? "minni" : "meiri"} ákefð en það fyrsta`)}</span>
                         )}
+                      </div>
+                    )}
+                    {u.why && (
+                      <div className="text-[13px] leading-relaxed text-slate-700">
+                        <p>
+                          <span className="font-semibold text-[#2740e6]">{T(`Why ${L(STIMULUS_LABEL[u.why.type]).toLowerCase()}`, `Hvers vegna ${L(STIMULUS_LABEL[u.why.type]).toLowerCase()}`)}</span>
+                          {u.planned ? <span className="text-slate-500"> ({u.asPlanned ? T("as planned", "eins og áætlað") : T(`planned ${L(STIMULUS_LABEL[u.planned.type]).toLowerCase()}`, `áætlað ${L(STIMULUS_LABEL[u.planned.type]).toLowerCase()}`)})</span> : null} · {L(u.why.headline)}
+                        </p>
+                        <details className="mt-1">
+                          <summary className="w-fit cursor-pointer select-none font-medium text-[#2740e6] hover:underline">{T("The full explanation", "Öll skýringin")}</summary>
+                          <div className="mt-1 rounded-xl border border-slate-100 bg-slate-50/60 px-4 pb-4">
+                            <DrillWhyPoints why={u.why} is={IS} />
+                            <DrillWhySums why={u.why} is={IS} />
+                            {u.drillId ? <a href={`/coach/ssg?format=${u.drillId}`} className="mt-2 inline-block font-medium text-[#2740e6] hover:underline">{T("Every player and every run of this drill →", "Allir leikmenn og allar keyrslur drillsins →")}</a> : null}
+                          </div>
+                        </details>
                       </div>
                     )}
                     {usual.get(u.key) && (

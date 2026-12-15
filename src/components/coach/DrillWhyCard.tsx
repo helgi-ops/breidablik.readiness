@@ -4,7 +4,8 @@
  * "Why it played …" — one run of a drill taken apart (2026-12-15, drillIntensity/why.ts): what decided its type, how the
  * running came about, the sets and players behind it, the space against the team's other drills, and what would have
  * changed it. The plain sentences show at once; the sums, the drills side by side and every player sit behind
- * "Show the sums". Rules, not AI. Shown, not judged.
+ * "Show the sums". Rules, not AI. Shown, not judged. `DrillWhyPoints` + `DrillWhySums` are the same read without the
+ * card, for the Post-Training page (one per drill of the session).
  */
 import * as React from "react";
 import ShowDetails from "@/components/common/ShowDetails";
@@ -28,7 +29,6 @@ export default function DrillWhyCard({ runs, is, renderPlayers }: { runs: SsgRun
   const lang = is ? "is" : "en";
   const L = (b: Bi) => (is ? b.is : b.en);
   const T = (en: string, isText: string) => (is ? isText : en);
-  const n = (v: number | null, d: number, unit = "") => { if (v == null) return "—"; const s = v.toFixed(d); return `${is ? s.replace(".", ",") : s}${unit}`; };
   const type = L(STIMULUS_LABEL[w.type]).toLowerCase();
 
   return (
@@ -49,6 +49,17 @@ export default function DrillWhyCard({ runs, is, renderPlayers }: { runs: SsgRun
         ) : null}
       </div>
       <p className="mt-2 text-[15px] font-medium leading-relaxed text-slate-900">{L(w.headline)}</p>
+      <DrillWhyPoints why={w} is={is} />
+      <DrillWhySums why={w} is={is} renderPlayers={renderPlayers} />
+    </section>
+  );
+}
+
+/** The plain sentences: running, starts and stops, sets and players, the space, the run before, what would change it. */
+export function DrillWhyPoints({ why: w, is }: { why: DrillWhy; is: boolean }) {
+  const L = (b: Bi) => (is ? b.is : b.en);
+  return (
+    <>
       <dl className="mt-3 divide-y divide-slate-100 border-t border-slate-100">
         {w.points.map((p) => (
           <div key={p.key} className="grid gap-x-4 gap-y-0.5 py-2.5 md:grid-cols-[170px_minmax(0,1fr)]">
@@ -57,8 +68,19 @@ export default function DrillWhyCard({ runs, is, renderPlayers }: { runs: SsgRun
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-[12px] leading-relaxed text-slate-500"><span className="font-semibold">{T("What this can't tell", "Það sem þetta sýnir ekki")}:</span> {L(w.blind)}</p>
+      <p className="mt-2 text-[12px] leading-relaxed text-slate-500"><span className="font-semibold">{is ? "Vissa" : "Confidence"}:</span> {L(w.confidence)}</p>
+      <p className="mt-1 text-[12px] leading-relaxed text-slate-500"><span className="font-semibold">{is ? "Það sem þetta sýnir ekki" : "What this can't tell"}:</span> {L(w.blind)}</p>
+    </>
+  );
+}
 
+/** Behind "Show the sums": the drill against the matches, the runs side by side, every player (when given). */
+export function DrillWhySums({ why: w, is, renderPlayers }: { why: DrillWhy; is: boolean; renderPlayers?: (rows: StimulusPlayer[]) => React.ReactNode }) {
+  const lang = is ? "is" : "en";
+  const L = (b: Bi) => (is ? b.is : b.en);
+  const T = (en: string, isText: string) => (is ? isText : en);
+  const n = (v: number | null, d: number, unit = "") => { if (v == null) return "—"; const s = v.toFixed(d); return `${is ? s.replace(".", ",") : s}${unit}`; };
+  return (
       <ShowDetails label={{ EN: "Show the sums", IS: "Sýna útreikninginn" }}>
         <div className="space-y-5">
           <div>
@@ -133,14 +155,15 @@ export default function DrillWhyCard({ runs, is, renderPlayers }: { runs: SsgRun
             </div>
           ) : null}
 
-          <div>
-            <h3 className="text-[13.5px] font-semibold text-slate-900">{T("Every player, all his sets", "Hver leikmaður, öll settin hans")}</h3>
-            {renderPlayers(w.players)}
-          </div>
+          {renderPlayers && w.players.length ? (
+            <div>
+              <h3 className="text-[13.5px] font-semibold text-slate-900">{T("Every player, all his sets", "Hver leikmaður, öll settin hans")}</h3>
+              {renderPlayers(w.players)}
+            </div>
+          ) : null}
 
           <p className="text-[12.5px] leading-relaxed text-slate-600">{L(WHY_METHOD)}</p>
         </div>
       </ShowDetails>
-    </section>
   );
 }

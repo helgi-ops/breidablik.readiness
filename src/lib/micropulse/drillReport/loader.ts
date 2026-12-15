@@ -11,12 +11,26 @@ import { ageFromDob, resolveHrMax, HRMAX_PEAK_WINDOW_DAYS } from "@/lib/micropul
 import type { PlayerHrMax } from "./hr";
 import { loadMatchRates } from "@/lib/micropulse/drillIntensity/loader";
 import { indexMatchRates } from "@/lib/micropulse/drillIntensity/stimulus";
+import { loadRunsOf, loadSpaceGames } from "@/lib/micropulse/drillIntensity/whyLoader";
 import { attachStimulus } from "./stimulus";
+import { attachWhy, whyDrillOfLib, type WhyHistory } from "./why";
 import { buildDrillReport, type DrillLoadRow, type DrillReport, type LibDrill, type PlanItem, type ReportPlayer } from "./index";
 
 export const ROW_COLS = "player_id, period_norm, period_name, period_order, drill_id, drill_code, bout_no, matched_by, duration_min, player_load, distance_m, vel_b5, vel_b6, max_velocity, ima_accel, ima_decel, ima_cod_total, long_runs, explosive_efforts, explosive_efforts_b2, avg_heart_rate, max_heart_rate, pct_avg_heart_rate, hr_zone_1_time_s, hr_zone_2_time_s, hr_zone_3_time_s, hr_zone_4_time_s, hr_zone_5_time_s, hr_zone_6_time_s, hr_zone_7_time_s, hr_zone_8_time_s";
 const DAY_HR_COLS = "player_id, date, avg_heart_rate, max_heart_rate, pct_avg_heart_rate, hr_zone_1_time_s, hr_zone_2_time_s, hr_zone_3_time_s, hr_zone_4_time_s, hr_zone_5_time_s, hr_zone_6_time_s, hr_zone_7_time_s, hr_zone_8_time_s";
 const DRILL_COLS = "id, drill_name, drill_code, category, stimulus_type, drill_format, player_load, duration_min, rest_between_reps_s, field_length_m, field_width_m, outfield_players, neutrals, total_players, area_per_player_m2";
+
+/** How far back the drills' earlier runs and the games on the same space are read. */
+const HISTORY_DAYS = 365;
+
+/** The session's drills before this day, and the team's games on about the same space up to it. */
+async function loadHistory(sb: SupabaseClient, teamId: string, date: string, ran: LibDrill[]): Promise<WhyHistory> {
+  if (!ran.length) return { games: [], rows: [] };
+  const games = await loadSpaceGames(sb, teamId, ran.map(whyDrillOfLib));
+  const from = new Date(`${date}T00:00:00Z`); from.setUTCDate(from.getUTCDate() - HISTORY_DAYS);
+  const ids = [...new Set([...ran.map((d) => d.id), ...games.map((d) => d.id)])];
+  return { games, rows: await loadRunsOf(sb, teamId, ids, { from: from.toISOString().slice(0, 10), to: date }) };
+}
 
 export async function loadDrillReport(sb: SupabaseClient, teamId: string, date: string, enough?: SessionEnough | null): Promise<DrillReport> {
   const rows = await fetchAllPages<DrillLoadRow>((from, to) =>
@@ -88,7 +102,17 @@ export async function loadDrillReport(sb: SupabaseClient, teamId: string, date: 
   const report = buildDrillReport({ sessionDate: date, rows, drills, plan, players, judged, sport: (team as { sport?: string | null } | null)?.sport ?? null, hrMax, dayRows });
   // Drill type per drill and set, against the players' own match level (best-effort: the report stands without it).
   if (report.state === "ok" && rows.length) {
-    try { attachStimulus(report, rows, drills, indexMatchRates(await loadMatchRates(sb, teamId, date))); } catch { /* shown without the type */ }
+    try {
+      const tied = new Set(rows.map((r) => r.drill_id));
+      const ran = drills.filter((d) => tied.has(d.id) && d.category !== "warmup");
+      const history = await loadHistory(sb, teamId, date, ran).catch((): WhyHistory => ({ games: [], rows: [] }));
+      const first = history.rows.reduce((a, r) => (r.session_date < a ? r.session_date : a), date);
+      const rates = await loadMatchRates(sb, teamId, first);
+      const idx = indexMatchRates(rates);
+      attachStimulus(report, rows, drills, idx);
+      // Why each one played as it did — beside the type, never needed for it.
+      try { attachWhy(report, rows, drills, idx, rates, history); } catch { /* shown without the explanation */ }
+    } catch { /* shown without the type */ }
   }
   return report;
 }

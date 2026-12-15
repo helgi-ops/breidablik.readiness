@@ -45,6 +45,23 @@ describe("buildDrillWhy", () => {
     expect(text(w, "flip")).toContain("Under about 40 m of high-speed running per player over the 9.0 min (it was 54 m), 5 m less in each set, would have made it mixed.");
   });
 
+  it("says how many players it was read on, and that a short drill moves easily", () => {
+    const long = why(P.flatMap((p) => [row(p, 1, 18), row(p, 2, 18)]));
+    expect(long?.confidence.en).toBe("4 players read.");
+    const rows = P.map((p) => row(p, 1, 12, { duration_min: 2 }));
+    const short = buildDrillWhy({ drill, planned: mixed, idx, rows, run: { date: DATE, sets: 1, min: 2, maxV: 25, pm: { dist: 140, hsr: 6, accel: 1, decel: 2 }, stimulus: stimulusOfRows(rows, DATE, idx) } });
+    expect(short?.confidence.en).toContain("Only 2.0 min: a few metres move the type a lot.");
+  });
+
+  it("does not print the same count twice when starts and stops sit right under the line", () => {
+    // 1.0 + 2.0 = 3.0 a minute = 149% of a 2.01 match level.
+    const near = indexMatchRates(rates.map((r) => ({ ...r, ad: 181 })));
+    const rows = P.map((p) => row(p, 1, 1));
+    const w = buildDrillWhy({ drill, planned: { type: "mechanical", source: "pitch", why: null }, idx: near, rows, run: { date: DATE, sets: 1, min: 3, maxV: 20, pm: { dist: 140, hsr: 0.3, accel: 1, decel: 2 }, stimulus: stimulusOfRows(rows, DATE, near) } });
+    expect(w?.type).toBe("light");
+    expect(text(w, "flip")).toContain("right under the line for mechanical");
+  });
+
   it("names the set that decides the type", () => {
     const w = why(P.flatMap((p) => [row(p, 1, 60), row(p, 2, 10), row(p, 3, 8)]), { planned: null });
     expect(w?.type).toBe("locomotive");

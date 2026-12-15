@@ -3,11 +3,12 @@
  * same layered read: <Verdict> (the drill that carried the most, rule-computed) → plain facts → per-drill / per-set
  * table → plan vs run → players → method. Shown, not judged; no AI. Renders nothing without periods.
  */
-import { BrandPage, Bullets, FactRow, Provenance, Section, Status, Table, Verdict, type Col, type Tone } from "@/components/pdf/brand";
+import { Body, BrandPage, Bullets, C, Card, FactRow, Label, Provenance, Section, Status, Table, Verdict, type Col, type Tone } from "@/components/pdf/brand";
 import type { PvaStatus } from "@/lib/micropulse/loadPlan/plannedVsActual";
 import { METRIC_LABEL, PER_MIN_DIGITS, PER_MIN_METRICS, type DrillReport, type MetricKey, type PerMinMetric } from "@/lib/micropulse/drillReport";
 import type { HrRead } from "@/lib/micropulse/drillReport/hr";
 import { STIMULUS_LABEL, STIMULUS_METHOD, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
+import { WHY_METHOD } from "@/lib/micropulse/drillIntensity/why";
 
 /** Type · HSR % · acc+brk % of the players' match level ("-" = no reading). */
 const typeCells = (s: StimulusRead | null | undefined): string[] => [
@@ -133,6 +134,9 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate, usual, mat
     }
   }
 
+  // Why each one played as it did, in the order it was run (2026-12-15).
+  const explained = drills.units.filter((u) => u.why);
+
   const planned = drills.units.filter((u) => u.plan);
   const players = [
     ...drills.units.flatMap((u) => u.stoodOut.map((s) => `${s.name} - ${u.label}: ${Math.round(Math.abs(s.ratio - 1) * 100)}% ${s.direction === "under" ? "below" : "above"} the squad's intensity`)),
@@ -165,6 +169,24 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate, usual, mat
         </Section>
       ) : null}
 
+      {showType ? (
+        <Section title="Type of each drill" hint="Against each player's own match level per minute: high-speed running and accelerations + braking, as a % of his matches. Locomotive / mixed / mechanical / light. Shown, not judged." wrap={false}>
+          <Bullets size={8} items={drills.units.filter((u) => u.stimulusText).map((u) => `${u.label} - ${u.stimulusText!.en}${u.pitchFix ? ` Pitch: ${u.pitchFix.en}` : ""}`)} />
+        </Section>
+      ) : null}
+      {explained.length ? (
+        <Section title="Why each drill played as it did" hint="What the type was read from, then what stands out beside it. GPS does not see the rules, the touches or the coaching: a difference from another drill or run is not a proven cause. Rules, not AI.">
+          {explained.map((u) => (
+            <Card key={u.key} style={{ marginBottom: 6 }} pad={9}>
+              <Label>{`${u.label} - ${STIMULUS_LABEL[u.why!.type].en}${u.planned ? (u.asPlanned ? " (as planned)" : ` (planned ${STIMULUS_LABEL[u.planned.type].en.toLowerCase()})`) : ""}`}</Label>
+              <Body size={9}>{u.why!.headline.en}</Body>
+              {u.why!.points.map((p) => <Body key={p.key} size={8.25} mt={1.5}>{`${p.label.en}: ${p.text.en}`}</Body>)}
+              <Body size={7.5} color={C.mute} mt={1.5}>{`Confidence: ${u.why!.confidence.en}`}</Body>
+            </Card>
+          ))}
+        </Section>
+      ) : null}
+
       <Section title="Each drill and set" hint="Per player: a set is the mean of the players in it; a drill adds its sets up. Share = of the squad's total over every period that day.">
         <Table cols={cols} rows={rows} size={7.75} dense rowTone={(i) => (isSet[i] ? null : "neutral")} />
       </Section>
@@ -175,11 +197,6 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate, usual, mat
         </Section>
       ) : null}
 
-      {showType ? (
-        <Section title="Type of each drill and set" hint="Against each player's own match level per minute: high-speed running and accelerations + braking, as a % of his matches. Locomotive / mixed / mechanical / light. Shown, not judged.">
-          <Bullets size={8} items={drills.units.filter((u) => u.stimulusText).map((u) => `${u.label} - ${u.stimulusText!.en}${u.pitchFix ? ` Pitch: ${u.pitchFix.en}` : ""}`)} />
-        </Section>
-      ) : null}
       {showType ? (
         <Section title="Type per set" hint="High-speed running and accelerations + braking as a % of the players' own match level per minute. Short = under 3 min: a few metres move it a lot." wrap={false}>
           <Table
@@ -234,7 +251,7 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate, usual, mat
         </Section>
       ) : null}
 
-      <Provenance>{`How it's calculated: ${drills.method.en}${showHr ? ` ${drills.hr.method.en}` : ""}${showType ? ` ${STIMULUS_METHOD.en}` : ""}`}</Provenance>
+      <Provenance>{`How it's calculated: ${drills.method.en}${showHr ? ` ${drills.hr.method.en}` : ""}${showType ? ` ${STIMULUS_METHOD.en}` : ""}${explained.length ? ` ${WHY_METHOD.en}` : ""}`}</Provenance>
     </BrandPage>
   );
 }
