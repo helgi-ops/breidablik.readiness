@@ -1455,9 +1455,10 @@ const RECAP_VERDICT: Record<"on" | "over" | "well_over" | "under" | "well_under"
 /**
  * "My GPS & movement numbers" (2026-12-15) — one button right under the decision on Today that opens the Dashboard's
  * GPS / IMA numbers on the player's latest GPS day (players could not find them: they sat in the Dashboard tab inside
- * the readiness card). Self-hides when he has no GPS day in the pager's reach (6 days).
+ * the readiness card). Always shown (Pro, football): a player who wore no vest still finds the page; when he has a GPS
+ * day in the pager's reach (6 days) the button opens on it, else on today.
  */
-function PlayerGpsButtonPortal({ activeTab, lang, onOpen }: { activeTab: DevPlayerTab; lang?: "IS" | "EN"; onOpen: (date: string) => void }) {
+function PlayerGpsButtonPortal({ activeTab, lang, onOpen }: { activeTab: DevPlayerTab; lang?: "IS" | "EN"; onOpen: (date: string | null) => void }) {
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
   const [date, setDate] = useState<string | null>(null);
   const is = lang === "IS";
@@ -1478,7 +1479,6 @@ function PlayerGpsButtonPortal({ activeTab, lang, onOpen }: { activeTab: DevPlay
   }, []);
 
   useEffect(() => {
-    if (!date) return;
     let cancelled = false;
     let attempts = 0;
     let observer: MutationObserver | null = null;
@@ -1506,9 +1506,9 @@ function PlayerGpsButtonPortal({ activeTab, lang, onOpen }: { activeTab: DevPlay
     };
     const t = window.setTimeout(place, 0);
     return () => { cancelled = true; window.clearTimeout(t); observer?.disconnect(); };
-  }, [date]);
+  }, []);
 
-  if (!mountNode || activeTab !== "today" || !date) return null;
+  if (!mountNode || activeTab !== "today") return null;
   return createPortal(
     <button
       type="button"
@@ -2902,6 +2902,7 @@ export default function DevPlayerClient() {
           lang={lang as "IS" | "EN"}
           onOpen={(date) => {
             setTab("dashboard");
+            // No GPS day in reach: the Dashboard opens on today and still scrolls to the numbers.
             window.setTimeout(() => {
               window.dispatchEvent(new CustomEvent("micropulse:gps-date", { detail: { date } }));
             }, 50);

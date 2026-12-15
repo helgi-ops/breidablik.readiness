@@ -5125,12 +5125,12 @@ export default function PlayerClient() {
   // pager to it (within its 6-day reach) and scroll the GPS numbers into view.
   useEffect(() => {
     const onGpsDate = (e: Event) => {
-      const date = (e as CustomEvent<{ date?: string }>).detail?.date;
-      if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > day) return;
+      const date = (e as CustomEvent<{ date?: string | null }>).detail?.date;
       const earliest = new Date(`${day}T00:00:00.000Z`);
       earliest.setUTCDate(earliest.getUTCDate() - 6);
-      if (new Date(`${date}T00:00:00.000Z`) < earliest) return;
-      if (date !== gpsDate) { setGpsDate(date); void reloadGpsForDate(date); }
+      const inReach = !!date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= day && new Date(`${date}T00:00:00.000Z`) >= earliest;
+      // A day in the pager's reach: move to it. None (no GPS lately): stay where the pager is and just scroll.
+      if (inReach && date !== gpsDate) { setGpsDate(date); void reloadGpsForDate(date); }
       window.setTimeout(() => document.getElementById("player-gps-numbers")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
     };
     window.addEventListener("micropulse:gps-date", onGpsDate);
