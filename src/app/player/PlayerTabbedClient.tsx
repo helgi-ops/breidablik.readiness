@@ -1452,6 +1452,79 @@ const RECAP_VERDICT: Record<"on" | "over" | "well_over" | "under" | "well_under"
   well_over:  { en: "Much bigger than your usual", is: "Mun stærri en venjulegur", dot: "#a83e28" },
 };
 
+/**
+ * "My GPS & movement numbers" (2026-12-15) — one button right under the decision on Today that opens the Dashboard's
+ * GPS / IMA numbers on the player's latest GPS day (players could not find them: they sat in the Dashboard tab inside
+ * the readiness card). Self-hides when he has no GPS day in the pager's reach (6 days).
+ */
+function PlayerGpsButtonPortal({ activeTab, lang, onOpen }: { activeTab: DevPlayerTab; lang?: "IS" | "EN"; onOpen: (date: string) => void }) {
+  const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
+  const [date, setDate] = useState<string | null>(null);
+  const is = lang === "IS";
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const token = session?.access_token;
+        if (!token) return;
+        const res = await fetch("/api/player/last-session", { headers: { Authorization: `Bearer ${token}` } });
+        const j = (await res.json()) as { show?: boolean; date?: string };
+        if (!cancelled && res.ok && j?.show && j.date) setDate(j.date);
+      } catch { /* optional button — never break Today */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!date) return;
+    let cancelled = false;
+    let attempts = 0;
+    let observer: MutationObserver | null = null;
+    const ensure = () => {
+      if (cancelled) return false;
+      const ateSlot = document.getElementById("dev-ate-command-card-slot");
+      const anchor = ateSlot ?? detectHeaderCard();
+      if (!anchor?.parentElement) return false;
+      let slot = document.getElementById("dev-gps-button-slot");
+      if (!slot) { slot = document.createElement("div"); slot.id = "dev-gps-button-slot"; }
+      if (slot.parentElement !== anchor.parentElement || slot.previousElementSibling !== anchor) {
+        anchor.parentElement.insertBefore(slot, anchor.nextSibling);
+      }
+      setMountNode((prev) => (prev === slot ? prev : slot));
+      return true;
+    };
+    const place = () => {
+      if (cancelled) return;
+      attempts += 1;
+      if (!ensure() && attempts < 25) window.setTimeout(place, 300);
+      else if (!observer && document.body) {
+        observer = new MutationObserver(() => { if (!document.getElementById("dev-gps-button-slot")?.isConnected) ensure(); });
+        observer.observe(document.body, { childList: true, subtree: true });
+      }
+    };
+    const t = window.setTimeout(place, 0);
+    return () => { cancelled = true; window.clearTimeout(t); observer?.disconnect(); };
+  }, [date]);
+
+  if (!mountNode || activeTab !== "today" || !date) return null;
+  return createPortal(
+    <button
+      type="button"
+      onClick={() => onOpen(date)}
+      className="mt-3 flex w-full items-center justify-between gap-3 rounded-2xl bg-[#2740e6] px-4 py-3 text-left text-white shadow-sm hover:bg-[#1f33c0]"
+    >
+      <span>
+        <span className="block text-[15px] font-bold leading-tight">{is ? "Tölurnar mínar — GPS og hreyfing" : "My numbers — GPS and movement"}</span>
+        <span className="block text-[12px] text-white/80">{is ? "Vegalengd, hraði, hraðanir og hvert drill eftir æfingar og leiki" : "Distance, speed, accelerations and each drill after training and matches"}</span>
+      </span>
+      <span aria-hidden className="text-[20px]">→</span>
+    </button>,
+    mountNode,
+  );
+}
+
 function PlayerTodayRecapPortal({ activeTab, lang, clubThemeColor }: { activeTab: DevPlayerTab; lang?: "IS" | "EN"; clubThemeColor?: string | null }) {
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
   const [data, setData] = useState<TodayRecap | null>(null);
@@ -2820,6 +2893,21 @@ export default function DevPlayerClient() {
           honest insight. Appears only once a real session lands (self-hides
           otherwise). Health-first framing; over-plan is a recovery nudge. */}
       <PlayerTodayRecapPortal activeTab={activeTab} lang={lang as "IS" | "EN"} clubThemeColor={clubThemeColor} />
+      {/* "My numbers — GPS and movement": one button under the decision that opens the Dashboard's GPS / IMA numbers on
+          the latest GPS day (players could not find them). Mounted after the other decision-anchored cards so it lands
+          right under the decision. GPS is Pro (FREE clubs: none); basketball has no GPS pager. */}
+      {isAtLeastPro && !freeLocked && !teamIsBasketball && (
+        <PlayerGpsButtonPortal
+          activeTab={activeTab}
+          lang={lang as "IS" | "EN"}
+          onOpen={(date) => {
+            setTab("dashboard");
+            window.setTimeout(() => {
+              window.dispatchEvent(new CustomEvent("micropulse:gps-date", { detail: { date } }));
+            }, 50);
+          }}
+        />
+      )}
       {/* Return-to-training progress — an encouraging "where am I in my ramp"
           card, shown on Today only while the player has an active graded-return
           plan (self-hides otherwise). Not gated by wellness: an injured player

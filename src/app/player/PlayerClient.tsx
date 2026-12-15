@@ -5121,6 +5121,22 @@ export default function PlayerClient() {
     void reloadGpsForDate(next);
   }, [gpsDate, day, reloadGpsForDate]);
 
+  // The "My numbers — GPS and movement" button on Today opens the Dashboard and sends the latest GPS day here: move the
+  // pager to it (within its 6-day reach) and scroll the GPS numbers into view.
+  useEffect(() => {
+    const onGpsDate = (e: Event) => {
+      const date = (e as CustomEvent<{ date?: string }>).detail?.date;
+      if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > day) return;
+      const earliest = new Date(`${day}T00:00:00.000Z`);
+      earliest.setUTCDate(earliest.getUTCDate() - 6);
+      if (new Date(`${date}T00:00:00.000Z`) < earliest) return;
+      if (date !== gpsDate) { setGpsDate(date); void reloadGpsForDate(date); }
+      window.setTimeout(() => document.getElementById("player-gps-numbers")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+    };
+    window.addEventListener("micropulse:gps-date", onGpsDate);
+    return () => window.removeEventListener("micropulse:gps-date", onGpsDate);
+  }, [day, gpsDate, reloadGpsForDate]);
+
   // GPS duration auto-fill: query player_external_load_daily for the selected date
   useEffect(() => {
     const playerId = profile?.player_id ?? selectedPlayerId;
@@ -7898,7 +7914,7 @@ export default function PlayerClient() {
 
                   {/* GPS / Catapult external-load pager — football/GPS only; hidden for basketball (no GPS indoors). */}
                   {!teamIsBasketball && (
-                  <div className="mt-5">
+                  <div className="mt-5 scroll-mt-4" id="player-gps-numbers">
                     <div className={`rounded-xl border px-4 py-3 ${gpsDate === day ? "border-zinc-200 bg-zinc-50" : "border-blue-200 bg-blue-50"}`}>
                       <div className="flex items-center justify-between">
                         <button
