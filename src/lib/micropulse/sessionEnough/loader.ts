@@ -68,7 +68,7 @@ export async function fetchRows(sb: SupabaseClient, playerIds: string[], filter:
 }
 
 /** Signed MD offset from the fixture list, or null when no match is near enough to give the day a role. */
-function fixtureOffset(date: string, matchDates: string[]): number | null {
+export function fixtureOffset(date: string, matchDates: string[]): number | null {
   const t = Date.parse(`${date}T00:00:00Z`);
   const near = matchDates.some((m) => { const d = (Date.parse(`${m}T00:00:00Z`) - t) / DAY; return (d >= 0 && d <= 13) || (d < 0 && d >= -2); });
   return near ? mdOffsetForDate(date, matchDates) : null;
@@ -80,7 +80,7 @@ const pctForOffset = (off: number | null): number | null => {
 };
 
 /** Planned day-type per date: Meso activation/top-up label → Week-setup pitch stimulus → Meso stimulus → MD+1 default. */
-async function resolveDayTypes(
+export async function resolveDayTypes(
   sb: SupabaseClient, teamId: string, days: Array<{ date: string; mdLabel: string | null }>,
 ): Promise<Map<string, { dayType: EnoughDayType | null; source: "week_setup" | "meso" | "md" | null }>> {
   const out = new Map<string, { dayType: EnoughDayType | null; source: "week_setup" | "meso" | "md" | null }>();

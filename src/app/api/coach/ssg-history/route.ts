@@ -1,5 +1,5 @@
 /**
- * GET /api/coach/ssg-history[?format=<drill id>|?view=intensity] — the coach's drill-intensity / SSG page (2026-12-10).
+ * GET /api/coach/ssg-history[?format=<drill id>|?view=intensity|?view=weeks] — the coach's drill-intensity / SSG page (2026-12-10).
  *
  * `view=intensity` (2026-12-11): every drill the team has run with GPS, drill against drill, per player per minute.
  *
@@ -16,6 +16,8 @@ import { requireCoachAccessForTeam } from "@/lib/session-rpe/server";
 import { authErrorToResponse } from "@/lib/auth/httpError";
 import { loadSsgDetail, loadSsgOverview } from "@/lib/micropulse/ssgHistory/loader";
 import { loadDrillIntensity } from "@/lib/micropulse/drillIntensity/loader";
+import { loadDrillWeeks } from "@/lib/micropulse/drillIntensity/weekLoader";
+import { WEEK_METHOD } from "@/lib/micropulse/drillIntensity/week";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,6 +38,11 @@ export async function GET(req: Request) {
       const [detail, teamName] = await Promise.all([loadSsgDetail(sb, teamId, format), teamNameOf()]);
       if (!detail) return NextResponse.json({ error: "Drill not found for this team" }, { status: 404 });
       return NextResponse.json({ ok: true, teamId, teamName, detail });
+    }
+
+    if (params.get("view") === "weeks") {
+      const [weeks, teamName] = await Promise.all([loadDrillWeeks(sb, teamId), teamNameOf()]);
+      return NextResponse.json({ ok: true, teamId, teamName, weeks, method: WEEK_METHOD });
     }
 
     if (params.get("view") === "intensity") {

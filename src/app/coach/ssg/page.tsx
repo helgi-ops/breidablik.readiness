@@ -26,12 +26,13 @@ import {
   INTENSITY_DIGITS, INTENSITY_METRICS, STEADY_RUNS, shortDrillName,
   peakText, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric,
 } from "@/lib/micropulse/drillIntensity";
+import type { DrillWeek, WeekDrill } from "@/lib/micropulse/drillIntensity/week";
 import { LOCO_HSR_PCT, MECH_AD_PCT, MIXED_HSR_PCT, STIMULUS_LABEL, STIMULUS_METHOD, stimulusReason, type MeasuredStimulus, type StimulusHitRate, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 
 const CARD = "rounded-2xl bg-white shadow-card";
 const COLS: MetricKey[] = ["pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
 type Scope = "guide" | "run" | "all";
-type View = "compare" | "ssg";
+type View = "compare" | "ssg" | "week";
 
 const isPm = (k: MetricKey): k is PerMinMetric => (PER_MIN_METRICS as readonly MetricKey[]).includes(k);
 const dec = (n: number, digits: number, is: boolean) => { const s = n.toFixed(digits); return is ? s.replace(".", ",") : s; };
@@ -136,8 +137,32 @@ export default function SsgPage() {
   const [scope, setScope] = React.useState<Scope>("guide");
   const [side, setSide] = React.useState<string>("all");
   const [perMin, setPerMin] = React.useState(true);
-  const [view, setView] = React.useState<View>(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("view") === "ssg" ? "ssg" : "compare"));
+  const [view, setView] = React.useState<View>(() => {
+    const v = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("view") : null;
+    return v === "ssg" || v === "week" ? v : "compare";
+  });
   const [intensity, setIntensity] = React.useState<DrillIntensity | null>(null);
+  const [weeks, setWeeks] = React.useState<{ weeks: DrillWeek[]; method: Bi } | null>(null);
+
+  React.useEffect(() => {
+    if (view !== "week") return;
+    let off = false;
+    (async () => {
+      try {
+        const res = await authFetch("/api/coach/ssg-history?view=weeks", { cache: "no-store" });
+        const json = await res.json();
+        if (off) return;
+        if (!res.ok || !json.ok) { setErr(json.error ?? "Could not read the weeks."); return; }
+        setErr(null);
+        setTeamId((t) => t ?? json.teamId ?? null);
+        setTeamName((t) => t ?? json.teamName ?? null);
+        setWeeks({ weeks: json.weeks as DrillWeek[], method: json.method as Bi });
+      } catch {
+        if (!off) setErr("Could not read the weeks.");
+      }
+    })();
+    return () => { off = true; };
+  }, [reload, view]);
 
   // Each view reads only its own data (the two reads are not small): the table on "Drill against drill", the games on
   // the SSG view. Both also give the team id the tie/untie buttons need.
@@ -206,7 +231,7 @@ export default function SsgPage() {
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       url.searchParams.delete("format");
-      if (v === "ssg") url.searchParams.set("view", "ssg"); else url.searchParams.delete("view");
+      if (v !== "compare") url.searchParams.set("view", v); else url.searchParams.delete("view");
       window.history.replaceState(null, "", url.toString());
     }
   };
@@ -217,7 +242,7 @@ export default function SsgPage() {
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       if (id) url.searchParams.set("format", id); else url.searchParams.delete("format");
-      if (view === "ssg") url.searchParams.set("view", "ssg"); else url.searchParams.delete("view");
+      if (view !== "compare") url.searchParams.set("view", view); else url.searchParams.delete("view");
       window.history.replaceState(null, "", url.toString());
       window.scrollTo({ top: 0 });
     }
@@ -306,6 +331,7 @@ export default function SsgPage() {
         {([
           { k: "compare" as View, label: T("Drill against drill", "Drill á móti drilli") },
           { k: "ssg" as View, label: T("Small-sided games, run by run", "Lítil spil, keyrsla fyrir keyrslu") },
+          { k: "week" as View, label: T("The week: planned against played", "Vikan: áætlað á móti spiluðu") },
         ]).map((o) => (
           <button key={o.k} type="button" role="tab" aria-selected={!sel && view === o.k} onClick={() => switchView(o.k)}
             className={`px-3 py-1.5 font-semibold ${!sel && view === o.k ? "bg-[#2740e6] text-white" : "text-slate-600 hover:bg-slate-50"}`}>{o.label}</button>
@@ -315,15 +341,18 @@ export default function SsgPage() {
       {err ? <p className="text-[13px] text-[#a83e28]">{err}</p> : null}
       {!sel && view === "ssg" && !overview && !err ? <p className="text-[13px] text-slate-500">{T("Reading the small-sided games…", "Les litlu spilin…")}</p> : null}
       {!sel && view === "compare" && !intensity && !err ? <p className="text-[13px] text-slate-500">{T("Reading the drills…", "Les drillin…")}</p> : null}
+      {!sel && view === "week" && !weeks && !err ? <p className="text-[13px] text-slate-500">{T("Reading the weeks…", "Les vikurnar…")}</p> : null}
 
       {sel ? (
         <>
-          <button type="button" onClick={() => open(null)} className="text-[13px] font-medium text-[#2740e6] hover:underline">← {view === "ssg" ? T("All games", "Öll spil") : T("All drills", "Öll drill")}</button>
+          <button type="button" onClick={() => open(null)} className="text-[13px] font-medium text-[#2740e6] hover:underline">← {view === "ssg" ? T("All games", "Öll spil") : view === "week" ? T("The week", "Vikan") : T("All drills", "Öll drill")}</button>
           {!detail && !err ? <p className="text-[13px] text-slate-500">{T("Reading the runs…", "Les keyrslurnar…")}</p> : null}
           {detail ? <Detail d={detail} is={is} L={L} T={T} perMin={perMin} setPerMin={setPerMin} onUntie={(run) => assign(run.date, run.periods.map((p) => p.norm), null)} /> : null}
         </>
       ) : view === "compare" ? (
         intensity ? <IntensityView d={intensity} is={is} L={L} T={T} onOpen={(id) => open(id)} teamName={teamName} /> : null
+      ) : view === "week" ? (
+        weeks ? <WeekView weeks={weeks.weeks} method={weeks.method} is={is} L={L} T={T} onOpen={(id) => open(id)} /> : null
       ) : overview ? (
         <>
           {/* (0) + (1) */}
@@ -382,6 +411,81 @@ export default function SsgPage() {
         </>
       ) : null}
     </div>
+  );
+}
+
+const STATUS_TEXT: Record<WeekDrill["status"], { en: string; is: string }> = {
+  on: { en: "gave the day's type", is: "gaf gerð dagsins" },
+  missed: { en: "missed its type", is: "missti gerðina" },
+  other_plan: { en: "planned for another type", is: "skipulagt fyrir aðra gerð" },
+  light: { en: "light / technical — not counted", is: "létt / tækni — ekki talið" },
+  untyped: { en: "no type to read", is: "engin gerð til að lesa" },
+  not_judged: { en: "shown, not judged", is: "sýnt, ekki metið" },
+};
+const GOAL_LABEL: Record<string, { en: string; is: string }> = {
+  mechanical: { en: "Mechanical day", is: "Vélrænn dagur" },
+  locomotive: { en: "Locomotive day", is: "Hlaupadagur" },
+  mixed: { en: "Mixed day", is: "Blandaður dagur" },
+  activation: { en: "Activation day", is: "Virkjunardagur" },
+  topup: { en: "Top-up day", is: "Uppbótardagur" },
+};
+
+/** Lið 3: each training day's goal against what its drills played as, one week at a time. */
+function WeekView({ weeks, method, is, L, T, onOpen }: {
+  weeks: DrillWeek[]; method: Bi; is: boolean; L: (b: Bi) => string; T: (en: string, isText: string) => string; onOpen: (id: string) => void;
+}) {
+  const [i, setI] = React.useState(0);
+  if (!weeks.length) return <p className="text-[13px] text-slate-500">{T("No drill has a run with GPS yet.", "Ekkert drill er með keyrslu með GPS enn.")}</p>;
+  const w = weeks[Math.min(i, weeks.length - 1)];
+  const dayName = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(is ? "is-IS" : "en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
+  const end = new Date(Date.parse(`${w.weekStart}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+  const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(is ? "is-IS" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const typeName = (t: string | null) => (t ? L(STIMULUS_LABEL[t as keyof typeof STIMULUS_LABEL] ?? { en: t, is: t }) : "—");
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <button type="button" disabled={i >= weeks.length - 1} onClick={() => setI(i + 1)} className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">← {T("Earlier", "Fyrr")}</button>
+        <span className="font-semibold text-slate-900">{T("Week of", "Vika")} {short(w.weekStart)} – {short(end)}</span>
+        <button type="button" disabled={i === 0} onClick={() => setI(i - 1)} className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">{T("Later", "Síðar")} →</button>
+      </div>
+
+      {/* (0) + (1) */}
+      <section className={`${CARD} p-4 md:p-5`}>
+        <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{T("Rules compute — not AI · shown, not judged", "Reglur reikna — ekki AI · sýnt, ekki dæmt")}</p>
+        <p className="mt-2 font-[family-name:var(--font-display)] text-[19px] font-semibold leading-snug text-slate-900">{L(w.verdict)}</p>
+        <Facts facts={w.facts} L={L} />
+        <p className="mt-2 text-[12px] text-slate-500">{T("Confidence", "Vissa")}: {L(w.confidence)}</p>
+      </section>
+
+      {w.days.map((d) => (
+        <section key={d.date} className={`${CARD} p-4 md:p-5`}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-[15px] font-semibold capitalize text-slate-900">{dayName(d.date)}</h2>
+            <span className="text-[12px] text-slate-500">
+              {d.mdLabel ?? ""}{d.mdLabel && d.goal ? " · " : ""}{d.goal ? L(GOAL_LABEL[d.goal] ?? { en: d.goal, is: d.goal }) : ""}
+            </span>
+          </div>
+          <p className="mt-1 text-[13.5px] text-slate-700">{L(d.line)}</p>
+          <ul className="mt-2 divide-y divide-slate-100 text-[13px]">
+            {d.drills.map((x, k) => (
+              <li key={`${x.id}-${k}`} className="py-1.5">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                  <button type="button" onClick={() => onOpen(x.id)} className="font-medium text-[#2740e6] hover:underline">{x.code ? `${x.code} · ` : ""}{x.name}</button>
+                  <span className="text-slate-600">{T("planned", "áætlað")} {typeName(x.planned)} → {T("played", "spilaðist")} {typeName(x.played)}</span>
+                  {x.min != null ? <span className="text-slate-500">{Math.round(x.min)} {T("min", "mín.")}</span> : null}
+                  <span className={`rounded px-1.5 py-0.5 text-[11.5px] font-semibold ${x.status === "missed" || x.status === "other_plan" ? "bg-[#2740e6]/10 text-[#2740e6]" : "bg-slate-100 text-slate-600"}`}>{L(STATUS_TEXT[x.status])}</span>
+                </div>
+                {x.pitchFix ? <p className="mt-0.5 text-[12.5px] text-slate-600"><span className="font-semibold">{T("Pitch", "Völlur")}:</span> {L(x.pitchFix)}</p> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+
+      <ShowDetails label={{ EN: "How this is counted", IS: "Hvernig þetta er talið" }}>
+        <p className="text-[13px] leading-relaxed text-slate-600">{L(method)}</p>
+      </ShowDetails>
+    </>
   );
 }
 
