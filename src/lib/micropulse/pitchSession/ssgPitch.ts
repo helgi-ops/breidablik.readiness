@@ -24,6 +24,8 @@ export const MATCH_AREA = {
 } as const;
 /** Under this ApP a game is mechanical: many accelerations and stops, little high-speed running (de Dios-Álvarez 2024). */
 export const TIGHT_AREA = 100;
+/** From this ApP a game on goals is read as locomotive (the SSG guide; between TIGHT_AREA and this = mixed). */
+export const OPEN_AREA_GOALS = 200;
 /** A high-speed day wants at least this ApP with keepers (MicroPulse rounds Riboli's 262 m² down). */
 export const HIGH_SPEED_AREA_GOALS = 250;
 /** Sprints need near-match space (Riboli 2020: ~295–316 m²). */
@@ -109,8 +111,8 @@ export function suggestStimulusFromArea(input: { category: string | null | undef
   if (a < TIGHT_AREA) {
     return { type: "mechanical", why: { en: `${m2} m²/player: under ${TIGHT_AREA} m² gives the most accelerations and stops, little high-speed running.`, is: `${m2} m²/leikm.: undir ${TIGHT_AREA} m² gefur flestar hraðanir og stopp, lítið af hraðahlaupum.` } };
   }
-  if (a >= 200) {
-    return { type: "locomotive", why: { en: `${m2} m²/player: a game on goals from 200 m² gives running and high-speed running (match level ~${MATCH_AREA.goals.highSpeed} m²).`, is: `${m2} m²/leikm.: leikur á mörk frá 200 m² gefur hlaup og hraðahlaup (á við leik ~${MATCH_AREA.goals.highSpeed} m²).` } };
+  if (a >= OPEN_AREA_GOALS) {
+    return { type: "locomotive", why: { en: `${m2} m²/player: a game on goals from ${OPEN_AREA_GOALS} m² gives running and high-speed running (match level ~${MATCH_AREA.goals.highSpeed} m²).`, is: `${m2} m²/leikm.: leikur á mörk frá ${OPEN_AREA_GOALS} m² gefur hlaup og hraðahlaup (á við leik ~${MATCH_AREA.goals.highSpeed} m²).` } };
   }
   return { type: "mixed", why: { en: `${m2} m²/player: between tight and open, running and accelerations both.`, is: `${m2} m²/leikm.: milli þröngs og opins, bæði hlaup og hraðanir.` } };
 }

@@ -230,6 +230,8 @@ export type DrillUnit = {
   stimulus?: StimulusRead | null;
   planned?: PlannedStimulus | null;
   stimulusText?: Bi | null;
+  /** When it missed the planned type: the pitch that would more likely give it (pitchFix; a suggestion). */
+  pitchFix?: Bi | null;
   asPlanned?: boolean | null;
 };
 

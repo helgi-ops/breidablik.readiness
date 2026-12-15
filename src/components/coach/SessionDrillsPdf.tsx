@@ -177,7 +177,7 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate, usual, mat
 
       {showType ? (
         <Section title="Type of each drill and set" hint="Against each player's own match level per minute: high-speed running and accelerations + braking, as a % of his matches. Locomotive / mixed / mechanical / light. Shown, not judged.">
-          <Bullets size={8} items={drills.units.filter((u) => u.stimulusText).map((u) => `${u.label} - ${u.stimulusText!.en}`)} />
+          <Bullets size={8} items={drills.units.filter((u) => u.stimulusText).map((u) => `${u.label} - ${u.stimulusText!.en}${u.pitchFix ? ` Pitch: ${u.pitchFix.en}` : ""}`)} />
         </Section>
       ) : null}
       {showType ? (

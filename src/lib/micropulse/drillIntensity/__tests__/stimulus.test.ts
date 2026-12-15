@@ -121,3 +121,48 @@ describe("stimulusHitRate", () => {
     expect(stimulusHitRate(mixed, [run(null)])).toBeNull();
   });
 });
+
+describe("pitchFix", () => {
+  const M24 = { category: "ssg", drill_format: "10v10+GK", field_length_m: 60, field_width_m: 38, area_per_player_m2: 114 };
+  const mixed = { type: "mixed" as const, source: "pitch" as const, why: null };
+
+  it("planned mixed, played mechanical, already in the mixed band: 25% more space, same shape, or fewer players", async () => {
+    const { pitchFix } = await import("../stimulus");
+    const f = pitchFix(mixed, { type: "mechanical", hsrPct: 23, adPct: 196 }, M24);
+    // 114 × 1.25 = 142.5 → 145 m²; 20 players × 145 = 2900 m² at 60:38 → 68 × 43; 2280 / 145 = 15.7 → 8v8 (142.5 m²).
+    expect(f?.en).toBe("To make it mixed: about 145 m² per player (now 114) — 68 × 43 m for the same 20 outfield players, or 8 outfield players a side on the same 60 × 38 m. More space per player gives more high-speed running (Riboli 2020). A suggestion, not a rule: rules, touches and coaching change it too.");
+    expect(f?.is).toContain("Til að fá blandað: um 145 m² á leikmann (nú 114)");
+  });
+
+  it("planned mechanical, played mixed on 120 m²: just inside the 100 m² edge, less space", async () => {
+    const { pitchFix } = await import("../stimulus");
+    const f = pitchFix({ type: "mechanical", source: "library", why: null }, { type: "mixed", hsrPct: 40, adPct: 160 }, { ...M24, area_per_player_m2: 120, field_length_m: 60, field_width_m: 40 });
+    expect(f?.en).toMatch(/^To make it mechanical: about 90 m² per player \(now 120\)/);
+    expect(f?.en).toContain("Less space per player");
+  });
+
+  it("as planned, technical, no pitch size or not a game: no suggestion", async () => {
+    const { pitchFix } = await import("../stimulus");
+    expect(pitchFix(mixed, { type: "mixed", hsrPct: 40, adPct: 150 }, M24)).toBeNull();
+    expect(pitchFix({ type: "technical", source: "library", why: null }, { type: "mixed", hsrPct: 40, adPct: 150 }, M24)).toBeNull();
+    expect(pitchFix(mixed, { type: "mechanical", hsrPct: 20, adPct: 200 }, { ...M24, area_per_player_m2: null })).toBeNull();
+    expect(pitchFix(mixed, { type: "mechanical", hsrPct: 20, adPct: 200 }, { ...M24, category: "finishing" })).toBeNull();
+  });
+
+  it("at the top of the band there is no more space to give inside it: no suggestion", async () => {
+    const { pitchFix } = await import("../stimulus");
+    expect(pitchFix(mixed, { type: "mechanical", hsrPct: 20, adPct: 200 }, { ...M24, area_per_player_m2: 190 })).toBeNull();
+  });
+});
+
+describe("pitchFix — small changes and shape", () => {
+  it("a change under 10% is no suggestion; a square pitch is written long side first", async () => {
+    const { pitchFix } = await import("../stimulus");
+    // Planned mixed, played locomotive on 114 m²: the band's floor (110) is only 4 m² away → nothing.
+    expect(pitchFix({ type: "mixed", source: "pitch", why: null }, { type: "locomotive", hsrPct: 76, adPct: 136 },
+      { category: "ssg", drill_format: "10v10+GK", field_length_m: 60, field_width_m: 38, area_per_player_m2: 114 })).toBeNull();
+    const f = pitchFix({ type: "mixed", source: "library", why: null }, { type: "mechanical", hsrPct: 8, adPct: 233 },
+      { category: "possession", drill_format: "9v9+3", field_length_m: 38, field_width_m: 38, area_per_player_m2: 69 });
+    expect(f?.en).toContain("43 × 42 m for the same 21 outfield players");
+  });
+});

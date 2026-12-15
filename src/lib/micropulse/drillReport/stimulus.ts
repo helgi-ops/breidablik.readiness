@@ -6,7 +6,7 @@
  * fewer than MIN_TYPE_PLAYERS players (one player's fitness run) and a cool-down get no type.
  */
 import {
-  plannedStimulus, stimulusOfRows, stimulusBySet, stimulusVerdict, STIMULUS_LABEL,
+  pitchFix, plannedStimulus, stimulusOfRows, stimulusBySet, stimulusVerdict, STIMULUS_LABEL,
   type Bi, type MatchRateIndex,
 } from "@/lib/micropulse/drillIntensity/stimulus";
 import type { DrillLoadRow, DrillReport, LibDrill } from "./index";
@@ -34,6 +34,7 @@ export function attachStimulus(report: DrillReport, rows: ReadonlyArray<DrillLoa
     const v = stimulusVerdict(u.planned, u.stimulus);
     u.stimulusText = v?.text ?? null;
     u.asPlanned = v?.asPlanned ?? null;
+    u.pitchFix = d && u.asPlanned === false ? pitchFix(u.planned, u.stimulus, d) : null;
     if (u.stimulus?.type) {
       const w = STIMULUS_LABEL[u.stimulus.type];
       const tag: Bi = u.asPlanned === true ? { en: " (as planned)", is: " (eins og áætlað)" }

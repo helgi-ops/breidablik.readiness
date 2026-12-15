@@ -734,6 +734,11 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
                 <span className="font-semibold">{T("Run by run", "Keyrsla fyrir keyrslu")}:</span> {L(d.hitRate.text)}
               </p>
             ) : null}
+            {d.pitchFix ? (
+              <p className="mt-1 text-[14px] leading-relaxed text-slate-800">
+                <span className="font-semibold">{T("Pitch", "Völlur")}:</span> {L(d.pitchFix)}
+              </p>
+            ) : null}
             {d.measured && (d.measured.squadRef || d.measured.missing) ? (
               <p className="mt-1 text-[12px] text-slate-500">
                 {T(`${d.measured.players} players read`, `${d.measured.players} leikmenn lesnir`)}

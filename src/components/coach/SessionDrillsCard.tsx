@@ -166,7 +166,10 @@ export default function SessionDrillsCard({ drills, bare = false }: { drills: Dr
               <div className="mb-1 text-[12px] font-semibold text-slate-800">{L({ en: "Type of each drill", is: "Gerð hverrar æfingar" })}</div>
               <ul className="space-y-1 text-[11.5px] text-slate-700">
                 {drills.units.filter((u) => u.stimulusText).map((u) => (
-                  <li key={u.key}><span className="font-medium">{u.label}</span> — {L(u.stimulusText!)}</li>
+                  <li key={u.key}>
+                    <span className="font-medium">{u.label}</span> — {L(u.stimulusText!)}
+                    {u.pitchFix ? <span className="mt-0.5 block text-slate-600"><span className="font-semibold text-[#2740e6]">{L({ en: "Pitch", is: "Völlur" })}</span> · {L(u.pitchFix)}</span> : null}
+                  </li>
                 ))}
               </ul>
               <p className="mt-1 text-[10.5px] leading-snug text-slate-400">{L(STIMULUS_METHOD)}</p>

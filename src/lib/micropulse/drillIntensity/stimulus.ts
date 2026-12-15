@@ -27,7 +27,10 @@
  * Shown, never judged: no colour, never the readiness colour, the load target or the daily decision. Rules, not AI.
  */
 import { restingKeys, type DrillLoadRow } from "@/lib/micropulse/drillReport";
-import { suggestStimulusFromArea, type SsgStimulus } from "@/lib/micropulse/pitchSession/ssgPitch";
+import {
+  MATCH_AREA, OPEN_AREA_GOALS, POSSESSION_TIGHT_AREA, SHAPE, TIGHT_AREA,
+  isPossession, parseDrillFormat, pitchDims, suggestStimulusFromArea, type SsgStimulus,
+} from "@/lib/micropulse/pitchSession/ssgPitch";
 
 export type Bi = { en: string; is: string };
 export type MeasuredStimulus = "mechanical" | "mixed" | "locomotive" | "light";
@@ -437,5 +440,87 @@ export function stimulusHitRate(planned: PlannedStimulus | null, runs: ReadonlyA
       is: `Gaf áætlaða gerð (${want.is.toLowerCase()}) í ${hits} af ${typed} ${runWord(typed, "is")}${rest.is ? ` — ${rest.is}` : ""}.${few.is}`,
     },
     short: { en: `${hits} of ${typed}`, is: `${hits} af ${typed}` },
+  };
+}
+
+/** A drill that missed its planned type and already sits in the pitch-size band for it moves this share of its
+ *  space per player (MicroPulse's step, December 2026 — not a number from a study). */
+export const FIX_STEP = 0.25;
+/** A drill outside the band is moved this far inside the band's edge, so the suggestion is not on the line. */
+export const FIX_EDGE = 0.1;
+
+/**
+ * Lið 2 (2026-12-15): when a drill missed its planned type, the pitch that would more likely give it — the same pitch
+ * shape and players on more (or less) space, and the same pitch with fewer (or more) players. Space per player is
+ * what sets the type in a game (Riboli 2020; de Dios-Álvarez 2024): too little high-speed running → more space; too
+ * much running for mechanical → less. Target: the planned type's band from the pitch rule (suggestStimulusFromArea;
+ * goals < 100 / 100–200 / 200+ m², possession < 60 / 60–165 / 165+); outside it → just inside its edge (FIX_EDGE);
+ * already inside (it should have given the type and did not) → FIX_STEP more or less, kept inside the band. Games on
+ * goals and possession only; null when the pitch is not the lever (technical overload, no pitch size, at the band's
+ * edge) or the suggestion would not fit on a full pitch. A suggestion for the coach, never a rule.
+ */
+export function pitchFix(
+  planned: PlannedStimulus | null,
+  s: Pick<StimulusRead, "type" | "hsrPct" | "adPct"> | null,
+  d: { category?: string | null; drill_format?: string | null; field_length_m?: number | string | null; field_width_m?: number | string | null; area_per_player_m2?: number | string | null },
+): Bi | null {
+  if (!planned || !s?.type || samePlan(planned.type, s.type) || planned.type === "technical") return null;
+  const cat = String(d.category ?? "").toLowerCase();
+  if (cat !== "ssg" && cat !== "possession") return null;
+  const h = s.hsrPct, a = s.adPct;
+  let dir: "more" | "less" | null = null;
+  if (planned.type === "locomotive" && h != null && h < LOCO_HSR_PCT) dir = "more";
+  else if (planned.type === "mixed" && h != null && h < MIXED_HSR_PCT) dir = "more";
+  else if (planned.type === "mixed" && h != null && h >= LOCO_HSR_PCT) dir = "less";
+  else if (planned.type === "mechanical" && ((h != null && h >= MIXED_HSR_PCT) || (a != null && a < MECH_AD_PCT))) dir = "less";
+  if (!dir) return null;
+  const n = (v: unknown) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+  const cur = n(d.area_per_player_m2), len = n(d.field_length_m), wid = n(d.field_width_m);
+  if (cur == null || !(cur > 0)) return null;
+  const poss = isPossession(d.category, d.drill_format);
+  const bands: Record<"mechanical" | "mixed" | "locomotive", [number, number]> = poss
+    ? { mechanical: [0, POSSESSION_TIGHT_AREA], mixed: [POSSESSION_TIGHT_AREA, MATCH_AREA.possession.highSpeed], locomotive: [MATCH_AREA.possession.highSpeed, Infinity] }
+    : { mechanical: [0, TIGHT_AREA], mixed: [TIGHT_AREA, OPEN_AREA_GOALS], locomotive: [OPEN_AREA_GOALS, Infinity] };
+  const [lo, hi] = bands[planned.type];
+  let t: number;
+  if (dir === "more") {
+    t = cur < lo ? lo * (1 + FIX_EDGE) : cur * (1 + FIX_STEP);
+    if (Number.isFinite(hi)) t = Math.min(t, hi * (1 - FIX_EDGE));
+  } else {
+    t = cur > hi ? hi * (1 - FIX_EDGE) : cur * (1 - FIX_STEP);
+    if (lo > 0) t = Math.max(t, lo * (1 + FIX_EDGE));
+  }
+  t = Math.round(t / 5) * 5;
+  // A change of under FIX_EDGE (10%) is no lever: the drill sits at its band's edge, the pitch is not what to change.
+  if (dir === "more" ? t <= cur * (1 + FIX_EDGE) : t >= cur * (1 - FIX_EDGE)) return null;
+  const f = parseDrillFormat(d.drill_format);
+  const total = len != null && wid != null ? len * wid : null;
+  const outfield = total != null ? Math.round(total / cur) : f?.outfield ?? null;
+  if (!outfield) return null;
+  const shape = len != null && wid != null ? Math.max(len, wid) / Math.min(len, wid) : poss ? SHAPE.possession : SHAPE.goals;
+  const dims = pitchDims(outfield, t, shape);
+  // The same pitch with fewer (or more) players: an even number, so the teams stay equal, still the right way.
+  let alt: number | null = null;
+  if (total != null && (!f || (f.floaters === 0 && f.teams.length === 2 && f.teams[0] === f.teams[1]))) {
+    let k = 2 * Math.round(total / t / 2);
+    if (dir === "more" && total / k <= cur) k -= 2;
+    if (dir === "less" && total / k >= cur) k += 2;
+    if (k >= 4 && k !== outfield) alt = k / 2;
+  }
+  if (!dims && !alt) return null;
+  const want = STIMULUS_LABEL[planned.type];
+  const same = len != null && wid != null ? `${Math.round(Math.max(len, wid))} × ${Math.round(Math.min(len, wid))} m` : null;
+  const en: string[] = [], is: string[] = [];
+  if (dims) {
+    const long = Math.max(dims.length, dims.width), short = Math.min(dims.length, dims.width);
+    en.push(`${long} × ${short} m for the same ${outfield} outfield players`); is.push(`${long} × ${short} m fyrir sömu ${outfield} útileikmenn`);
+  }
+  if (alt && same) { en.push(`${alt} outfield players a side on the same ${same}`); is.push(`${alt} útileikmenn í liði á sama ${same}`); }
+  const why: Bi = dir === "more"
+    ? { en: "More space per player gives more high-speed running (Riboli 2020).", is: "Meira pláss á leikmann gefur meira háhraðahlaup (Riboli 2020)." }
+    : { en: "Less space per player gives less running and more starts and stops (de Dios-Álvarez 2024).", is: "Minna pláss á leikmann gefur minna hlaup og fleiri hraðanir og stopp (de Dios-Álvarez 2024)." };
+  return {
+    en: `To make it ${want.en.toLowerCase()}: about ${t} m² per player (now ${Math.round(cur)}) — ${en.join(", or ")}. ${why.en} A suggestion, not a rule: rules, touches and coaching change it too.`,
+    is: `Til að fá ${want.is.toLowerCase()}: um ${t} m² á leikmann (nú ${Math.round(cur)}) — ${is.join(", eða ")}. ${why.is} Tillaga, ekki regla: reglur, snertingar og hvatning breyta líka útkomunni.`,
   };
 }

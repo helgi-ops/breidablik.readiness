@@ -15,7 +15,7 @@ import {
 } from "@/lib/micropulse/drillReport";
 
 import {
-  indexMatchRates, meanStimulus, plannedStimulus, STIMULUS_LABEL, stimulusHitRate, stimulusOfRows, stimulusVerdict,
+  indexMatchRates, meanStimulus, pitchFix, plannedStimulus, STIMULUS_LABEL, stimulusHitRate, stimulusOfRows, stimulusVerdict,
   type MatchRateRow, type PlannedStimulus, type StimulusHitRate, type StimulusRead,
 } from "./stimulus";
 
@@ -96,6 +96,8 @@ export type IntensityDrill = {
   stimulusRead: { text: Bi; asPlanned: boolean | null } | null;
   /** How often it gave the planned type, run by run (null = no typed run). */
   hitRate: StimulusHitRate | null;
+  /** When the runs missed the planned type: the pitch that would more likely give it (a suggestion). */
+  pitchFix: Bi | null;
 };
 
 export type DrillIntensity = {
@@ -197,6 +199,7 @@ export function buildDrillIntensity(args: { drills: IntensityLib[]; rows: Intens
       })(),
       planned, measured, stimulusRead: stimulusVerdict(planned, measured),
       hitRate: warmup ? null : stimulusHitRate(planned, runs),
+      pitchFix: warmup ? null : pitchFix(planned, measured, d),
     });
   }
   drills.sort((a, b) => (b.avg.pl ?? -1) - (a.avg.pl ?? -1) || a.name.localeCompare(b.name));

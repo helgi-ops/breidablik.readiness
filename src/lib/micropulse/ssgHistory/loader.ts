@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { peakByRun, type IntensityRow } from "@/lib/micropulse/drillIntensity";
 import { loadMatchPeaks, loadMatchRates } from "@/lib/micropulse/drillIntensity/loader";
-import { indexMatchRates, meanStimulus, plannedStimulus, stimulusBySet, stimulusHitRate, stimulusOfRows, stimulusVerdict } from "@/lib/micropulse/drillIntensity/stimulus";
+import { indexMatchRates, meanStimulus, pitchFix, plannedStimulus, stimulusBySet, stimulusHitRate, stimulusOfRows, stimulusVerdict } from "@/lib/micropulse/drillIntensity/stimulus";
 import { ROW_COLS } from "@/lib/micropulse/drillReport/loader";
 import type { LibDrill, ReportPlayer } from "@/lib/micropulse/drillReport";
 import {
@@ -136,6 +136,7 @@ export async function loadSsgDetail(sb: SupabaseClient, teamId: string, formatId
     detail.measured = meanStimulus(detail.runs.map((r) => r.stimulus));
     detail.stimulusRead = stimulusVerdict(detail.planned, detail.measured);
     detail.hitRate = stimulusHitRate(detail.planned ?? null, detail.runs);
+    detail.pitchFix = pitchFix(detail.planned ?? null, detail.measured ?? null, row);
     detail.playerNames = Object.fromEntries(players.map((p) => [p.id, p.name.trim()]).filter(([, n]) => !!n));
   }
   return detail;
