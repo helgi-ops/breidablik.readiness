@@ -251,8 +251,8 @@ function spacePoint(drill: WhyDrill, type: MeasuredStimulus, near: WhyRun[]): Wh
   }
   if (type === "locomotive" && !fits && drill.lengthM != null && drill.widthM != null) {
     const pitch = `${Math.round(drill.lengthM)} × ${Math.round(drill.widthM)} m`;
-    en += ` Worth checking: if the pitch was bigger than ${pitch}, or players ran outside it, that could be the reason.`;
-    is += ` Vert að athuga: ef völlurinn var stærri en ${pitch}, eða leikmenn hlupu út fyrir hann, gæti það verið ástæðan.`;
+    en += ` If the pitch was ${pitch} as listed, the reason is in how it was played (roles, rules, runs outside the area), which GPS does not see. If it was bigger, correct the size in the library.`;
+    is += ` Ef völlurinn var ${pitch} eins og skráð er liggur ástæðan í því hvernig það var spilað (hlutverk, reglur, hlaup út fyrir svæðið) og það sér GPS ekki. Ef hann var stærri þarf að laga stærðina í safninu.`;
   }
   return { key: "space", label: { en: "The space", is: "Plássið" }, text: { en, is } };
 }

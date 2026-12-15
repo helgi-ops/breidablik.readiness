@@ -65,11 +65,11 @@ describe("buildDrillWhy", () => {
     expect(text(w, "space")).toContain("67 m² per player usually gives mixed, not locomotive.");
     expect(text(w, "space")).toContain("P08 (9v9+3, 11 Dec) mechanical, high-speed running 8%");
     expect(text(w, "space")).toContain("the space alone does not explain it");
-    expect(text(w, "space")).toContain("bigger than 40 × 30 m");
+    expect(text(w, "space")).toContain("If the pitch was 40 × 30 m as listed, the reason is in how it was played");
     expect(w?.runs.map((r) => r.who)).toEqual(["this", "space"]);
     expect(w?.blind.en).toContain("who was in the 10 and who in the 7");
     // A drill whose space fits is not questioned.
-    expect(text(why(rows, { drill: { ...drill, areaPerPlayer: 190 } }), "space")).not.toContain("Worth checking");
+    expect(text(why(rows, { drill: { ...drill, areaPerPlayer: 190 } }), "space")).not.toContain("as listed");
   });
 
   it("has nothing to say without a type", () => {
