@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { writePlayerDrillLoad, type PeriodRow, type DrillMatch } from "../index";
 
 /** Minimal fake Supabase that captures the upsert payload; the manual-match read returns `manual`. */
-function fakeSb(manual: Array<{ period_norm: string; drill_id: string | null; drill_code: string | null }> = []) {
+function fakeSb(manual: Array<{ period_norm: string; drill_id: string | null; drill_code: string | null; bout_no?: number | null }> = []) {
   const captured: { table?: string; rows?: Record<string, unknown>[]; opts?: unknown; filters?: Record<string, unknown> } = {};
   const sb = {
     from(table: string) {
@@ -120,5 +120,18 @@ describe("writePlayerDrillLoad", () => {
     expect(ssg.drill_code).toBe("M02");
     const rondo = (captured.rows ?? []).find((r) => r.period_norm === "rondo")!;
     expect(rondo.matched_by).toBe("name");
+  });
+
+  it("keeps the set number a manual match was given, not the number in the period name", async () => {
+    const q: PeriodRow[] = [
+      { periodName: "Quarter 7", order: 0, athleteKey: "A1", metrics: metrics({ distance_m: 394 }) },
+      { periodName: "Quarter 8", order: 1, athleteKey: "A1", metrics: metrics({ distance_m: 311 }) },
+    ];
+    const { sb, captured } = fakeSb([
+      { period_norm: "quarter 7", drill_id: "drill-p11", drill_code: "P11", bout_no: 4 },
+      { period_norm: "quarter 8", drill_id: "drill-p11", drill_code: "P11", bout_no: null }, // none stored → the name's
+    ]);
+    await writePlayerDrillLoad(sb, { teamId: "T1", dateISO: "2026-12-15", sessionId: null, matchByNorm: new Map() }, q, resolve);
+    expect((captured.rows ?? []).map((r) => r.bout_no)).toEqual([4, 8]);
   });
 });

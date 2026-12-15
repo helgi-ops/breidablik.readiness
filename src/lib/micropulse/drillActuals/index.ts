@@ -907,20 +907,20 @@ export async function writePlayerDrillLoad(
   }
   if (!groups.size) return { ok: true, rows: 0, players: 0 };
 
-  // A coach's manual match for a period (Unmatched periods) survives every re-sync. If it cannot be
-  // read, nothing is written rather than overwrite it.
-  const manual = new Map<string, { drillId: string | null; drillCode: string | null }>();
+  // A coach's manual match for a period (Unmatched periods) survives every re-sync, with the set number it was
+  // given ("Quarter 7" tied as set 4 stays set 4). If it cannot be read, nothing is written rather than overwrite it.
+  const manual = new Map<string, { drillId: string | null; drillCode: string | null; boutNo: number | null }>();
   {
     const { data, error } = await sb
       .from("player_drill_load")
-      .select("period_norm, drill_id, drill_code")
+      .select("period_norm, drill_id, drill_code, bout_no")
       .eq("team_id", args.teamId)
       .eq("session_date", args.dateISO)
       .eq("source", source)
       .eq("matched_by", "manual");
     if (error) return { ok: false, rows: 0, players: 0 };
-    for (const m of (data ?? []) as Array<{ period_norm: string; drill_id: string | null; drill_code: string | null }>) {
-      manual.set(m.period_norm, { drillId: m.drill_id, drillCode: m.drill_code });
+    for (const m of (data ?? []) as Array<{ period_norm: string; drill_id: string | null; drill_code: string | null; bout_no?: number | null }>) {
+      manual.set(m.period_norm, { drillId: m.drill_id, drillCode: m.drill_code, boutNo: m.bout_no ?? null });
     }
   }
 
@@ -930,7 +930,7 @@ export async function writePlayerDrillLoad(
     players.add(g.playerId);
     const man = manual.get(g.norm);
     const match: DrillMatch | undefined = man
-      ? { drillId: man.drillId, matchedBy: "manual", periodName: g.periodName, drillCode: man.drillCode }
+      ? { drillId: man.drillId, matchedBy: "manual", periodName: g.periodName, drillCode: man.drillCode, boutNo: man.boutNo }
       : args.matchByNorm.get(g.norm);
     const row: Record<string, unknown> = {
       player_id: g.playerId,
