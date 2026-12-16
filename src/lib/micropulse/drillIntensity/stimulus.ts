@@ -164,6 +164,10 @@ export type StimulusRead = {
   imaParts?: HardIma | null;
   /** Of the players read, those whose hard movements could be read (fewer when the IMA split was not sent for all). */
   imaPlayers?: number;
+  /** Metres covered between two hard movements, in the drill and in the same players' matches (imaGps.ts). Never part
+   *  of the type. */
+  mPerIma?: number | null;
+  matchMPerIma?: number | null;
   /** Players read (played and have a match level). */
   players: number;
   /** Players who played but have no match level at all (no own and no squad level). */
@@ -236,6 +240,8 @@ export function stimulusOfRows(rows: ReadonlyArray<Row>, date: string, idx: Matc
   if (!per.size) return null;
   const sq = squad === undefined ? squadMatchRate(idx, date) : squad;
   const hsrPcts: number[] = [], imaPcts: number[] = [], perMin: number[] = [], parts: HardIma[] = [];
+  // Distance and hard movements per minute of the players with both, in the drill and in their matches.
+  const gap = { dist: 0, ima: 0, mDist: 0, mIma: 0 };
   let read = 0, missing = 0, squadRef = 0;
   for (const [p, a] of per) {
     const { ref, by } = refFor(idx, p, date, sq);
@@ -246,6 +252,7 @@ export function stimulusOfRows(rows: ReadonlyArray<Row>, date: string, idx: Matc
       imaPcts.push(((a.ima / a.imaMin) / ref.ima) * 100); any = true;
       perMin.push(a.ima / a.imaMin);
       parts.push({ accel: a.parts.accel / a.imaMin, decel: a.parts.decel / a.imaMin, cod: a.parts.cod / a.imaMin });
+      if (a.distMin > 0 && ref.dist) { gap.dist += a.dist / a.distMin; gap.ima += a.ima / a.imaMin; gap.mDist += ref.dist; gap.mIma += ref.ima; }
     }
     if (any) { read++; if (by === "squad") squadRef++; } else missing++;
   }
@@ -255,6 +262,7 @@ export function stimulusOfRows(rows: ReadonlyArray<Row>, date: string, idx: Matc
   return {
     type: classifyStimulus(hsrPct, imaPct), hsrPct, imaPct, players: read, missing, squadRef,
     imaPerMin: avg(perMin), imaPlayers: imaPcts.length,
+    mPerIma: gap.ima > 0 ? r1(gap.dist / gap.ima) : null, matchMPerIma: gap.mIma > 0 ? r1(gap.mDist / gap.mIma) : null,
     imaParts: parts.length ? { accel: avg(parts.map((x) => x.accel)) ?? 0, decel: avg(parts.map((x) => x.decel)) ?? 0, cod: avg(parts.map((x) => x.cod)) ?? 0 } : null,
   };
 }
@@ -299,8 +307,8 @@ export function meanStimulus(reads: ReadonlyArray<StimulusRead | null | undefine
   if (!xs.length) return null;
   const m = (k: "hsrPct" | "imaPct") => { const v = xs.map((r) => r[k]).filter((y): y is number => y != null); return v.length ? Math.round(v.reduce((s, y) => s + y, 0) / v.length) : null; };
   const hsrPct = m("hsrPct"), imaPct = m("imaPct");
-  const pm = xs.map((r) => r.imaPerMin).filter((y): y is number => y != null);
-  return { type: classifyStimulus(hsrPct, imaPct), hsrPct, imaPct, imaPerMin: pm.length ? r1(pm.reduce((s, y) => s + y, 0) / pm.length, 2) : null, players: Math.max(...xs.map((r) => r.players)), missing: Math.max(...xs.map((r) => r.missing)), squadRef: Math.max(...xs.map((r) => r.squadRef ?? 0)), runs: xs.length };
+  const avg = (k: "imaPerMin" | "mPerIma" | "matchMPerIma", d: number) => { const v = xs.map((r) => r[k]).filter((y): y is number => y != null); return v.length ? r1(v.reduce((s, y) => s + y, 0) / v.length, d) : null; };
+  return { type: classifyStimulus(hsrPct, imaPct), hsrPct, imaPct, imaPerMin: avg("imaPerMin", 2), mPerIma: avg("mPerIma", 1), matchMPerIma: avg("matchMPerIma", 1), players: Math.max(...xs.map((r) => r.players)), missing: Math.max(...xs.map((r) => r.missing)), squadRef: Math.max(...xs.map((r) => r.squadRef ?? 0)), runs: xs.length };
 }
 
 // ── Planned ─────────────────────────────────────────────────────────────────────────────────────────────────────

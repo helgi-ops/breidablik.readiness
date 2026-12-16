@@ -16,6 +16,8 @@ import * as React from "react";
 import Link from "next/link";
 import ShowDetails from "@/components/common/ShowDetails";
 import DrillWhyCard from "@/components/coach/DrillWhyCard";
+import { ImaGpsDrills } from "@/components/coach/ImaGpsCards";
+import { IMA_GPS_METHOD, drillsImaGps } from "@/lib/micropulse/drillIntensity/imaGps";
 import { useLang } from "@/lib/lang";
 import { authFetch } from "@/lib/client/authFetch";
 import { useInBrowser } from "@/lib/client/useInBrowser";
@@ -567,6 +569,7 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
     const sv = (x: IntensityDrill) => (sortBy === "peak" ? x.peakAvg?.pl ?? null : sortBy === "ima" ? x.measured?.imaPerMin ?? null : x.avg[sortBy]);
     return xs.sort((a, b) => (sv(b) ?? -Infinity) - (sv(a) ?? -Infinity) || a.name.localeCompare(b.name));
   }, [d, kind, sortBy]);
+  const imaGps = React.useMemo(() => drillsImaGps(d.drills), [d]);
   const max = Math.max(0, ...rows.map((x) => sortVal(x) ?? 0));
   const val = (x: IntensityDrill, k: IntensityMetric) => (x.avg[k] == null ? "—" : dec(x.avg[k] as number, INTENSITY_DIGITS[k], is));
 
@@ -579,6 +582,8 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
         <Facts facts={d.facts} L={L} />
         <p className="mt-2 text-[12px] text-slate-500">{T("Confidence", "Vissa")}: {L(d.confidence)}</p>
       </section>
+
+      {imaGps ? <ImaGpsDrills d={imaGps} is={is} onOpen={onOpen} /> : null}
 
       {d.drills.length ? (
         <section className={`${CARD} p-4 md:p-5`}>
@@ -729,6 +734,7 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
       <ShowDetails label={{ EN: "How this is counted", IS: "Hvernig þetta er talið" }}>
         <p className="text-[13px] leading-relaxed text-slate-600">{L(d.method)}</p>
         <p className="mt-2 text-[13px] leading-relaxed text-slate-600">{L(STIMULUS_METHOD)}</p>
+        {imaGps ? <p className="mt-2 text-[13px] leading-relaxed text-slate-600">{L(IMA_GPS_METHOD)}</p> : null}
       </ShowDetails>
     </>
   );
@@ -904,7 +910,7 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
         <p className="mt-2 text-[12px] text-slate-500">{T("Confidence", "Vissa")}: {L(d.confidence)}</p>
       </section>
 
-      <DrillWhyCard runs={d.runs} is={is} renderPlayers={(rows) => <PlayerTable rows={rows} names={d.playerNames ?? {}} L={L} T={T} is={is} />} />
+      <DrillWhyCard runs={d.runs} is={is} names={d.playerNames ?? {}} renderPlayers={(rows) => <PlayerTable rows={rows} names={d.playerNames ?? {}} L={L} T={T} is={is} />} />
 
       {d.runs.length ? (
         <section className={`${CARD} p-4 md:p-5`}>

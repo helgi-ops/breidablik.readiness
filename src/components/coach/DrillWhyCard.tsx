@@ -12,7 +12,9 @@ import ShowDetails from "@/components/common/ShowDetails";
 import { ssgDay, type SsgRun } from "@/lib/micropulse/ssgHistory";
 import { STIMULUS_LABEL, type Bi, type StimulusPlayer } from "@/lib/micropulse/drillIntensity/stimulus";
 import { pitchSizeText } from "@/lib/micropulse/pitchSession/ssgPitch";
-import { WHY_METHOD, type DrillWhy, type WhyRun, type WhySum } from "@/lib/micropulse/drillIntensity/why";
+import { WHY_METHOD, type DrillWhy, type WhyPoint, type WhyRun, type WhySum } from "@/lib/micropulse/drillIntensity/why";
+import { IMA_GPS_METHOD } from "@/lib/micropulse/drillIntensity/imaGps";
+import { ImaGpsRun } from "@/components/coach/ImaGpsCards";
 
 const SUM_LABEL: Record<WhySum["key"], { en: string; is: string; digits: number; unit: string }> = {
   ima: { en: "Hard movements a minute (IMA)", is: "Kröftugar hreyfingar á mínútu (IMA)", digits: 1, unit: "" },
@@ -23,7 +25,7 @@ const SUM_LABEL: Record<WhySum["key"], { en: string; is: string; digits: number;
   fmpDyn: { en: "Sharp speed changes and turns, seconds a minute (FMP)", is: "Snarpar hraðabreytingar og stefnubreytingar, sekúndur á mínútu (FMP)", digits: 1, unit: "" },
 };
 
-export default function DrillWhyCard({ runs, is, renderPlayers }: { runs: SsgRun[]; is: boolean; renderPlayers: (rows: StimulusPlayer[]) => React.ReactNode }) {
+export default function DrillWhyCard({ runs, is, names, renderPlayers }: { runs: SsgRun[]; is: boolean; names: Record<string, string>; renderPlayers: (rows: StimulusPlayer[]) => React.ReactNode }) {
   const withWhy = runs.filter((r): r is SsgRun & { why: DrillWhy } => !!r.why);
   const [picked, setPicked] = React.useState<string | null>(null);
   if (!withWhy.length) return null;
@@ -52,19 +54,20 @@ export default function DrillWhyCard({ runs, is, renderPlayers }: { runs: SsgRun
         ) : null}
       </div>
       <p className="mt-2 text-[15px] font-medium leading-relaxed text-slate-900">{L(w.headline)}</p>
-      <DrillWhyPoints why={w} is={is} />
+      {w.imaGps ? <ImaGpsRun d={w.imaGps} is={is} names={names} /> : null}
+      <DrillWhyPoints why={w} is={is} skip={w.imaGps ? "imaGps" : undefined} />
       <DrillWhySums why={w} is={is} renderPlayers={renderPlayers} />
     </section>
   );
 }
 
 /** The plain sentences: hard movements, running, sets and players, the space, the run before, what would change it. */
-export function DrillWhyPoints({ why: w, is }: { why: DrillWhy; is: boolean }) {
+export function DrillWhyPoints({ why: w, is, skip }: { why: DrillWhy; is: boolean; /** A point already shown above. */ skip?: WhyPoint["key"] }) {
   const L = (b: Bi) => (is ? b.is : b.en);
   return (
     <>
       <dl className="mt-3 divide-y divide-slate-100 border-t border-slate-100">
-        {w.points.map((p) => (
+        {w.points.filter((p) => p.key !== skip).map((p) => (
           <div key={p.key} className="grid gap-x-4 gap-y-0.5 py-2.5 md:grid-cols-[170px_minmax(0,1fr)]">
             <dt className="text-[13px] font-semibold text-slate-900">{L(p.label)}</dt>
             <dd className="max-w-[80ch] text-[13.5px] leading-relaxed text-slate-700">{L(p.text)}</dd>
@@ -165,7 +168,7 @@ export function DrillWhySums({ why: w, is, renderPlayers }: { why: DrillWhy; is:
             </div>
           ) : null}
 
-          <p className="text-[12.5px] leading-relaxed text-slate-600">{L(WHY_METHOD)}</p>
+          <p className="text-[12.5px] leading-relaxed text-slate-600">{L(WHY_METHOD)}{w.imaGps ? ` ${L(IMA_GPS_METHOD)}` : ""}</p>
         </div>
       </ShowDetails>
   );

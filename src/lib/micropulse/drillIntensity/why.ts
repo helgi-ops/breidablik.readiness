@@ -17,6 +17,7 @@ import {
   bothHigh, classifyStimulus, LOCO_HSR_PCT, IMA_HIGH_PCT, MIXED_HSR_PCT, samePlan, SHORT_SET_MINUTES, STIMULUS_LABEL, stimulusBySet, stimulusOfRows, stimulusPlayers,
   type Bi, type MatchRateIndex, type MeasuredStimulus, type PlannedStimulus, type StimulusPlayer, type StimulusRead,
 } from "./stimulus";
+import { runImaGps, type RunImaGps } from "./imaGps";
 import { FMP_ABOVE_PCT, FMP_BELOW_PCT, FMP_NEAR_POINTS, fmpRead, fmpText } from "./fmp";
 
 /** Another drill is on "about the same space" when its m² per player is within this % (MicroPulse's choice, December
@@ -60,13 +61,15 @@ export type WhyRun = {
 };
 
 export type WhySum = { key: "ima" | "hsr" | "dist" | "share" | "fmpRun" | "fmpDyn"; drill: number; match: number; pct: number };
-export type WhyPoint = { key: "running" | "starts" | "movement" | "spread" | "space" | "before" | "flip"; label: Bi; text: Bi };
+export type WhyPoint = { key: "imaGps" | "running" | "starts" | "movement" | "spread" | "space" | "before" | "flip"; label: Bi; text: Bi };
 export type DrillWhy = {
   date: string;
   type: MeasuredStimulus;
   /** What decided the type, in one sentence. */
   headline: Bi;
   points: WhyPoint[];
+  /** IMA against GPS, side by side (null when one of them has no reading). Its sentences are also the first point. */
+  imaGps: RunImaGps | null;
   /** What the numbers cannot tell. */
   blind: Bi;
   /** How many players it was read on, against which match level, and whether it was short. */
@@ -422,7 +425,9 @@ export function buildDrillWhy(args: {
   }
 
   const near = args.near ?? [];
+  const imaGps = runImaGps(s, { hsr: me.hsr, matchHsr: match.hsr, matchIma: match.ima }, players);
   const points = [
+    imaGps ? { key: "imaGps" as const, label: { en: "IMA against GPS", is: "IMA á móti GPS" }, text: imaGps.text } : null,
     startsPoint(s, run.pm, match),
     runningPoint(run.pm, run.maxV, sums),
     moveText ? { key: "movement" as const, label: { en: "The movement (FMP)", is: "Hreyfingin (FMP)" }, text: moveText } : null,
@@ -444,7 +449,7 @@ export function buildDrillWhy(args: {
     en: `${s.players} players read${s.squadRef ? `, ${s.squadRef} of them with fewer than 3 matches of 45+ min and so against the squad's match level` : ""}.${s.missing ? ` ${s.missing} without a match level left out.` : ""}${s.imaPlayers === 0 ? " The split of the IMA counts was not sent, so the type is read from the running alone." : s.imaPlayers != null && s.imaPlayers < s.players ? ` Hard movements read on ${s.imaPlayers} of them: the split was not sent for the rest, so that side is less certain.` : ""}${short ? ` Only ${f(run.min as number, 1, "en")} min: a few metres move the type a lot.` : ""}`,
     is: `${s.players} leikmenn lesnir${s.squadRef ? `, þar af ${s.squadRef} með færri en 3 leiki með 45+ mín. og því miðað við leikstig hópsins` : ""}.${s.missing ? ` ${s.missing} án leikstigs ekki með.` : ""}${s.imaPlayers === 0 ? " Sundurliðun IMA-talninganna kom ekki, svo gerðin er aðeins lesin úr hlaupunum." : s.imaPlayers != null && s.imaPlayers < s.players ? ` Kröftugar hreyfingar lesnar hjá ${s.imaPlayers} þeirra: sundurliðunin kom ekki hjá hinum, svo sú hlið er óvissari.` : ""}${short ? ` Aðeins ${f(run.min as number, 1, "is")} mín.: fáeinir metrar breyta gerðinni mikið.` : ""}`,
   };
-  return { date: run.date, type: s.type, headline: headlineOf(s, run.pm, match), points, blind, confidence, sums, runs: [me, ...(args.before ? [args.before] : []), ...near], players };
+  return { date: run.date, type: s.type, headline: headlineOf(s, run.pm, match), points, imaGps, blind, confidence, sums, runs: [me, ...(args.before ? [args.before] : []), ...near], players };
 }
 
 export const WHY_METHOD: Bi = {

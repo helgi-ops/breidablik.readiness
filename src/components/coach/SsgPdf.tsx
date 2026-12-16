@@ -21,6 +21,7 @@ import { METRIC_LABEL, PER_MIN_DIGITS, PER_MIN_METRICS, type MetricKey, type Met
 import { INTENSITY_DIGITS, peakText, shortDrillName, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric } from "@/lib/micropulse/drillIntensity";
 import { ssgDay, type Bi, type SsgCandidate, type SsgDetail, type SsgFormat, type SsgFormatSummary, type SsgOverview, type SsgRun } from "@/lib/micropulse/ssgHistory";
 import { STIMULUS_LABEL, STIMULUS_METHOD, samePlan, stimulusReason, type MeasuredStimulus, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
+import { IMA_GPS_METHOD, SENSES, drillsImaGps } from "@/lib/micropulse/drillIntensity/imaGps";
 import { pitchSizeText } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { WEEK_GOAL_LABEL, WEEK_STATUS_TEXT, type DrillWeek } from "@/lib/micropulse/drillIntensity/week";
 import { Body, BrandPage, Bullets, C, Card, FactRow, Label, Section, Table, Verdict, clean, fb, fileSafe, renderPdfBlob, saveBlob, type Col } from "@/components/pdf/brand";
@@ -358,7 +359,7 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
           <>
             <Section title={T("Every run, per player per minute", "Hver keyrsla, á leikmann á mínútu")} hint={showPeak
               ? T("Fair across runs of different length. The small number is the change against the run before. Match peak = load per minute as a % of each player's own hardest minutes of the same length in a match (distance under it); 100% = as hard as his match peak.", "Sanngjarnt milli mislangra keyrslna. Litla talan er breytingin frá keyrslunni á undan. Toppur í leik = álag á mínútu sem % af erfiðustu mínútum hvers leikmanns í leik, jafnlöngum (vegalengd undir); 100% = jafn erfitt og toppurinn hans í leik.")
-              : T("Fair across runs of different length. The small number is the change against the run before.", "Sanngjarnt milli mislangra keyrslna. Litla talan er breytingin frá keyrslunni á undan.")} mt={6}>
+              : T("Fair across runs of different length. The small number is the change against the run before.", "Sanngjarnt milli mislangra keyrslna. Litla talan er breytingin frá keyrslunni á undan.")} mt={6} wrap={d.runs.length > 6}>
               <Table
                 cols={runCols}
                 rows={d.runs.map((r, i) => [
@@ -493,6 +494,7 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
   const showPeak = drills.some((x) => x.peakAvg?.pl != null);
   const showType = drills.some((x) => x.measured != null);
   const thinN = drills.filter((x) => x.runs.length < 3).length;
+  const imaGps = drillsImaGps(drills);
   return (
     <Document title={`${T("Drill intensity", "Ákefð drilla")}${teamName ? ` · ${teamName}` : ""}`} author="MicroPulse">
       <BrandPage
@@ -507,6 +509,14 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
         <Verdict label={T("Rules compute - not AI - shown, not judged", "Reglur reikna - ekki AI - sýnt, ekki dæmt")} headline={L(d.verdict)} />
         {d.facts.length ? <Bullets items={d.facts.map(L)} /> : null}
         <Body size={8} color={C.mute} mt={3}>{`${T("Confidence", "Vissa")}: ${L(d.confidence)}`}</Body>
+
+        {imaGps ? (
+          <Card>
+            <Label>{T("IMA against GPS: what the difference says", "IMA á móti GPS: hvað munurinn segir")}</Label>
+            <Body size={9} mt={2}>{L(imaGps.verdict)}</Body>
+            <Bullets size={8} items={imaGps.facts.map(L)} />
+          </Card>
+        ) : null}
 
         <Section
           title={`${T("Drill against drill", "Drill á móti drilli")} · ${drills.length}`}
@@ -547,6 +557,8 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
         <Section title={T("How this is counted", "Hvernig þetta er talið")} wrap={false}>
           <Body size={8}>{L(d.method)}</Body>
           {showType ? <Body size={8} mt={3}>{L(STIMULUS_METHOD)}</Body> : null}
+          {imaGps ? SENSES.map((x) => <Body key={x.key} size={8} mt={3}>{`${L(x.name)}. ${T("Shows", "Sýnir")}: ${L(x.sees)} ${T("Misses", "Missir af")}: ${L(x.misses)}`}</Body>) : null}
+          {imaGps ? <Body size={8} mt={3}>{L(IMA_GPS_METHOD)}</Body> : null}
         </Section>
       </BrandPage>
     </Document>
