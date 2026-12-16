@@ -99,4 +99,18 @@ describe("sameSpace", () => {
     const o = (id: string, areaPerPlayer: number | null, category = "ssg") => ({ id, areaPerPlayer, category });
     expect(sameSpace(drill, [o("a", 75), o("b", 68), o("c", 90), o("d", 66.67), o("e", 67, "running"), o("f", null)]).map((x) => x.id)).toEqual(["b", "a"]);
   });
+
+  it("names the runs between two areas, keeps the size of one, and leaves one-area drills out", () => {
+    const two: WhyDrill = { ...drill, transferAreas: 2 };
+    const w = why(P.flatMap((p) => [row(p, 1, 18), row(p, 2, 18)]), { drill: two });
+    const t = text(w, "space");
+    expect(t).toContain("2 areas of 40 × 30 m with a run across when the ball changes sides: 67 m² per player");
+    expect(t).toContain("The runs between the areas are the likely reason; GPS was not read by place, so it is not proven.");
+    expect(t).not.toContain("as listed");
+    expect(w?.runs[0].transferAreas).toBe(2);
+    const one = { id: "o", category: "possession", areaPerPlayer: 67 };
+    expect(sameSpace(two, [one])).toHaveLength(0);
+    expect(sameSpace(two, [{ ...one, transferAreas: 2 }])).toHaveLength(1);
+    expect(sameSpace(drill, [one, { ...one, id: "t", transferAreas: 2 }]).map((d) => d.id)).toEqual(["o"]);
+  });
 });

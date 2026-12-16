@@ -13,6 +13,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useLang } from "@/lib/lang";
 import { authFetch } from "@/lib/client/authFetch";
+import { useInBrowser } from "@/lib/client/useInBrowser";
 import {
   PROFILE_LABEL, POSITION_RESEARCH, fmtS, sprintDate, vsOwnText, vsPositionText,
   type SprintDay, type SprintDayPlayer, type SprintHistoryDay, type SprintProfile,
@@ -29,7 +30,12 @@ const PROFILE_TONE: Record<SprintProfile, string> = {
 type Data = { ok: true; teamName: string | null; day: SprintDay; history: { playerId: string; days: SprintHistoryDay[] } | null };
 type SortKey = "thirty" | "ten" | "flying" | "name";
 
+/** The page opens on the link's test day (?date=), which the server does not know: drawn in the browser only. */
 export default function SprintTestingPage() {
+  return useInBrowser() ? <SprintTesting /> : null;
+}
+
+function SprintTesting() {
   const [langRaw] = useLang();
   const lang = langRaw === "IS" ? "IS" : "EN";
   const is = lang === "IS";
@@ -37,7 +43,7 @@ export default function SprintTestingPage() {
   const L = (b: { en: string; is: string }) => (is ? b.is : b.en);
 
   // A link can open a given test day (?date=, e.g. from the VALD Assessment sprint card).
-  const [date, setDate] = React.useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("date")));
+  const [date, setDate] = React.useState<string | null>(() => new URLSearchParams(window.location.search).get("date"));
   const [player, setPlayer] = React.useState<string | null>(null);
   const [data, setData] = React.useState<Data | null>(null);
   const [err, setErr] = React.useState<string | null>(null);

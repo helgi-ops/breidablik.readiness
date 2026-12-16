@@ -9,6 +9,7 @@
  *
  * Shown, never judged: no colour, no target and never the readiness colour. Rules, not AI. Pure; the loader reads.
  */
+import { transferAreasOf } from "@/lib/micropulse/pitchSession/ssgPitch";
 import {
   buildDrillReport, PER_MIN_DIGITS, PER_MIN_METRICS, restingKeys, SET_CHANGE_PCT,
   type DrillLoadRow, type LibDrill, type PerMinMetric,
@@ -75,6 +76,8 @@ export type IntensityDrill = {
   lengthM: number | null;
   widthM: number | null;
   areaPerPlayer: number | null;
+  /** Areas of that size with a run across between them (null = one area). */
+  transferAreas?: number | null;
   /** The library's format text ("9v9+3"), for the pitch suggestion's players. */
   drillFormat?: string | null;
   diagramUrl: string | null;
@@ -187,7 +190,7 @@ export function buildDrillIntensity(args: { drills: IntensityLib[]; rows: Intens
     const measured = warmup ? null : meanStimulus(runs.map((r) => r.stimulus));
     drills.push({
       id, name: d.drill_name, code: d.drill_code, category: d.category ?? null, kind: kindOf(d.category, warmup),
-      lengthM: len, widthM: wid, areaPerPlayer: num(d.area_per_player_m2), drillFormat: d.drill_format ?? null, diagramUrl: d.diagram_url ?? null,
+      lengthM: len, widthM: wid, areaPerPlayer: num(d.area_per_player_m2), transferAreas: transferAreasOf(d.transfer_areas), drillFormat: d.drill_format ?? null, diagramUrl: d.diagram_url ?? null,
       runs, lastDate: runs[0].date,
       minPerRun: mins.length ? round(median(mins) as number, 1) : null,
       players: runs.length ? Math.round(median(runs.map((r) => r.players)) as number) : null,

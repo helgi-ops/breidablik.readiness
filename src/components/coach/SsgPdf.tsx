@@ -21,6 +21,7 @@ import { METRIC_LABEL, PER_MIN_DIGITS, PER_MIN_METRICS, type MetricKey, type Met
 import { INTENSITY_DIGITS, peakText, shortDrillName, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric } from "@/lib/micropulse/drillIntensity";
 import { ssgDay, type Bi, type SsgCandidate, type SsgDetail, type SsgFormat, type SsgFormatSummary, type SsgOverview, type SsgRun } from "@/lib/micropulse/ssgHistory";
 import { STIMULUS_LABEL, STIMULUS_METHOD, samePlan, stimulusReason, type MeasuredStimulus, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
+import { pitchSizeText } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { WEEK_GOAL_LABEL, WEEK_STATUS_TEXT, type DrillWeek } from "@/lib/micropulse/drillIntensity/week";
 import { Body, BrandPage, Bullets, C, Card, FactRow, Label, Section, Table, Verdict, clean, fb, fileSafe, renderPdfBlob, saveBlob, type Col } from "@/components/pdf/brand";
 
@@ -34,7 +35,8 @@ const delta = (p: number | null | undefined) => { if (p == null) return null; co
 
 function pitchLine(f: SsgFormat, is: boolean): string {
   const parts: string[] = [];
-  if (f.lengthM != null && f.widthM != null) parts.push(`${Math.round(f.lengthM)} × ${Math.round(f.widthM)} m`);
+  const size = pitchSizeText(f.lengthM, f.widthM, f.transferAreas);
+  if (size) parts.push(size);
   if (f.areaPerPlayer != null) parts.push(`${Math.round(f.areaPerPlayer)} m² ${is ? "á leikmann" : "per player"}`);
   return parts.join(" · ");
 }
@@ -518,7 +520,7 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
               <View key="n">
                 <Text style={[fb(600), { fontSize: 8.25 }]}>{`${x.code ? `${x.code} ` : ""}${shortDrillName(x.name)}${x.runs.length < 3 ? " *" : ""}`}</Text>
                 <Text style={[fb(400), { fontSize: 6.75, color: C.mute, marginTop: 0.5 }]}>
-                  {`${L(KIND_WORD[x.kind])}${x.lengthM != null && x.widthM != null ? ` · ${Math.round(x.lengthM)} x ${Math.round(x.widthM)} m` : ""}${x.players != null ? ` · ${x.players} ${T("players", "leikm.")}` : ""}`}
+                  {`${L(KIND_WORD[x.kind])}${x.lengthM != null && x.widthM != null ? ` · ${pitchSizeText(x.lengthM, x.widthM, x.transferAreas, "x")}` : ""}${x.players != null ? ` · ${x.players} ${T("players", "leikm.")}` : ""}`}
                 </Text>
               </View>,
               <Stacked key="r" value={String(x.runs.length)} change={`${T("last", "síðast")} ${ssgDay(x.lastDate, lg)}`} />,

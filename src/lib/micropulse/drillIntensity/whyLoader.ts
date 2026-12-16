@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import type { IntensityLib, IntensityRow } from "./index";
 import { DRILL_COLS, ROW_COLS } from "./loader";
+import { transferAreasOf } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { inSpace, type WhyDrill } from "./why";
 
 const ID_CHUNK = 50;
@@ -20,7 +21,7 @@ export async function loadSpaceGames(sb: SupabaseClient, teamId: string, drills:
       .eq("team_id", teamId).in("category", ["ssg", "possession"]).gt("area_per_player_m2", 0)
       .is("deleted_at", null).order("id", { ascending: true }).range(f, t) as unknown as Page<IntensityLib>,
   );
-  return games.filter((g) => drills.some((d) => inSpace(d, { id: g.id, category: g.category ?? null, areaPerPlayer: Number(g.area_per_player_m2) })));
+  return games.filter((g) => drills.some((d) => inSpace(d, { id: g.id, category: g.category ?? null, areaPerPlayer: Number(g.area_per_player_m2), transferAreas: transferAreasOf(g.transfer_areas) })));
 }
 
 /** The team's period rows tied to these drills, newest first; `from` / `to` bound the days (both included). */

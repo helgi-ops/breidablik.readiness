@@ -29,7 +29,7 @@
 import { restingKeys, type DrillLoadRow } from "@/lib/micropulse/drillReport";
 import {
   MATCH_AREA, OPEN_AREA_GOALS, POSSESSION_TIGHT_AREA, SHAPE, TIGHT_AREA,
-  isPossession, parseDrillFormat, pitchDims, suggestStimulusFromArea, type SsgStimulus,
+  isPossession, parseDrillFormat, pitchDims, suggestStimulusFromArea, type SsgStimulus, transferAreasOf,
 } from "@/lib/micropulse/pitchSession/ssgPitch";
 
 export type Bi = { en: string; is: string };
@@ -471,14 +471,16 @@ export const FIX_EDGE = 0.1;
  * goals < 100 / 100–200 / 200+ m², possession < 60 / 60–165 / 165+); outside it → just inside its edge (FIX_EDGE);
  * already inside (it should have given the type and did not) → FIX_STEP more or less, kept inside the band. Games on
  * goals and possession only; null when the pitch is not the lever (technical overload, no pitch size, at the band's
- * edge) or the suggestion would not fit on a full pitch. A suggestion for the coach, never a rule.
+ * edge, two areas with a run across) or the suggestion would not fit on a full pitch. A suggestion for the coach, never a rule.
  */
 export function pitchFix(
   planned: PlannedStimulus | null,
   s: Pick<StimulusRead, "type" | "hsrPct" | "adPct"> | null,
-  d: { category?: string | null; drill_format?: string | null; field_length_m?: number | string | null; field_width_m?: number | string | null; area_per_player_m2?: number | string | null },
+  d: { category?: string | null; drill_format?: string | null; field_length_m?: number | string | null; field_width_m?: number | string | null; area_per_player_m2?: number | string | null; transfer_areas?: number | string | null },
 ): Bi | null {
   if (!planned || !s?.type || samePlan(planned.type, s.type) || planned.type === "technical") return null;
+  // Two areas with a run across: the runs between them weigh in, and the pitch rule knows one area only.
+  if (transferAreasOf(d.transfer_areas)) return null;
   const cat = String(d.category ?? "").toLowerCase();
   if (cat !== "ssg" && cat !== "possession") return null;
   const h = s.hsrPct, a = s.adPct;

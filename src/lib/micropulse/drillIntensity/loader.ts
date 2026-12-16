@@ -12,7 +12,7 @@ import { RATE_LOOKBACK_DAYS, RATE_MIN_MATCH_MINUTES, type MatchRateRow } from ".
 /** The load columns the engine reads (no heart rate: it is not compared here). */
 export const ROW_COLS = "session_date, player_id, period_norm, period_name, period_order, drill_id, drill_code, bout_no, matched_by, duration_min, player_load, distance_m, vel_b5, vel_b6, max_velocity, ima_accel, ima_decel, ima_cod_total, long_runs, explosive_efforts, explosive_efforts_b2";
 /** The library columns a drill row needs here. */
-export const DRILL_COLS = "id, drill_name, drill_code, category, drill_format, diagram_url, stimulus_type, player_load, duration_min, rest_between_reps_s, field_length_m, field_width_m, outfield_players, neutrals, total_players, area_per_player_m2";
+export const DRILL_COLS = "id, drill_name, drill_code, category, drill_format, diagram_url, stimulus_type, player_load, duration_min, rest_between_reps_s, field_length_m, field_width_m, outfield_players, neutrals, total_players, area_per_player_m2, transfer_areas";
 const ID_CHUNK = 100;
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 

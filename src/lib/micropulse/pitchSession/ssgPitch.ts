@@ -88,6 +88,20 @@ export function isSpaceGame(category: string | null | undefined): boolean {
   return c === "ssg" || c === "possession";
 }
 
+/** How many areas a drill is played on, when there is a run across between them; null = one area. */
+export function transferAreasOf(v: unknown): number | null {
+  const n = v == null || v === "" ? NaN : Number(v);
+  return Number.isInteger(n) && n >= 2 && n <= 4 ? n : null;
+}
+
+/** "40 × 30 m", or "2 × (40 × 30 m)" for a drill on two areas with a run across between them. Null without a size. */
+export function pitchSizeText(lengthM: number | null | undefined, widthM: number | null | undefined, areas?: number | null, times = "×"): string | null {
+  if (lengthM == null || widthM == null) return null;
+  const one = `${Math.round(lengthM)} ${times} ${Math.round(widthM)} m`;
+  const k = transferAreasOf(areas);
+  return k ? `${k} ${times} (${one})` : one;
+}
+
 /** A possession game (no goals) needs ~40% less space for the same running (Riboli 2020). */
 export function isPossession(category: string | null | undefined, format?: string | null): boolean {
   const c = String(category ?? "").toLowerCase();

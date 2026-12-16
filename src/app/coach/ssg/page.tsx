@@ -18,6 +18,8 @@ import ShowDetails from "@/components/common/ShowDetails";
 import DrillWhyCard from "@/components/coach/DrillWhyCard";
 import { useLang } from "@/lib/lang";
 import { authFetch } from "@/lib/client/authFetch";
+import { useInBrowser } from "@/lib/client/useInBrowser";
+import { pitchSizeText } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { METRIC_LABEL, PER_MIN_DIGITS, PER_MIN_METRICS, type MetricKey, type Metrics, type PerMinMetric } from "@/lib/micropulse/drillReport";
 import {
   rankFormatsFor, sidesOnly, sortFormats, ssgDay, RUN_CHANGE_PCT,
@@ -120,12 +122,18 @@ function PlayerTable({ rows, names, L, T, is }: { rows: StimulusPlayer[]; names:
 
 function pitchLine(f: SsgFormat, is: boolean): string {
   const parts: string[] = [];
-  if (f.lengthM != null && f.widthM != null) parts.push(`${Math.round(f.lengthM)} × ${Math.round(f.widthM)} m`);
+  const size = pitchSizeText(f.lengthM, f.widthM, f.transferAreas);
+  if (size) parts.push(size);
   if (f.areaPerPlayer != null) parts.push(`${Math.round(f.areaPerPlayer)} m² ${is ? "á leikmann" : "per player"}`);
   return parts.join(" · ");
 }
 
+/** The page opens on what the link asks for (?format=, ?view=), which the server does not know: drawn in the browser only. */
 export default function SsgPage() {
+  return useInBrowser() ? <DrillIntensityPage /> : null;
+}
+
+function DrillIntensityPage() {
   const [langRaw] = useLang();
   const is = langRaw === "IS";
   const T = (en: string, isText: string) => (is ? isText : en);
@@ -137,14 +145,14 @@ export default function SsgPage() {
   const [pdfBusy, setPdfBusy] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   // A link can open one game (?format=<id>).
-  const [sel, setSel] = React.useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("format")));
+  const [sel, setSel] = React.useState<string | null>(() => new URLSearchParams(window.location.search).get("format"));
   const [detail, setDetail] = React.useState<SsgDetail | null>(null);
   const [reload, setReload] = React.useState(0);
   const [scope, setScope] = React.useState<Scope>("guide");
   const [side, setSide] = React.useState<string>("all");
   const [perMin, setPerMin] = React.useState(true);
   const [view, setView] = React.useState<View>(() => {
-    const v = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("view") : null;
+    const v = new URLSearchParams(window.location.search).get("view");
     return v === "ssg" || v === "week" ? v : "compare";
   });
   const [intensity, setIntensity] = React.useState<DrillIntensity | null>(null);
@@ -640,7 +648,7 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
                           </button>
                           <span className="block text-[11.5px] text-slate-500">
                             {L(KIND_LABEL[x.kind])}
-                            {x.lengthM != null && x.widthM != null ? ` · ${Math.round(x.lengthM)} × ${Math.round(x.widthM)} m` : ""}
+                            {x.lengthM != null && x.widthM != null ? ` · ${pitchSizeText(x.lengthM, x.widthM, x.transferAreas)}` : ""}
                             {x.players != null ? ` · ${x.players} ${T("players", "leikm.")}` : ""}
                           </span>
                         </td>

@@ -216,6 +216,7 @@ export type Drill = {
   goalkeepers?: number | null;
   goal_type?: string | null;
   touch_limit?: number | null;
+  transfer_areas?: number | null;
   marking?: string | null;
   offside?: boolean | null;
   rest_between_reps_s?: number | null;
@@ -524,6 +525,7 @@ type CatalogueForm = {
   goalkeepers: number | null;
   goal_type: string;
   touch_limit: number | null;
+  transfer_areas: number | null;
   marking: string;
   offside: boolean | null;
   rest_between_reps_s: number | null;
@@ -540,6 +542,7 @@ const emptyCatalogue: CatalogueForm = {
   goalkeepers: null,
   goal_type: "",
   touch_limit: null,
+  transfer_areas: null,
   marking: "",
   offside: null,
   rest_between_reps_s: null,
@@ -557,6 +560,7 @@ function catalogueFormFrom(d: Drill): CatalogueForm {
     goalkeepers: d.goalkeepers ?? null,
     goal_type: d.goal_type ?? "",
     touch_limit: d.touch_limit ?? null,
+    transfer_areas: d.transfer_areas ?? null,
     marking: d.marking ?? "",
     offside: d.offside ?? null,
     rest_between_reps_s: d.rest_between_reps_s ?? null,
@@ -585,6 +589,10 @@ const CAT_COPY = {
     totalComputed: "Players counted (outfield + neutrals)",
     sizeClass: "Size class",
     goalType: "Goals",
+    areas: "Areas",
+    areasOne: "One area",
+    areasMany: (k: number) => `${k} areas with a run across`,
+    areasHelp: "Length and width are one area. m² per player is the space in the area the ball is in.",
     touch: "Touch limit",
     touchFree: "Free",
     marking: "Marking",
@@ -621,6 +629,10 @@ const CAT_COPY = {
     totalComputed: "Leikmenn taldir (útileikmenn + hlutlausir)",
     sizeClass: "Stærðarflokkur",
     goalType: "Mörk",
+    areas: "Svæði",
+    areasOne: "Eitt svæði",
+    areasMany: (k: number) => `${k} svæði með flutningi á milli`,
+    areasHelp: "Lengd og breidd eiga við eitt svæði. m² á leikmann er plássið á svæðinu sem boltinn er á.",
     touch: "Snertingar",
     touchFree: "Frjálst",
     marking: "Völdun",
@@ -2007,6 +2019,7 @@ export default function CoachDrillLibrary({
                     const rules: Array<[string, string]> = [];
                     const gt = detail.goal_type as keyof typeof GOAL_TYPE_LABEL | null | undefined;
                     if (gt && GOAL_TYPE_LABEL[gt]) rules.push([tc.goalType, L(GOAL_TYPE_LABEL[gt])]);
+                    if (detail.transfer_areas) rules.push([tc.areas, tc.areasMany(detail.transfer_areas)]);
                     if (detail.touch_limit != null) rules.push([tc.touch, String(detail.touch_limit)]);
                     const mk = detail.marking as keyof typeof MARKING_LABEL | null | undefined;
                     if (mk && MARKING_LABEL[mk]) rules.push([tc.marking, L(MARKING_LABEL[mk])]);
@@ -3040,6 +3053,17 @@ function DefinitionSection({
           </div>
         )}
 
+        <Field label={tc.areas}>
+          <select
+            value={form.transfer_areas ?? ""}
+            onChange={(e) => set({ transfer_areas: e.target.value ? Number(e.target.value) : null })}
+            className={selectCls}
+          >
+            <option value="">{tc.areasOne}</option>
+            {[2, 3, 4].map((k) => <option key={k} value={k}>{tc.areasMany(k)}</option>)}
+          </select>
+          <div className="mt-1 text-[10px] text-slate-500">{tc.areasHelp}</div>
+        </Field>
         <Field label={tc.touch}>
           <select
             value={form.touch_limit ?? ""}

@@ -116,7 +116,7 @@ export const WEEK_METHOD: Bi = {
 
 /** The pitch suggestion from the day's own run — not the drill's mean, which can sit on plan when one day missed. */
 const runFix = (d: IntensityDrill, s: IntensityDrill["measured"] | IntensityDrill["runs"][number]["stimulus"] | null) =>
-  pitchFix(d.planned, s ?? null, { category: d.category, drill_format: d.drillFormat ?? null, field_length_m: d.lengthM, field_width_m: d.widthM, area_per_player_m2: d.areaPerPlayer });
+  pitchFix(d.planned, s ?? null, { category: d.category, drill_format: d.drillFormat ?? null, field_length_m: d.lengthM, field_width_m: d.widthM, area_per_player_m2: d.areaPerPlayer, transfer_areas: d.transferAreas });
 
 /** Every week with drill runs, newest first. */
 export function buildDrillWeeks(drills: IntensityDrill[], days: WeekDayInput[]): DrillWeek[] {

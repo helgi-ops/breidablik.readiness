@@ -11,6 +11,7 @@ import * as React from "react";
 import ShowDetails from "@/components/common/ShowDetails";
 import { ssgDay, type SsgRun } from "@/lib/micropulse/ssgHistory";
 import { STIMULUS_LABEL, type Bi, type StimulusPlayer } from "@/lib/micropulse/drillIntensity/stimulus";
+import { pitchSizeText } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { WHY_METHOD, type DrillWhy, type WhyRun, type WhySum } from "@/lib/micropulse/drillIntensity/why";
 
 const SUM_LABEL: Record<WhySum["key"], { en: string; is: string; digits: number; unit: string }> = {
@@ -140,7 +141,7 @@ export function DrillWhySums({ why: w, is, renderPlayers }: { why: DrillWhy; is:
                           <span className="block text-[10.5px] font-normal text-slate-500">{ssgDay(r.date, lang)}{r.who === "before" ? ` · ${T("the run before", "keyrslan á undan")}` : ""}</span>
                         </td>
                         <td className="py-1 pr-2">{r.type ? L(STIMULUS_LABEL[r.type]) : "—"}</td>
-                        <td className="py-1 pr-2 text-right tabular-nums">{r.lengthM != null && r.widthM != null ? `${Math.round(r.lengthM)} × ${Math.round(r.widthM)} m` : "—"}</td>
+                        <td className="py-1 pr-2 text-right tabular-nums">{pitchSizeText(r.lengthM, r.widthM, r.transferAreas) ?? "—"}</td>
                         <td className="py-1 pr-2 text-right tabular-nums">{n(r.areaPerPlayer, 0)}</td>
                         <td className="py-1 pr-2 text-right tabular-nums">{r.sets} × {n(r.setMin, 1)}</td>
                         <td className="py-1 pr-2 text-right tabular-nums">{n(r.dist, 0)}</td>

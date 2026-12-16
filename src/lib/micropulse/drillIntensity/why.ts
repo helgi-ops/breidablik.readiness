@@ -12,7 +12,7 @@
  * Shown, never judged: no colour, no target, never the readiness colour. Rules, not AI.
  */
 import { restingKeys, type DrillLoadRow, type PerMinMetric } from "@/lib/micropulse/drillReport";
-import { isSpaceGame, suggestStimulusFromArea } from "@/lib/micropulse/pitchSession/ssgPitch";
+import { isSpaceGame, pitchSizeText, suggestStimulusFromArea } from "@/lib/micropulse/pitchSession/ssgPitch";
 import {
   classifyStimulus, LOCO_HSR_PCT, MECH_AD_PCT, MIXED_HSR_PCT, samePlan, SHORT_SET_MINUTES, STIMULUS_LABEL, stimulusBySet, stimulusOfRows, stimulusPlayers,
   type Bi, type MatchRateIndex, type MeasuredStimulus, type PlannedStimulus, type StimulusPlayer, type StimulusRead,
@@ -41,6 +41,8 @@ export type WhyRun = {
   lengthM: number | null;
   widthM: number | null;
   areaPerPlayer: number | null;
+  /** Areas of that size with a run across between them (null = one area). */
+  transferAreas?: number | null;
   date: string;
   sets: number;
   /** Minutes of a set (run minutes ÷ sets). */
@@ -86,14 +88,14 @@ const list = (xs: string[], l: Lang) => (xs.length < 2 ? xs.join("") : `${xs.sli
 
 export type WhyDrill = {
   id: string; code: string | null; name: string; category: string | null; format: string | null;
-  lengthM: number | null; widthM: number | null; areaPerPlayer: number | null;
+  lengthM: number | null; widthM: number | null; areaPerPlayer: number | null; transferAreas?: number | null;
 };
 
 /** One run as a row of the side-by-side table. */
 export function whyRun(who: WhyRun["who"], d: WhyDrill, r: { date: string; sets: number; min: number | null; pm: Pm; stimulus?: StimulusRead | null }): WhyRun {
   const dist = num(r.pm.dist), hsr = num(r.pm.hsr), ac = num(r.pm.accel), de = num(r.pm.decel);
   return {
-    who, drillId: d.id, code: d.code, name: d.name, format: d.format, lengthM: d.lengthM, widthM: d.widthM, areaPerPlayer: d.areaPerPlayer,
+    who, drillId: d.id, code: d.code, name: d.name, format: d.format, lengthM: d.lengthM, widthM: d.widthM, areaPerPlayer: d.areaPerPlayer, transferAreas: d.transferAreas ?? null,
     date: r.date, sets: r.sets, setMin: r.min != null && r.sets > 0 ? r.min / r.sets : null,
     type: r.stimulus?.type ?? null, hsrPct: r.stimulus?.hsrPct ?? null, adPct: r.stimulus?.adPct ?? null,
     dist, hsr, hsrShare: dist && hsr != null ? (hsr / dist) * 100 : null,
@@ -102,15 +104,17 @@ export function whyRun(who: WhyRun["who"], d: WhyDrill, r: { date: string; sets:
 }
 
 /** A library drill with its runs, as the explanation reads it. */
-export const whyDrillOf = (d: { id: string; code: string | null; name: string; category: string | null; drillFormat?: string | null; lengthM: number | null; widthM: number | null; areaPerPlayer: number | null }): WhyDrill =>
-  ({ id: d.id, code: d.code, name: d.name, category: d.category, format: d.drillFormat ?? null, lengthM: d.lengthM, widthM: d.widthM, areaPerPlayer: d.areaPerPlayer });
+export const whyDrillOf = (d: { id: string; code: string | null; name: string; category: string | null; drillFormat?: string | null; lengthM: number | null; widthM: number | null; areaPerPlayer: number | null; transferAreas?: number | null }): WhyDrill =>
+  ({ id: d.id, code: d.code, name: d.name, category: d.category, format: d.drillFormat ?? null, lengthM: d.lengthM, widthM: d.widthM, areaPerPlayer: d.areaPerPlayer, transferAreas: d.transferAreas ?? null });
 
-type InSpace = { id: string; category: string | null; areaPerPlayer: number | null };
+type InSpace = { id: string; category: string | null; areaPerPlayer: number | null; transferAreas?: number | null };
 const spaceOff = (drill: InSpace, o: InSpace) => Math.abs((o.areaPerPlayer as number) / (drill.areaPerPlayer as number) - 1) * 100;
 
-/** Another game or possession within SAME_SPACE_PCT of this one's m² per player. */
+/** Another game or possession within SAME_SPACE_PCT of this one's m² per player, on as many areas: a drill with a run
+ *  across to another area is not the same space as one that stays in its own. */
 export const inSpace = (drill: InSpace, o: InSpace): boolean =>
-  o.id !== drill.id && isSpaceGame(drill.category) && isSpaceGame(o.category) && !!drill.areaPerPlayer && drill.areaPerPlayer > 0 && !!o.areaPerPlayer && o.areaPerPlayer > 0 && spaceOff(drill, o) <= SAME_SPACE_PCT;
+  o.id !== drill.id && isSpaceGame(drill.category) && isSpaceGame(o.category) && !!drill.areaPerPlayer && drill.areaPerPlayer > 0 && !!o.areaPerPlayer && o.areaPerPlayer > 0 && spaceOff(drill, o) <= SAME_SPACE_PCT
+  && (drill.transferAreas ?? 1) === (o.transferAreas ?? 1);
 
 /** The drills within SAME_SPACE_PCT of this one's m² per player, nearest first. Games and possession only. */
 export function sameSpace<D extends InSpace>(drill: WhyDrill, others: ReadonlyArray<D>): D[] {
@@ -250,6 +254,16 @@ function spacePoint(drill: WhyDrill, type: MeasuredStimulus, near: WhyRun[]): Wh
   const want = STIMULUS_LABEL[rule.type];
   let en = fits ? `${m2} m² per player usually gives ${want.en.toLowerCase()}, so the space fits what it gave.` : `${m2} m² per player usually gives ${want.en.toLowerCase()}, not ${lower(type, "en")}.`;
   let is = fits ? `${m2} m² á leikmann gefur að jafnaði ${want.is.toLowerCase()}, svo plássið passar við útkomuna.` : `${m2} m² á leikmann gefur að jafnaði ${want.is.toLowerCase()}, ekki ${lower(type, "is")}.`;
+  const areas = drill.transferAreas ?? null;
+  if (areas) {
+    const one = pitchSizeText(drill.lengthM, drill.widthM);
+    en = `${areas} areas${one ? ` of ${one}` : ""} with a run across when the ball changes sides: ${m2} m² per player is the space in the area the ball is in. ${fits
+      ? `That usually gives ${want.en.toLowerCase()}, which fits what it gave.`
+      : `That usually gives ${want.en.toLowerCase()}, not ${lower(type, "en")}.${type === "locomotive" ? " The runs between the areas are the likely reason; GPS was not read by place, so it is not proven." : ""}`} Drills on one area have no such run, so they are not compared with it.`;
+    is = `${areas} svæði${one ? `, hvert ${one},` : ""} með hlaupi á milli þegar boltinn skiptir um lið: ${m2} m² á leikmann er plássið á svæðinu sem boltinn er á. ${fits
+      ? `Það gefur að jafnaði ${want.is.toLowerCase()} og passar við útkomuna.`
+      : `Það gefur að jafnaði ${want.is.toLowerCase()}, ekki ${lower(type, "is")}.${type === "locomotive" ? " Hlaupin milli svæðanna eru líkleg ástæða; GPS var ekki lesið eftir stað á vellinum, svo það er ekki sannað." : ""}`} Drill á einu svæði eru án slíkra hlaupa og því ekki borin saman við þetta.`;
+  }
   const typed = near.filter((r) => r.type && r.hsrPct != null);
   if (typed.length) {
     const one = (r: WhyRun, l: Lang) => `${runLabel(r, l)} ${lower(r.type as MeasuredStimulus, l)}, ${l === "en" ? "high-speed running" : "háhraðahlaup"} ${r.hsrPct}%${r.dist != null ? `, ${f(r.dist, 0, l)} m ${l === "en" ? "a minute" : "á mínútu"}` : ""}`;
@@ -260,7 +274,7 @@ function spacePoint(drill: WhyDrill, type: MeasuredStimulus, near: WhyRun[]): Wh
       is += " Plássið eitt skýrir þetta því ekki.";
     }
   }
-  if (type === "locomotive" && !fits && drill.lengthM != null && drill.widthM != null) {
+  if (type === "locomotive" && !fits && !areas && drill.lengthM != null && drill.widthM != null) {
     const pitch = `${Math.round(drill.lengthM)} × ${Math.round(drill.widthM)} m`;
     en += ` If the pitch was ${pitch} as listed, the reason is in how it was played (roles, rules, runs outside the area), which GPS does not see. If it was bigger, correct the size in the library.`;
     is += ` Ef völlurinn var ${pitch} eins og skráð er liggur ástæðan í því hvernig það var spilað (hlutverk, reglur, hlaup út fyrir svæðið) og það sér GPS ekki. Ef hann var stærri þarf að laga stærðina í safninu.`;
@@ -368,7 +382,8 @@ export function buildDrillWhy(args: {
   ].filter((p): p is WhyPoint => p != null);
 
   const sides = String(drill.format ?? "").match(/^(\d{1,2})\s*v\s*(\d{1,2})/i);
-  const uneven = sides && sides[1] !== sides[2] ? sides : null;
+  // With a run across, the two sides swap roles each time the ball is won: nobody is "in the seven".
+  const uneven = sides && sides[1] !== sides[2] && !drill.transferAreas ? sides : null;
   const blind: Bi = {
     en: `GPS does not see the rules, the touches or the coaching${uneven ? `, or who was in the ${uneven[1]} and who in the ${uneven[2]}` : ""}. The type and its numbers are measured; how it differs from other drills or runs is a difference, not a proven cause.`,
     is: `GPS sér ekki reglurnar, snertingarnar eða hvatninguna${uneven ? `, né hverjir voru í ${uneven[1]} manna liðinu og hverjir í ${uneven[2]}` : ""}. Gerðin og tölurnar á bak við hana eru mældar; munurinn á öðrum drillum eða keyrslum er munur, ekki sönnuð orsök.`,
@@ -382,6 +397,6 @@ export function buildDrillWhy(args: {
 }
 
 export const WHY_METHOD: Bi = {
-  en: `Why = one run taken apart. Pace and high-speed share: the drill's distance and high-speed running per minute against the players' matches of 45+ minutes (the whole GPS file of the match day ÷ his minutes, so a warm-up recorded in it counts, the same way for every drill). High-speed running = pace × share. Each set is taken out in turn, then the three players highest against their own match level, to see whether the type holds. “About the same space” = the team's other games and possession within ${SAME_SPACE_PCT}% of this drill's m² per player, the latest run of each (at most ${SAME_SPACE_MAX}); ${SAME_SPACE_PCT}% is MicroPulse's choice, not a number from a study. “About the same as a match” = within ${ABOUT_PCT}%. What each space usually gives is the pitch rule (Riboli 2020; de Dios-Álvarez 2024).`,
-  is: `Hvers vegna = ein keyrsla tekin í sundur. Hraði og hlutfall háhraða: vegalengd og háhraðahlaup drillsins á mínútu miðað við leiki leikmannanna með 45+ mínútur (öll GPS-skrá leikdagsins ÷ mínúturnar hans, svo upphitun sem er í henni telur með, eins fyrir öll drill). Háhraðahlaup = hraði × hlutfall. Hvert sett er tekið út í einu, svo þeir þrír sem eru hæstir miðað við sitt leikstig, til að sjá hvort gerðin heldur. „Álíka pláss“ = önnur spil og boltahald liðsins innan ${SAME_SPACE_PCT}% frá m² á leikmann í þessu drilli, síðasta keyrsla hvers (mest ${SAME_SPACE_MAX}); ${SAME_SPACE_PCT}% er val MicroPulse, ekki tala úr rannsókn. „Álíka og í leik“ = innan ${ABOUT_PCT}%. Hvað hvert pláss gefur að jafnaði er vallarreglan (Riboli 2020; de Dios-Álvarez 2024).`,
+  en: `Why = one run taken apart. Pace and high-speed share: the drill's distance and high-speed running per minute against the players' matches of 45+ minutes (the whole GPS file of the match day ÷ his minutes, so a warm-up recorded in it counts, the same way for every drill). High-speed running = pace × share. Each set is taken out in turn, then the three players highest against their own match level, to see whether the type holds. “About the same space” = the team's other games and possession within ${SAME_SPACE_PCT}% of this drill's m² per player, on as many areas, the latest run of each (at most ${SAME_SPACE_MAX}); ${SAME_SPACE_PCT}% is MicroPulse's choice, not a number from a study. “About the same as a match” = within ${ABOUT_PCT}%. What each space usually gives is the pitch rule (Riboli 2020; de Dios-Álvarez 2024).`,
+  is: `Hvers vegna = ein keyrsla tekin í sundur. Hraði og hlutfall háhraða: vegalengd og háhraðahlaup drillsins á mínútu miðað við leiki leikmannanna með 45+ mínútur (öll GPS-skrá leikdagsins ÷ mínúturnar hans, svo upphitun sem er í henni telur með, eins fyrir öll drill). Háhraðahlaup = hraði × hlutfall. Hvert sett er tekið út í einu, svo þeir þrír sem eru hæstir miðað við sitt leikstig, til að sjá hvort gerðin heldur. „Álíka pláss“ = önnur spil og boltahald liðsins innan ${SAME_SPACE_PCT}% frá m² á leikmann í þessu drilli, á jafn mörgum svæðum, síðasta keyrsla hvers (mest ${SAME_SPACE_MAX}); ${SAME_SPACE_PCT}% er val MicroPulse, ekki tala úr rannsókn. „Álíka og í leik“ = innan ${ABOUT_PCT}%. Hvað hvert pláss gefur að jafnaði er vallarreglan (Riboli 2020; de Dios-Álvarez 2024).`,
 };

@@ -144,6 +144,8 @@ describe("pitchFix", () => {
   it("as planned, technical, no pitch size or not a game: no suggestion", async () => {
     const { pitchFix } = await import("../stimulus");
     expect(pitchFix(mixed, { type: "mixed", hsrPct: 40, adPct: 150 }, M24)).toBeNull();
+    // Two areas with a run across: the pitch rule knows one area only.
+    expect(pitchFix(mixed, { type: "mechanical", hsrPct: 23, adPct: 196 }, { ...M24, transfer_areas: 2 })).toBeNull();
     expect(pitchFix({ type: "technical", source: "library", why: null }, { type: "mixed", hsrPct: 40, adPct: 150 }, M24)).toBeNull();
     expect(pitchFix(mixed, { type: "mechanical", hsrPct: 20, adPct: 200 }, { ...M24, area_per_player_m2: null })).toBeNull();
     expect(pitchFix(mixed, { type: "mechanical", hsrPct: 20, adPct: 200 }, { ...M24, category: "finishing" })).toBeNull();

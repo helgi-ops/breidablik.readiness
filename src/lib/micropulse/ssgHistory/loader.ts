@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { buildDrillIntensity, peakByRun, type IntensityLib, type IntensityRow } from "@/lib/micropulse/drillIntensity";
+import { transferAreasOf } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { buildDrillWhy, sameSpace, whyDrillOf, whyRun, type WhyDrill } from "@/lib/micropulse/drillIntensity/why";
 import { loadRunsOf, loadSpaceGames } from "@/lib/micropulse/drillIntensity/whyLoader";
 import { loadMatchPeaks, loadMatchRates } from "@/lib/micropulse/drillIntensity/loader";
@@ -17,7 +18,7 @@ import {
   type SsgDetail, type SsgFormat, type SsgLightRow, type SsgOverview, type SsgRow,
 } from "./index";
 
-const FORMAT_COLS = "id, drill_name, drill_code, category, drill_format, field_length_m, field_width_m, area_per_player_m2, total_players, goalkeepers, stimulus_type, diagram_url, reps, description, player_load, duration_min, rest_between_reps_s, outfield_players, neutrals";
+const FORMAT_COLS = "id, drill_name, drill_code, category, drill_format, field_length_m, field_width_m, area_per_player_m2, total_players, goalkeepers, stimulus_type, diagram_url, reps, description, player_load, duration_min, rest_between_reps_s, outfield_players, neutrals, transfer_areas";
 const LIGHT_COLS = "session_date, drill_id, period_norm, period_name, player_id, duration_min";
 /** Ids per request, so the query string stays short. */
 const ID_CHUNK = 50;
@@ -27,6 +28,7 @@ type FormatRow = {
   field_length_m: number | null; field_width_m: number | null; area_per_player_m2: number | null; total_players: number | null;
   goalkeepers: number | null; stimulus_type: string | null; diagram_url: string | null; reps: string | null; description: string | null;
   player_load: number | null; duration_min: number | null; rest_between_reps_s: number | null; outfield_players: number | null; neutrals: number | null;
+  transfer_areas: number | null;
 };
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 
@@ -36,7 +38,7 @@ function toFormat(r: FormatRow): SsgFormat {
   return {
     id: r.id, name: r.drill_name, code: r.drill_code, category: r.category, format: r.drill_format,
     side: sideKey(r.drill_format) ?? sideKey(r.drill_name),
-    lengthM: num(r.field_length_m), widthM: num(r.field_width_m), areaPerPlayer: num(r.area_per_player_m2),
+    lengthM: num(r.field_length_m), widthM: num(r.field_width_m), areaPerPlayer: num(r.area_per_player_m2), transferAreas: transferAreasOf(r.transfer_areas),
     players: num(r.total_players), goalkeepers: num(r.goalkeepers), stimulus: r.stimulus_type, diagramUrl: r.diagram_url, reps: r.reps,
     guide: String(r.diagram_url ?? "").startsWith(SSG_GUIDE_DIAGRAM_PREFIX),
   };
@@ -45,6 +47,7 @@ const toLib = (r: FormatRow): LibDrill => ({
   id: r.id, drill_name: r.drill_name, drill_code: r.drill_code, player_load: num(r.player_load), duration_min: num(r.duration_min),
   rest_between_reps_s: num(r.rest_between_reps_s), category: r.category, field_length_m: num(r.field_length_m), field_width_m: num(r.field_width_m),
   outfield_players: num(r.outfield_players), neutrals: num(r.neutrals), total_players: num(r.total_players), area_per_player_m2: num(r.area_per_player_m2),
+  transfer_areas: transferAreasOf(r.transfer_areas),
 });
 
 /** The team's own small-sided and possession games (not archived). */
@@ -129,7 +132,7 @@ export async function loadSsgDetail(sb: SupabaseClient, teamId: string, formatId
   // Each run against the players' own match peak (warm-ups are not read against a match).
   if (detail.runs.length && row.category !== "warmup") {
     const tied = rows.filter((r) => r.matched_by !== "order");
-    const me: WhyDrill = { id: row.id, code: row.drill_code, name: row.drill_name, category: row.category, format: row.drill_format, lengthM: num(row.field_length_m), widthM: num(row.field_width_m), areaPerPlayer: num(row.area_per_player_m2) };
+    const me: WhyDrill = { id: row.id, code: row.drill_code, name: row.drill_name, category: row.category, format: row.drill_format, lengthM: num(row.field_length_m), widthM: num(row.field_width_m), areaPerPlayer: num(row.area_per_player_m2), transferAreas: transferAreasOf(row.transfer_areas) };
     // Beside the drill, never needed for its own numbers: without it the page still reads.
     const near = await loadNear(sb, teamId, me).catch(() => ({ drills: [], rows: [] }));
     const first = [...rows, ...near.rows].reduce((a, r) => (r.session_date < a ? r.session_date : a), rows[0].session_date);

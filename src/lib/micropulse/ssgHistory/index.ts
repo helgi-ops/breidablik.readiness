@@ -45,6 +45,8 @@ export type SsgFormat = {
   lengthM: number | null;
   widthM: number | null;
   areaPerPlayer: number | null;
+  /** Areas of that size with a run across between them (null = one area). */
+  transferAreas?: number | null;
   players: number | null;
   goalkeepers: number | null;
   stimulus: string | null;

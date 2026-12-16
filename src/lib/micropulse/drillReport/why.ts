@@ -6,6 +6,7 @@
  */
 import { buildDrillIntensity, type IntensityLib, type IntensityRow } from "@/lib/micropulse/drillIntensity";
 import { buildDrillWhy, sameSpace, whyDrillOf, whyRun, type WhyDrill } from "@/lib/micropulse/drillIntensity/why";
+import { transferAreasOf } from "@/lib/micropulse/pitchSession/ssgPitch";
 import type { MatchRateIndex, MatchRateRow } from "@/lib/micropulse/drillIntensity/stimulus";
 import type { DrillLoadRow, DrillReport, LibDrill } from "./index";
 
@@ -13,7 +14,7 @@ const num = (v: unknown): number | null => { if (v == null || v === "") return n
 
 export const whyDrillOfLib = (d: LibDrill): WhyDrill => ({
   id: d.id, code: d.drill_code, name: d.drill_name, category: d.category ?? null, format: d.drill_format ?? null,
-  lengthM: num(d.field_length_m), widthM: num(d.field_width_m), areaPerPlayer: num(d.area_per_player_m2),
+  lengthM: num(d.field_length_m), widthM: num(d.field_width_m), areaPerPlayer: num(d.area_per_player_m2), transferAreas: transferAreasOf(d.transfer_areas),
 });
 
 /** The rows read beside the session: the same drills and the team's games on the same space (empty = none read). */

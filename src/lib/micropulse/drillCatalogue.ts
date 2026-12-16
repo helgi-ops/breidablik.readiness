@@ -227,7 +227,7 @@ export const DEFAULT_EVIDENCE: Partial<Record<CategoryCode, string[]>> = {
 /** Drill catalogue columns the drill API accepts (create and edit). */
 export const CATALOGUE_FIELDS = [
   "drill_code", "category_code", "outfield_players", "neutrals", "goalkeepers", "goal_type", "touch_limit",
-  "marking", "offside", "rest_between_reps_s", "coach_encouragement", "surface", "evidence_keys",
+  "marking", "offside", "rest_between_reps_s", "coach_encouragement", "surface", "evidence_keys", "transfer_areas",
 ] as const;
 
 /** Fields whose change re-defines the drill: with load history, the change must be a new variant. */
@@ -255,7 +255,7 @@ export function catalogueFieldsFrom(body: Record<string, unknown>): { ok: true; 
     f.drill_code = c || null;
   }
   if (has("category_code")) f.category_code = isCategoryCode(body.category_code as string) ? body.category_code : null;
-  const ints: Array<[string, number, number]> = [["outfield_players", 1, 30], ["neutrals", 0, 10], ["goalkeepers", 0, 2], ["touch_limit", 1, 5], ["rest_between_reps_s", 0, 1800]];
+  const ints: Array<[string, number, number]> = [["outfield_players", 1, 30], ["neutrals", 0, 10], ["goalkeepers", 0, 2], ["touch_limit", 1, 5], ["rest_between_reps_s", 0, 1800], ["transfer_areas", 2, 4]];
   for (const [k, lo, hi] of ints) {
     if (!has(k)) continue;
     const n = intOrNull(body[k], lo, hi);

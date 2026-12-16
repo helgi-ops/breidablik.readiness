@@ -69,6 +69,8 @@ export type LibDrill = {
   neutrals?: number | null;
   total_players?: number | null;
   area_per_player_m2?: number | null;
+  /** Areas of that size with a run across between them (null = one area). */
+  transfer_areas?: number | null;
   /** Library type (mechanical / mixed / locomotive / technical) and format, for the planned type. */
   stimulus_type?: string | null;
   drill_format?: string | null;
