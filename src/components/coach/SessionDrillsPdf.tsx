@@ -10,11 +10,11 @@ import type { HrRead } from "@/lib/micropulse/drillReport/hr";
 import { STIMULUS_LABEL, STIMULUS_METHOD, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 import { WHY_METHOD } from "@/lib/micropulse/drillIntensity/why";
 
-/** Type · HSR % · acc+brk % of the players' match level ("-" = no reading). */
+/** Type · hard movements (IMA) % · HSR % of the players' match level ("-" = no reading). */
 const typeCells = (s: StimulusRead | null | undefined): string[] => [
   s?.type ? `${STIMULUS_LABEL[s.type].en}${s.short ? " (short)" : ""}` : "-",
+  s?.imaPct != null ? `${s.imaPct}%` : "-",
   s?.hsrPct != null ? `${s.hsrPct}%` : "-",
-  s?.adPct != null ? `${s.adPct}%` : "-",
 ];
 
 const COLS: MetricKey[] = ["min", "pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
@@ -127,10 +127,10 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate, usual, mat
     for (const u of drills.units) {
       if (!u.stimulus) continue;
       const plan = u.planned ? (u.asPlanned ? "as planned" : `planned ${STIMULUS_LABEL[u.planned.type].en.toLowerCase()}`) : "-";
-      const [t, h, a] = typeCells(u.stimulus);
-      typeRows.push([u.label, t, plan, h, a, String(u.stimulus.players)]);
+      const [t, a, h] = typeCells(u.stimulus);
+      typeRows.push([u.label, t, plan, a, h, String(u.stimulus.players)]);
       typeIsSet.push(false);
-      if (u.sets.length > 1) u.sets.forEach((s, i) => { const [st, sh, sa] = typeCells(s.stimulus); typeRows.push([`    Set ${s.boutNo ?? i + 1}`, st, "", sh, sa, s.stimulus ? String(s.stimulus.players) : "-"]); typeIsSet.push(true); });
+      if (u.sets.length > 1) u.sets.forEach((s, i) => { const [st, sa, sh] = typeCells(s.stimulus); typeRows.push([`    Set ${s.boutNo ?? i + 1}`, st, "", sa, sh, s.stimulus ? String(s.stimulus.players) : "-"]); typeIsSet.push(true); });
     }
   }
 
@@ -170,7 +170,7 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate, usual, mat
       ) : null}
 
       {showType ? (
-        <Section title="Type of each drill" hint="Against each player's own match level per minute: high-speed running and accelerations + braking, as a % of his matches. Locomotive / mixed / mechanical / light. Shown, not judged." wrap={false}>
+        <Section title="Type of each drill" hint="Against each player's own match level per minute: hard movements (IMA: accelerations, braking, changes of direction, medium and high) and high-speed running, weighed the same, as a % of his matches. Locomotive / mixed / mechanical / light. Shown, not judged." wrap={false}>
           <Bullets size={8} items={drills.units.filter((u) => u.stimulusText).map((u) => `${u.label} - ${u.stimulusText!.en}${u.pitchFix ? ` Pitch: ${u.pitchFix.en}` : ""}`)} />
         </Section>
       ) : null}
@@ -198,9 +198,9 @@ export function SessionDrillsPdfPage({ drills, teamName, sessionDate, usual, mat
       ) : null}
 
       {showType ? (
-        <Section title="Type per set" hint="High-speed running and accelerations + braking as a % of the players' own match level per minute. Short = under 3 min: a few metres move it a lot." wrap={false}>
+        <Section title="Type per set" hint="Hard movements (IMA) and high-speed running as a % of the players' own match level per minute. Short = under 3 min: a few metres move it a lot." wrap={false}>
           <Table
-            cols={[{ label: "Drill / set", flex: 2.2 }, { label: "Type", flex: 1.3 }, { label: "Planned", flex: 1.2 }, { label: "High-speed running", flex: 1, align: "right" }, { label: "Acc + braking", flex: 1, align: "right" }, { label: "Players read", width: 56, align: "right" }]}
+            cols={[{ label: "Drill / set", flex: 2.2 }, { label: "Type", flex: 1.3 }, { label: "Planned", flex: 1.2 }, { label: "Hard movements (IMA)", flex: 1, align: "right" }, { label: "High-speed running", flex: 1, align: "right" }, { label: "Players read", width: 56, align: "right" }]}
             rows={typeRows}
             size={7.75}
             dense

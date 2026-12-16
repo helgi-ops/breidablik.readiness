@@ -248,10 +248,26 @@ export function buildDrillIntensity(args: { drills: IntensityLib[]; rows: Intens
     };
   }
 
+  // IMA first (2026-12-16): the drill with the most hard movements leads the sentence, the load follows.
+  const hard = main.filter((d) => d.measured?.imaPerMin != null).sort((a, b) => (b.measured!.imaPerMin as number) - (a.measured!.imaPerMin as number));
+  if (pl && hard.length) {
+    const h = hard[0], one = hard.length === 1;
+    const num1 = (lang: "en" | "is") => `${fmt(h.measured!.imaPerMin as number, 1, lang)}${h.measured!.imaPct != null ? (lang === "en" ? `, ${h.measured!.imaPct}% of a match` : `, ${h.measured!.imaPct}% af leik`) : ""}`;
+    if (!one && pl.n > 1 && h.id === pl.hi.id) verdict = {
+      en: `Most hard movements (IMA) and highest load per minute: ${label(h)} (${num1("en")}; load ${v(pl.hi, "pl", "en")}). Lowest load: ${label(pl.lo)} (${v(pl.lo, "pl", "en")}) — ${pl.n} drills from ${totalRuns} runs.`,
+      is: `Flestar kröftugar hreyfingar (IMA) og mest álag á mínútu: ${label(h)} (${num1("is")}; álag ${v(pl.hi, "pl", "is")}). Minnst álag: ${label(pl.lo)} (${v(pl.lo, "pl", "is")}) — ${pl.n} drill úr ${totalRuns} keyrslum.`,
+    };
+    else verdict = {
+      en: `${one ? "Hard movements (IMA) per minute" : "Most hard movements (IMA) per minute"}: ${label(h)} (${num1("en")}). ${verdict.en}`,
+      is: `${one ? "Kröftugar hreyfingar (IMA) á mínútu" : "Flestar kröftugar hreyfingar (IMA) á mínútu"}: ${label(h)} (${num1("is")}). ${verdict.is}`,
+    };
+  }
+
   if (main.length >= 2) {
     const parts: { en: string[]; is: string[] } = { en: [], is: [] };
     const dist = top("dist"), hsr = top("hsr");
-    const ad = main.filter((d) => d.avg.accel != null || d.avg.decel != null)
+    // Without an IMA split the plain counts stand in.
+    const ad = hard.length ? undefined : main.filter((d) => d.avg.accel != null || d.avg.decel != null)
       .map((d) => ({ d, s: (d.avg.accel ?? 0) + (d.avg.decel ?? 0) })).sort((a, b) => b.s - a.s)[0];
     if (dist) { parts.en.push(`distance: ${label(dist.hi)} (${v(dist.hi, "dist", "en")} m)`); parts.is.push(`vegalengd: ${label(dist.hi)} (${v(dist.hi, "dist", "is")} m)`); }
     if (hsr && (hsr.hi.avg.hsr as number) > 0) { parts.en.push(`high-speed running: ${label(hsr.hi)} (${v(hsr.hi, "hsr", "en")} m)`); parts.is.push(`háhraðahlaup: ${label(hsr.hi)} (${v(hsr.hi, "hsr", "is")} m)`); }

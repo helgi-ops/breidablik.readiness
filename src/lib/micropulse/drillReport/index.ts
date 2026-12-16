@@ -36,6 +36,11 @@ export type DrillLoadRow = {
   ima_decel: number | null;
   ima_cod_total: number | null;
   long_runs: number | null;
+  /** IMA by intensity, for the hard movements (drillIntensity/hardIma): null = 0 or not sent. `high_ima` = changes of
+   *  direction in the high band. */
+  ima_accel_low?: number | null; ima_accel_med?: number | null; ima_accel_high?: number | null;
+  ima_decel_low?: number | null; ima_decel_med?: number | null; ima_decel_high?: number | null;
+  ima_cod_low?: number | null; ima_cod_med?: number | null; high_ima?: number | null;
   /** Catapult Explosive Efforts in the period — band 3 only (null = not sent; filled from 2026-12-01). */
   explosive_efforts?: number | null;
   /** Catapult Explosive Efforts (B2) in the period (from 2026-12-09). The report reads B2 + B3. */

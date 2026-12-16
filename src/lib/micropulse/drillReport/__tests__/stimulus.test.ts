@@ -3,8 +3,9 @@ import { attachStimulus } from "../stimulus";
 import { indexMatchRates, type MatchRateRow } from "@/lib/micropulse/drillIntensity/stimulus";
 import type { DrillLoadRow, DrillReport, DrillUnit } from "../index";
 
-const match = (p: string): MatchRateRow[] => ["2026-10-01", "2026-10-08", "2026-10-15"].map((date) => ({ player_id: p, date, minutes: 90, hsr: 900, ad: 180 }));
-const row = (p: string, norm: string, o: Partial<DrillLoadRow> = {}): DrillLoadRow => ({
+const match = (p: string): MatchRateRow[] => ["2026-10-01", "2026-10-08", "2026-10-15"].map((date) => ({ player_id: p, date, minutes: 90, hsr: 900, ima: 180 }));
+const bands = (r: DrillLoadRow): DrillLoadRow => ({ ima_accel_med: r.ima_accel, ima_decel_med: r.ima_decel, ima_cod_low: r.ima_cod_total, ...r });
+const row = (p: string, norm: string, o: Partial<DrillLoadRow> = {}): DrillLoadRow => bands({
   player_id: p, period_norm: norm, period_name: norm, period_order: 1, drill_id: "d1", drill_code: null, bout_no: null, matched_by: "code",
   duration_min: 4, player_load: 40, distance_m: 480, vel_b5: 8, vel_b6: 0, ima_accel: 4, ima_decel: 4, ...o,
 } as DrillLoadRow);
@@ -22,7 +23,7 @@ describe("drill type on the Post-Training report", () => {
     const report = { state: "ok", sessionDate: "2026-12-14", facts: [], units: [unit("SSG 5v5", ["s1", "s2"]), unit("Cool down", ["c1"])] } as unknown as DrillReport;
     attachStimulus(report, rows, [{ id: "d1", drill_name: "SSG 5v5", drill_code: "S12", player_load: null, duration_min: null, rest_between_reps_s: null, category: "ssg", area_per_player_m2: 75, drill_format: "5v5" }], idx);
     const u = report.units[0];
-    expect(u.stimulus).toMatchObject({ type: "light", hsrPct: 20, adPct: 100, players: 3 });
+    expect(u.stimulus).toMatchObject({ type: "light", hsrPct: 20, imaPct: 100, players: 3 });
     expect(u.sets.map((s) => s.stimulus?.type)).toEqual(["light", "light"]);
     expect(u.planned?.type).toBe("mechanical");
     expect(u.asPlanned).toBe(false);

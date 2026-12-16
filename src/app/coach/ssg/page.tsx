@@ -30,7 +30,7 @@ import {
   peakText, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric,
 } from "@/lib/micropulse/drillIntensity";
 import { WEEK_GOAL_LABEL, WEEK_STATUS_TEXT, type DrillWeek } from "@/lib/micropulse/drillIntensity/week";
-import { LOCO_HSR_PCT, MECH_AD_PCT, MIXED_HSR_PCT, STIMULUS_LABEL, STIMULUS_METHOD, stimulusReason, type MeasuredStimulus, type StimulusHitRate, type StimulusPlayer, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
+import { LOCO_HSR_PCT, IMA_HIGH_PCT, MIXED_HSR_PCT, STIMULUS_LABEL, STIMULUS_METHOD, stimulusReason, type MeasuredStimulus, type StimulusHitRate, type StimulusPlayer, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 
 const CARD = "rounded-2xl bg-white shadow-card";
 const COLS: MetricKey[] = ["pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
@@ -43,7 +43,7 @@ const dec = (n: number, digits: number, is: boolean) => { const s = n.toFixed(di
 /** The type a drill, run or set played as, with its two numbers under it (or why there is no type). */
 function TypeCell({ s, L, T, planned, hit }: { s: StimulusRead | null | undefined; L: (b: Bi) => string; T: (en: string, isText: string) => string; planned?: string | null; hit?: StimulusHitRate | null }) {
   if (!s) return <span className="text-slate-400" title={T("No match minutes to read against", "Engar leikmínútur til að bera saman við")}>—</span>;
-  const nums = `${s.hsrPct != null ? `${T("HSR", "Háhr.")} ${s.hsrPct}%` : ""}${s.hsrPct != null && s.adPct != null ? " · " : ""}${s.adPct != null ? `${T("acc+brk", "hr+hem")} ${s.adPct}%` : ""}`;
+  const nums = [s.imaPct != null ? `IMA ${s.imaPct}%` : null, s.hsrPct != null ? `${T("HSR", "Háhr.")} ${s.hsrPct}%` : null].filter(Boolean).join(" · ");
   const t = s.type as MeasuredStimulus | null;
   const off = planned && t ? !(planned === t || (planned === "technical" && t === "light")) : false;
   return (
@@ -57,7 +57,7 @@ function TypeCell({ s, L, T, planned, hit }: { s: StimulusRead | null | undefine
           {off ? T(`planned ${L(STIMULUS_LABEL[planned as MeasuredStimulus]).toLowerCase()}`, `áætlað ${L(STIMULUS_LABEL[planned as MeasuredStimulus]).toLowerCase()}`) : T("as planned", "eins og áætlað")}
         </span>
       ) : null}
-      {nums ? <span className="block text-[10.5px] font-normal text-slate-500" title={T("Per minute, as a % of the players' own match level", "Á mínútu, sem % af leikstigi leikmannanna sjálfra")}>{nums}</span> : null}
+      {nums ? <span className="block text-[10.5px] font-normal text-slate-500" title={T("Hard movements (IMA) and high-speed running (HSR) per minute, as a % of the players' own match level", "Kröftugar hreyfingar (IMA) og háhraðahlaup á mínútu, sem % af leikstigi leikmannanna sjálfra")}>{nums}</span> : null}
       {hit && hit.hits != null ? (
         <span className={`block text-[10.5px] font-medium ${hit.enough ? "text-[#2740e6]" : "text-slate-400"}`} title={L(hit.text)}>
           {T("planned type", "áætluð gerð")} {L(hit.short)}{hit.enough ? "" : ` (${T("few", "fáar")})`}
@@ -66,6 +66,16 @@ function TypeCell({ s, L, T, planned, hit }: { s: StimulusRead | null | undefine
     </span>
   );
 }
+
+/** Hard movements per minute with their % of the match under. */
+function ImaCell({ s, is, T }: { s: StimulusRead | null | undefined; is: boolean; T: (en: string, isText: string) => string }) {
+  if (s?.imaPerMin == null) return <span className="text-slate-400" title={T("No IMA split for these runs", "Engin IMA-sundurliðun fyrir þessar keyrslur")}>—</span>;
+  return <>{dec(s.imaPerMin, 1, is)}{s.imaPct != null ? <span className="block text-[10.5px] font-normal text-slate-500">{s.imaPct}% {T("of match", "af leik")}</span> : null}</>;
+}
+const IMA_FULL: Bi = {
+  en: "Hard movements per minute, from Catapult's IMA: accelerations, braking and changes of direction of medium and high intensity (the same count as Catapult's explosive efforts, bands 2–3). Under it: % of the players' own matches.",
+  is: "Kröftugar hreyfingar á mínútu, úr IMA frá Catapult: hraðaaukningar, hemlanir og stefnubreytingar af miðlungs og mikilli ákefð (sama talning og sprengiátök B2–3 hjá Catapult). Undir: % af leikjum leikmannanna sjálfra.",
+};
 
 /** One set, deeper: why it is the type it is, and every player — his load, running and starts and stops per minute,
  *  against his own match level, and his own type. Players who rested are listed last, never counted. */
@@ -93,9 +103,9 @@ function PlayerTable({ rows, names, L, T, is }: { rows: StimulusPlayer[]; names:
                 <th scope="col" className="py-1 pr-2 text-right font-medium">{T("Min", "Mín")}</th>
                 <th scope="col" className="py-1 pr-2 text-right font-medium">{T("Load / min", "Álag / mín")}</th>
                 <th scope="col" className="py-1 pr-2 text-right font-medium">{T("m / min", "m / mín")}</th>
-                <th scope="col" className="py-1 pr-2 text-right font-medium" title={T("High-speed running (speed bands 5 + 6), metres per minute; his match level under it", "Háhraðahlaup (hraðabönd 5 + 6), metrar á mínútu; leikstig hans undir")}>{T("HSR m / min", "Háhr. m / mín")}</th>
+                <th scope="col" className="py-1 pr-2 text-right font-medium" title={T("Hard movements per minute: accelerations, braking and changes of direction, medium and high (IMA); his match level under it", "Kröftugar hreyfingar á mínútu: hraðaaukningar, hemlanir og stefnubreytingar, miðlungs og miklar (IMA); leikstig hans undir")}>{T("Hard IMA / min", "Kröftugt IMA / mín")}</th>
                 <th scope="col" className="py-1 pr-2 text-right font-medium">{T("% of match", "% af leik")}</th>
-                <th scope="col" className="py-1 pr-2 text-right font-medium" title={T("Accelerations + braking per minute; his match level under it", "Hraðaaukningar + hemlanir á mínútu; leikstig hans undir")}>{T("Acc + brk / min", "Hr + hem / mín")}</th>
+                <th scope="col" className="py-1 pr-2 text-right font-medium" title={T("High-speed running (speed bands 5 + 6), metres per minute; his match level under it", "Háhraðahlaup (hraðabönd 5 + 6), metrar á mínútu; leikstig hans undir")}>{T("HSR m / min", "Háhr. m / mín")}</th>
                 <th scope="col" className="py-1 pr-2 text-right font-medium">{T("% of match", "% af leik")}</th>
                 <th scope="col" className="py-1 text-left font-medium">{T("His type", "Gerð hans")}</th>
               </tr>
@@ -107,10 +117,10 @@ function PlayerTable({ rows, names, L, T, is }: { rows: StimulusPlayer[]; names:
                   <td className="py-1 pr-2 text-right tabular-nums">{n(p.min, 1)}</td>
                   <td className="py-1 pr-2 text-right tabular-nums">{n(p.plPerMin, 1)}</td>
                   <td className="py-1 pr-2 text-right tabular-nums">{n(p.distPerMin, 0)}</td>
+                  <td className="py-1 pr-2 text-right tabular-nums">{n(p.imaPerMin, 1)}{p.matchImaPerMin != null ? <span className="block text-[10.5px] text-slate-400">{p.matchRef === "squad" ? T("squad match", "leikur hóps") : T("match", "leikur")} {n(p.matchImaPerMin, 1)}</span> : null}</td>
+                  <td className="py-1 pr-2 text-right tabular-nums">{pct(p.imaPct)}</td>
                   <td className="py-1 pr-2 text-right tabular-nums">{n(p.hsrPerMin, 1)}{p.matchHsrPerMin != null ? <span className="block text-[10.5px] text-slate-400">{p.matchRef === "squad" ? T("squad match", "leikur hóps") : T("match", "leikur")} {n(p.matchHsrPerMin, 1)}</span> : null}</td>
                   <td className="py-1 pr-2 text-right tabular-nums">{pct(p.hsrPct)}</td>
-                  <td className="py-1 pr-2 text-right tabular-nums">{n(p.adPerMin, 2)}{p.matchAdPerMin != null ? <span className="block text-[10.5px] text-slate-400">{p.matchRef === "squad" ? T("squad match", "leikur hóps") : T("match", "leikur")} {n(p.matchAdPerMin, 2)}</span> : null}</td>
-                  <td className="py-1 pr-2 text-right tabular-nums">{pct(p.adPct)}</td>
                   <td className="py-1 text-left">{p.resting ? "—" : p.type ? L(STIMULUS_LABEL[p.type]) : <span className="text-slate-400" title={T("Fewer than 3 matches of 45+ min in the year before", "Færri en 3 leikir með 45+ mín. árið á undan")}>{T("no match level", "ekkert leikstig")}</span>}</td>
                 </tr>
               ))}
@@ -543,16 +553,18 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
 }) {
   const [pdfBusy, setPdfBusy] = React.useState(false);
   const lang = is ? "is" : "en";
-  const [sortBy, setSortBy] = React.useState<IntensityMetric | "peak">("pl");
+  const [sortBy, setSortBy] = React.useState<IntensityMetric | "peak" | "ima">(() => (d.drills.some((x) => x.measured?.imaPerMin != null) ? "ima" : "pl"));
   const [kind, setKind] = React.useState<KindFilter>("all");
   const kinds = React.useMemo(() => (["ssg", "possession", "running", "other", "warmup"] as IntensityKind[]).filter((k) => d.drills.some((x) => x.kind === k)), [d]);
-  const cols = React.useMemo(() => INTENSITY_METRICS.filter((k) => d.drills.some((x) => x.avg[k] != null)), [d]);
   const hasPeak = d.drills.some((x) => x.peakAvg?.pl != null);
   const hasType = d.drills.some((x) => x.measured != null);
-  const sortVal = (x: IntensityDrill) => (sortBy === "peak" ? x.peakAvg?.pl ?? null : x.avg[sortBy]);
+  const hasIma = d.drills.some((x) => x.measured?.imaPerMin != null);
+  // Catapult's explosive efforts (bands 2–3) are the same count as the hard movements: never the same number twice.
+  const cols = INTENSITY_METRICS.filter((k) => !(hasIma && k === "expl") && d.drills.some((x) => x.avg[k] != null));
+  const sortVal = (x: IntensityDrill) => (sortBy === "peak" ? x.peakAvg?.pl ?? null : sortBy === "ima" ? x.measured?.imaPerMin ?? null : x.avg[sortBy]);
   const rows = React.useMemo(() => {
     const xs = d.drills.filter((x) => (kind === "all" ? x.kind !== "warmup" : x.kind === kind));
-    const sv = (x: IntensityDrill) => (sortBy === "peak" ? x.peakAvg?.pl ?? null : x.avg[sortBy]);
+    const sv = (x: IntensityDrill) => (sortBy === "peak" ? x.peakAvg?.pl ?? null : sortBy === "ima" ? x.measured?.imaPerMin ?? null : x.avg[sortBy]);
     return xs.sort((a, b) => (sv(b) ?? -Infinity) - (sv(a) ?? -Infinity) || a.name.localeCompare(b.name));
   }, [d, kind, sortBy]);
   const max = Math.max(0, ...rows.map((x) => sortVal(x) ?? 0));
@@ -580,7 +592,7 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
                   try {
                     const { downloadDrillIntensityPdf } = await import("@/components/coach/SsgPdf");
                     const scope = kind === "all" ? T("All drills", "Öll drill") : L(KIND_LABEL[kind]);
-                    const sortLabel = sortBy === "peak" ? T("match peak", "toppi í leik") : L(SHORT[sortBy].full).toLowerCase();
+                    const sortLabel = sortBy === "peak" ? T("match peak", "toppi í leik") : sortBy === "ima" ? T("hard movements (IMA)", "kröftugum hreyfingum (IMA)") : L(SHORT[sortBy].full).toLowerCase();
                     await downloadDrillIntensityPdf(d, rows, scope, sortLabel, teamName, is ? "IS" : "EN");
                   } catch (e) {
                     console.warn("Drill intensity PDF failed:", e);
@@ -607,7 +619,7 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
           </p>
           {rows.length ? (
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full min-w-[980px] text-[13px]">
+              <table className="w-full min-w-[1060px] text-[13px]">
                 <thead className="border-b border-slate-200 text-[12px] text-slate-500">
                   <tr>
                     <th scope="col" className="px-2 py-2 text-left font-medium">{T("Drill", "Drill")}</th>
@@ -615,6 +627,14 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
                     <th scope="col" className="px-2 py-2 text-right font-medium" title={T("Minutes per player in a run (median)", "Mínútur á leikmann í keyrslu (miðgildi)")}>{T("Min", "Mín")}</th>
                     {hasType ? (
                       <th scope="col" className="px-2 py-2 text-left font-medium" title={T("What it played as — mechanical, mixed or locomotive — against the players' own match level per minute; and against what it was planned for.", "Hvernig það spilaðist — vélrænt, blandað eða hlaupaálag — miðað við leikstig leikmannanna sjálfra á mínútu; og miðað við það sem var áætlað.")}>{T("Type", "Gerð")}</th>
+                    ) : null}
+                    {hasIma ? (
+                      <th scope="col" aria-sort={sortBy === "ima" ? "descending" : "none"} className="px-1 py-1 text-right font-medium">
+                        <button type="button" onClick={() => setSortBy("ima")} title={L(IMA_FULL)}
+                          className={`rounded px-1.5 py-1 ${sortBy === "ima" ? "bg-[#2740e6]/10 font-semibold text-[#2740e6]" : "hover:bg-slate-100"}`}>
+                          {T("Hard IMA", "Kröftugt IMA")}{sortBy === "ima" ? " ↓" : ""}
+                        </button>
+                      </th>
                     ) : null}
                     {hasPeak ? (
                       <th scope="col" aria-sort={sortBy === "peak" ? "descending" : "none"} className="px-1 py-1 text-right font-medium">
@@ -658,6 +678,16 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
                         </td>
                         <td className="px-2 py-2 text-right tabular-nums">{x.minPerRun == null ? "—" : dec(x.minPerRun, 1, is)}</td>
                         {hasType ? <td className="px-2 py-2 text-left" title={x.stimulusRead ? L(x.stimulusRead.text) : undefined}><TypeCell s={x.measured} L={L} T={T} planned={x.planned?.type ?? null} hit={x.hitRate} /></td> : null}
+                        {hasIma ? (
+                          <td className={`px-2 py-2 text-right tabular-nums ${sortBy === "ima" ? "font-semibold text-slate-900" : ""}`}>
+                            <ImaCell s={x.measured} is={is} T={T} />
+                            {sortBy === "ima" && v != null && max > 0 ? (
+                              <span className="mt-1 block h-1 rounded-full bg-slate-100" aria-hidden>
+                                <span className="block h-1 rounded-full bg-[#2740e6]" style={{ width: `${Math.max(4, Math.round((v / max) * 100))}%` }} />
+                              </span>
+                            ) : null}
+                          </td>
+                        ) : null}
                         {hasPeak ? (
                           <td className={`px-2 py-2 text-right tabular-nums ${sortBy === "peak" ? "font-semibold text-slate-900" : ""}`}>
                             {x.peakAvg?.pl == null ? "—" : `${x.peakAvg.pl}%`}
@@ -689,8 +719,9 @@ function IntensityView({ d, is, L, T, onOpen, teamName }: {
           ) : <p className="mt-3 text-[13px] text-slate-500">{T("No drills here.", "Engin drill hér.")}</p>}
           <p className="mt-2 text-[12px] text-slate-500">
             {T(`Grey rows have fewer than ${STEADY_RUNS} runs. The small range under load is the lowest and the highest run.`, `Gráar línur eru með færri en ${STEADY_RUNS} keyrslur. Bilið undir álagi er lægsta og hæsta keyrslan.`)}
+            {hasIma ? T(" Hard IMA: accelerations, braking and changes of direction of medium and high intensity per minute (Catapult's inertial sensor), with the % of the players' own matches under it.", " Kröftugt IMA: hraðaaukningar, hemlanir og stefnubreytingar af miðlungs og mikilli ákefð á mínútu (hreyfinemi Catapult), með % af leikjum leikmannanna sjálfra undir.") : null}
             {hasPeak ? T(" Match peak: load (and distance) per minute as a % of each player's own hardest minutes of the same length in his matches of 45+ min — 100% = as hard as his match peak.", " Toppur í leik: álag (og vegalengd) á mínútu sem % af erfiðustu mínútum hvers leikmanns, jafnlöngum, í leikjum hans með 45+ mín. — 100% = jafn erfitt og toppurinn hans í leik.") : null}
-            {hasType ? T(` Type: high-speed running (HSR) and accelerations + braking per minute as a % of the players' own match level — locomotive from ${LOCO_HSR_PCT}% HSR, mixed ${MIXED_HSR_PCT}–${LOCO_HSR_PCT}%, mechanical under ${MIXED_HSR_PCT}% with ${MECH_AD_PCT}%+ accelerations + braking.`, ` Gerð: háhraðahlaup og hraðaaukningar + hemlanir á mínútu sem % af leikstigi leikmannanna sjálfra — hlaupaálag frá ${LOCO_HSR_PCT}% háhraðahlaupi, blandað ${MIXED_HSR_PCT}–${LOCO_HSR_PCT}%, vélrænt undir ${MIXED_HSR_PCT}% með ${MECH_AD_PCT}%+ hraðaaukningum + hemlunum.`) : null}
+            {hasType ? T(` Type: hard movements (IMA) and high-speed running (HSR) per minute as a % of the players' own match level, weighed the same — locomotive from ${LOCO_HSR_PCT}% HSR with IMA under ${IMA_HIGH_PCT}%, mixed when both are high or HSR is ${MIXED_HSR_PCT}–${LOCO_HSR_PCT}%, mechanical with ${IMA_HIGH_PCT}%+ IMA and HSR under ${MIXED_HSR_PCT}%.`, ` Gerð: kröftugar hreyfingar (IMA) og háhraðahlaup á mínútu sem % af leikstigi leikmannanna sjálfra, vega jafnt — hlaupaálag frá ${LOCO_HSR_PCT}% háhraðahlaupi með IMA undir ${IMA_HIGH_PCT}%, blandað þegar hvort tveggja er mikið eða háhraðahlaup ${MIXED_HSR_PCT}–${LOCO_HSR_PCT}%, vélrænt með ${IMA_HIGH_PCT}%+ IMA og háhraðahlaup undir ${MIXED_HSR_PCT}%.`) : null}
           </p>
         </section>
       ) : null}
@@ -810,6 +841,9 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
 
   const showPeak = d.runs.some((r) => r.peak?.pl != null);
   const showType = d.runs.some((r) => r.stimulus != null);
+  const showIma = d.runs.some((r) => r.stimulus?.imaPerMin != null);
+  // In the run table the hard movements stand for the explosive efforts per minute (the same count).
+  const runCols = cols.filter((k) => !(showIma && perMin && k === "expl"));
   const setTypes = d.runs.some((r) => r.setStimulus && Object.keys(r.setStimulus).length);
   const [openSet, setOpenSet] = React.useState<string | null>(null);
   return (
@@ -897,8 +931,9 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
                   <th scope="col" className="px-2 py-2 text-right font-medium">{T("Min", "Mín")}</th>
                   <th scope="col" className="px-2 py-2 text-right font-medium">{T("Players", "Leikm.")}</th>
                   {showType ? <th scope="col" className="px-2 py-2 text-left font-medium">{T("Type", "Gerð")}</th> : null}
+                  {showIma ? <th scope="col" className="px-2 py-2 text-right font-medium" title={L(IMA_FULL)}>{T("Hard IMA / min", "Kröftugt IMA / mín")}</th> : null}
                   {showPeak ? <th scope="col" className="px-2 py-2 text-right font-medium" title={T("Load per minute as a % of each player's own hardest minutes of the same length in a match (distance per minute under it), median of his 45+ min matches in the year before. 100% = as hard as his match peak.", "Álag á mínútu sem % af erfiðustu mínútum hvers leikmanns í leik, jafnlöngum (vegalengd á mínútu undir), miðgildi leikja hans með 45+ mín. árið á undan. 100% = jafn erfitt og toppurinn hans í leik.")}>{T("Match peak", "Toppur í leik")}</th> : null}
-                  {cols.map((k) => <th key={k} scope="col" className="px-2 py-2 text-right font-medium">{head(k)}</th>)}
+                  {runCols.map((k) => <th key={k} scope="col" className="px-2 py-2 text-right font-medium">{head(k)}</th>)}
                   <th scope="col" className="px-2 py-2 text-right font-medium">{T("Top speed (km/h)", "Hámarkshraði (km/klst)")}</th>
                   {showHr ? <th scope="col" className="px-2 py-2 text-right font-medium" title={T("Average heart rate of the players with a belt, beats per minute", "Meðalpúls þeirra sem voru með belti, slög á mínútu")}>{T("Avg HR", "Meðalpúls")}</th> : null}
                 </tr>
@@ -914,13 +949,14 @@ function Detail({ d, is, L, T, perMin, setPerMin, onUntie }: {
                     <td className="px-2 py-2 text-right tabular-nums">{r.m.min == null ? "—" : dec(r.m.min, 1, is)}</td>
                     <td className="px-2 py-2 text-right tabular-nums">{r.players}</td>
                     {showType ? <td className="px-2 py-2 text-left font-normal"><TypeCell s={r.stimulus} L={L} T={T} planned={d.planned?.type ?? null} /></td> : null}
+                    {showIma ? <td className="px-2 py-2 text-right tabular-nums"><ImaCell s={r.stimulus} is={is} T={T} /></td> : null}
                     {showPeak ? (
                       <td className="px-2 py-2 text-right tabular-nums" title={r.peak ? L(peakText(r.peak)) : undefined}>
                         {r.peak?.pl == null ? "—" : `${r.peak.pl}%`}
                         {r.peak?.dist != null ? <span className="block text-[10.5px] font-normal text-slate-500">{r.peak.dist}% {T("dist.", "vegal.")}</span> : null}
                       </td>
                     ) : null}
-                    {cols.map((k) => {
+                    {runCols.map((k) => {
                       const dl = perMin && isPm(k) ? delta(r.vsPrev[k]) : null;
                       return (
                         <td key={k} className="px-2 py-2 text-right tabular-nums">

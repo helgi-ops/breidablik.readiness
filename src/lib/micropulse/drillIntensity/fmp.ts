@@ -85,10 +85,10 @@ export function fmpText(m: FmpRead, s: StimulusRead, label: (t: MeasuredStimulus
     const how = d >= FMP_ABOVE_PCT ? "above" : d < FMP_BELOW_PCT ? "below" : "about";
     if (type === "mechanical") {
       en.push(how === "above" ? `Little fast running and more sharp movement than in a match: that supports ${T("en")}.`
-        : how === "below" ? `The little fast running fits ${T("en")}, but the sharp movement was below a match: many of the starts and stops were likely gentle.`
+        : how === "below" ? `The little fast running fits ${T("en")}, but the sharp movement was below a match, so the two sensors' readings do not fully agree.`
         : `The little fast running fits ${T("en")}; the sharp movement was about the same as in a match.`);
       is.push(how === "above" ? `Lítið af hröðum hlaupum og meira af snörpum hreyfingum en í leik: það styður gerðina „${T("is")}“.`
-        : how === "below" ? `Lítið af hröðum hlaupum passar við „${T("is")}“, en snörpu hreyfingarnar voru minni en í leik: margar hraðanirnar og stoppin voru líklega væg.`
+        : how === "below" ? `Lítið af hröðum hlaupum passar við „${T("is")}“, en snörpu hreyfingarnar voru minni en í leik, svo mælingarnar tvær eru ekki alveg sammála.`
         : `Lítið af hröðum hlaupum passar við „${T("is")}“; snörpu hreyfingarnar voru álíka og í leik.`);
     } else {
       en.push(how === "above" ? `The little fast running fits ${T("en")}, but the sharp movement was above a match, so it was harder than the type says.`

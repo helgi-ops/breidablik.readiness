@@ -212,7 +212,7 @@ function TypeCell({ s, is, planned }: { s: StimulusRead | null | undefined; is: 
   if (!s) return <Text style={[fb(400), { fontSize: 8.25, color: C.mute }]}>-</Text>;
   const t = s.type as MeasuredStimulus | null;
   const label = t ? (is ? STIMULUS_LABEL[t].is : STIMULUS_LABEL[t].en) : "-";
-  const nums = [s.hsrPct != null ? `${T("HSR", "Háhr.")} ${s.hsrPct}%` : null, s.adPct != null ? `${T("acc+brk", "hr+hem")} ${s.adPct}%` : null].filter(Boolean).join(" · ");
+  const nums = [s.imaPct != null ? `IMA ${s.imaPct}%` : null, s.hsrPct != null ? `${T("HSR", "Háhr.")} ${s.hsrPct}%` : null].filter(Boolean).join(" · ");
   const plan = planned && t
     ? samePlan(planned as Parameters<typeof samePlan>[0], t)
       ? T("as planned", "eins og áætlað")
@@ -238,7 +238,9 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
   const showPeak = d.runs.some((r) => r.peak?.pl != null);
   const showType = d.runs.some((r) => r.stimulus != null);
   const setTypes = d.runs.some((r) => r.setStimulus && Object.keys(r.setStimulus).length);
-  const head = (k: MetricKey) => (is ? METRIC_LABEL[k].is : METRIC_LABEL[k].en).replace(/ \(m\)$/, "");
+  // The long Icelandic words are shortened so the headings do not run into each other.
+  const SHORT_IS: Partial<Record<MetricKey, string>> = { hsr: "Háhraði", accel: "Hraðaaukn.", cod: "Stefnubr." };
+  const head = (k: MetricKey) => (is ? SHORT_IS[k] ?? METRIC_LABEL[k].is : METRIC_LABEL[k].en).replace(/ \(m\)$/, "");
   const rate = (pm: Record<PerMinMetric, number | null>, k: MetricKey) => { const v = isPm(k) ? pm[k] : null; return v == null ? "-" : dec(v, PER_MIN_DIGITS[k as PerMinMetric], is); };
   const total = (m: Metrics, k: MetricKey) => (m[k] == null ? "-" : Math.round(m[k] as number).toLocaleString("en-US"));
   const day = (date: string) => `${ssgDay(date, lg)} ${date.slice(0, 4)}`;
@@ -248,10 +250,10 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
     { label: T("Sets", "Sett"), flex: 0.6, align: "right" },
     { label: T("Min", "Mín"), flex: 0.7, align: "right" },
     { label: T("Players", "Leikm."), flex: 0.8, align: "right" },
-    ...(showType ? [{ label: T("Type", "Gerð"), flex: 1.4 } as Col] : []),
+    ...(showType ? [{ label: T("Type", "Gerð"), flex: 1.75 } as Col] : []),
     ...(showPeak ? [{ label: T("Match peak", "Toppur í leik"), flex: 0.9, align: "right" } as Col] : []),
     ...cols.map((k): Col => ({ label: head(k), flex: 1, align: "right" })),
-    { label: T("Top speed (km/h)", "Hámarkshraði (km/klst)"), flex: 1, align: "right" },
+    { label: T("Top speed (km/h)", "Hámarkshr. (km/klst)"), flex: 1, align: "right" },
     ...(showHr ? [{ label: T("Avg heart rate", "Meðalpúls"), flex: 0.9, align: "right" } as Col] : []),
   ];
   const baseCells = (r: SsgRun, i: number): React.ReactNode[] => [
@@ -275,7 +277,12 @@ export function SsgGameDoc({ d, pic, teamName, lang }: { d: SsgDetail; pic: Pic 
       sub: ch && prev ? T(`${ch} against ${ssgDay(prev.date, "en")}`, `${ch} miðað við ${ssgDay(prev.date, "is")}`) : last ? ssgDay(last.date, lg) : undefined,
     };
   };
+  const ima = last?.stimulus?.imaPerMin;
   const facts = [
+    ima != null ? {
+      value: dec(ima, 1, is), label: T("Hard movements (IMA) per minute", "Kröftugar hreyfingar (IMA) á mínútu"),
+      sub: last?.stimulus?.imaPct != null ? T(`${last.stimulus.imaPct}% of a match`, `${last.stimulus.imaPct}% af leik`) : undefined,
+    } : null,
     factOf("pl", T("Load per minute", "Álag á mínútu"), ""),
     factOf("dist", T("Distance per minute", "Vegalengd á mínútu"), " m"),
     factOf("hsr", T("High-speed running per minute", "Háhraðahlaup á mínútu"), " m"),
@@ -480,7 +487,9 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
   const T = (en: string, isText: string) => (is ? isText : en);
   const L = (b: Bi) => (is ? b.is : b.en);
   const lg = is ? "is" : "en";
-  const cols = PM_COLS.filter((c) => drills.some((x) => x.avg[c.k] != null));
+  const showIma = drills.some((x) => x.measured?.imaPerMin != null);
+  // Catapult's explosive efforts (bands 2–3) are the same count as the hard movements: never the same number twice.
+  const cols = PM_COLS.filter((c) => !(showIma && c.k === "expl") && drills.some((x) => x.avg[c.k] != null));
   const showPeak = drills.some((x) => x.peakAvg?.pl != null);
   const showType = drills.some((x) => x.measured != null);
   const thinN = drills.filter((x) => x.runs.length < 3).length;
@@ -502,8 +511,8 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
         <Section
           title={`${T("Drill against drill", "Drill á móti drilli")} · ${drills.length}`}
           hint={T(
-            `Per player per minute (load per m: per metre), the mean of the drill's runs.${showType ? " Type = what it played as against the players' own match level per minute (high-speed running and accelerations + braking), and against what it was planned for." : ""}${showPeak ? " Match peak = load per minute as a % of each player's own hardest minutes of the same length in a match (distance under it); 100% = as hard as his match peak." : ""}${thinN ? ` ${thinN} drills have fewer than 3 runs (marked *): read with care.` : ""}`,
-            `Á leikmann á mínútu (álag á m: á metra), meðaltal keyrslna drillsins.${showType ? " Gerð = hvernig það spilaðist miðað við leikstig leikmannanna sjálfra á mínútu (háhraðahlaup og hraðaaukningar + hemlanir), og miðað við það sem var áætlað." : ""}${showPeak ? " Toppur í leik = álag á mínútu sem % af erfiðustu mínútum hvers leikmanns í leik, jafnlöngum (vegalengd undir); 100% = jafn erfitt og toppurinn hans í leik." : ""}${thinN ? ` ${thinN} drill eru með færri en 3 keyrslur (merkt *): lestu varlega.` : ""}`,
+            `Per player per minute (load per m: per metre), the mean of the drill's runs.${showType ? " Type = what it played as against the players' own match level per minute (hard movements, IMA, and high-speed running, weighed the same), and against what it was planned for." : ""}${showIma ? " Hard IMA = accelerations, braking and changes of direction of medium and high intensity per minute (the same count as Catapult's explosive efforts, bands 2-3)." : ""}${showPeak ? " Match peak = load per minute as a % of each player's own hardest minutes of the same length in a match (distance under it); 100% = as hard as his match peak." : ""}${thinN ? ` ${thinN} drills have fewer than 3 runs (marked *): read with care.` : ""}`,
+            `Á leikmann á mínútu (álag á m: á metra), meðaltal keyrslna drillsins.${showType ? " Gerð = hvernig það spilaðist miðað við leikstig leikmannanna sjálfra á mínútu (kröftugar hreyfingar, IMA, og háhraðahlaup, vega jafnt), og miðað við það sem var áætlað." : ""}${showIma ? " Kröftugt IMA = hraðaaukningar, hemlanir og stefnubreytingar af miðlungs og mikilli ákefð á mínútu (sama talning og sprengiátök B2-3 hjá Catapult)." : ""}${showPeak ? " Toppur í leik = álag á mínútu sem % af erfiðustu mínútum hvers leikmanns í leik, jafnlöngum (vegalengd undir); 100% = jafn erfitt og toppurinn hans í leik." : ""}${thinN ? ` ${thinN} drill eru með færri en 3 keyrslur (merkt *): lestu varlega.` : ""}`,
           )}
           mt={6}
         >
@@ -512,7 +521,8 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
               { label: T("Drill", "Drill"), flex: 3 },
               { label: T("Runs", "Keyrslur"), flex: 0.9, align: "right" },
               { label: T("Min", "Mín"), flex: 0.6, align: "right" },
-              ...(showType ? [{ label: T("Type", "Gerð"), flex: 1.4 } as Col] : []),
+              ...(showType ? [{ label: T("Type", "Gerð"), flex: 1.75 } as Col] : []),
+              ...(showIma ? [{ label: T("Hard IMA", "Kröftugt IMA"), flex: 1.25, align: "right" } as Col] : []),
               ...(showPeak ? [{ label: T("Match peak", "Toppur í leik"), flex: 1, align: "right" } as Col] : []),
               ...cols.map((c): Col => ({ label: is ? c.is : c.en, flex: 0.85, align: "right" })),
             ]}
@@ -526,6 +536,7 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
               <Stacked key="r" value={String(x.runs.length)} change={`${T("last", "síðast")} ${ssgDay(x.lastDate, lg)}`} />,
               x.minPerRun == null ? "-" : dec(x.minPerRun, 1, is),
               ...(showType ? [<TypeCell key="t" s={x.measured} is={is} planned={x.planned?.type ?? null} />] : []),
+              ...(showIma ? [<Stacked key="ima" value={x.measured?.imaPerMin == null ? "-" : dec(x.measured.imaPerMin, 1, is)} change={x.measured?.imaPct != null ? T(`${x.measured.imaPct}% of match`, `${x.measured.imaPct}% af leik`) : null} />] : []),
               ...(showPeak ? [<Stacked key="p" value={x.peakAvg?.pl == null ? "-" : `${x.peakAvg.pl}%`} change={x.peakAvg?.dist != null ? T(`${x.peakAvg.dist}% dist.`, `${x.peakAvg.dist}% vegal.`) : null} />] : []),
               ...cols.map((c) => (x.avg[c.k] == null ? "-" : dec(x.avg[c.k] as number, INTENSITY_DIGITS[c.k], is))),
             ])}

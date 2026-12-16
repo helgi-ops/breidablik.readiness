@@ -15,10 +15,10 @@ import { pitchSizeText } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { WHY_METHOD, type DrillWhy, type WhyRun, type WhySum } from "@/lib/micropulse/drillIntensity/why";
 
 const SUM_LABEL: Record<WhySum["key"], { en: string; is: string; digits: number; unit: string }> = {
+  ima: { en: "Hard movements a minute (IMA)", is: "Kröftugar hreyfingar á mínútu (IMA)", digits: 1, unit: "" },
   dist: { en: "Distance, m a minute (pace)", is: "Vegalengd, m á mínútu (hraði)", digits: 0, unit: "" },
   share: { en: "High-speed share of the distance", is: "Hlutfall háhraða af vegalengd", digits: 1, unit: "%" },
   hsr: { en: "High-speed running, m a minute", is: "Háhraðahlaup, m á mínútu", digits: 1, unit: "" },
-  ad: { en: "Accelerations + braking a minute", is: "Hraðaaukningar + hemlanir á mínútu", digits: 2, unit: "" },
   fmpRun: { en: "Fast running in a line, seconds a minute (FMP)", is: "Hratt hlaup í beinni línu, sekúndur á mínútu (FMP)", digits: 1, unit: "" },
   fmpDyn: { en: "Sharp speed changes and turns, seconds a minute (FMP)", is: "Snarpar hraðabreytingar og stefnubreytingar, sekúndur á mínútu (FMP)", digits: 1, unit: "" },
 };
@@ -58,7 +58,7 @@ export default function DrillWhyCard({ runs, is, renderPlayers }: { runs: SsgRun
   );
 }
 
-/** The plain sentences: running, starts and stops, sets and players, the space, the run before, what would change it. */
+/** The plain sentences: hard movements, running, sets and players, the space, the run before, what would change it. */
 export function DrillWhyPoints({ why: w, is }: { why: DrillWhy; is: boolean }) {
   const L = (b: Bi) => (is ? b.is : b.en);
   return (
@@ -88,7 +88,7 @@ export function DrillWhySums({ why: w, is, renderPlayers }: { why: DrillWhy; is:
         <div className="space-y-5">
           <div>
             <h3 className="text-[13.5px] font-semibold text-slate-900">{T("The drill against the players' matches", "Drillið á móti leikjum leikmannanna")}</h3>
-            <p className="text-[12px] text-slate-500">{T("Per player, per minute. The type is read from high-speed running and accelerations + braking; their % is the mean of each player's own %. The FMP rows are shown only.", "Á leikmann, á mínútu. Gerðin er lesin úr háhraðahlaupi og hraðaaukningum + hemlunum; % þar er meðaltal af eigin % hvers leikmanns. FMP-línurnar eru aðeins sýndar.")}</p>
+            <p className="text-[12px] text-slate-500">{T("Per player, per minute. The type is read from hard movements (IMA: accelerations, braking and changes of direction, medium and high) and high-speed running, weighed the same; their % is the mean of each player's own %. The FMP rows are shown only.", "Á leikmann, á mínútu. Gerðin er lesin úr kröftugum hreyfingum (IMA: hraðaaukningar, hemlanir og stefnubreytingar, miðlungs og miklar) og háhraðahlaupi, sem vega jafnt; % þar er meðaltal af eigin % hvers leikmanns. FMP-línurnar eru aðeins sýndar.")}</p>
             <div className="mt-1 overflow-x-auto">
               <table className="w-full min-w-[440px] max-w-[640px] text-[12.5px]">
                 <thead className="border-b border-slate-200 text-slate-500">
@@ -129,10 +129,10 @@ export function DrillWhySums({ why: w, is, renderPlayers }: { why: DrillWhy; is:
                       <th scope="col" className="py-1 pr-2 text-right font-medium">{T("Pitch", "Völlur")}</th>
                       <th scope="col" className="py-1 pr-2 text-right font-medium">{T("m² / player", "m² / leikm.")}</th>
                       <th scope="col" className="py-1 pr-2 text-right font-medium">{T("Sets × min", "Sett × mín")}</th>
+                      <th scope="col" className="py-1 pr-2 text-right font-medium">{T("Hard IMA, % of match", "Kröftugt IMA, % af leik")}</th>
                       <th scope="col" className="py-1 pr-2 text-right font-medium">{T("m / min", "m / mín")}</th>
                       <th scope="col" className="py-1 pr-2 text-right font-medium">{T("High-speed share", "Hlutf. háhraða")}</th>
                       <th scope="col" className="py-1 pr-2 text-right font-medium">{T("HSR, % of match", "Háhr., % af leik")}</th>
-                      <th scope="col" className="py-1 text-right font-medium">{T("Acc + brk, % of match", "Hr + hem, % af leik")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -146,10 +146,10 @@ export function DrillWhySums({ why: w, is, renderPlayers }: { why: DrillWhy; is:
                         <td className="py-1 pr-2 text-right tabular-nums">{pitchSizeText(r.lengthM, r.widthM, r.transferAreas) ?? "—"}</td>
                         <td className="py-1 pr-2 text-right tabular-nums">{n(r.areaPerPlayer, 0)}</td>
                         <td className="py-1 pr-2 text-right tabular-nums">{r.sets} × {n(r.setMin, 1)}</td>
+                        <td className="py-1 pr-2 text-right tabular-nums">{r.imaPct == null ? "—" : `${r.imaPct}%`}</td>
                         <td className="py-1 pr-2 text-right tabular-nums">{n(r.dist, 0)}</td>
                         <td className="py-1 pr-2 text-right tabular-nums">{n(r.hsrShare, 1, "%")}</td>
                         <td className="py-1 pr-2 text-right tabular-nums">{r.hsrPct == null ? "—" : `${r.hsrPct}%`}</td>
-                        <td className="py-1 text-right tabular-nums">{r.adPct == null ? "—" : `${r.adPct}%`}</td>
                       </tr>
                     ))}
                   </tbody>

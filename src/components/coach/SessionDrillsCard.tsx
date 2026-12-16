@@ -37,10 +37,10 @@ const fmt = (n: number | null | undefined, k?: MetricKey, IS = false) => {
 function TypeTag({ s, IS, short = false }: { s: StimulusRead | null | undefined; IS: boolean; short?: boolean }) {
   if (!s?.type) return <span className="text-slate-300">—</span>;
   const w = IS ? STIMULUS_LABEL[s.type].is : STIMULUS_LABEL[s.type].en;
-  const nums = [s.hsrPct != null ? `${IS ? "háhraðahlaup" : "high-speed running"} ${s.hsrPct}%` : null, s.adPct != null ? `${IS ? "hraðaaukningar + hemlanir" : "accelerations + braking"} ${s.adPct}%` : null].filter(Boolean).join(" · ");
+  const nums = [s.imaPct != null ? `${IS ? "kröftugar hreyfingar (IMA)" : "hard movements (IMA)"} ${s.imaPct}%` : null, s.hsrPct != null ? `${IS ? "háhraðahlaup" : "high-speed running"} ${s.hsrPct}%` : null].filter(Boolean).join(" · ");
   return (
     <span title={`${nums} ${IS ? "af leikstigi leikmannanna á mínútu" : "of the players' match level per minute"}`} className="whitespace-nowrap">
-      {w}{!short && s.hsrPct != null ? <span className="ml-1 font-normal text-slate-400">{s.hsrPct}% · {s.adPct ?? "—"}%</span> : null}
+      {w}{!short && s.hsrPct != null ? <span className="ml-1 font-normal text-slate-400">{s.imaPct != null ? `${s.imaPct}%` : "—"} · {s.hsrPct}%</span> : null}
     </span>
   );
 }
@@ -117,7 +117,7 @@ export default function SessionDrillsCard({ drills, bare = false }: { drills: Dr
                 <tr className="border-b border-slate-200 text-left text-slate-500">
                   <th className="py-1 pr-2 font-medium">{L({ en: "Drill / set", is: "Æfing / sett" })}</th>
                   <th className="py-1 pr-2 text-right font-medium">{L({ en: "Players", is: "Leikm." })}</th>
-                  {showType && <th className="py-1 pr-2 font-medium" title={L({ en: "Type · high-speed running % · accelerations + braking % of the players' match level per minute", is: "Gerð · háhraðahlaup % · hraðaaukningar + hemlanir % af leikstigi leikmannanna á mínútu" })}>{L({ en: "Type · HSR · acc+brk", is: "Gerð · háhr. · hr+hem" })}</th>}
+                  {showType && <th className="py-1 pr-2 font-medium" title={L({ en: "Type · hard movements (IMA: accelerations, braking, changes of direction, medium and high) % · high-speed running % of the players' match level per minute", is: "Gerð · kröftugar hreyfingar (IMA: hraðaaukningar, hemlanir, stefnubreytingar, miðlungs og miklar) % · háhraðahlaup % af leikstigi leikmannanna á mínútu" })}>{L({ en: "Type · IMA · HSR", is: "Gerð · IMA · háhr." })}</th>}
                   {COLS.map((k) => <th key={k} className="py-1 pr-2 text-right font-medium">{headOf(k)}</th>)}
                   {!perMinView && <th className="py-1 pr-2 text-right font-medium" title={L({ en: "Player Load per minute", is: "Player Load á mínútu" })}>{L({ en: "PL/min", is: "PL/mín" })}</th>}
                   <th className="py-1 pr-2 text-right font-medium">{L({ en: "Share of PL", is: "Hlutur PL" })}</th>

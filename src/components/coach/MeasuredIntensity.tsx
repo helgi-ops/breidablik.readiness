@@ -75,7 +75,8 @@ export function MeasuredIntensityLine({ d, is, minutes, compact = false, link = 
   if (a.pl != null) parts.push(`${T("load", "álag")} ${dec(a.pl, INTENSITY_DIGITS.pl, is)}${T("/min", "/mín")}`);
   if (a.dist != null) parts.push(`${dec(a.dist, 0, is)} ${T("m/min", "m/mín")}`);
   if (!compact && a.hsr != null && a.hsr >= 0.5) parts.push(`${T("high-speed", "háhraði")} ${dec(a.hsr, 1, is)} ${T("m/min", "m/mín")}`);
-  if (!compact && (a.accel != null || a.decel != null)) parts.push(`${T("accel. + braking", "hraðaaukn. + hemlanir")} ${dec((a.accel ?? 0) + (a.decel ?? 0), 2, is)}${T("/min", "/mín")}`);
+  if (!compact && d.measured?.imaPerMin != null) parts.unshift(`${T("hard movements (IMA)", "kröftugar hreyfingar (IMA)")} ${dec(d.measured.imaPerMin, 1, is)}${T("/min", "/mín")}${d.measured.imaPct != null ? ` (${d.measured.imaPct}% ${T("of match", "af leik")})` : ""}`);
+  else if (!compact && (a.accel != null || a.decel != null)) parts.push(`${T("accel. + braking", "hraðaaukn. + hemlanir")} ${dec((a.accel ?? 0) + (a.decel ?? 0), 2, is)}${T("/min", "/mín")}`);
   if (d.peakAvg?.pl != null) parts.push(T(`${d.peakAvg.pl}% of match peak`, `${d.peakAvg.pl}% af toppi í leik`));
   if (!parts.length) return null;
   const est = minutes != null && minutes > 0 && a.pl != null ? Math.round(a.pl * minutes) : null;

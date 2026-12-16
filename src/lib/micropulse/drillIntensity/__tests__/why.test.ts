@@ -5,12 +5,14 @@ import { buildDrillWhy, sameSpace, whyRun, type WhyDrill } from "../why";
 
 const DATE = "2026-12-15";
 const P = ["p1", "p2", "p3", "p4"];
-// Match: 120 m, 8 m high-speed and 2 starts and stops a minute.
-const rates: MatchRateRow[] = P.flatMap((p) => ["2026-09-01", "2026-09-08", "2026-09-15"].map((date) => ({ player_id: p, date, minutes: 90, hsr: 720, ad: 180, dist: 10800 })));
+// Match: 120 m, 8 m high-speed and 2 hard movements a minute.
+const rates: MatchRateRow[] = P.flatMap((p) => ["2026-09-01", "2026-09-08", "2026-09-15"].map((date) => ({ player_id: p, date, minutes: 90, hsr: 720, ima: 180, dist: 10800 })));
 const idx = indexMatchRates(rates);
-const row = (p: string, set: number, hsr: number, o: Partial<DrillLoadRow> = {}): DrillLoadRow => ({
+// The rows' accelerations and braking are all of medium intensity and their changes of direction all gentle, unless said.
+const bands = (r: DrillLoadRow): DrillLoadRow => ({ ima_accel_med: r.ima_accel, ima_decel_med: r.ima_decel, ima_cod_low: r.ima_cod_total, ...r });
+const row = (p: string, set: number, hsr: number, o: Partial<DrillLoadRow> = {}): DrillLoadRow => bands({
   player_id: p, period_norm: `l${set}`, period_name: `P11 L${set}`, period_order: set, drill_id: "d", drill_code: "P11", bout_no: set, matched_by: "code",
-  duration_min: 3, player_load: 42, distance_m: 420, vel_b5: hsr, vel_b6: 0, max_velocity: 25, ima_accel: 3, ima_decel: 6, ima_cod_total: 20, long_runs: 0, ...o,
+  duration_min: 3, player_load: 42, distance_m: 420, vel_b5: hsr, vel_b6: 0, max_velocity: 25, ima_accel: 3, ima_decel: 5, ima_cod_total: 20, long_runs: 0, ...o,
 });
 const drill: WhyDrill = { id: "d", code: "P11", name: "Possession 10v7+1", category: "possession", format: "10v7+1", lengthM: 40, widthM: 30, areaPerPlayer: 66.67 };
 const mixed: PlannedStimulus = { type: "mixed", source: "pitch", why: null };
@@ -31,16 +33,32 @@ describe("buildDrillWhy", () => {
     expect(w?.type).toBe("locomotive");
     expect(w?.headline.en).toContain("6.0 m a minute per player against 8.0");
     expect(w?.headline.en).toContain("75%");
-    expect(w?.sums.map((s) => [s.key, s.pct])).toEqual([["dist", 117], ["share", 64], ["hsr", 75], ["ad", 150]]);
+    expect(w?.sums.map((s) => [s.key, s.pct])).toEqual([["ima", 133], ["hsr", 75], ["dist", 117], ["share", 64]]);
     expect(text(w, "running")).toContain("more than in a match (120)");
     expect(text(w, "running")).toContain("less than in a match (6.7%)");
-    // 150% is enough for mechanical, but the running is read first.
-    expect(text(w, "starts")).toContain("that is read first");
+    expect(text(w, "starts")).toContain("Under the 150% that counts as high, so the running set the type.");
     expect(text(w, "spread")).toContain("No single set decides it.");
   });
 
+  it("calls it mixed when both sides are high, and says what would have made it locomotive", () => {
+    const w = why(P.flatMap((p) => [row(p, 1, 18, { ima_decel: 9 }), row(p, 2, 18, { ima_decel: 9 }), row(p, 3, 18, { ima_decel: 9 })]));
+    expect(w?.type).toBe("mixed");
+    expect(w?.headline.en).toContain("Both sides were high, so it is mixed: hard movements (IMA) 4.0 a minute per player against 2.0 in their own matches, 200% (150% or more)");
+    expect(text(w, "starts")).toContain("weighs the same as the running, so it is mixed and not locomotive");
+    expect(text(w, "flip")).toContain("high-speed running per player"); // 20 points of running is nearer than 50 of IMA
+  });
+
+  it("reads the running alone when the IMA split was not sent, and says so", () => {
+    const none = { ima_accel_med: null, ima_decel_med: null, ima_cod_low: null };
+    const w = why(P.flatMap((p) => [row(p, 1, 18, none), row(p, 2, 18, none)]));
+    expect(w?.type).toBe("locomotive");
+    expect(w?.headline.en).toContain("There was no IMA reading to set against it.");
+    expect(w?.confidence.en).toContain("so the type is read from the running alone");
+    expect(w?.sums.map((s) => s.key)).toEqual(["hsr", "dist", "share"]);
+  });
+
   it("gives the metres that would have changed it, and adds up", () => {
-    const w = why(P.flatMap((p) => [row(p, 1, 18), row(p, 2, 18), row(p, 3, 18)]));
+    const w = why(P.flatMap((p) => [row(p, 1, 18, { ima_decel: 2 }), row(p, 2, 18, { ima_decel: 2 }), row(p, 3, 18, { ima_decel: 2 })]));
     // 75% → 55% of 8 m over 9 min = 14.4 m less than 54.
     expect(text(w, "flip")).toContain("Under about 40 m of high-speed running per player over the 9.0 min (it was 54 m), 5 m less in each set, would have made it mixed.");
   });
@@ -55,11 +73,11 @@ describe("buildDrillWhy", () => {
 
   it("does not print the same count twice when starts and stops sit right under the line", () => {
     // 1.0 + 2.0 = 3.0 a minute = 149% of a 2.01 match level.
-    const near = indexMatchRates(rates.map((r) => ({ ...r, ad: 181 })));
-    const rows = P.map((p) => row(p, 1, 1));
+    const near = indexMatchRates(rates.map((r) => ({ ...r, ima: 181 })));
+    const rows = P.map((p) => row(p, 1, 1, { ima_decel: 6 }));
     const w = buildDrillWhy({ drill, planned: { type: "mechanical", source: "pitch", why: null }, idx: near, rows, run: { date: DATE, sets: 1, min: 3, maxV: 20, pm: { dist: 140, hsr: 0.3, accel: 1, decel: 2 }, stimulus: stimulusOfRows(rows, DATE, near) } });
     expect(w?.type).toBe("light");
-    expect(text(w, "flip")).toContain("right under the line for mechanical");
+    expect(text(w, "flip")).toContain("right on the line between light / technical and mechanical (hard movements 149%, the line is 150%)");
   });
 
   it("names the set that decides the type", () => {
@@ -70,14 +88,14 @@ describe("buildDrillWhy", () => {
   });
 
   it("says a drill sits on the line instead of rounding to the same metres", () => {
-    const w = why(P.flatMap((p) => [row(p, 1, 8.5), row(p, 2, 8.5)]));
+    const w = why(P.flatMap((p) => [row(p, 1, 8.5, { ima_decel: 8 }), row(p, 2, 8.5, { ima_decel: 8 })]));
     expect(w?.type).toBe("mixed");
     expect(text(w, "flip")).toContain("right on the line between mechanical and mixed");
   });
 
   it("reads the space against the other drills, and asks to check the pitch when it ran more than the space gives", () => {
     const rows = P.flatMap((p) => [row(p, 1, 18), row(p, 2, 18)]);
-    const p08 = whyRun("space", { ...drill, id: "x", code: "P08", format: "9v9+3" }, { date: "2026-12-11", sets: 3, min: 8.4, pm: { dist: 113, hsr: 0.7 }, stimulus: { type: "mechanical", hsrPct: 8, adPct: 233, players: 18, missing: 0 } });
+    const p08 = whyRun("space", { ...drill, id: "x", code: "P08", format: "9v9+3" }, { date: "2026-12-11", sets: 3, min: 8.4, pm: { dist: 113, hsr: 0.7 }, stimulus: { type: "mechanical", hsrPct: 8, imaPct: 233, players: 18, missing: 0 } });
     const w = why(rows, { near: [p08] });
     expect(text(w, "space")).toContain("67 m² per player usually gives mixed, not locomotive.");
     expect(text(w, "space")).toContain("P08 (9v9+3, 11 Dec) mechanical, high-speed running 8%");

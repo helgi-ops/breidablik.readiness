@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildDrillWeeks, mondayOf, type WeekDayInput } from "../week";
 import type { IntensityDrill } from "../index";
 
-const read = (type: "mechanical" | "mixed" | "locomotive" | "light", hsrPct = 40) => ({ type, hsrPct, adPct: 150, players: 10, missing: 0, matches: 5, why: null } as never);
+const read = (type: "mechanical" | "mixed" | "locomotive" | "light", hsrPct = 40) => ({ type, hsrPct, imaPct: 150, players: 10, missing: 0, matches: 5, why: null } as never);
 const drill = (id: string, planned: string | null, runs: Array<[string, "mechanical" | "mixed" | "locomotive" | "light", number, number?]>, extra: Partial<IntensityDrill> = {}): IntensityDrill => ({
   id, name: `Drill ${id}`, code: id, category: "ssg", kind: "ssg", lengthM: null, widthM: null, areaPerPlayer: null, diagramUrl: null,
   runs: runs.map(([date, t, min, hsr]) => ({ date, min, players: 10, sets: 1, pm: {} as never, stimulus: read(t, hsr) })),
