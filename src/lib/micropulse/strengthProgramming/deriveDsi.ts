@@ -43,6 +43,8 @@ export interface DsiCoverageInput {
   /** IMTP force at 100 / 200 ms into the pull (N), same test, context only (2026-12-04). */
   imtpForce100N?: number | null;
   imtpForce200N?: number | null;
+  /** Share of the pull's strength reached at 0.1 / 0.2 s, same test (imtpShortTime, 2026-12-16). Shown only; no rule reads it. */
+  imtpShort?: import("./imtpShortTime").ImtpShort | null;
   /** CMJ jump height (cm) and RSI-mod, trial mean of the same latest jump test — the goal suggestion reads them to see a
    *  jump gap the force ratio hides (2026-12-07). */
   cmjJumpHeightCm?: number | null;

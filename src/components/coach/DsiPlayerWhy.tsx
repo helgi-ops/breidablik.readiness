@@ -8,6 +8,7 @@
 
 import type { DsiOverview, DsiOverviewPlayer } from "@/lib/micropulse/strengthProgramming/dsiOverview";
 import { dsiFmt, dsiPlayerWhy, type DsiLang } from "@/lib/micropulse/strengthProgramming/dsiText";
+import { shortChange, shortLine } from "@/lib/micropulse/strengthProgramming/imtpShortText";
 import { DSI_TIER_STYLE } from "@/components/coach/dsiTierStyle";
 
 export default function DsiPlayerWhy({ p, o, lang }: { p: DsiOverviewPlayer; o: DsiOverview; lang: DsiLang }) {
@@ -31,6 +32,7 @@ export default function DsiPlayerWhy({ p, o, lang }: { p: DsiOverviewPlayer; o: 
       <ul className="space-y-1 text-slate-700">
         {w.lines.map((l, i) => <li key={i}>{l}</li>)}
       </ul>
+      {p.short && o.shortTeam && <p className="text-slate-700"><span className="font-semibold text-slate-900">{T("In a short time: ", "Á stuttum tíma: ")}</span>{shortLine(p.short, o.shortTeam, lang)} {shortChange(p.short, lang)}</p>}
       <div className="space-y-0.5 border-t border-slate-200 pt-2 text-[12px] text-slate-500">
         {w.tests.map((l, i) => <div key={i}>{l}</div>)}
         <div><span className="font-semibold text-slate-700">{T("Confidence", "Vissa")}:</span> {w.confidence.text}</div>

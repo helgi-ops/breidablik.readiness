@@ -26,6 +26,7 @@ import {
 } from "@/lib/micropulse/strengthProgramming/dsiText";
 import { DSI_TIER_STYLE } from "@/components/coach/dsiTierStyle";
 import DsiPlayerWhy from "@/components/coach/DsiPlayerWhy";
+import ShortForceSection from "@/components/coach/ShortForceSection";
 
 // Not a readiness colour: the thirds are a training emphasis, so they use the cobalt family, never green/amber/red.
 const TIER = DSI_TIER_STYLE;
@@ -300,6 +301,9 @@ export default function DsiPage() {
           </ul>
         </section>
       )}
+
+      {/* (1) How much of the strength comes in the first 0.2 s, beside pull per kg (imtpShortTime). Shown only. */}
+      <ShortForceSection o={o} lang={lang} />
 
       {/* (1) Strength per kg: the pull's lowest third → the max-strength emphasis (imtpTeamThirds). */}
       {o.relCut && (

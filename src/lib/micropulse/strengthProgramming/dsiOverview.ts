@@ -14,6 +14,7 @@ import {
   dsiFreshRatios, dsiSessionReadFor, dsiThirdCutoffs, dsiTierFor, imtpValueThirds, type DsiSessionTier,
 } from "./dsiRule";
 import { strengthFirstPlan } from "./strengthFirstRule";
+import { IMTP_SHORT_EVIDENCE, shortTimeReads, type ShortRead, type ShortTeam } from "./imtpShortTime";
 
 /** What the daily session does to the heavy lift, in the session's own order (strengthFirstRule → dsiRule):
  *  pull per kg first, then the DSI third, then the fast-RFD exception. */
@@ -47,6 +48,8 @@ export type DsiOverviewPlayer = {
   /** IMTP force at 100 / 200 ms (N), same test. Context only. */
   imtpForce100N: number | null;
   imtpForce200N: number | null;
+  /** Share of the pull's strength reached at 0.1 / 0.2 s, read beside pull per kg (imtpShortTime). Shown only. */
+  short: ShortRead | null;
   /** In the team's lowest RFD 0–100 ms third (imtpTeamThirds) → the reactive emphasis; inSession = pull test ≤ 8 weeks. */
   rfdLowThird: { inSession: boolean } | null;
   /** IMTP peak force per kg of body weight (N/kg), same test. */
@@ -87,6 +90,9 @@ export type DsiOverview = {
   relCut: { lower: number; n: number } | null;
   /** How old a pull test may be for the session to act on the RFD / per-kg third (days). */
   rfdSessionMaxAgeDays: number;
+  /** The team's middle for the short-time read (pull tests ≤ 12 months, ≥ 4 players), or null. */
+  shortTeam: ShortTeam | null;
+  shortEvidence: string;
   players: DsiOverviewPlayer[];
 };
 
@@ -106,6 +112,7 @@ export function buildDsiOverview(
   const counts = { ballistic: 0, concurrent: 0, max_strength: 0, missing: 0 };
   const effects = { lighter: 0, heavier: 0, unchanged: 0 };
   let latestImtpDate: string | null = null;
+  const short = shortTimeReads(team, todayIso);
 
   const players: DsiOverviewPlayer[] = roster.map((p) => {
     const v = team.get(p.id) ?? { cmjPeakForceN: null, imtpPeakForceN: null };
@@ -153,6 +160,7 @@ export function buildDsiOverview(
       imtpRfd250Ns: v.imtpRfd250Ns ?? null,
       imtpForce100N: v.imtpForce100N ?? null,
       imtpForce200N: v.imtpForce200N ?? null,
+      short: short.reads.get(p.id) ?? null,
       rfdLowThird: (() => { const r = rfdLowThirdFor(p.id, team, todayIso); return r ? { inSession: r.inSession } : null; })(),
       imtpRelNkg: v.imtpRelNkg ?? null,
       relLowThird: rel ? { inSession: rel.inSession } : null,
@@ -188,6 +196,8 @@ export function buildDsiOverview(
     rfdUpper: (() => { const c = imtpValueThirds(team, "imtpRfd100Ns", todayIso); return c ? Math.round(c.upper) : null; })(),
     relCut: (() => { const c = relForceTeamCutoff(team, todayIso); return c ? { lower: Math.round(c.lower * 10) / 10, n: c.n } : null; })(),
     rfdSessionMaxAgeDays: RFD_RULE_MAX_TEST_AGE_DAYS,
+    shortTeam: short.team,
+    shortEvidence: IMTP_SHORT_EVIDENCE,
     players,
   };
 }

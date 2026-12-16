@@ -13,7 +13,7 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Í viðmótinu má smella á stutta tilvísun til að sjá fulla heimild (eða ástæðuna fyrir því að hún er óstaðfest).
 - Kóðinn: `src/lib/micropulse/references/ruleRefs.ts`. Próf passar að hver tilvísun í kóðanum sé hér.
 
-Æfingakerfið: 210 heimildir staðfestar og 5 ekki. Aðrar heimildir: 61 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 283 staðfestar og 13 ekki.
+Æfingakerfið: 212 heimildir staðfestar og 5 ekki. Aðrar heimildir: 61 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 283 staðfestar og 13 ekki.
 
 ## Heimildir
 
@@ -24,6 +24,7 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Anderson L, Orme P, Di Michele R, Close GL, Milsom J, Morgans R, Drust B, Morton JP. Quantification of Seasonal-Long Physical Load in Soccer Players With Different Starting Status From the English Premier League: Implications for Maintaining Squad Physical Fitness. Int J Sports Physiol Perform 2016;11(8):1038–1046. doi:10.1123/ijspp.2015-0672 PMID 26915393
 - Anderson L, Orme P, Di Michele R, Close GL, Morgans R, Drust B, Morton JP. Quantification of training load during one-, two- and three-game week schedules in professional soccer players from the English Premier League: implications for carbohydrate periodisation. J Sports Sci 2016;34(13):1250–1259. doi:10.1080/02640414.2015.1106574 PMID 26536538
 - Appleby BB, Cormack SJ, Newton RU. Unilateral and Bilateral Lower-Body Resistance Training Does not Transfer Equally to Sprint and Change of Direction Performance. J Strength Cond Res 2020;34(1):54–64. doi:10.1519/JSC.0000000000003035 PMID 30844983
+- Balshaw TG, Massey GJ, Maden-Wilkinson TM, Tillin NA, Folland JP. Training-specific functional, neural, and hypertrophic adaptations to explosive- vs. sustained-contraction strength training. J Appl Physiol 2016;120(11):1364–1373. doi:10.1152/japplphysiol.00091.2016 PMID 27055984
 - Barra-Moura H, Vieira JG, Werneck FZ, Wilk M, Pascoalini B, Queiros V, de Assis GG, Bichowska-Pawęska M, Vianna J, Vilaça-Alves J. The effect of complex contrast training with different training frequency on the physical performance of youth soccer players: a randomized study. PeerJ 2024;12:e17103. PMID 38562995
 - Helgerud J, Engen LC, Wisløff U, Hoff J. Aerobic endurance training improves soccer performance. Med Sci Sports Exerc 2001;33(11):1925–1931. doi:10.1097/00005768-200111000-00019 PMID 11689745
 - Hickson RC, Foster C, Pollock ML, Galassi TM, Rich S. Reduced training intensities and loss of aerobic power, endurance, and cardiac growth. J Appl Physiol 1985;58(2):492–499. doi:10.1152/jappl.1985.58.2.492 PMID 3156841
@@ -55,6 +56,7 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Claudino JG, Cronin J, Mezêncio B, McMaster DT, McGuigan M, Tricoli V, Amadio AC, Serrão JC. The countermovement jump to monitor neuromuscular status: A meta-analysis. J Sci Med Sport 2017;20(4):397–402. doi:10.1016/j.jsams.2016.08.011 PMID 27663764
 - Clemente FM, Owen A, Serra-Olivares J, Nikolaidis PT, van der Linden CMI, Mendes B. Characterization of the Weekly External Load Profile of Professional Soccer Teams from Portugal and the Netherlands. J Hum Kinet 2019;66:155–164. doi:10.2478/hukin-2018-0054 PMID 30988849
 - Clemente FM, Rabbani A, Conte D, Castillo D, Afonso J, Truman Clark CC, Nikolaidis PT, Rosemann T, Knechtle B. Training/Match External Load Ratios in Professional Soccer Players: A Full-Season Study. Int J Environ Res Public Health 2019;16(17):3057. doi:10.3390/ijerph16173057 PMID 31443592
+- Comfort P, Dos'Santos T, Jones PA, McMahon JJ, Suchomel TJ, Bazyler C, Stone MH. Normalization of early isometric force production as a percentage of peak force during multijoint isometric assessment. Int J Sports Physiol Perform 2020;15(4):478–482. doi:10.1123/ijspp.2019-0217 PMID 31600134
 - Contreras B, Vigotsky AD, Schoenfeld BJ, Beardsley C, McMaster DT, Reyneke JH, Cronin JB. Effects of a Six-Week Hip Thrust vs. Front Squat Resistance Training Program on Performance in Adolescent Males: A Randomized Controlled Trial. J Strength Cond Res 2017;31(4):999–1008. doi:10.1519/JSC.0000000000001510 PMID 27253835
 - Cormie P, McCaulley GO, Triplett NT, McBride JM. Optimal loading for maximal power output during lower-body resistance exercises. Med Sci Sports Exerc 2007;39(2):340–349.
 - Cormie P, McGuigan MR, Newton RU. Adaptations in athletic performance after ballistic power versus strength training. Med Sci Sports Exerc 2010;42(8):1582–1598. doi:10.1249/MSS.0b013e3181d2013a

@@ -3,8 +3,8 @@
  *
  * Layered read, same words as the screen (dsiText.ts): <Verdict> (rule-based) → <FactRow> (the three groups + no read)
  * → the names per group and today's exceptions → what is missing. Page 2: <AiBox> only when the coach asked for the AI
- * explanation on screen (always labelled, never split) → one row per player → the method. Last page: the raw tests and
- * the evidence.
+ * explanation on screen (always labelled, never split) → one row per player → the method. Then how much of the strength comes in
+ * a short time (imtpShortText, shown only). Last page: the raw tests.
  * The thirds are a training emphasis, never a readiness colour, so no traffic-light tone anywhere.
  *
  * Styling: shared MicroPulse PDF kit (src/components/pdf/brand.tsx).
@@ -16,6 +16,8 @@ import {
   DSI_GROUPS, DSI_MISSING, DSI_NO_READ, DSI_SCOPE_LINE, dsiConfidence, dsiCounterfactual, dsiDoesWhat, dsiExceptionWord,
   dsiExceptions, dsiFmt, dsiMethodText, dsiShortNames, dsiVerdict, type DsiLang,
 } from "@/lib/micropulse/strengthProgramming/dsiText";
+import { SHORT_GROUP_TEXT, shortConfidence, shortHeadline, shortMethod, shortNeed, shortRows } from "@/lib/micropulse/strengthProgramming/imtpShortText";
+import { SHORT_GROUPS } from "@/lib/micropulse/strengthProgramming/imtpShortTime";
 import { DSI_TIER_STYLE } from "@/components/coach/dsiTierStyle";
 import {
   AiBox, Body, BrandPage, Bullets, Cols, FactRow, Provenance, Section, Table, Verdict, fileSafe, renderPdfBlob, saveBlob, type Col,
@@ -143,14 +145,46 @@ export function DsiDoc({ o, teamName, lang, ai }: { o: DsiOverview; teamName: st
           </Section>
         ) : null}
 
+        {o.shortTeam ? (
+          <Section title={T("How much of the strength comes in a short time", "Hve mikið af styrknum næst á stuttum tíma")} hint={shortConfidence(o, lang)} break>
+            <Body bold>{shortHeadline(o, lang)}</Body>
+            <View style={{ height: 6 }} />
+            <Bullets items={SHORT_GROUPS.map((g) => {
+              const ps = shortRows(o).filter((p) => p.short.group === g);
+              return `${L(SHORT_GROUP_TEXT[g].title)} (${ps.length}) - ${endDot(ps.length ? ps.map((p) => firstName(p)).join(", ") : T("nobody", "enginn"))} ${L(SHORT_GROUP_TEXT[g].body)}.`;
+            })} split />
+            <View style={{ height: 6 }} />
+            <Table
+              cols={[
+                { label: T("Player", "Leikmaður"), flex: 2 },
+                { label: T("At 0.1 s", "Við 0,1 s"), flex: 0.8, align: "right" },
+                { label: T("At 0.2 s", "Við 0,2 s"), flex: 0.8, align: "right", strong: true },
+                { label: T("Pulls, low to high", "Tog, lægst til hæst"), flex: 1.4, align: "right" },
+                { label: T("Pull per kg", "Tog á kg"), flex: 1, align: "right" },
+                { label: T("Next gain", "Næsta skref"), flex: 2 },
+                { label: T("To the team's middle", "Að miðju liðsins"), flex: 3.4 },
+              ]}
+              rows={shortRows(o).map((p) => [
+                p.name, `${Math.round(p.short.pct100)}%`, `${Math.round(p.short.pct200)}%`,
+                `${Math.round(p.short.lo200)}-${Math.round(p.short.hi200)}% · ${p.short.pulls}`,
+                `${n1(p.short.relNkg)} N/kg`, L(SHORT_GROUP_TEXT[p.short.group].next), shortNeed(p.short, lang) || "-",
+              ])}
+              size={7.75}
+              dense
+            />
+            <Body size={8.25} mt={6}>{shortMethod(o, lang)}</Body>
+            <Provenance>{`${T("Evidence", "Heimildir")}: ${o.shortEvidence}`}</Provenance>
+          </Section>
+        ) : null}
+
         <Section title={T("How it is worked out", "Hvernig þetta er reiknað")}>
           <Body size={8.25}>{method1}</Body>
           <Body size={8.25} mt={4}>{method2}</Body>
+          <Provenance>{`${T("Evidence", "Heimildir")}: ${o.evidence}`}</Provenance>
         </Section>
 
         <Section title={T("The tests", "Prófin")} hint={T("Peak forces are the mean of the latest test's trials; early force is the mean of the two best tries (it swings more). Failed pulls (under 70 % of the best) are left out.", "Hámarkskraftur er meðaltal tilrauna í nýjasta prófi; snemmkraftur er meðaltal tveggja bestu tilrauna (hann sveiflast meira). Misheppnuðum togum (undir 70 % af besta) er sleppt.")} break>
           <Table cols={testCols} rows={testRows} size={7.75} dense />
-          <Provenance>{`${T("Evidence", "Heimildir")}: ${o.evidence}`}</Provenance>
         </Section>
       </BrandPage>
     </Document>

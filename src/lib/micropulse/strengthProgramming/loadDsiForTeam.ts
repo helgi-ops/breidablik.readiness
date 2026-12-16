@@ -16,6 +16,7 @@ import { squadDsiThresholds, type DsiCoverageInput, type SquadDsiThresholds } fr
 import { SUGGESTION_MAX_TEST_AGE_DAYS, suggestGoalFromDsi, teamProfileFrom, type GoalSuggestion } from "./goalSuggestion";
 import { relForceTeamCutoff } from "./imtpTeamThirds";
 import { dsiFreshRatios } from "./dsiRule";
+import { IMTP_SHORT_CODES, imtpShortFromRows } from "./imtpShortTime";
 
 type Sb = { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -78,7 +79,7 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
         .select("microplayer_id, raw_test_id, test_timestamp, trial_number, metric_code, limb, value")
         .in("microplayer_id", ids)
         .eq("test_type", "IMTP")
-        .in("metric_code", [...BATTERY_CODES.imtpPeakForce, IMTP_N_PER_KG, ...IMTP_RFD_50, ...BATTERY_CODES.imtpRfd100, ...BATTERY_CODES.imtpRfd200, ...IMTP_RFD_250, ...BATTERY_CODES.imtpForce100, ...BATTERY_CODES.imtpForce200]))
+        .in("metric_code", [...BATTERY_CODES.imtpPeakForce, IMTP_N_PER_KG, ...IMTP_RFD_50, ...BATTERY_CODES.imtpRfd100, ...BATTERY_CODES.imtpRfd200, ...IMTP_RFD_250, ...BATTERY_CODES.imtpForce100, ...BATTERY_CODES.imtpForce200, ...IMTP_SHORT_CODES]))
         .order("test_timestamp", { ascending: false })
         .order("id", { ascending: true }) // a unique tie-break: every trial of a test shares one timestamp, so without it pages overlap and drop trials
         .range(from, to) as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>,
@@ -146,6 +147,12 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
   const f100 = trialMean(byCodes(BATTERY_CODES.imtpForce100));
   const f200 = trialMean(byCodes(BATTERY_CODES.imtpForce200));
   const rfd200 = trialMean(byCodes(BATTERY_CODES.imtpRfd200));
+  // Share of the strength reached at 0.1 / 0.2 s (imtpShortTime): per pull of the latest test, then the mean. Shown only.
+  const shortRows = new Map<string, ImtpRow[]>();
+  for (const r of byCodes(IMTP_SHORT_CODES)) {
+    const pid = String(r.microplayer_id ?? "");
+    if (latestImtpTest.get(pid) === String(r.raw_test_id)) (shortRows.get(pid) ?? shortRows.set(pid, []).get(pid)!).push(r);
+  }
   const sameTest = (m: Map<string, { value: number; date: string | null }>, id: string, date: string | null | undefined) => {
     const v = m.get(id);
     return v && date && v.date === date ? Math.round(v.value) : null;
@@ -174,6 +181,7 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
       imtpRfd250Ns: sameTest(rfd250, id, i?.date),
       imtpForce100N: sameTest(f100, id, i?.date),
       imtpForce200N: sameTest(f200, id, i?.date),
+      imtpShort: i && shortRows.has(id) ? imtpShortFromRows(shortRows.get(id)!) : null,
     });
   }
   return out;
