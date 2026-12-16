@@ -17,6 +17,7 @@ import {
   classifyStimulus, LOCO_HSR_PCT, MECH_AD_PCT, MIXED_HSR_PCT, samePlan, SHORT_SET_MINUTES, STIMULUS_LABEL, stimulusBySet, stimulusOfRows, stimulusPlayers,
   type Bi, type MatchRateIndex, type MeasuredStimulus, type PlannedStimulus, type StimulusPlayer, type StimulusRead,
 } from "./stimulus";
+import { FMP_ABOVE_PCT, FMP_BELOW_PCT, FMP_NEAR_POINTS, fmpRead, fmpText } from "./fmp";
 
 /** Another drill is on "about the same space" when its m² per player is within this % (MicroPulse's choice, December
  *  2026 — not a number from a study). */
@@ -58,8 +59,8 @@ export type WhyRun = {
   ad: number | null;
 };
 
-export type WhySum = { key: "dist" | "share" | "hsr" | "ad"; drill: number; match: number; pct: number };
-export type WhyPoint = { key: "running" | "starts" | "spread" | "space" | "before" | "flip"; label: Bi; text: Bi };
+export type WhySum = { key: "dist" | "share" | "hsr" | "ad" | "fmpRun" | "fmpDyn"; drill: number; match: number; pct: number };
+export type WhyPoint = { key: "running" | "starts" | "movement" | "spread" | "space" | "before" | "flip"; label: Bi; text: Bi };
 export type DrillWhy = {
   date: string;
   type: MeasuredStimulus;
@@ -371,10 +372,17 @@ export function buildDrillWhy(args: {
   add("hsr", me.hsr, match.hsr, s.hsrPct);
   add("ad", me.ad, match.ad, s.adPct);
 
+  const move = fmpRead(rows, run.date, idx), moveText = move ? fmpText(move, s, lower) : null;
+  if (move && moveText) {
+    add("fmpRun", move.run?.drill ?? null, move.run?.match ?? null, move.run?.pct);
+    add("fmpDyn", move.dyn?.drill ?? null, move.dyn?.match ?? null, move.dyn?.pct);
+  }
+
   const near = args.near ?? [];
   const points = [
     runningPoint(run.pm, run.maxV, sums),
     startsPoint(s, run.pm),
+    moveText ? { key: "movement" as const, label: { en: "The movement (FMP)", is: "Hreyfingin (FMP)" }, text: moveText } : null,
     spreadPoint(rows, run.date, idx, s, players),
     spacePoint(drill, s.type, near),
     args.before ? beforePoint(me, args.before) : null,
@@ -397,6 +405,6 @@ export function buildDrillWhy(args: {
 }
 
 export const WHY_METHOD: Bi = {
-  en: `Why = one run taken apart. Pace and high-speed share: the drill's distance and high-speed running per minute against the players' matches of 45+ minutes (the whole GPS file of the match day ÷ his minutes, so a warm-up recorded in it counts, the same way for every drill). High-speed running = pace × share. Each set is taken out in turn, then the three players highest against their own match level, to see whether the type holds. “About the same space” = the team's other games and possession within ${SAME_SPACE_PCT}% of this drill's m² per player, on as many areas, the latest run of each (at most ${SAME_SPACE_MAX}); ${SAME_SPACE_PCT}% is MicroPulse's choice, not a number from a study. “About the same as a match” = within ${ABOUT_PCT}%. What each space usually gives is the pitch rule (Riboli 2020; de Dios-Álvarez 2024).`,
-  is: `Hvers vegna = ein keyrsla tekin í sundur. Hraði og hlutfall háhraða: vegalengd og háhraðahlaup drillsins á mínútu miðað við leiki leikmannanna með 45+ mínútur (öll GPS-skrá leikdagsins ÷ mínúturnar hans, svo upphitun sem er í henni telur með, eins fyrir öll drill). Háhraðahlaup = hraði × hlutfall. Hvert sett er tekið út í einu, svo þeir þrír sem eru hæstir miðað við sitt leikstig, til að sjá hvort gerðin heldur. „Álíka pláss“ = önnur spil og boltahald liðsins innan ${SAME_SPACE_PCT}% frá m² á leikmann í þessu drilli, á jafn mörgum svæðum, síðasta keyrsla hvers (mest ${SAME_SPACE_MAX}); ${SAME_SPACE_PCT}% er val MicroPulse, ekki tala úr rannsókn. „Álíka og í leik“ = innan ${ABOUT_PCT}%. Hvað hvert pláss gefur að jafnaði er vallarreglan (Riboli 2020; de Dios-Álvarez 2024).`,
+  en: `Why = one run taken apart. Pace and high-speed share: the drill's distance and high-speed running per minute against the players' matches of 45+ minutes (the whole GPS file of the match day ÷ his minutes, so a warm-up recorded in it counts, the same way for every drill). High-speed running = pace × share. Each set is taken out in turn, then the three players highest against their own match level, to see whether the type holds. “About the same space” = the team's other games and possession within ${SAME_SPACE_PCT}% of this drill's m² per player, on as many areas, the latest run of each (at most ${SAME_SPACE_MAX}); ${SAME_SPACE_PCT}% is MicroPulse's choice, not a number from a study. “About the same as a match” = within ${ABOUT_PCT}%. What each space usually gives is the pitch rule (Riboli 2020; de Dios-Álvarez 2024). The movement (FMP) = Catapult's Football Movement Profile, the two high bands in seconds a minute (the medium bands are not sent per drill), the same players and matches as the type. It supports the type when its running falls on the same side of the type's lines (${MIXED_HSR_PCT}% and ${LOCO_HSR_PCT}%) or within ${FMP_NEAR_POINTS} points of the high-speed running; for mechanical and light drills the sharp movement is read against a match too (${FMP_BELOW_PCT}–${FMP_ABOVE_PCT}% = about the same). Those limits are MicroPulse's choice. It is the vendor's classification and no study gives limits for drills, so it is shown and never counted.`,
+  is: `Hvers vegna = ein keyrsla tekin í sundur. Hraði og hlutfall háhraða: vegalengd og háhraðahlaup drillsins á mínútu miðað við leiki leikmannanna með 45+ mínútur (öll GPS-skrá leikdagsins ÷ mínúturnar hans, svo upphitun sem er í henni telur með, eins fyrir öll drill). Háhraðahlaup = hraði × hlutfall. Hvert sett er tekið út í einu, svo þeir þrír sem eru hæstir miðað við sitt leikstig, til að sjá hvort gerðin heldur. „Álíka pláss“ = önnur spil og boltahald liðsins innan ${SAME_SPACE_PCT}% frá m² á leikmann í þessu drilli, á jafn mörgum svæðum, síðasta keyrsla hvers (mest ${SAME_SPACE_MAX}); ${SAME_SPACE_PCT}% er val MicroPulse, ekki tala úr rannsókn. „Álíka og í leik“ = innan ${ABOUT_PCT}%. Hvað hvert pláss gefur að jafnaði er vallarreglan (Riboli 2020; de Dios-Álvarez 2024). Hreyfingin (FMP) = Football Movement Profile frá Catapult, háu flokkarnir tveir í sekúndum á mínútu (miðlungsflokkarnir koma ekki á hvert drill), sömu leikmenn og leikir og í gerðinni. Hún styður gerðina þegar hlaupin lenda sömu megin við mörk gerðarinnar (${MIXED_HSR_PCT}% og ${LOCO_HSR_PCT}%) eða innan ${FMP_NEAR_POINTS} prósentustiga frá háhraðahlaupunum; í vélrænum og léttum drillum eru snörpu hreyfingarnar líka lesnar á móti leik (${FMP_BELOW_PCT}–${FMP_ABOVE_PCT}% = álíka). Þessi mörk eru val MicroPulse. Flokkunin er Catapult-skilgreining og engin rannsókn gefur mörk fyrir drill, svo þetta er sýnt en aldrei talið með.`,
 };

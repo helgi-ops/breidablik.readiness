@@ -70,7 +70,10 @@ export function classifyStimulus(hsrPct: number | null, adPct: number | null): M
 /** One player's match: his minutes and that day's totals (player_external_load_daily). */
 export type MatchRateRow = { player_id: string; date: string; minutes: number; hsr: number | null; ad: number | null;
   /** The day's distance (m), for the drill's pace against a match (why.ts). Never used for the type. */
-  dist?: number | null };
+  dist?: number | null;
+  /** The day's seconds of fast running in a line and of sharp speed changes and turns (Catapult FMP), for the movement
+   *  line (fmp.ts). Never used for the type. */
+  fmpRun?: number | null; fmpDyn?: number | null };
 
 export type MatchRateIndex = Map<string, MatchRateRow[]>;
 export function indexMatchRates(rows: MatchRateRow[]): MatchRateIndex {

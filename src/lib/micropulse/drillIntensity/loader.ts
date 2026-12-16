@@ -10,7 +10,7 @@ import { buildDrillIntensity, PEAK_LOOKBACK_DAYS, PEAK_MIN_MATCH_MINUTES, PEAK_W
 import { RATE_LOOKBACK_DAYS, RATE_MIN_MATCH_MINUTES, type MatchRateRow } from "./stimulus";
 
 /** The load columns the engine reads (no heart rate: it is not compared here). */
-export const ROW_COLS = "session_date, player_id, period_norm, period_name, period_order, drill_id, drill_code, bout_no, matched_by, duration_min, player_load, distance_m, vel_b5, vel_b6, max_velocity, ima_accel, ima_decel, ima_cod_total, long_runs, explosive_efforts, explosive_efforts_b2";
+export const ROW_COLS = "session_date, player_id, period_norm, period_name, period_order, drill_id, drill_code, bout_no, matched_by, duration_min, player_load, distance_m, vel_b5, vel_b6, max_velocity, ima_accel, ima_decel, ima_cod_total, long_runs, explosive_efforts, explosive_efforts_b2, fmp_running_high_s, fmp_dynamic_high_s";
 /** The library columns a drill row needs here. */
 export const DRILL_COLS = "id, drill_name, drill_code, category, drill_format, diagram_url, stimulus_type, player_load, duration_min, rest_between_reps_s, field_length_m, field_width_m, outfield_players, neutrals, total_players, area_per_player_m2, transfer_areas";
 const ID_CHUNK = 100;
@@ -95,13 +95,14 @@ export async function loadMatchRates(sb: SupabaseClient, teamId: string, firstRu
   for (const m of played) if (!m.is_dnp && Number(m.minutes_played) >= RATE_MIN_MATCH_MINUTES) mins.set(`${m.player_id}::${m.match_date}`, Number(m.minutes_played));
   if (!mins.size) return [];
   const dates = [...new Set(played.map((m) => m.match_date))];
-  type L = { player_id: string; date: string; velocity_band5_total_distance: number | string | null; velocity_band6_total_distance: number | string | null; ima_accel: number | string | null; ima_decel: number | string | null; total_distance: number | string | null };
+  type L = { player_id: string; date: string; velocity_band5_total_distance: number | string | null; velocity_band6_total_distance: number | string | null; ima_accel: number | string | null; ima_decel: number | string | null; total_distance: number | string | null;
+    fmp_running_high_s: number | string | null; fmp_dynamic_high_s: number | string | null; fmp_total_duration_s: number | string | null };
   // A day can have two rows (two sources): keep the one with the most high-speed running.
   const out = new Map<string, MatchRateRow>();
   const n = (v: unknown) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
   for (let i = 0; i < dates.length; i += DATE_CHUNK) {
     const part = await fetchAllPages<L>((f, t) =>
-      sb.from("player_external_load_daily").select("player_id, date, velocity_band5_total_distance, velocity_band6_total_distance, ima_accel, ima_decel, total_distance")
+      sb.from("player_external_load_daily").select("player_id, date, velocity_band5_total_distance, velocity_band6_total_distance, ima_accel, ima_decel, total_distance, fmp_running_high_s, fmp_dynamic_high_s, fmp_total_duration_s")
         .eq("team_id", teamId).in("date", dates.slice(i, i + DATE_CHUNK))
         .order("date", { ascending: true }).order("player_id", { ascending: true })
         .range(f, t) as unknown as Page<L>,
@@ -115,6 +116,9 @@ export async function loadMatchRates(sb: SupabaseClient, teamId: string, firstRu
         hsr: b5 == null && b6 == null ? null : (b5 ?? 0) + (b6 ?? 0),
         ad: ac == null && de == null ? null : (ac ?? 0) + (de ?? 0),
         dist: n(r.total_distance),
+        // No movement reading that day (total missing or 0) = null, not 0 seconds.
+        fmpRun: (n(r.fmp_total_duration_s) ?? 0) > 0 ? n(r.fmp_running_high_s) : null,
+        fmpDyn: (n(r.fmp_total_duration_s) ?? 0) > 0 ? n(r.fmp_dynamic_high_s) : null,
       };
       const k = `${r.player_id}::${r.date}`, had = out.get(k);
       if (!had || (row.hsr ?? -1) > (had.hsr ?? -1)) out.set(k, row);

@@ -40,6 +40,9 @@ export type DrillLoadRow = {
   explosive_efforts?: number | null;
   /** Catapult Explosive Efforts (B2) in the period (from 2026-12-09). The report reads B2 + B3. */
   explosive_efforts_b2?: number | null;
+  /** Catapult FMP seconds in the period: fast running in a line, sharp speed changes and turns (from February 2026). */
+  fmp_running_high_s?: number | null;
+  fmp_dynamic_high_s?: number | null;
   /** Heart rate in the period (belt worn); absent/null = no reading. Filled from 2026-12-01. */
   avg_heart_rate?: number | null;
   max_heart_rate?: number | null;

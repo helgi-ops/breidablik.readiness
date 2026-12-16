@@ -19,6 +19,8 @@ const SUM_LABEL: Record<WhySum["key"], { en: string; is: string; digits: number;
   share: { en: "High-speed share of the distance", is: "Hlutfall háhraða af vegalengd", digits: 1, unit: "%" },
   hsr: { en: "High-speed running, m a minute", is: "Háhraðahlaup, m á mínútu", digits: 1, unit: "" },
   ad: { en: "Accelerations + braking a minute", is: "Hraðaaukningar + hemlanir á mínútu", digits: 2, unit: "" },
+  fmpRun: { en: "Fast running in a line, seconds a minute (FMP)", is: "Hratt hlaup í beinni línu, sekúndur á mínútu (FMP)", digits: 1, unit: "" },
+  fmpDyn: { en: "Sharp speed changes and turns, seconds a minute (FMP)", is: "Snarpar hraðabreytingar og stefnubreytingar, sekúndur á mínútu (FMP)", digits: 1, unit: "" },
 };
 
 export default function DrillWhyCard({ runs, is, renderPlayers }: { runs: SsgRun[]; is: boolean; renderPlayers: (rows: StimulusPlayer[]) => React.ReactNode }) {
@@ -86,7 +88,7 @@ export function DrillWhySums({ why: w, is, renderPlayers }: { why: DrillWhy; is:
         <div className="space-y-5">
           <div>
             <h3 className="text-[13.5px] font-semibold text-slate-900">{T("The drill against the players' matches", "Drillið á móti leikjum leikmannanna")}</h3>
-            <p className="text-[12px] text-slate-500">{T("Per player, per minute. The last two rows are what the type is read from; their % is the mean of each player's own %.", "Á leikmann, á mínútu. Gerðin er lesin úr síðustu tveimur línunum; % þar er meðaltal af eigin % hvers leikmanns.")}</p>
+            <p className="text-[12px] text-slate-500">{T("Per player, per minute. The type is read from high-speed running and accelerations + braking; their % is the mean of each player's own %. The FMP rows are shown only.", "Á leikmann, á mínútu. Gerðin er lesin úr háhraðahlaupi og hraðaaukningum + hemlunum; % þar er meðaltal af eigin % hvers leikmanns. FMP-línurnar eru aðeins sýndar.")}</p>
             <div className="mt-1 overflow-x-auto">
               <table className="w-full min-w-[440px] max-w-[640px] text-[12.5px]">
                 <thead className="border-b border-slate-200 text-slate-500">
