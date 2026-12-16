@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DsiCoverageInput } from "../deriveDsi";
 import { buildDsiOverview } from "../dsiOverview";
-import { shortChange, shortHeadline, shortLine, shortRows } from "../imtpShortText";
+import { shareLine, shareNote, shortChange, shortHeadline, shortLine, shortRows } from "../imtpShortText";
 import { IMTP_NET_100, IMTP_NET_200, IMTP_NET_PEAK, imtpShortFromRows, shortTimeReads } from "../imtpShortTime";
 
 const TODAY = "2026-12-16";
@@ -47,6 +47,13 @@ describe("shortTimeReads", () => {
   });
   it("no read under four tested players", () => {
     expect(shortTimeReads(new Map([...team].slice(0, 3)), TODAY).team).toBeNull();
+  });
+  it("gives the share for every pull test, also one too old for the team read", () => {
+    const o = buildDsiOverview(team, [...team.keys()].map((id) => ({ id, full_name: id })), TODAY);
+    const p = (id: string) => o.players.find((x) => x.playerId === id)!;
+    expect(p("old")).toMatchObject({ short: null, imtpShare: { pct200: 5 } });
+    expect(shareLine(p("slow").imtpShare!, "EN")).toBe("Of max force: 18% at 0.1 s · 35% at 0.2 s");
+    expect(shareNote(o, "IS")).toContain("Miðja liðsins: 30% við 0,1 s og 60% við 0,2 s.");
   });
   it("is carried by the overview and changes nothing in the heavy-lift rule", () => {
     const roster = [...team.keys()].map((id) => ({ id, full_name: id }));

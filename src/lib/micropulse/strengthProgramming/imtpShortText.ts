@@ -62,6 +62,21 @@ export function shortLine(s: ShortRead, t: ShortTeam, lang: DsiLang): string {
   );
 }
 
+/** One player's shares at 0.1 and 0.2 s (the RFD card, right above the force in N). */
+export function shareLine(s: { pct100: number; pct200: number }, lang: DsiLang): string {
+  return dsiFmt(lang).T(`Of max force: ${pc(s.pct100)} at 0.1 s · ${pc(s.pct200)} at 0.2 s`, `Af hámarkskrafti: ${pc(s.pct100)} við 0,1 s · ${pc(s.pct200)} við 0,2 s`);
+}
+
+/** What the % on the RFD card is, with the team's middle. */
+export function shareNote(o: DsiOverview, lang: DsiLang): string {
+  const { T } = dsiFmt(lang);
+  const mid = o.shortTeam ? T(` The team's middle: ${pc(o.shortTeam.pct100)} at 0.1 s and ${pc(o.shortTeam.pct200)} at 0.2 s.`, ` Miðja liðsins: ${pc(o.shortTeam.pct100)} við 0,1 s og ${pc(o.shortTeam.pct200)} við 0,2 s.`) : "";
+  return T(
+    `% = how much of his own max force in the pull he has reached by then, counted above body weight. The N beside it include body weight, so dividing them gives a higher number.${mid}`,
+    `% = hve miklu af eigin hámarkskrafti í toginu hann hefur náð þá, talið umfram líkamsþyngd. N-tölurnar við hliðina eru með líkamsþyngd, svo ef þú deilir í þær færðu hærri tölu.${mid}`,
+  );
+}
+
 /** What would put a player with a clear gap on the team's middle, as a phrase (the PDF's column). Empty without one. */
 export function shortNeed(s: ShortRead, lang: DsiLang): string {
   const { T, nN, n1 } = dsiFmt(lang);

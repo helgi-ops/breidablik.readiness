@@ -50,6 +50,8 @@ export type DsiOverviewPlayer = {
   imtpForce200N: number | null;
   /** Share of the pull's strength reached at 0.1 / 0.2 s, read beside pull per kg (imtpShortTime). Shown only. */
   short: ShortRead | null;
+  /** The same shares for any pull test, also one older than 12 months (no team read then). Beside the force in N on the RFD card. */
+  imtpShare: { pct100: number; pct200: number } | null;
   /** In the team's lowest RFD 0–100 ms third (imtpTeamThirds) → the reactive emphasis; inSession = pull test ≤ 8 weeks. */
   rfdLowThird: { inSession: boolean } | null;
   /** IMTP peak force per kg of body weight (N/kg), same test. */
@@ -161,6 +163,7 @@ export function buildDsiOverview(
       imtpForce100N: v.imtpForce100N ?? null,
       imtpForce200N: v.imtpForce200N ?? null,
       short: short.reads.get(p.id) ?? null,
+      imtpShare: v.imtpShort ? { pct100: v.imtpShort.pct100, pct200: v.imtpShort.pct200 } : null,
       rfdLowThird: (() => { const r = rfdLowThirdFor(p.id, team, todayIso); return r ? { inSession: r.inSession } : null; })(),
       imtpRelNkg: v.imtpRelNkg ?? null,
       relLowThird: rel ? { inSession: rel.inSession } : null,
