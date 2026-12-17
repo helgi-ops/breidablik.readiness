@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { parseDrillFormat, pitchCheckForDay, pitchDims, pitchLabel, suggestStimulusFromArea } from "../ssgPitch";
+import { parseDrillFormat, pitchCheckForDay, pitchDims, pitchDoubt, pitchLabel, PITCH_UNCONFIRMED_MARK, suggestStimulusFromArea } from "../ssgPitch";
 
 describe("pitchDims", () => {
   test("matches the SSG guide's pitch table (~1.4 : 1)", () => {
@@ -122,5 +122,18 @@ describe("pitchCheckForDay", () => {
   test("possession counts from ~165 m²; running carries the day otherwise", () => {
     expect(pitchCheckForDay({ sessionType: "locomotive", mdDay: null, drills: [game("Rondo", 170, "possession")] })?.tone).toBe("ok");
     expect(pitchCheckForDay({ sessionType: "locomotive", mdDay: null, drills: [game("A", 120), { name: "Runs", category: "running", areaPerPlayer: null, isRunning: true }] })?.tone).toBe("info");
+  });
+});
+
+describe("pitchDoubt", () => {
+  test("reads the guide's own word in brackets", () => {
+    expect(pitchDoubt("7v7+GK Mechanical (estimated)")).toBe("estimated");
+    expect(pitchDoubt("10v10+GK High-speed running (MicroPulse SSG guide; Riboli 2020; estimated)")).toBe("estimated");
+  });
+  test("reads the mark in the description, and is quiet otherwise", () => {
+    expect(pitchDoubt("8v8 42x40", `${PITCH_UNCONFIRMED_MARK}: read from the drill's name.`)).toBe("unconfirmed");
+    expect(pitchDoubt("SSG 11v11 60x38", "Breiðablik's own 11v11 game")).toBeNull();
+    expect(pitchDoubt("6v6 No goalkeepers (Rampinini 2007)", null)).toBeNull();
+    expect(pitchDoubt(null, null)).toBeNull();
   });
 });

@@ -11,6 +11,7 @@
  * verdict on the players — and it is never the readiness colour. Rules, not AI. Pure; the loader reads the rows.
  */
 import { parseNamedSet } from "@/lib/micropulse/drillCatalogue";
+import type { PitchDoubt } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { isWarmupPeriod } from "@/lib/micropulse/drillActuals/unmatched";
 import {
   buildDrillReport, metricsOf, perMinuteMetrics, PER_MIN_DIGITS, PER_MIN_METRICS, restingKeys, SET_CHANGE_PCT,
@@ -55,6 +56,8 @@ export type SsgFormat = {
   reps: string | null;
   /** One of the SSG guide's formats. */
   guide: boolean;
+  /** Set when the listed pitch is estimated or not confirmed by a coach (pitchDoubt). */
+  pitchDoubt?: PitchDoubt | null;
 };
 
 export type SsgFormatSummary = SsgFormat & { runs: number; lastDate: string | null };

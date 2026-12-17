@@ -6,7 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { buildDrillIntensity, peakByRun, type IntensityLib, type IntensityRow } from "@/lib/micropulse/drillIntensity";
-import { transferAreasOf } from "@/lib/micropulse/pitchSession/ssgPitch";
+import { pitchDoubt, transferAreasOf } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { buildDrillWhy, sameSpace, whyDrillOf, whyRun, type WhyDrill } from "@/lib/micropulse/drillIntensity/why";
 import { loadRunsOf, loadSpaceGames } from "@/lib/micropulse/drillIntensity/whyLoader";
 import { loadMatchPeaks, loadMatchRates } from "@/lib/micropulse/drillIntensity/loader";
@@ -41,6 +41,7 @@ function toFormat(r: FormatRow): SsgFormat {
     lengthM: num(r.field_length_m), widthM: num(r.field_width_m), areaPerPlayer: num(r.area_per_player_m2), transferAreas: transferAreasOf(r.transfer_areas),
     players: num(r.total_players), goalkeepers: num(r.goalkeepers), stimulus: r.stimulus_type, diagramUrl: r.diagram_url, reps: r.reps,
     guide: String(r.diagram_url ?? "").startsWith(SSG_GUIDE_DIAGRAM_PREFIX),
+    pitchDoubt: pitchDoubt(r.drill_name, r.description),
   };
 }
 const toLib = (r: FormatRow): LibDrill => ({

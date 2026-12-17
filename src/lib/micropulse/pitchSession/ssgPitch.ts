@@ -102,6 +102,25 @@ export function pitchSizeText(lengthM: number | null | undefined, widthM: number
   return k ? `${k} ${times} (${one})` : one;
 }
 
+/** Written in a drill's description when its pitch was read from the drill's name and no coach has confirmed it. */
+export const PITCH_UNCONFIRMED_MARK = "Pitch not confirmed";
+/** Why a listed pitch is not a measured one: "estimated" = worked out in the SSG guide, "unconfirmed" = read from the name. */
+export type PitchDoubt = "estimated" | "unconfirmed";
+
+/**
+ * Says so when the listed pitch is not a measured one, so nobody reads its m² per player as a fact (2026-12-17, the coach asked
+ * which sizes were real). "estimated" stands in brackets in the guide's own drill names; null = nothing says it is in doubt.
+ */
+export function pitchDoubt(name: string | null | undefined, description?: string | null): PitchDoubt | null {
+  if (/\([^)]*\bestimated\b[^)]*\)/i.test(String(name ?? ""))) return "estimated";
+  return String(description ?? "").includes(PITCH_UNCONFIRMED_MARK) ? "unconfirmed" : null;
+}
+
+export const PITCH_DOUBT_LABEL: Record<PitchDoubt, Bi> = {
+  estimated: { en: "pitch estimated, not measured", is: "völlur áætlaður, ekki mældur" },
+  unconfirmed: { en: "pitch not confirmed", is: "völlur óstaðfestur" },
+};
+
 /** A possession game (no goals) needs ~40% less space for the same running (Riboli 2020). */
 export function isPossession(category: string | null | undefined, format?: string | null): boolean {
   const c = String(category ?? "").toLowerCase();

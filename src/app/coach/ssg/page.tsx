@@ -21,7 +21,7 @@ import { IMA_GPS_METHOD, drillsImaGps } from "@/lib/micropulse/drillIntensity/im
 import { useLang } from "@/lib/lang";
 import { authFetch } from "@/lib/client/authFetch";
 import { useInBrowser } from "@/lib/client/useInBrowser";
-import { pitchSizeText } from "@/lib/micropulse/pitchSession/ssgPitch";
+import { PITCH_DOUBT_LABEL, pitchSizeText } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { METRIC_LABEL, PER_MIN_DIGITS, PER_MIN_METRICS, type MetricKey, type Metrics, type PerMinMetric } from "@/lib/micropulse/drillReport";
 import {
   rankFormatsFor, sidesOnly, sortFormats, ssgDay, RUN_CHANGE_PCT,
@@ -137,6 +137,7 @@ function pitchLine(f: SsgFormat, is: boolean): string {
   const size = pitchSizeText(f.lengthM, f.widthM, f.transferAreas);
   if (size) parts.push(size);
   if (f.areaPerPlayer != null) parts.push(`${Math.round(f.areaPerPlayer)} m² ${is ? "á leikmann" : "per player"}`);
+  if (parts.length && f.pitchDoubt) parts.push(PITCH_DOUBT_LABEL[f.pitchDoubt][is ? "is" : "en"]);
   return parts.join(" · ");
 }
 

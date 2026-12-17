@@ -103,6 +103,9 @@ describe("buildDrillWhy", () => {
     expect(text(w, "space")).toContain("If the pitch was 40 × 30 m as listed, the reason is in how it was played");
     expect(w?.runs.map((r) => r.who)).toEqual(["this", "space"]);
     expect(w?.blind.en).toContain("who was in the 10 and who in the 7");
+    // An estimated pitch is said to be one; a listed pitch is not.
+    expect(text(w, "space")).not.toContain("estimate");
+    expect(text(why(rows, { drill: { ...drill, name: "10v10+GK (Riboli 2020; estimated)" } }), "space")).toContain("The listed pitch is an estimate, not measured");
     // A drill whose space fits is not questioned.
     expect(text(why(rows, { drill: { ...drill, areaPerPlayer: 190 } }), "space")).not.toContain("as listed");
   });

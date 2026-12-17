@@ -22,7 +22,7 @@ import { INTENSITY_DIGITS, peakText, shortDrillName, type DrillIntensity, type I
 import { ssgDay, type Bi, type SsgCandidate, type SsgDetail, type SsgFormat, type SsgFormatSummary, type SsgOverview, type SsgRun } from "@/lib/micropulse/ssgHistory";
 import { STIMULUS_LABEL, STIMULUS_METHOD, samePlan, stimulusReason, type MeasuredStimulus, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 import { IMA_GPS_METHOD, SENSES, drillsImaGps } from "@/lib/micropulse/drillIntensity/imaGps";
-import { pitchSizeText } from "@/lib/micropulse/pitchSession/ssgPitch";
+import { PITCH_DOUBT_LABEL, pitchSizeText } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { WEEK_GOAL_LABEL, WEEK_STATUS_TEXT, type DrillWeek } from "@/lib/micropulse/drillIntensity/week";
 import { Body, BrandPage, Bullets, C, Card, FactRow, Label, Section, Table, Verdict, clean, fb, fileSafe, renderPdfBlob, saveBlob, type Col } from "@/components/pdf/brand";
 
@@ -39,6 +39,7 @@ function pitchLine(f: SsgFormat, is: boolean): string {
   const size = pitchSizeText(f.lengthM, f.widthM, f.transferAreas);
   if (size) parts.push(size);
   if (f.areaPerPlayer != null) parts.push(`${Math.round(f.areaPerPlayer)} m² ${is ? "á leikmann" : "per player"}`);
+  if (parts.length && f.pitchDoubt) parts.push(PITCH_DOUBT_LABEL[f.pitchDoubt][is ? "is" : "en"]);
   return parts.join(" · ");
 }
 

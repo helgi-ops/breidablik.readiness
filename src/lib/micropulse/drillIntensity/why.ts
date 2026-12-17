@@ -12,7 +12,7 @@
  * Shown, never judged: no colour, no target, never the readiness colour. Rules, not AI.
  */
 import { restingKeys, type DrillLoadRow, type PerMinMetric } from "@/lib/micropulse/drillReport";
-import { isSpaceGame, pitchSizeText, suggestStimulusFromArea } from "@/lib/micropulse/pitchSession/ssgPitch";
+import { isSpaceGame, pitchDoubt, pitchSizeText, suggestStimulusFromArea } from "@/lib/micropulse/pitchSession/ssgPitch";
 import {
   bothHigh, classifyStimulus, LOCO_HSR_PCT, IMA_HIGH_PCT, MIXED_HSR_PCT, samePlan, SHORT_SET_MINUTES, STIMULUS_LABEL, stimulusBySet, stimulusOfRows, stimulusPlayers,
   type Bi, type MatchRateIndex, type MeasuredStimulus, type PlannedStimulus, type StimulusPlayer, type StimulusRead,
@@ -286,7 +286,7 @@ function spreadPoint(rows: Row[], date: string, idx: MatchRateIndex, s: Stimulus
   return en.length ? { key: "spread", label: { en: "Sets and players", is: "Sett og leikmenn" }, text: { en: en.join(" "), is: is.join(" ") } } : null;
 }
 
-const runLabel = (r: WhyRun, l: Lang) => `${r.code ?? r.name} (${[r.format, day(r.date, l)].filter(Boolean).join(", ")})`;
+const runLabel = (r: WhyRun, l: Lang) => `${r.code ?? r.name} (${[r.format, day(r.date, l), pitchDoubt(r.name) ? (l === "en" ? "pitch estimated" : "völlur áætlaður") : null].filter(Boolean).join(", ")})`;
 
 /** The space per player: the pitch rule, the team's other drills on about the same space, and a check of the pitch. */
 function spacePoint(drill: WhyDrill, type: MeasuredStimulus, near: WhyRun[]): WhyPoint | null {
@@ -323,6 +323,10 @@ function spacePoint(drill: WhyDrill, type: MeasuredStimulus, near: WhyRun[]): Wh
     const pitch = `${Math.round(drill.lengthM)} × ${Math.round(drill.widthM)} m`;
     en += ` If the pitch was ${pitch} as listed, the reason is in how it was played (roles, rules, runs outside the area), which GPS does not see. If it was bigger, correct the size in the library.`;
     is += ` Ef völlurinn var ${pitch} eins og skráð er liggur ástæðan í því hvernig það var spilað (hlutverk, reglur, hlaup út fyrir svæðið) og það sér GPS ekki. Ef hann var stærri þarf að laga stærðina í safninu.`;
+  }
+  if (pitchDoubt(drill.name)) {
+    en += " The listed pitch is an estimate, not measured, so this point is uncertain until the real size is known.";
+    is += " Skráði völlurinn er áætlaður, ekki mældur, svo þetta atriði er óvisst þar til rétt stærð liggur fyrir.";
   }
   return { key: "space", label: { en: "The space", is: "Plássið" }, text: { en, is } };
 }
