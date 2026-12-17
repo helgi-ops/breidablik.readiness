@@ -80,9 +80,10 @@ export async function loadSsgOverview(sb: SupabaseClient, teamId: string, today:
         .order("source").range(f, t) as unknown as Page<SsgLightRow>,
     ))),
     // Periods not tied to any drill whose name says SSG or carries an "NvN" format (the engine checks again).
+    // matched_by 'manual' without a drill = set aside by the coach (old periods with no pitch size): never offered.
     fetchAllPages<SsgLightRow>((f, t) =>
       sb.from("player_drill_load").select(LIGHT_COLS)
-        .eq("team_id", teamId).is("drill_id", null).gte("session_date", fromISO)
+        .eq("team_id", teamId).is("drill_id", null).is("matched_by", null).gte("session_date", fromISO)
         .filter("period_name", "imatch", "(ssg|[0-9]+ ?v ?[0-9]+)")
         .order("session_date", { ascending: false }).order("period_norm", { ascending: true }).order("player_id", { ascending: true })
         .order("source").range(f, t) as unknown as Page<SsgLightRow>,
