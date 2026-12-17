@@ -4,7 +4,7 @@
  * Layered read, same words as the screen (dsiText.ts): <Verdict> (rule-based) → <FactRow> (the three groups + no read)
  * → the names per group and today's exceptions → what is missing. Page 2: <AiBox> only when the coach asked for the AI
  * explanation on screen (always labelled, never split) → one row per player → the method. Then how much of the strength comes in
- * a short time (imtpShortText, shown only). Last page: the raw tests.
+ * a short time (imtpShortText) and strength and power in total and per kg (relPowerText), both shown only. Last page: the raw tests.
  * The thirds are a training emphasis, never a readiness colour, so no traffic-light tone anywhere.
  *
  * Styling: shared MicroPulse PDF kit (src/components/pdf/brand.tsx).
@@ -18,6 +18,7 @@ import {
 } from "@/lib/micropulse/strengthProgramming/dsiText";
 import { SHORT_GROUP_TEXT, shortConfidence, shortHeadline, shortMethod, shortNeed, shortRows } from "@/lib/micropulse/strengthProgramming/imtpShortText";
 import { SHORT_GROUPS } from "@/lib/micropulse/strengthProgramming/imtpShortTime";
+import { POWER_COLS, POWER_TITLE, powerConfidence, powerFacts, powerHeadline, powerMethod, powerRead, powerValue } from "@/lib/micropulse/strengthProgramming/relPowerText";
 import { DSI_TIER_STYLE } from "@/components/coach/dsiTierStyle";
 import {
   AiBox, Body, BrandPage, Bullets, Cols, FactRow, Provenance, Section, Table, Verdict, fileSafe, renderPdfBlob, saveBlob, type Col,
@@ -174,6 +175,30 @@ export function DsiDoc({ o, teamName, lang, ai }: { o: DsiOverview; teamName: st
             />
             <Body size={8.25} mt={6}>{shortMethod(o, lang)}</Body>
             <Provenance>{`${T("Evidence", "Heimildir")}: ${o.shortEvidence}`}</Provenance>
+          </Section>
+        ) : null}
+
+        {o.power.rows.length > 0 ? (
+          <Section title={L(POWER_TITLE)} hint={powerConfidence(o.power, lang)} break>
+            <Body bold>{powerHeadline(lang)}</Body>
+            <View style={{ height: 6 }} />
+            <Bullets items={powerFacts(o.power, lang)} size={8.25} />
+            <View style={{ height: 6 }} />
+            <Table
+              cols={[
+                { label: T("Player", "Leikmaður"), flex: 2.2 },
+                ...POWER_COLS.map((c): Col => ({ label: `${L(c.label)} (${c.unit})`, flex: 1.4, align: "right", strong: c.key === "pullNkg" || c.key === "jumpWkg" })),
+                { label: T("Per kg, against the team", "Á kg, miðað við liðið"), flex: 2.4 },
+              ]}
+              rows={[
+                ...(o.power.team ? [[T("The team's middle", "Miðja liðsins"), ...POWER_COLS.map((c) => powerValue(o.power.team![c.key], c.key, lang)), ""]] : []),
+                ...o.power.rows.map((r) => [r.name, ...POWER_COLS.map((c) => powerValue(r[c.key], c.key, lang)), powerRead(r, lang)]),
+              ]}
+              size={7.75}
+              dense
+            />
+            <Body size={8.25} mt={6}>{powerMethod(lang)}</Body>
+            <Provenance>{`${T("Evidence", "Heimildir")}: ${o.power.evidence}`}</Provenance>
           </Section>
         ) : null}
 

@@ -68,7 +68,7 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
   const [cmjRows, imtpRows] = await Promise.all([
     fetchAllPages<Record<string, unknown>>((from, to) =>
       fromSince(sb.from("vald_forcedecks_results")
-        .select("microplayer_id, raw_test_id, test_timestamp, peak_force_n, jump_height_cm, rsi_mod, is_valid, test_type")
+        .select("microplayer_id, raw_test_id, test_timestamp, peak_force_n, jump_height_cm, rsi_mod, peak_power_w, relative_peak_power_w_kg, is_valid, test_type")
         .in("microplayer_id", ids))
         .order("test_timestamp", { ascending: false })
         .order("id", { ascending: true }) // a unique tie-break: every trial of a test shares one timestamp, so without it pages overlap and drop trials
@@ -87,12 +87,15 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
   ]);
 
   // CMJ: valid + CMJ family (test_type null or ~cmj), mirror buildRtpAssessment's filter.
-  type CmjRow = { microplayer_id?: string | null; raw_test_id?: string | null; test_timestamp?: string | null; peak_force_n?: number | null; jump_height_cm?: number | null; rsi_mod?: number | null };
+  type CmjRow = { microplayer_id?: string | null; raw_test_id?: string | null; test_timestamp?: string | null; peak_force_n?: number | null; jump_height_cm?: number | null; rsi_mod?: number | null; peak_power_w?: number | null; relative_peak_power_w_kg?: number | null };
   const cmjValid = (cmjRows as Array<Record<string, unknown>>).filter((r) => r.is_valid !== false && (r.test_type == null || /cmj/i.test(String(r.test_type)))) as CmjRow[];
   const cmj = latestTrialMean(cmjValid, (r) => (typeof r.peak_force_n === "number" ? r.peak_force_n : null), () => true);
   // Jump height and RSI-mod of the same latest test (2026-12-07): the goal suggestion reads them for the jump gap.
   const cmjHeight = latestTrialMean(cmjValid, (r) => (typeof r.jump_height_cm === "number" ? r.jump_height_cm : null), () => true);
   const cmjRsi = latestTrialMean(cmjValid, (r) => (typeof r.rsi_mod === "number" ? r.rsi_mod : null), () => true);
+  // Peak power, total and per kg, of the same latest test (relPower: the strength and power table). Shown only.
+  const cmjPower = latestTrialMean(cmjValid, (r) => (typeof r.peak_power_w === "number" ? r.peak_power_w : null), () => true);
+  const cmjRelPower = latestTrialMean(cmjValid, (r) => (typeof r.relative_peak_power_w_kg === "number" ? r.relative_peak_power_w_kg : null), () => true);
   // IMTP: prefer Trial limb (fall back to Both) — match the per-player extractor.
   // Peak force and the per-kg value come in one query (2026-11-23, brief §4a): each is read from its own metric codes.
   type ImtpRow = { microplayer_id?: string | null; raw_test_id?: string | null; test_timestamp?: string | null; trial_number?: number | null; metric_code?: string | null; limb?: string | null; value?: number | null };
@@ -166,6 +169,8 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
       cmjPeakForceN: c?.value ?? null,
       cmjJumpHeightCm: c && cmjHeight.get(id)?.date === c.date ? Number(cmjHeight.get(id)!.value.toFixed(1)) : null,
       cmjRsiMod: c && cmjRsi.get(id)?.date === c.date ? Number(cmjRsi.get(id)!.value.toFixed(2)) : null,
+      cmjPeakPowerW: c && cmjPower.get(id)?.date === c.date ? Math.round(cmjPower.get(id)!.value) : null,
+      cmjRelPowerWkg: c && cmjRelPower.get(id)?.date === c.date ? Number(cmjRelPower.get(id)!.value.toFixed(1)) : null,
       imtpPeakForceN: i?.value ?? null,
       cmjTrialCount: c?.trialCount ?? null,
       imtpTrialCount: i?.trialCount ?? null,

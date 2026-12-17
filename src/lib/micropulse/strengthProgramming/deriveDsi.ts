@@ -49,6 +49,9 @@ export interface DsiCoverageInput {
    *  jump gap the force ratio hides (2026-12-07). */
   cmjJumpHeightCm?: number | null;
   cmjRsiMod?: number | null;
+  /** CMJ peak power (W) and the same per kg (W/kg), trial mean of the same latest jump test (relPower, 2026-12-17). Shown only. */
+  cmjPeakPowerW?: number | null;
+  cmjRelPowerWkg?: number | null;
 }
 
 /** "stale" = both tests on record but one is older than 12 months: no read, the same as the daily session (dsiRule). */

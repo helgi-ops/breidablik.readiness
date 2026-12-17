@@ -30,6 +30,10 @@ import type { PeakShapeTrack } from "@/lib/micropulse/load/peakBenchmark";
 import type { SignatureRead } from "@/lib/micropulse/playerSignature";
 import { downloadPlayerProfilePdf, type PlayerProfilePdfPayload } from "@/components/coach/PlayerProfilePdf";
 import type { ImtpForceTime, ImtpForceTimeKey } from "@/lib/micropulse/strengthProgramming/dsiOverview";
+import type { PowerTable } from "@/lib/micropulse/strengthProgramming/relPower";
+import { POWER_COLS, POWER_TITLE, powerConfidence, powerHeadline, powerMethod, powerPairLine, powerPlayerLine, powerRead, powerValue } from "@/lib/micropulse/strengthProgramming/relPowerText";
+import RelPowerTable from "@/components/coach/RelPowerTable";
+import ShowDetails from "@/components/common/ShowDetails";
 import { SHORT_GROUP_TEXT, shareLine, shortLine, unitNote } from "@/lib/micropulse/strengthProgramming/imtpShortText";
 import ValdAssessmentBlock, { type ValdSlice } from "@/components/coach/ValdAssessmentBlock";
 import { buildValdGroups, buildValdCompare, buildValdTrainingPlan, valdHasData } from "@/lib/micropulse/vald/valdSummary";
@@ -630,6 +634,45 @@ function DsiBlock({ dsi, ft, is }: { dsi: DsiReadUI | null; ft: ImtpForceTime | 
   );
 }
 
+/** Strength and power, in total and per kg: the player's own read first, then the player beside the team's middle, the whole
+ *  team behind "Show the whole team" (relPower, the DSI page's own table). Shown only. */
+export function PowerBlock({ t, playerId, is }: { t: PowerTable | null; playerId: string; is: boolean }) {
+  const me = t?.rows.find((r) => r.playerId === playerId);
+  if (!t || !me) return null;
+  const lang = is ? "IS" : "EN";
+  const read = powerRead(me, lang);
+  const pair = powerPairLine(t, lang, playerId);
+  return (
+    <div className="mt-4 rounded-lg border border-slate-200 bg-white p-3">
+      <h3 className="text-sm font-semibold text-slate-800">{is ? POWER_TITLE.is : POWER_TITLE.en}</h3>
+      {read && <p className="mt-1 text-[14px] font-semibold text-slate-900">{read} ({is ? "á kg, miðað við miðju liðsins" : "per kg, against the team's middle"})</p>}
+      <ul className="mt-1 space-y-0.5 text-[12px] text-slate-600">
+        <li>{powerPlayerLine(me, t.team, lang)}</li>
+        {pair && <li>{pair}</li>}
+        <li>{powerHeadline(lang)}</li>
+      </ul>
+      <table className="mt-2 w-full text-[12px]">
+        <thead><tr className="text-[10px] text-slate-400"><th className="py-0.5 text-left font-normal" scope="col">&nbsp;</th><th className="py-0.5 text-right font-normal" scope="col">{is ? "Leikmaður" : "Player"}</th><th className="py-0.5 text-right font-normal" scope="col">{is ? "Miðja liðsins" : "Team's middle"}</th></tr></thead>
+        <tbody>
+          {POWER_COLS.map((c) => (
+            <tr key={c.key} className="border-t border-slate-50">
+              <th scope="row" className="py-0.5 text-left font-normal text-slate-600">{is ? c.label.is : c.label.en}</th>
+              <td className="whitespace-nowrap py-0.5 pl-2 text-right font-semibold tabular-nums text-slate-900">{powerValue(me[c.key], c.key, lang)} {me[c.key] == null ? "" : c.unit}</td>
+              <td className="whitespace-nowrap py-0.5 pl-2 text-right tabular-nums text-slate-500">{t.team ? `${powerValue(t.team[c.key], c.key, lang)} ${c.unit}` : "–"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-1 text-[11px] text-slate-500">{powerConfidence(t, lang)} {is ? "Aðeins sýnt: breytir engri æfingu." : "Shown only: it changes no session."}</p>
+      <ShowDetails label={{ EN: "Show the whole team", IS: "Sýna allt liðið" }}>
+        <RelPowerTable t={t} lang={lang} playerId={playerId} />
+        <p className="mt-3 text-[11px] text-slate-500">{powerMethod(lang)}</p>
+        <p className="mt-1 text-[11px] text-slate-500">{is ? "Heimildir: " : "Evidence: "}{t.evidence}</p>
+      </ShowDetails>
+    </div>
+  );
+}
+
 /** A descriptive side block (running profile / left–right balance): verdict → facts → a small table. */
 function SideBlock({ read }: { read: BlockRead | null }) {
   if (!read) return null;
@@ -697,6 +740,7 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
   const [vald, setVald] = React.useState<ValdSlice | null>(null);
   const [dsi, setDsi] = React.useState<DsiReadUI | null>(null);
   const [forceTime, setForceTime] = React.useState<ImtpForceTime | null>(null);
+  const [strengthPower, setStrengthPower] = React.useState<PowerTable | null>(null);
   const [runningProfile, setRunningProfile] = React.useState<RunningProfile>(null);
   const [fieldTests, setFieldTests] = React.useState<FieldTestLatest | null>(null);
   const [signature, setSignature] = React.useState<SignatureRead | null>(null);
@@ -723,7 +767,7 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
         const tok = await token(); if (!tok) return;
         const res = await fetch(`/api/coach/total-player-analysis?playerId=${encodeURIComponent(sel)}&lang=${lang}&prose=1`, { cache: "no-store", headers: { Authorization: `Bearer ${tok}` } });
         const j = await res.json();
-        if (res.ok && j.ok) { setTotal(j.total); setNarrative(j.narrative ?? null); setDevelopment(j.development ?? []); setPassingLinks(j.passingLinks ?? null); setPeakShape(j.peakShape ?? null); setVald(j.vald ?? null); setDsi(j.dsi ?? null); setForceTime(j.imtpForceTime ?? null); setRunningProfile(j.runningProfile ?? null); setFieldTests(j.fieldTests ?? null); }
+        if (res.ok && j.ok) { setTotal(j.total); setNarrative(j.narrative ?? null); setDevelopment(j.development ?? []); setPassingLinks(j.passingLinks ?? null); setPeakShape(j.peakShape ?? null); setVald(j.vald ?? null); setDsi(j.dsi ?? null); setForceTime(j.imtpForceTime ?? null); setStrengthPower(j.strengthPower ?? null); setRunningProfile(j.runningProfile ?? null); setFieldTests(j.fieldTests ?? null); }
         else { setTotal(null); }
       } finally { setBusy(false); }
     })();
@@ -778,7 +822,15 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
         rows: forceTime ? forceTimeRows(forceTime, is).filter((r) => !/0–(50|250) ms/.test(r.label)).map((r): [string, string] => [r.label.replace(/ \(RFD.*\)$/, ""), `${r.me} (${is ? "lið" : "team"} ${r.team})`]) : [],
         footnote: is ? "CMJ ÷ IMTP hámarkskraftur. Lýsandi — breytir aldrei readiness-dómnum." : "CMJ ÷ IMTP peak force. Descriptive — never the readiness verdict.",
       } : null;
-      const blocks = [dsiBlock, runningProfileRead(runningProfile, is, fieldTests), symmetryRead(vald, is, fieldTests)].filter((b): b is BlockRead => !!b);
+      const mePower = strengthPower?.rows.find((r) => r.playerId === sel);
+      const powerBlock: BlockRead | null = strengthPower && mePower ? {
+        title: is ? POWER_TITLE.is : POWER_TITLE.en,
+        verdict: powerRead(mePower, lang) || powerPlayerLine(mePower, strengthPower.team, lang),
+        facts: [powerPairLine(strengthPower, lang, sel), powerHeadline(lang)].filter(Boolean),
+        rows: POWER_COLS.map((c): [string, string] => [is ? c.label.is : c.label.en, `${powerValue(mePower[c.key], c.key, lang)} ${c.unit}${strengthPower.team ? ` (${is ? "lið" : "team"} ${powerValue(strengthPower.team[c.key], c.key, lang)})` : ""}`]),
+        footnote: `${is ? "Á kg, miðað við miðju liðsins. Aðeins sýnt: breytir engri æfingu." : "Per kg, against the team's middle. Shown only: it changes no session."} ${powerConfidence(strengthPower, lang)}`,
+      } : null;
+      const blocks = [dsiBlock, powerBlock, runningProfileRead(runningProfile, is, fieldTests), symmetryRead(vald, is, fieldTests)].filter((b): b is BlockRead => !!b);
       const valdPayload = valdHasData(vald) ? (() => {
         const cmp = buildValdCompare(vald, is);
         const plan = buildValdTrainingPlan(vald, is);
@@ -817,7 +869,7 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
       };
       await downloadPlayerProfilePdf(payload, lang);
     } finally { setPdfBusy(false); }
-  }, [total, narrative, development, lang, selName, sel, list, vald, dsi, forceTime, runningProfile, fieldTests]);
+  }, [total, narrative, development, lang, selName, sel, list, vald, dsi, forceTime, strengthPower, runningProfile, fieldTests]);
 
   if (list && list.length === 0) return null; // no roster → nothing to show
 
@@ -881,6 +933,9 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
 
           {/* Dynamic Strength Index — derived from the CMJ + IMTP peak forces above */}
           <DsiBlock dsi={dsi} ft={forceTime} is={lang === "IS"} />
+
+          {/* Strength and power, in total and per kg — the DSI page's table, this player marked */}
+          <PowerBlock t={strengthPower} playerId={sel} is={lang === "IS"} />
 
           {/* Running profile + left–right balance — descriptive side blocks, shown not judged */}
           {(() => {

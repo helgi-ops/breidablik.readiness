@@ -6,6 +6,7 @@
  * different third than the one that shaped today's heavy lift. Descriptive: it explains the rule, it changes nothing.
  */
 
+import { buildPowerTable, type PowerTable } from "./relPower";
 import type { DsiCoverageInput } from "./deriveDsi";
 import { classifyValdMetric } from "@/lib/micropulse/vald/benchmarks";
 import { RFD_RULE_MAX_TEST_AGE_DAYS, relForceLowThirdFor, relForceTeamCutoff, rfdLowThirdFor, rfdTeamCutoff } from "./imtpTeamThirds";
@@ -95,6 +96,8 @@ export type DsiOverview = {
   /** The team's middle for the short-time read (pull tests ≤ 12 months, ≥ 4 players), or null. */
   shortTeam: ShortTeam | null;
   shortEvidence: string;
+  /** Strength and power, in total and per kg, per player (relPower). Shown only. */
+  power: PowerTable;
   players: DsiOverviewPlayer[];
 };
 
@@ -201,6 +204,7 @@ export function buildDsiOverview(
     rfdSessionMaxAgeDays: RFD_RULE_MAX_TEST_AGE_DAYS,
     shortTeam: short.team,
     shortEvidence: IMTP_SHORT_EVIDENCE,
+    power: buildPowerTable(team, roster, todayIso),
     players,
   };
 }
