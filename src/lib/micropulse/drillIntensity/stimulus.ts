@@ -22,7 +22,7 @@
  * The cut-offs are MicroPulse's — not a number from a study. The running ones were calibrated 2026-12-14 with the
  * coach's approval on Breiðablik's drills with a known pitch, anchored on the literature's space per player (under
  * ~100 m² small games load starts and stops and miss high-speed running, from ~160 m² they reach match running —
- * Riboli 2020, de Dios-Álvarez 2024). The 150% was kept for hard movements: December 2026 reads L11 10v10 85×61 108%,
+ * Riboli 2020, de Dios-Álvarez 2024). The 150% was kept for hard movements: December 2026 reads L14 10v10+GK full pitch 108%,
  * M24 11v11 60×38 156–210%, P11 180%, P08 272%, S12 5v5 25×30 352–387%, a warm-up 80%.
  *
  * Shown, never judged: no colour, never the readiness colour, the load target or the daily decision. Rules, not AI.
