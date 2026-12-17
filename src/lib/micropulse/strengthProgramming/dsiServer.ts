@@ -30,7 +30,7 @@ export async function requireDsiCoachTeam(sb: SupabaseClient, req: NextRequest):
 export async function readDsiForTeam(sb: SupabaseClient, teamId: string): Promise<DsiRead> {
   const today = new Date().toISOString().slice(0, 10);
   const [team, rosterRes, teamRes] = await Promise.all([
-    loadDsiForTeam(sb, teamId),
+    loadDsiForTeam(sb, teamId, { retests: true }),
     sb.from("players").select("id, full_name, position").eq("team_id", teamId).neq("is_active", false),
     sb.from("teams").select("name").eq("id", teamId).maybeSingle(),
   ]);

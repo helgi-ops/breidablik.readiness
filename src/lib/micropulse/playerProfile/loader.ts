@@ -14,9 +14,8 @@ import "server-only";
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
-import { batteryMetricMean, BATTERY_CODES, imtpAcceptedTrialRows, isPlausibleNkg } from "@/lib/integrations/vald/battery";
-import { IMTP_SHORT_CODES, imtpShortFromRows } from "@/lib/micropulse/strengthProgramming/imtpShortTime";
-import { aggregateTrialsByTest, type TrialMetricRow } from "@/lib/micropulse/vald/trialAggregate";
+import { BATTERY_CODES } from "@/lib/integrations/vald/battery";
+import { IMTP_SHORT_CODES } from "@/lib/micropulse/strengthProgramming/imtpShortTime";
 import { resolveBenchmarkPop } from "@/lib/micropulse/vald/benchmarks";
 import { isHipForceFrameTest } from "@/lib/micropulse/vald/groinStrength";
 import { fetchHipPaddles, splitHipRows } from "@/lib/micropulse/vald/hipPaddles";
@@ -24,7 +23,8 @@ import { mergeSpeedDays, LOOKBACK_DAYS, type SpeedRow } from "@/lib/micropulse/n
 import { isFreeLocked } from "@/lib/micropulse/product/freeLock";
 import { buildPlayerProfile, type PlayerProfile, type ProfileMetricInput } from "./buildPlayerProfile";
 import type { HipPaddles } from "@/lib/micropulse/vald/hipPaddles";
-import { cmjMetrics, enduranceMetrics, imtpMetric, limbMetrics, sprintMetrics, topSpeedMetric, type CmjTest, type FitnessRow, type ImtpTest, type LimbTest } from "./adapters";
+import { cmjMetrics, enduranceMetrics, imtpMetric, limbMetrics, sprintMetrics, topSpeedMetric, type FitnessRow, type LimbTest } from "./adapters";
+import { cmjTestsFromRows, imtpTestsFromRows, type ImtpRow } from "./forceTests";
 
 /** GPS feeds that carry a real top speed (same list as the top-speed reminder). */
 const GPS_SOURCES = ["catapult", "manual", "titan", "kinexon", "wimu"];
@@ -34,7 +34,6 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-type ImtpRow = { raw_test_id: string; test_timestamp: string; trial_number: number | null; metric_code: string; limb: string; value: number | null };
 type Row = Record<string, unknown>;
 type TestRows = { fitness: FitnessRow[]; cmj: Row[]; imtp: ImtpRow[]; nordic: Row[]; ff: Row[] };
 
@@ -80,30 +79,8 @@ async function fetchTestRows(sb: SupabaseClient, playerIds: string[]): Promise<{
 
 /** One player's dated tests → the My profile metric inputs (no GPS top speed: that is not a test). */
 function testMetricsFromRows(rows: TestRows, pop: ReturnType<typeof resolveBenchmarkPop>, paddles: Map<string, HipPaddles>): ProfileMetricInput[] {
-  // CMJ: mean of each test's valid jumps.
-  const cmjRows = rows.cmj.filter((r) => r.is_valid !== false && (r.test_type == null || /cmj/i.test(String(r.test_type))));
-  const trials: TrialMetricRow[] = cmjRows.map((r) => ({
-    rawTestId: (r.raw_test_id as string) ?? null,
-    testTimestamp: (r.test_timestamp as string) ?? "",
-    metrics: { jumpHeightCm: num(r.jump_height_cm), rsiMod: num(r.rsi_mod), relPeakPowerWkg: num(r.relative_peak_power_w_kg), peakPowerW: num(r.peak_power_w) },
-  }));
-  const cmjTests: CmjTest[] = aggregateTrialsByTest(trials, ["jumpHeightCm", "rsiMod", "relPeakPowerWkg", "peakPowerW"])
-    .filter((a) => a.testTimestamp)
-    .map((a) => ({ date: a.testTimestamp.slice(0, 10), jumpHeightCm: a.metrics.jumpHeightCm, rsiMod: a.metrics.rsiMod, relPeakPowerWkg: a.metrics.relPeakPowerWkg, peakPowerW: a.metrics.peakPowerW }));
-
-  // IMTP: per test, failed pulls out, then the trial mean.
-  const imtpByTest = new Map<string, ImtpRow[]>();
-  for (const r of rows.imtp) {
-    const list = imtpByTest.get(r.raw_test_id) ?? [];
-    list.push(r);
-    imtpByTest.set(r.raw_test_id, list);
-  }
-  const imtpTests: ImtpTest[] = [...imtpByTest.values()].map((rowsIn) => {
-    const accepted = imtpAcceptedTrialRows(rowsIn);
-    const rel = batteryMetricMean(accepted, BATTERY_CODES.imtpRelForcePeak, "Trial") ?? batteryMetricMean(accepted, BATTERY_CODES.imtpRelForcePeak, "Both");
-    const peak = batteryMetricMean(accepted, BATTERY_CODES.imtpPeakForce, "Trial") ?? batteryMetricMean(accepted, BATTERY_CODES.imtpPeakForce, "Both");
-    return { date: (rowsIn[0]?.test_timestamp ?? "").slice(0, 10), relPeakForceNkg: isPlausibleNkg(rel) ? Number(rel.toFixed(1)) : null, peakForceN: peak, short: imtpShortFromRows(accepted) };
-  }).filter((x) => x.date);
+  const cmjTests = cmjTestsFromRows(rows.cmj);
+  const imtpTests = imtpTestsFromRows(rows.imtp);
 
   const nordic: LimbTest[] = rows.nordic
     .filter((r) => r.is_valid !== false && r.test_timestamp)

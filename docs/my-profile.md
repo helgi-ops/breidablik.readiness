@@ -37,7 +37,7 @@ English. English only, by the coach's call, also when the app is set to Icelandi
 - Pull strength also shows max force (N) and the share of it reached in 0.1 and 0.2 s (`imtpShortTime`, the same read as
   the coach's DSI page, without the team's middle). Shown only: no mark, no better / worse, since one test's pulls differ a lot.
 - "Strength and power: in total and per kilo" (`strengthPower.ts`) closes the Strength section: pull (N, N/kg) and jump power
-  (W, W/kg) from the same test, with the player's own test before. The coach's table on the DSI page has the team; this one
+  (W, W/kg) from the same test, with the player's own test before and whether it is better, the same or worse (`compareWithLast`). The coach's table on the DSI page has the team; this one
   never does, it is not judged, and it does not print body weight.
 - A result older than 6 months is marked "Old result".
 

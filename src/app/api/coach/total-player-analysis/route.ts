@@ -185,7 +185,7 @@ export async function GET(req: NextRequest) {
   const [passingLinks, rtp, dsiMap, masMss, fieldRows] = await Promise.all([
     passingLinksFor(auth.teamId, playerId),
     buildRtpAssessment(getSupabase(), playerId, auth.teamId).catch(() => null),
-    loadDsiForTeam(getSupabase(), auth.teamId).catch(() => new Map()),
+    loadDsiForTeam(getSupabase(), auth.teamId, { retests: true }).catch(() => new Map()),
     loadSquadMasMss(getSupabase(), auth.teamId).catch(() => null),
     loadFieldTestRows(getSupabase(), auth.teamId, playerId).catch(() => []),
   ]);

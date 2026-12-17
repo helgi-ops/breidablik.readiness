@@ -178,7 +178,9 @@ export function compareWithLast(m: ProfileMetricInput): RetestRead | null {
     const improved = m.lowerIsBetter ? diff < 0 : diff > 0;
     status = !real ? "same" : improved ? "better" : "worse";
   }
-  return { status, latest, previous, diff, pct, days, mark };
+  // Judged on the exact values; the difference shown is that of the printed ones, so "46.2, was 46.8" always says 0.6.
+  const printed = (v: number) => Number(v.toFixed(m.decimals));
+  return { status, latest, previous, diff: Number((printed(latest.value) - printed(previous.value)).toFixed(m.decimals)), pct, days, mark };
 }
 
 /** The player's pill on a card: only for a judged change. */

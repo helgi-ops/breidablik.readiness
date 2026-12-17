@@ -17,6 +17,8 @@ import { SUGGESTION_MAX_TEST_AGE_DAYS, suggestGoalFromDsi, teamProfileFrom, type
 import { relForceTeamCutoff } from "./imtpTeamThirds";
 import { dsiFreshRatios } from "./dsiRule";
 import { IMTP_SHORT_CODES, imtpShortFromRows } from "./imtpShortTime";
+import { powerRetestsFrom } from "./powerRetest";
+import { cmjTestsFromRows, imtpTestsFromRows, type ImtpRow as ForceImtpRow } from "@/lib/micropulse/playerProfile/forceTests";
 
 type Sb = { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -56,8 +58,9 @@ function latestTrialMean<R extends { microplayer_id?: string | null; raw_test_id
 }
 
 /** CMJ + IMTP trial-mean peak forces for every active player on the team. `sinceIso` (YYYY-MM-DD): only tests from
- *  that day on are read, so a player whose latest test is older gets none (for readers that drop old tests anyway). */
-export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: string } = {}): Promise<Map<string, DsiCoverageInput>> {
+ *  that day on are read, so a player whose latest test is older gets none (for readers that drop old tests anyway).
+ *  `retests`: also each player's latest test against the one before (powerRetest), from the rows already read. */
+export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: string; retests?: boolean } = {}): Promise<Map<string, DsiCoverageInput>> {
   const since = opts.sinceIso;
   // Only when asked: every other reader keeps the exact query it had.
   const fromSince = <Q extends { gte: (c: string, v: string) => Q }>(q: Q): Q => (since ? q.gte("test_timestamp", since) : q);
@@ -161,6 +164,13 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
     return v && date && v.date === date ? Math.round(v.value) : null;
   };
 
+  const rowsOf = (rows: Record<string, unknown>[]) => {
+    const by = new Map<string, Record<string, unknown>[]>();
+    if (opts.retests) for (const r of rows) { const pid = String(r.microplayer_id ?? ""); (by.get(pid) ?? by.set(pid, []).get(pid)!).push(r); }
+    return by;
+  };
+  const cmjOf = rowsOf(cmjRows), imtpOf = rowsOf(imtpRows);
+
   const out = new Map<string, DsiCoverageInput>();
   for (const id of ids) {
     const c = cmj.get(id);
@@ -187,6 +197,7 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
       imtpForce100N: sameTest(f100, id, i?.date),
       imtpForce200N: sameTest(f200, id, i?.date),
       imtpShort: i && shortRows.has(id) ? imtpShortFromRows(shortRows.get(id)!) : null,
+      ...(opts.retests ? { retests: powerRetestsFrom(cmjTestsFromRows(cmjOf.get(id) ?? []), imtpTestsFromRows((imtpOf.get(id) ?? []) as ForceImtpRow[])) } : {}),
     });
   }
   return out;

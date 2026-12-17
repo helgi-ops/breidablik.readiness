@@ -20,6 +20,7 @@ import { TIP_TITLE, dsiPowerTips, tipHeadline, tipLine, tipNote } from "@/lib/mi
 import { SHORT_GROUP_TEXT, shortConfidence, shortHeadline, shortMethod, shortNeed, shortRows } from "@/lib/micropulse/strengthProgramming/imtpShortText";
 import { SHORT_GROUPS } from "@/lib/micropulse/strengthProgramming/imtpShortTime";
 import { POWER_COLS, POWER_TITLE, powerConfidence, powerFacts, powerHeadline, powerMethod, powerRead, powerValue } from "@/lib/micropulse/strengthProgramming/relPowerText";
+import { RETEST_COL, RETEST_TITLE, retestMethod, retestRowLine, retestTeamLines } from "@/lib/micropulse/strengthProgramming/powerRetestText";
 import { DSI_TIER_STYLE } from "@/components/coach/dsiTierStyle";
 import {
   AiBox, Body, BrandPage, Bullets, Cols, FactRow, Provenance, Section, Table, Verdict, fileSafe, renderPdfBlob, saveBlob, type Col,
@@ -35,6 +36,7 @@ export function DsiDoc({ o, teamName, lang, ai }: { o: DsiOverview; teamName: st
   const read = o.players.filter((p) => p.tier);
   const missing = o.players.filter((p) => !p.tier);
   const tips = dsiPowerTips(o);
+  const retests = retestTeamLines(o.power, lang);
   const tipLineShort = tips.length
     ? [`${T("Worth a look", "Vert að skoða")} (${tips.length}) - ${endDot(tips.map((t) => firstName(t.p)).join(", "))} ${T("DSI and the per-kg numbers do not agree: see after the per-kg table.", "DSI og tölurnar á kg fara ekki saman: sjá á eftir töflunni á kg.")}`]
     : [];
@@ -189,20 +191,30 @@ export function DsiDoc({ o, teamName, lang, ai }: { o: DsiOverview; teamName: st
             <View style={{ height: 6 }} />
             <Bullets items={powerFacts(o.power, lang)} size={8.25} />
             <View style={{ height: 6 }} />
+            {retests.length > 0 ? (
+              <>
+                <Body bold>{L(RETEST_TITLE)}</Body>
+                <View style={{ height: 3 }} />
+                <Bullets items={retests.map((x) => `${x.head} - ${x.body}`)} split size={8.25} />
+                <View style={{ height: 6 }} />
+              </>
+            ) : null}
             <Table
               cols={[
                 { label: T("Player", "Leikmaður"), flex: 2.2 },
                 ...POWER_COLS.map((c): Col => ({ label: `${L(c.label)} (${c.unit})`, flex: 1.4, align: "right", strong: c.key === "pullNkg" || c.key === "jumpWkg" })),
                 { label: T("Per kg, against the team", "Á kg, miðað við liðið"), flex: 2.4 },
+                ...(retests.length ? [{ label: L(RETEST_COL), flex: 2.9 } as Col] : []),
               ]}
               rows={[
-                ...(o.power.team ? [[T("The team's middle", "Miðja liðsins"), ...POWER_COLS.map((c) => powerValue(o.power.team![c.key], c.key, lang)), ""]] : []),
-                ...o.power.rows.map((r) => [r.name, ...POWER_COLS.map((c) => powerValue(r[c.key], c.key, lang)), powerRead(r, lang)]),
+                ...(o.power.team ? [[T("The team's middle", "Miðja liðsins"), ...POWER_COLS.map((c) => powerValue(o.power.team![c.key], c.key, lang)), "", ...(retests.length ? [""] : [])]] : []),
+                ...o.power.rows.map((r) => [r.name, ...POWER_COLS.map((c) => powerValue(r[c.key], c.key, lang)), powerRead(r, lang), ...(retests.length ? [retestRowLine(r, lang)] : [])]),
               ]}
               size={7.75}
               dense
             />
             <Body size={8.25} mt={6}>{powerMethod(lang)}</Body>
+            {retests.length > 0 ? <Body size={8.25} mt={3}>{retestMethod(o.power, lang)}</Body> : null}
             <Provenance>{`${T("Evidence", "Heimildir")}: ${o.power.evidence}`}</Provenance>
           </Section>
         ) : null}
@@ -216,11 +228,13 @@ export function DsiDoc({ o, teamName, lang, ai }: { o: DsiOverview; teamName: st
           </Section>
         ) : null}
 
-        <Section title={T("How it is worked out", "Hvernig þetta er reiknað")}>
-          <Body size={8.25}>{method1}</Body>
-          <Body size={8.25} mt={4}>{method2}</Body>
-          <Provenance>{`${T("Evidence", "Heimildir")}: ${o.evidence}`}</Provenance>
-        </Section>
+        <View wrap={false}>
+          <Section title={T("How it is worked out", "Hvernig þetta er reiknað")}>
+            <Body size={8.25}>{method1}</Body>
+            <Body size={8.25} mt={4}>{method2}</Body>
+            <Provenance>{`${T("Evidence", "Heimildir")}: ${o.evidence}`}</Provenance>
+          </Section>
+        </View>
 
         <Section title={T("The tests", "Prófin")} hint={T("Peak forces are the mean of the latest test's trials; early force is the mean of the two best tries (it swings more). Failed pulls (under 70 % of the best) are left out.", "Hámarkskraftur er meðaltal tilrauna í nýjasta prófi; snemmkraftur er meðaltal tveggja bestu tilrauna (hann sveiflast meira). Misheppnuðum togum (undir 70 % af besta) er sleppt.")} break>
           <Table cols={testCols} rows={testRows} size={7.75} dense />

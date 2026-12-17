@@ -113,6 +113,10 @@ describe("adapters", () => {
       ["Jump power", "4,286 W", "58.9 W/kg", "55.0 W/kg (1 Apr 2026)"],
     ]);
     expect(JSON.stringify(t)).not.toMatch(/team|squad|percentile|\d kg/i);
+    expect(t.rows.map((r) => r.retest)).toEqual([
+      { status: "better", pill: "Better than last test", change: "1.2 N/kg higher per kilo." },
+      { status: "same", pill: "Same as last test", change: "3.9 W/kg higher per kilo." },
+    ]);
     expect(buildPlayerProfile([metrics[0]], TODAY).strengthPower).toBeNull();
   });
 

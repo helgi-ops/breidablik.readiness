@@ -142,7 +142,10 @@ function StrengthPowerCard({ t }: { t: StrengthPower }) {
               <td className="whitespace-nowrap pt-2 text-right align-top font-display text-[16px] font-bold tabular-nums text-zinc-900">{r.total}</td>
               <td className="whitespace-nowrap pt-2 pl-3 text-right align-top font-display text-[16px] font-bold tabular-nums text-zinc-900">{r.perKg}</td>
             </tr>
-            <tr><td colSpan={3} className="pb-2 text-[12px] tabular-nums text-zinc-500">{r.previous ? `Test before: ${r.previous}` : "First test: your starting point."}</td></tr>
+            {r.retest ? (
+              <tr><td colSpan={3} className="pt-1 text-[12px] text-zinc-700"><span className={`mr-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${RETEST_TONE[r.retest.status]}`}>{r.retest.pill}</span>{r.retest.change}</td></tr>
+            ) : null}
+            <tr><td colSpan={3} className="pb-2 pt-0.5 text-[12px] tabular-nums text-zinc-500">{r.previous ? `Test before: ${r.previous}` : "First test: your starting point."}</td></tr>
           </tbody>
         ))}
       </table>

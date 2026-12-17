@@ -10,6 +10,7 @@
  */
 
 import type { DsiCoverageInput } from "./deriveDsi";
+import type { PowerRetests } from "./powerRetest";
 import { DSI_MAX_TEST_AGE_DAYS, DSI_MIN_SQUAD } from "./dsiRule";
 import { REL_BORDERLINE_NKG } from "./goalSuggestion";
 
@@ -38,6 +39,8 @@ export type PowerRow = {
   /** Per-kg value against the team's middle; null without a value or a team read. */
   strength: PowerLevel | null;
   power: PowerLevel | null;
+  /** Each value against the player's own last test (powerRetest); null when the reader did not ask for it. */
+  retest: PowerRetests | null;
 };
 export type PowerValueKey = "pullN" | "pullNkg" | "jumpW" | "jumpWkg" | "jumpCm" | "bodyKg";
 /** The team's middle of each value; n = players with both a pull and a jump test. */
@@ -82,7 +85,7 @@ export function buildPowerTable(
       jumpCm: num(jump?.cmjJumpHeightCm) ? jump.cmjJumpHeightCm : null,
       pullDate: pullN ? v!.imtpTestDate! : null,
       jumpDate: jumpW ? v!.cmjTestDate! : null,
-      strength: null, power: null,
+      strength: null, power: null, retest: v?.retests ?? null,
     };
   });
   const rows = all.filter((r) => r.pullN != null || r.jumpW != null);

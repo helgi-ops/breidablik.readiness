@@ -57,13 +57,7 @@ export const RETEST_WINDOWS = [30, 90, 365] as const;
 
 const STATUS_ORDER: RetestStatus[] = ["worse", "better", "same", "changed", "first"];
 
-export const RETEST_LABEL: Record<RetestStatus, { en: string; is: string }> = {
-  better: { en: "Better", is: "Betri" },
-  same: { en: "Same", is: "Eins" },
-  worse: { en: "Worse", is: "Verri" },
-  changed: { en: "Changed — not judged", is: "Breyting — ekki dæmd" },
-  first: { en: "First test", is: "Fyrsta próf" },
-};
+export { RETEST_LABEL } from "./retestLabel";
 
 /** Icelandic test names for the coach (the player's My profile is English only). */
 const NAME_IS: Record<string, string> = {

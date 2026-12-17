@@ -31,6 +31,8 @@ import type { SignatureRead } from "@/lib/micropulse/playerSignature";
 import { downloadPlayerProfilePdf, type PlayerProfilePdfPayload } from "@/components/coach/PlayerProfilePdf";
 import type { ImtpForceTime, ImtpForceTimeKey } from "@/lib/micropulse/strengthProgramming/dsiOverview";
 import type { PowerTable } from "@/lib/micropulse/strengthProgramming/relPower";
+import { RETEST_COL, RETEST_TESTS, RETEST_TITLE, retestCell, retestMethod, retestPlayerLines, rowRetest, shareRetestLine } from "@/lib/micropulse/strengthProgramming/powerRetestText";
+import { RETEST_TEXT_TONE } from "@/lib/micropulse/playerProfile/retestLabel";
 import { POWER_COLS, POWER_TITLE, powerConfidence, powerHeadline, powerMethod, powerPairLine, powerPlayerLine, powerRead, powerValue } from "@/lib/micropulse/strengthProgramming/relPowerText";
 import RelPowerTable from "@/components/coach/RelPowerTable";
 import ShowDetails from "@/components/common/ShowDetails";
@@ -642,6 +644,8 @@ export function PowerBlock({ t, playerId, is }: { t: PowerTable | null; playerId
   const lang = is ? "IS" : "EN";
   const read = powerRead(me, lang);
   const pair = powerPairLine(t, lang, playerId);
+  const retests = [...retestPlayerLines(me, lang), shareRetestLine(me, lang)].filter(Boolean);
+  const cell = (k: string) => { const x = RETEST_TESTS.find((v) => v.key === k); return x ? rowRetest(me, x.key) : null; };
   return (
     <div className="mt-4 rounded-lg border border-slate-200 bg-white p-3">
       <h3 className="text-sm font-semibold text-slate-800">{is ? POWER_TITLE.is : POWER_TITLE.en}</h3>
@@ -651,13 +655,20 @@ export function PowerBlock({ t, playerId, is }: { t: PowerTable | null; playerId
         {pair && <li>{pair}</li>}
         <li>{powerHeadline(lang)}</li>
       </ul>
+      {retests.length > 0 && (
+        <div className="mt-2 text-[12px] text-slate-600">
+          <p className="font-semibold text-slate-900">{is ? RETEST_TITLE.is : RETEST_TITLE.en}</p>
+          <ul className="space-y-0.5">{retests.map((l) => <li key={l}>{l}</li>)}</ul>
+        </div>
+      )}
       <table className="mt-2 w-full text-[12px]">
-        <thead><tr className="text-[10px] text-slate-400"><th className="py-0.5 text-left font-normal" scope="col">&nbsp;</th><th className="py-0.5 text-right font-normal" scope="col">{is ? "Leikmaður" : "Player"}</th><th className="py-0.5 text-right font-normal" scope="col">{is ? "Miðja liðsins" : "Team's middle"}</th></tr></thead>
+        <thead><tr className="text-[10px] text-slate-400"><th className="py-0.5 text-left font-normal" scope="col">&nbsp;</th><th className="py-0.5 text-right font-normal" scope="col">{is ? "Leikmaður" : "Player"}</th>{retests.length > 0 && <th className="py-0.5 pl-2 text-right font-normal" scope="col">{is ? RETEST_COL.is : RETEST_COL.en}</th>}<th className="py-0.5 text-right font-normal" scope="col">{is ? "Miðja liðsins" : "Team's middle"}</th></tr></thead>
         <tbody>
           {POWER_COLS.map((c) => (
             <tr key={c.key} className="border-t border-slate-50">
               <th scope="row" className="py-0.5 text-left font-normal text-slate-600">{is ? c.label.is : c.label.en}</th>
               <td className="whitespace-nowrap py-0.5 pl-2 text-right font-semibold tabular-nums text-slate-900">{powerValue(me[c.key], c.key, lang)} {me[c.key] == null ? "" : c.unit}</td>
+              {retests.length > 0 && <td className={`py-0.5 pl-2 text-right font-semibold tabular-nums ${cell(c.key) ? RETEST_TEXT_TONE[cell(c.key)!.status] : ""}`}>{cell(c.key) ? retestCell(cell(c.key)!, lang) : ""}</td>}
               <td className="whitespace-nowrap py-0.5 pl-2 text-right tabular-nums text-slate-500">{t.team ? `${powerValue(t.team[c.key], c.key, lang)} ${c.unit}` : "–"}</td>
             </tr>
           ))}
@@ -667,6 +678,7 @@ export function PowerBlock({ t, playerId, is }: { t: PowerTable | null; playerId
       <ShowDetails label={{ EN: "Show the whole team", IS: "Sýna allt liðið" }}>
         <RelPowerTable t={t} lang={lang} playerId={playerId} />
         <p className="mt-3 text-[11px] text-slate-500">{powerMethod(lang)}</p>
+        {retests.length > 0 && <p className="mt-1 text-[11px] text-slate-500">{retestMethod(t, lang)}</p>}
         <p className="mt-1 text-[11px] text-slate-500">{is ? "Heimildir: " : "Evidence: "}{t.evidence}</p>
       </ShowDetails>
     </div>
@@ -826,7 +838,7 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
       const powerBlock: BlockRead | null = strengthPower && mePower ? {
         title: is ? POWER_TITLE.is : POWER_TITLE.en,
         verdict: powerRead(mePower, lang) || powerPlayerLine(mePower, strengthPower.team, lang),
-        facts: [powerPairLine(strengthPower, lang, sel), powerHeadline(lang)].filter(Boolean),
+        facts: [...retestPlayerLines(mePower, lang), powerPairLine(strengthPower, lang, sel), powerHeadline(lang)].filter(Boolean),
         rows: POWER_COLS.map((c): [string, string] => [is ? c.label.is : c.label.en, `${powerValue(mePower[c.key], c.key, lang)} ${c.unit}${strengthPower.team ? ` (${is ? "lið" : "team"} ${powerValue(strengthPower.team[c.key], c.key, lang)})` : ""}`]),
         footnote: `${is ? "Á kg, miðað við miðju liðsins. Aðeins sýnt: breytir engri æfingu." : "Per kg, against the team's middle. Shown only: it changes no session."} ${powerConfidence(strengthPower, lang)}`,
       } : null;
