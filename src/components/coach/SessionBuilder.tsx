@@ -1,5 +1,6 @@
 "use client";
 
+import { DRILL_LIBRARY_CHANGED } from "./QuickDrillForm";
 import { authFetch } from "@/lib/client/authFetch";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
@@ -565,6 +566,9 @@ export default function SessionBuilder({ teamId, teamSport = null }: { teamId: s
 
   useEffect(() => {
     refresh();
+    // A drill made with the quick form above the builder shows up without losing the session being built.
+    window.addEventListener(DRILL_LIBRARY_CHANGED, refresh);
+    return () => window.removeEventListener(DRILL_LIBRARY_CHANGED, refresh);
   }, [refresh]);
 
   // Fetch historical MD-day load when MD day changes

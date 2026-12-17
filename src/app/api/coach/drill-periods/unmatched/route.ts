@@ -46,9 +46,14 @@ export async function GET(req: NextRequest) {
     // Names of the drills already tied, for the list.
     const ids = [...new Set(periods.map((p) => p.drillId).filter((x): x is string => !!x))];
     const names = new Map<string, { name: string; code: string | null }>();
+    // Drills the sync made from the period names in these days, so the coach can check them.
+    const made: Array<{ id: string; code: string | null; name: string }> = [];
     if (ids.length) {
-      const { data } = await sb.from("drill_library").select("id, drill_name, drill_code").in("id", ids);
-      for (const d of (data ?? []) as Array<{ id: string; drill_name: string; drill_code: string | null }>) names.set(d.id, { name: d.drill_name, code: d.drill_code });
+      const { data } = await sb.from("drill_library").select("id, drill_name, drill_code, source, created_at").in("id", ids);
+      for (const d of (data ?? []) as Array<{ id: string; drill_name: string; drill_code: string | null; source: string | null; created_at: string | null }>) {
+        names.set(d.id, { name: d.drill_name, code: d.drill_code });
+        if (d.source === "catapult" && d.drill_code && (d.created_at ?? "") >= from) made.push({ id: d.id, code: d.drill_code, name: d.drill_name });
+      }
     }
 
     // Codes read from untied periods that ARE in the library: the period names another pitch or format than
@@ -68,6 +73,7 @@ export async function GET(req: NextRequest) {
       from,
       kpi,
       codeCards,
+      made,
       periods: periods.map((p) => ({ ...p, drillName: p.drillId ? names.get(p.drillId)?.name ?? null : null, drillCode: p.drillId ? names.get(p.drillId)?.code ?? null : null })),
     });
   } catch (e) {

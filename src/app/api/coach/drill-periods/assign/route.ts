@@ -15,7 +15,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer as getSupabase } from "@/lib/supabaseServer";
 import { requireCoachAccessForTeam } from "@/lib/session-rpe/server";
 import { authErrorToResponse } from "@/lib/auth/httpError";
-import { parsePeriodCode, periodBoutNo } from "@/lib/micropulse/drillCatalogue";
+import { parsePeriodCode } from "@/lib/micropulse/drillCatalogue";
+import { setNumbers } from "@/lib/micropulse/drillSpec";
+import { tiePeriods } from "@/lib/micropulse/drillSpecServer";
 
 /** Periods tied in one call (a day never has more sets of one drill). */
 const MAX_PERIODS = 40;
@@ -50,33 +52,12 @@ export async function POST(req: NextRequest) {
       drillCode = drill!.drill_code;
     }
 
-    // The period names, for the set number each row carries (the same rule as the sync: tied → code bout or
-    // named set; untied → code bout only).
-    const { data: nameRows, error: nameErr } = await sb
-      .from("player_drill_load")
-      .select("period_norm, period_name")
-      .eq("team_id", teamId)
-      .eq("session_date", date)
-      .in("period_norm", periodNorms);
-    if (nameErr) return NextResponse.json({ ok: false, error: nameErr.message }, { status: 500 });
-    const nameOf = new Map<string, string | null>();
-    for (const r of (nameRows ?? []) as Array<{ period_norm: string; period_name: string | null }>) if (!nameOf.has(r.period_norm)) nameOf.set(r.period_norm, r.period_name);
-
-    let rows = 0;
-    for (const periodNorm of periodNorms) {
-      if (!nameOf.has(periodNorm)) continue; // no such period that day
-      const name = nameOf.get(periodNorm) ?? null;
-      const boutNo = drillId ? periodBoutNo(name) : parsePeriodCode(name)?.bout ?? null;
-      const { data, error } = await sb
-        .from("player_drill_load")
-        .update({ drill_id: drillId, drill_code: drillCode, matched_by: drillId ? "manual" : null, bout_no: boutNo })
-        .eq("team_id", teamId)
-        .eq("session_date", date)
-        .eq("period_norm", periodNorm)
-        .select("player_id");
-      if (error) return NextResponse.json({ ok: false, error: error.message, rows }, { status: 500 });
-      rows += (data ?? []).length;
-    }
+    // Each row gets its set number from the period name; untied, only a code's own set number stays.
+    const { rows, error } = await tiePeriods(sb, {
+      teamId, date, periodNorms, drill: drillId ? { id: drillId, code: drillCode } : null,
+      boutOf: drillId ? setNumbers : (names) => names.map((n) => parsePeriodCode(n)?.bout ?? null),
+    });
+    if (error) return NextResponse.json({ ok: false, error, rows }, { status: 500 });
     return NextResponse.json({ ok: true, rows });
   } catch (e) {
     return authErrorToResponse(e) ?? NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });

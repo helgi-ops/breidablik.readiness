@@ -16,6 +16,7 @@ import {
   IMA_DETAIL_KEYS,
   type DrillActual,
   type SessionItem,
+  type DrillMatch,
 } from "../index";
 
 // Minimal CSV row helper (only the fields csvRowsToPeriodRows reads).
@@ -376,5 +377,23 @@ describe("sets named after the drill (\"SSG 11v11 3\" = set 3)", () => {
     ]);
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ bouts: 2, period_name: "SSG 11V11", player_load: 82, period_order: 4 });
+  });
+});
+
+describe("matchPeriodsToItems: periods whose name is a drill's whole definition", () => {
+  const groups = aggregatePeriodsPerPlayer(csvRowsToPeriodRows([
+    row("Rondo", "A", 50, 400), row("SSG 6v6 40x25", "A", 60, 500), row("SSG 6v6 40x25 1", "A", 70, 600), row("Cool Down", "A", 5, 100),
+  ]));
+  const m = (n: string, bout: number): [string, DrillMatch] => [n, { drillId: "s15", matchedBy: "name", periodName: n, boutNo: bout, drillCode: "S15" }];
+  const spec = new Map<string, DrillMatch>([m("ssg 6v6 40x25", 1), m("ssg 6v6 40x25 1", 2)]);
+  it("ties them without a planned session", () => {
+    const { setMatches } = matchPeriodsToItems([], groups, new Map(), spec);
+    expect([...setMatches.values()].map((x) => [x.drillId, x.boutNo])).toEqual([["s15", 1], ["s15", 2]]);
+  });
+  it("fills the planned drill with its sets, and the order never guesses for the others", () => {
+    const { items, unmatchedPeriods } = matchPeriodsToItems([{ drill_id: "s15", drill_name: "Small game" }, { drill_id: "x", drill_name: "Finishing" }], groups, new Map(), spec);
+    expect(items[0].actual).toMatchObject({ bouts: 2, matched_by: "name", drill_code: "S15", player_load: 130, period_name: "SSG 6v6 40x25" });
+    expect(items[1].actual).toBeFalsy();
+    expect(unmatchedPeriods.map((g) => (typeof g === "string" ? g : (g as { periodName: string }).periodName))).toEqual(["Rondo", "Cool Down"]);
   });
 });

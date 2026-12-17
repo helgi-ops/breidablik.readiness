@@ -135,12 +135,13 @@ export function nameClashesWithCard(periodName: string | null | undefined, card:
 }
 
 /**
- * A set written as the drill's name plus a number: "SSG 11v11 3" → { base: "SSG 11v11", set: 3 }. Only a whole
+ * A set written as the drill's name plus a number, with or without the L ("SSG 11v11 3", "SSG 11v11 L3" →
+ * { base: "SSG 11v11", set: 3 }). Only a whole
  * number 1–99 after a space at the very end counts, and the base must hold a letter, so "11v11" or "4v4" alone is
  * not a set. The base still has to equal the drill's name exactly (normalised) for the period to tie to it.
  */
 export function parseNamedSet(name: string | null | undefined): { base: string; set: number } | null {
-  const m = String(name ?? "").trim().match(/^(.*\S)\s+(\d{1,2})$/);
+  const m = String(name ?? "").trim().match(/^(.*\S)\s+L?(\d{1,2})$/i);
   if (!m || !/[A-Za-zÀ-ÿ]/.test(m[1])) return null;
   const set = Number(m[2]);
   return set >= 1 ? { base: m[1], set } : null;

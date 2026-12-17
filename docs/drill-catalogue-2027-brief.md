@@ -121,3 +121,19 @@ low sprint". Facts layer: ApP, % of match. Details: raw per-minute table. No AI 
   `matched_by='code'`; no order fallback runs in that session.
 - Unit tests for code parsing, bout suffix, ApP computation and size-class derivation.
 - `npx eslint` clean on touched files; typecheck passes.
+
+## Drills made from their definition (added 2026-12-17)
+
+The coach defines a drill by kind (SSG, possession, transition), players, pitch and sets; the system gives the code. Rules in
+`src/lib/micropulse/drillSpec.ts`, database in `drillSpecServer.ts`.
+
+- **Two ways in.** The form "New drill with a code" (Drills tab, and "Make the drill" on an untied period), or the Catapult period
+  name itself: "SSG 6v6 40x30 L1". The sync ties the period and makes the drill when the library does not have it.
+- **A name must say all of it and nothing else:** kind + players + pitch. "SSG 7v7" (no pitch), "6v6 40x30" (game or possession?) and
+  "Build up 8v8 60x40" wait in Unmatched periods. "11v11 60x66" is a game; "Full Pitch" = 105 × 68 m.
+- **The same drill** = same kind, players, keepers and pitch, either way round. It is used again, never made twice. In a game 11v11 is
+  10 outfield players and a keeper a side.
+- **Code:** letter from m² per player for games (Herzig 2026), P for possession, T for transition; the next free number, also counting
+  deleted drills. A code written in the name is used when it fits and is free.
+- A drill the sync made and the coach deleted is not made again by the sync. Hand-tied periods and the names in the day's built session
+  come first. Football teams only.

@@ -7,6 +7,7 @@ import DrillAnalytics from "./DrillAnalytics";
 import SessionBuilder from "./SessionBuilder";
 import SessionLibrary from "./SessionLibrary";
 import UnmatchedPeriods from "./UnmatchedPeriods";
+import QuickDrillForm from "./QuickDrillForm";
 import { useLang } from "@/lib/lang";
 
 const DRILLS_TAB_COPY = {
@@ -20,6 +21,8 @@ const DRILLS_TAB_COPY = {
     archived: "Geymt",
     analytics: "Yfirlit",
     unmatched: "Ótengdir kaflar",
+    quick: "+ Ný æfing með númeri",
+    quickHint: "Gerð, leikmenn, völlur og sett: kerfið gefur númerið (S15, M26, P12 …).",
   },
   EN: {
     selectTeam: "Select a team to view drills.",
@@ -31,6 +34,8 @@ const DRILLS_TAB_COPY = {
     archived: "Archived",
     analytics: "Analytics",
     unmatched: "Unmatched periods",
+    quick: "+ New drill with a code",
+    quickHint: "Kind, players, pitch and sets: the system gives the code (S15, M26, P12 …).",
   },
 } as const;
 
@@ -41,6 +46,7 @@ export default function CoachDrillsTab({ teamId, teamSport = null }: { teamId: s
   const t = DRILLS_TAB_COPY[lang];
   const [subTab, setSubTab] = useState<SubTab>("session");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [quick, setQuick] = useState(false);
   // Catapult periods → drills is a football flow (drill codes, area per player).
   const isBasketball = teamSport === "basketball";
 
@@ -80,6 +86,17 @@ export default function CoachDrillsTab({ teamId, teamSport = null }: { teamId: s
         )}
       </div>
 
+      {!isBasketball && (subTab === "session" || subTab === "general" || subTab === "unmatched") && (
+        quick
+          ? <QuickDrillForm teamId={teamId} onClose={() => { setQuick(false); if (subTab !== "session") setRefreshKey((k) => k + 1); }} />
+          : (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <button type="button" onClick={() => setQuick(true)} className="rounded-lg bg-[#2740e6] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#2740e6]/90">{t.quick}</button>
+              <span className="text-xs text-slate-500">{t.quickHint}</span>
+            </div>
+          )
+      )}
+
       {subTab === "general" && (
         <CoachDrillLibrary key={`general-${refreshKey}`} teamId={teamId} teamSport={teamSport} />
       )}
@@ -95,7 +112,7 @@ export default function CoachDrillsTab({ teamId, teamSport = null }: { teamId: s
       {subTab === "session" && <SessionBuilder teamId={teamId} teamSport={teamSport} />}
       {subTab === "saved" && <SessionLibrary key={`saved-${refreshKey}`} teamId={teamId} onBuildSession={() => setSubTab("session")} />}
       {subTab === "analytics" && <DrillAnalytics teamId={teamId} />}
-      {subTab === "unmatched" && !isBasketball && <UnmatchedPeriods teamId={teamId} />}
+      {subTab === "unmatched" && !isBasketball && <UnmatchedPeriods key={`unmatched-${refreshKey}`} teamId={teamId} />}
     </div>
   );
 }

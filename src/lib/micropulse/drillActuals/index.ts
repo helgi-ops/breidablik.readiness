@@ -22,6 +22,9 @@
 import { bandsAtOrAbove } from "@/lib/integrations/catapult/freeRunningBands";
 import { LONG_RUN_MIN_S } from "@/lib/micropulse/longRuns";
 import { nameClashesWithCard, parseNamedSet, parsePeriodCode, periodBoutNo, type CardShape } from "@/lib/micropulse/drillCatalogue";
+import { drillsFromPeriodNames } from "@/lib/micropulse/drillSpecServer";
+import { resolveTeamSport } from "@/lib/micropulse/weekSetup/resolveSport";
+import { normPeriodName } from "./names";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- accept any Supabase client (admin or server)
 type Sb = any;
@@ -313,14 +316,7 @@ const num = (v: unknown): number | null => {
   return typeof n === "number" && Number.isFinite(n) ? n : null;
 };
 
-/** Loose name key so "Rondo 4v4" ≈ "rondo 4v4" ≈ "Rondo-4v4". */
-export function normPeriodName(s: string): string {
-  return String(s ?? "")
-    .toLowerCase()
-    .replace(/[_\-.,/()]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+export { normPeriodName };
 
 /** A period name that is really a whole-session total, not a drill. */
 export function isSessionTotalName(name: string | null | undefined): boolean {
@@ -475,14 +471,14 @@ export function combineBouts(groups: PeriodGroup[]): { perPlayer: PeriodMetrics;
 }
 
 /** Sets in set order: by the number in the name ("L2", "SSG 11v11 3"), then by period order; a set without a number comes last. */
-function sortBouts(groups: PeriodGroup[]): PeriodGroup[] {
-  const no = (g: PeriodGroup) => periodBoutNo(g.periodName) ?? Number.POSITIVE_INFINITY;
+function sortBouts(groups: PeriodGroup[], setNo?: (g: PeriodGroup) => number | null | undefined): PeriodGroup[] {
+  const no = (g: PeriodGroup) => setNo?.(g) ?? periodBoutNo(g.periodName) ?? Number.POSITIVE_INFINITY;
   return [...groups].sort((a, b) => no(a) - no(b) || a.order - b.order);
 }
 
 /** The sets of one drill → its actual: totals summed, in set order. A code match carries the code. */
-function boutsActual(groups: PeriodGroup[], matchedBy: "code" | "name", code?: string): DrillActual {
-  const sorted = sortBouts(groups);
+function boutsActual(groups: PeriodGroup[], matchedBy: "code" | "name", code?: string, setNo?: (g: PeriodGroup) => number | null | undefined): DrillActual {
+  const sorted = sortBouts(groups, setNo);
   const { perPlayer, nPlayers } = combineBouts(sorted);
   const actual: DrillActual = {
     ...perPlayer, n_players: nPlayers, matched_by: matchedBy, period_name: sorted[0].periodName, bouts: sorted.length,
@@ -503,12 +499,15 @@ export function codeActual(groups: PeriodGroup[], code: string): DrillActual {
  * the leftover periods/items zipped by order — the order pass only when no period carries a code or ends in
  * a set number (a day cut into sets is never paired by guesswork). Each period is used at most once. `codeToDrill` maps a drill code to its drill id
  * (the team's library plus the session's own drills). `codeMatches` lists every period tied by code,
- * including drills that were not in the plan. `setMatches` lists every period tied as a named set.
+ * including drills that were not in the plan. `setMatches` lists every period tied as a named set. `specMatches` are
+ * periods whose name is a drill's whole definition ("SSG 6v6 40x30 L1", drillsFromPeriodNames): after the code and the
+ * names, before the order.
  */
 export function matchPeriodsToItems(
   items: SessionItem[],
   groups: PeriodGroup[],
   codeToDrill?: Map<string, string>,
+  specMatches?: Map<string, DrillMatch>,
 ): { items: SessionItem[]; matchedCount: number; unmatchedPeriods: PeriodGroup[]; codeMatches: Map<string, DrillMatch>; setMatches: Map<string, DrillMatch> } {
   const used = new Set<string>(); // norm names consumed
   const result: SessionItem[] = items.map((it) => ({ ...it, actual: null }));
@@ -568,10 +567,30 @@ export function matchPeriodsToItems(
     }
   }
 
+  // Pass 1c — the name is the drill's whole definition.
+  if (specMatches?.size) {
+    const byDrill = new Map<string, { code: string | null; groups: PeriodGroup[] }>();
+    for (const g of groups) {
+      const m = specMatches.get(g.norm);
+      if (!m?.drillId || used.has(g.norm)) continue;
+      used.add(g.norm);
+      setMatches.set(g.norm, m);
+      const hit = byDrill.get(m.drillId) ?? { code: m.drillCode ?? null, groups: [] };
+      hit.groups.push(g);
+      byDrill.set(m.drillId, hit);
+    }
+    for (const it of result) {
+      const hit = it.drill_id ? byDrill.get(String(it.drill_id)) : undefined;
+      if (it.actual || !hit) continue;
+      it.actual = boutsActual(hit.groups, "name", hit.code ?? undefined, (g) => specMatches.get(g.norm)?.boutNo);
+      byDrill.delete(String(it.drill_id));
+    }
+  }
+
   // Pass 2 — order fallback for still-unmatched items ↔ leftover periods. Not on a day cut into sets (a code,
   // or any period name ending in a set number): there the periods are deliberate and order is a guess.
   const anySet = groups.some((g) => parseNamedSet(g.periodName) != null);
-  const leftovers = anyCode || anySet ? [] : groups.filter((g) => !used.has(g.norm)).sort((a, b) => a.order - b.order);
+  const leftovers = anyCode || anySet || specMatches?.size ? [] : groups.filter((g) => !used.has(g.norm)).sort((a, b) => a.order - b.order);
   let gi = 0;
   for (const it of result) {
     if (it.actual || gi >= leftovers.length) continue;
@@ -720,15 +739,29 @@ export async function writeSessionActuals(
   let codeToDrill = new Map<string, string>();
   try { codeToDrill = await loadCodeToDrill(sb, teamId, groups, itemDrillIds); } catch { /* codes are best-effort */ }
 
-  // No built session that day: coded periods still tie to their drills (per-player rows only).
+  // Periods named with a whole definition ("SSG 6v6 40x30 L1") get their drill, made when the library lacks it
+  // (2026-12-17). Not those a code or the coach already ties. Best-effort: without it they wait in Unmatched periods.
+  let specMatches = new Map<string, DrillMatch>();
+  try {
+    if ((await resolveTeamSport(sb, teamId)) === "football") {
+      const { data: byHand, error: handErr } = await sb.from("player_drill_load").select("period_norm")
+        .eq("team_id", teamId).eq("session_date", dateISO).eq("matched_by", "manual").limit(1000);
+      if (handErr) throw new Error(handErr.message);
+      const taken = new Set<string>(((byHand ?? []) as Array<{ period_norm: string }>).map((r) => r.period_norm));
+      for (const g of groups) { const c = parsePeriodCode(g.periodName)?.code; if (c && codeToDrill.has(c)) taken.add(g.norm); }
+      specMatches = await drillsFromPeriodNames(sb, teamId, dateISO, groups, { taken, planned: (chosen?.items ?? []).map((it) => String(it.drill_name ?? "")), itemDrillIds });
+    }
+  } catch { /* the periods stay unmatched */ }
+
+  // No built session that day: coded and defined periods still tie to their drills (per-player rows only).
   if (!chosen) {
-    const { codeMatches } = matchPeriodsToItems([], groups, codeToDrill);
-    const matchByNorm = new Map<string, DrillMatch>(codeMatches);
+    const { codeMatches, setMatches } = matchPeriodsToItems([], groups, codeToDrill, specMatches);
+    const matchByNorm = new Map<string, DrillMatch>([...codeMatches, ...setMatches]);
     for (const g of groups) if (!matchByNorm.has(g.norm)) matchByNorm.set(g.norm, { drillId: null, matchedBy: null, periodName: g.periodName });
     return { ok: false, matched: 0, sessionId: null, reason: "no_session", matchByNorm };
   }
 
-  const { items, matchedCount, unmatchedPeriods, codeMatches, setMatches } = matchPeriodsToItems(chosen.items ?? [], groups, codeToDrill);
+  const { items, matchedCount, unmatchedPeriods, codeMatches, setMatches } = matchPeriodsToItems(chosen.items ?? [], groups, codeToDrill, specMatches);
 
   // Build the period→drill map the per-player write reuses: coded periods and named sets (every set, with
   // its number) first, then matched items with the resolved drill_id + how it matched; unmatched periods map

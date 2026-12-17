@@ -8,6 +8,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { useLang } from "@/lib/lang";
+import { periodBase, readPeriodName } from "@/lib/micropulse/drillSpec";
+import QuickDrillForm, { type QuickDrillPrefill } from "./QuickDrillForm";
 
 type Period = {
   date: string;
@@ -33,7 +35,9 @@ const COPY = {
     verdictOk: (pct: number) => `${pct}% of this week's training time is tied to a drill — on goal.`,
     factUnmatched: (n: number) => (n === 1 ? "1 period is not tied to a drill." : `${n} periods are not tied to a drill.`),
     factMinutes: (m: number, t: number) => `${m} of ${t} min tied (warm-up not counted).`,
-    factHow: "Name periods with the drill code (e.g. “S04 4v4+2 30x25 L2”) and they tie themselves.",
+    factHow: "Write what the drill is in the period name, with the pitch: “SSG 6v6 40x30 L1”. It ties itself, and the drill is made with a code if it is not in the library.",
+    made: (n: number, list: string) => `${n === 1 ? "1 new drill was" : `${n} new drills were`} made from the period names: ${list}. Check ${n === 1 ? "it" : "them"} in General Library.`,
+    create: (n: number) => (n > 1 ? `Make the drill (${n} sets)` : "Make the drill"),
     unknownCode: (c: string) => `Code ${c} is not in the library`,
     codeTaken: (c: string, name: string, pitch: string | null) => `Code ${c} is already "${name}"${pitch ? ` (${pitch})` : ""} in the library, and this period names another pitch or format - tie it to the right drill, or add the drill to the library with a free code and rename the periods`,
     allTied: "Every training period is tied to a drill.",
@@ -57,7 +61,9 @@ const COPY = {
     verdictOk: (pct: number) => `${pct}% af æfingatíma vikunnar er tengt æfingu — markmiði náð.`,
     factUnmatched: (n: number) => (n === 1 ? "1 kafli er ekki tengdur æfingu." : `${n} kaflar eru ekki tengdir æfingu.`),
     factMinutes: (m: number, t: number) => `${m} af ${t} mín tengdar (upphitun ekki talin).`,
-    factHow: "Nefndu kafla með kóða æfingar (t.d. „S04 4v4+2 30x25 L2“) og þeir tengjast sjálfir.",
+    factHow: "Skrifaðu í kaflanafnið hvað æfingin er, með vallarstærð: „SSG 6v6 40x30 L1“. Þá tengist hann sjálfur og æfingin er búin til með númeri ef hún er ekki í safninu.",
+    made: (n: number, list: string) => `${n === 1 ? "1 ný æfing var búin" : `${n} nýjar æfingar voru búnar`} til út frá kaflanöfnunum: ${list}. Farðu yfir ${n === 1 ? "hana" : "þær"} í General Library.`,
+    create: (n: number) => (n > 1 ? `Búa æfinguna til (${n} sett)` : "Búa æfinguna til"),
     unknownCode: (c: string) => `Kóðinn ${c} er ekki í safninu`,
     codeTaken: (c: string, name: string, pitch: string | null) => `Kóðinn ${c} er þegar „${name}“${pitch ? ` (${pitch})` : ""} í safninu og þessi kafli nefnir annan völl eða leikform - tengdu hann við rétta drillið, eða settu drillið í safnið með lausum kóða og endurnefndu kaflana`,
     allTied: "Allir æfingakaflar eru tengdir æfingu.",
@@ -82,14 +88,15 @@ async function token(): Promise<string | null> {
 }
 
 type CodeCards = Record<string, { name: string; pitch: string | null }>;
+type MadeDrill = { id: string; code: string | null; name: string };
 
-async function fetchPeriods(teamId: string): Promise<{ periods: Period[]; kpi: Kpi; codeCards: CodeCards } | null> {
+async function fetchPeriods(teamId: string): Promise<{ periods: Period[]; kpi: Kpi; codeCards: CodeCards; made: MadeDrill[] } | null> {
   const tok = await token();
   if (!tok) return null;
   const res = await fetch(`/api/coach/drill-periods/unmatched?team_id=${encodeURIComponent(teamId)}&days=7`, { headers: { Authorization: `Bearer ${tok}` } });
   const j = await res.json().catch(() => null);
   if (!res.ok || !j?.ok) return null;
-  return { periods: j.periods as Period[], kpi: j.kpi as Kpi, codeCards: (j.codeCards ?? {}) as CodeCards };
+  return { periods: j.periods as Period[], kpi: j.kpi as Kpi, codeCards: (j.codeCards ?? {}) as CodeCards, made: (j.made ?? []) as MadeDrill[] };
 }
 
 const fmtDate = (iso: string, is: boolean) =>
@@ -102,6 +109,8 @@ export default function UnmatchedPeriods({ teamId }: { teamId: string }) {
   const [periods, setPeriods] = useState<Period[] | null>(null);
   const [kpi, setKpi] = useState<Kpi | null>(null);
   const [codeCards, setCodeCards] = useState<CodeCards>({});
+  const [made, setMade] = useState<MadeDrill[]>([]);
+  const [creating, setCreating] = useState<string | null>(null); // date::base
   const [error, setError] = useState<string | null>(null);
   const [drills, setDrills] = useState<LibDrill[]>([]);
   const [picking, setPicking] = useState<string | null>(null); // date::norm
@@ -109,12 +118,13 @@ export default function UnmatchedPeriods({ teamId }: { teamId: string }) {
   const [busy, setBusy] = useState(false);
   const [showAll, setShowAll] = useState(false);
 
-  const apply = useCallback((r: { periods: Period[]; kpi: Kpi; codeCards: CodeCards } | null) => {
+  const apply = useCallback((r: { periods: Period[]; kpi: Kpi; codeCards: CodeCards; made: MadeDrill[] } | null) => {
     if (!r) { setError(t.err); return; }
     setError(null);
     setPeriods(r.periods);
     setKpi(r.kpi);
     setCodeCards(r.codeCards);
+    setMade(r.made);
   }, [t.err]);
   const load = useCallback(async () => apply(await fetchPeriods(teamId)), [apply, teamId]);
 
@@ -175,6 +185,16 @@ export default function UnmatchedPeriods({ teamId }: { teamId: string }) {
   const todo = periods.filter((p) => !p.drillId && !p.warmup);
   const unknown = [...new Set(todo.map((p) => p.unknownCode).filter((c): c is string => !!c))];
   const codeText = (c: string) => (codeCards[c] ? t.codeTaken(c, codeCards[c].name, codeCards[c].pitch) : t.unknownCode(c));
+  // The untied sets of one drill on one day ("SSG 6v6 1" … "9") are made into a drill together, from their first one.
+  const setsOf = new Map<string, Period[]>();
+  for (const p of todo) { const k = `${p.date}::${periodBase(p.periodName)}`; setsOf.set(k, [...(setsOf.get(k) ?? []), p]); }
+  const groupFor = (p: Period): { key: string; prefill: QuickDrillPrefill } | null => {
+    const key = `${p.date}::${periodBase(p.periodName)}`;
+    const group = setsOf.get(key);
+    const r = readPeriodName(p.periodName);
+    if (group?.[0] !== p || !(r.kind || (r.format && !r.extra))) return null;
+    return { key, prefill: { kind: r.kind, format: r.format, lengthM: r.lengthM, widthM: r.widthM, sets: group.length, date: p.date, periodNorms: group.map((x) => x.periodNorm), periodName: group.length > 1 ? periodBase(p.periodName) : p.periodName } };
+  };
   const byDate = new Map<string, Period[]>();
   for (const p of showAll ? periods : todo) byDate.set(p.date, [...(byDate.get(p.date) ?? []), p]);
 
@@ -188,6 +208,7 @@ export default function UnmatchedPeriods({ teamId }: { teamId: string }) {
         <ul className="mt-2 space-y-0.5 text-sm text-slate-700">
           <li>{kpi.unmatchedCount ? t.factUnmatched(kpi.unmatchedCount) : t.allTied}</li>
           {kpi.totalMin > 0 && <li>{t.factMinutes(kpi.matchedMin, kpi.totalMin)}</li>}
+          {made.length > 0 && <li>{t.made(made.length, made.map((d) => `${d.code} · ${d.name}`).join(", "))}</li>}
           {unknown.length > 0 && <li className="text-[#8a5a14]">{unknown.map((c) => codeText(c)).join(" · ")}</li>}
           <li className="text-slate-500">{t.factHow}</li>
         </ul>
@@ -200,6 +221,7 @@ export default function UnmatchedPeriods({ teamId }: { teamId: string }) {
           <div className="border-b border-slate-100 bg-slate-50/60 px-4 py-2 text-xs font-semibold text-slate-600">{fmtDate(date, is)}</div>
           {list.map((p) => {
             const key = `${p.date}::${p.periodNorm}`;
+            const group = groupFor(p);
             return (
               <div key={key} className="border-b border-slate-100 px-4 py-2.5 last:border-b-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -225,9 +247,14 @@ export default function UnmatchedPeriods({ teamId }: { teamId: string }) {
                     ) : (
                       <>
                         {!p.warmup && <span className="rounded bg-[#a83e28]/10 px-1.5 py-0.5 font-semibold text-[#a83e28]">{t.notTied}</span>}
+                        {group && (
+                          <button type="button" onClick={() => { setPicking(null); setCreating(creating === group.key ? null : group.key); }} className="rounded bg-[#2740e6] px-2 py-0.5 font-semibold text-white hover:bg-[#2740e6]/90">
+                            {t.create(group.prefill.sets)}
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => { setPicking(picking === key ? null : key); setQuery(p.unknownCode ?? ""); }}
+                          onClick={() => { setCreating(null); setPicking(picking === key ? null : key); setQuery(p.unknownCode ?? ""); }}
                           className="rounded border border-[#2740e6]/40 bg-white px-2 py-0.5 font-semibold text-[#2740e6] hover:bg-[#2740e6]/10"
                         >
                           {t.tie}
@@ -236,6 +263,11 @@ export default function UnmatchedPeriods({ teamId }: { teamId: string }) {
                     )}
                   </div>
                 </div>
+                {group && creating === group.key && (
+                  <div className="mt-2">
+                    <QuickDrillForm key={group.key} teamId={teamId} prefill={group.prefill} onClose={() => { setCreating(null); void load(); }} />
+                  </div>
+                )}
                 {picking === key && (
                   <div className="mt-2 rounded border border-slate-200 bg-slate-50 p-2">
                     <input
