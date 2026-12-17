@@ -30,6 +30,7 @@ import type { PeakShapeTrack } from "@/lib/micropulse/load/peakBenchmark";
 import type { SignatureRead } from "@/lib/micropulse/playerSignature";
 import { downloadPlayerProfilePdf, type PlayerProfilePdfPayload } from "@/components/coach/PlayerProfilePdf";
 import type { ImtpForceTime, ImtpForceTimeKey } from "@/lib/micropulse/strengthProgramming/dsiOverview";
+import { SHORT_GROUP_TEXT, shareLine, shortLine, unitNote } from "@/lib/micropulse/strengthProgramming/imtpShortText";
 import ValdAssessmentBlock, { type ValdSlice } from "@/components/coach/ValdAssessmentBlock";
 import { buildValdGroups, buildValdCompare, buildValdTrainingPlan, valdHasData } from "@/lib/micropulse/vald/valdSummary";
 import { athleteQualitiesWithData } from "@/lib/micropulse/playerAnalysis/totalPlayerAnalysis";
@@ -522,9 +523,26 @@ const FT_ROWS: Array<{ key: ImtpForceTimeKey; unit: string; en: string; is: stri
   { key: "imtpRfd100Ns", unit: "N/s", en: "Force rise 0–0.1 s (RFD 0–100 ms)", is: "Kraftaukning 0–0,1 s (RFD 0–100 ms)" },
   { key: "imtpRfd200Ns", unit: "N/s", en: "Force rise 0–0.2 s (RFD 0–200 ms)", is: "Kraftaukning 0–0,2 s (RFD 0–200 ms)" },
   { key: "imtpRfd250Ns", unit: "N/s", en: "Force rise 0–0.25 s (RFD 0–250 ms)", is: "Kraftaukning 0–0,25 s (RFD 0–250 ms)" },
+];
+const FT_FORCE_ROWS: typeof FT_ROWS = [
+  { key: "imtpPeakForceN", unit: "N", en: "Max force", is: "Hámarkskraftur" },
   { key: "imtpForce100N", unit: "N", en: "Force at 0.1 s", is: "Kraftur við 0,1 s" },
   { key: "imtpForce200N", unit: "N", en: "Force at 0.2 s", is: "Kraftur við 0,2 s" },
 ];
+/** Every row of the table, player beside the team: max force and force in N, the share of max force, then how fast (N/s). */
+function forceTimeRows(ft: ImtpForceTime, is: boolean): Array<{ label: string; me: string; team: string }> {
+  const v = (x: number | null, unit: string) => (x == null ? "—" : `${x.toLocaleString(is ? "is-IS" : "en-GB")} ${unit}`);
+  const pct = (x: number | null | undefined) => (x == null ? "—" : `${Math.round(x)}%`);
+  const of = (r: (typeof FT_ROWS)[number]) => ({ label: is ? r.is : r.en, me: v(ft.values[r.key], r.unit), team: v(ft.teamMedian[r.key], r.unit) });
+  return [
+    ...FT_FORCE_ROWS.map(of),
+    ...(ft.share ? [
+      { label: is ? "% af hámarkskrafti við 0,1 s" : "% of max force at 0.1 s", me: pct(ft.share.pct100), team: pct(ft.shortTeam?.pct100) },
+      { label: is ? "% af hámarkskrafti við 0,2 s" : "% of max force at 0.2 s", me: pct(ft.share.pct200), team: pct(ft.shortTeam?.pct200) },
+    ] : []),
+    ...FT_ROWS.map(of),
+  ];
+}
 function ForceTimeTable({ ft, is }: { ft: ImtpForceTime | null; is: boolean }) {
   if (!ft) return null;
   const n = (x: number | null) => (x == null ? "—" : x.toLocaleString(is ? "is-IS" : "en-GB"));
@@ -534,6 +552,13 @@ function ForceTimeTable({ ft, is }: { ft: ImtpForceTime | null; is: boolean }) {
         <h4 className="text-[12px] font-semibold text-slate-700">{is ? "Hve hratt krafturinn kemur (IMTP)" : "How fast the force comes (IMTP)"}</h4>
         <span className="text-[10px] text-slate-400">{ft.testDate ?? "—"}{ft.old ? (is ? " · eldra en 12 mán." : " · older than 12 months") : ""}{ft.trialsLeftOut > 0 ? (is ? ` · ${ft.trialsLeftOut} misheppnuðu togi sleppt (undir 70 % af besta)` : ` · ${ft.trialsLeftOut} failed pull left out (under 70 % of the best)`) : ""}</span>
       </div>
+      {ft.share && (
+        <p className="mt-1 text-[12px] text-slate-600">
+          {ft.short && ft.shortTeam
+            ? <><span className="font-semibold text-slate-900">{is ? SHORT_GROUP_TEXT[ft.short.group].title.is : SHORT_GROUP_TEXT[ft.short.group].title.en}.</span> {shortLine(ft.short, ft.shortTeam, is ? "IS" : "EN")}</>
+            : <span className="font-semibold text-slate-900">{shareLine(ft.share, is ? "IS" : "EN")}</span>}
+        </p>
+      )}
       {ft.relLowThird && (
         <p className={`mt-1 text-[12px] font-semibold ${ft.relLowThird.inSession ? "text-[#de9328]" : "text-slate-500"}`}>
           {ft.relLowThird.inSession
@@ -555,16 +580,20 @@ function ForceTimeTable({ ft, is }: { ft: ImtpForceTime | null; is: boolean }) {
       <table className="mt-1 w-full text-[12px]">
         <thead><tr className="text-[10px] text-slate-400"><th className="py-0.5 text-left font-normal" scope="col">&nbsp;</th><th className="py-0.5 text-right font-normal" scope="col">{is ? "Leikmaður" : "Player"}</th><th className="py-0.5 text-right font-normal" scope="col">{is ? `Miðgildi liðs (${ft.teamN})` : `Team median (${ft.teamN})`}</th></tr></thead>
         <tbody>
-          {FT_ROWS.map((r) => (
-            <tr key={r.key} className="border-t border-slate-50">
-              <th scope="row" className="py-0.5 text-left font-normal text-slate-600">{is ? r.is : r.en}</th>
-              <td className="py-0.5 text-right font-semibold tabular-nums text-slate-900">{ft.values[r.key] == null ? "—" : `${n(ft.values[r.key])} ${r.unit}`}</td>
-              <td className="py-0.5 text-right tabular-nums text-slate-500">{ft.teamMedian[r.key] == null ? "—" : `${n(ft.teamMedian[r.key])} ${r.unit}`}</td>
+          {forceTimeRows(ft, is).map((r) => (
+            <tr key={r.label} className="border-t border-slate-50">
+              <th scope="row" className="py-0.5 text-left font-normal text-slate-600">{r.label}</th>
+              <td className="whitespace-nowrap py-0.5 pl-2 text-right font-semibold tabular-nums text-slate-900">{r.me}</td>
+              <td className="whitespace-nowrap py-0.5 pl-2 text-right tabular-nums text-slate-500">{r.team}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="mt-1 text-[10px] text-slate-400">{is ? "Aðeins RFD 0–0,1 s og tog á kg stýra æfingu (neðsti þriðjungur liðsins, regla MicroPulse); hitt er til samhengis. Snemm-RFD fer mikið eftir því hvernig togið byrjar; lestu þróunina. Viðmið: " : "Only RFD 0–0.1 s and pull per kg steer a session (the team's lowest third, MicroPulse's rule); the rest is context. Early RFD depends a lot on how the pull starts; read the trend. Reference: "}{ft.evidence}</p>
+      <p className="mt-1 text-[11px] text-slate-500">
+        {unitNote(is ? "IS" : "EN")}
+        {ft.share ? (is ? " Prósentan er talin umfram líkamsþyngd en N-tölurnar eru með líkamsþyngd, svo ef þú deilir í þær færðu hærri tölu. Hún er aðeins sýnd og breytir engri æfingu." : " The % is counted above body weight while the N include it, so dividing them gives a higher number. It is shown only and changes no session.") : ""}
+      </p>
+      <p className="mt-1 text-[10px] text-slate-400">{is ? "Aðeins RFD 0–0,1 s og tog á kg stýra æfingu (neðsti þriðjungur liðsins, regla MicroPulse); hitt er til samhengis. Snemm-RFD fer mikið eftir því hvernig togið byrjar; lestu þróunina. RFD 0–0,05 og 0–0,1 s er meðaltal tveggja bestu toganna; VALD-matið hér að ofan sýnir meðaltal allra, svo talan þar er önnur. Viðmið: " : "Only RFD 0–0.1 s and pull per kg steer a session (the team's lowest third, MicroPulse's rule); the rest is context. Early RFD depends a lot on how the pull starts; read the trend. RFD 0–0.05 and 0–0.1 s is the mean of the two best pulls; the VALD Assessment above shows the mean of all of them, so its number differs. Reference: "}{ft.evidence}</p>
     </div>
   );
 }
@@ -739,8 +768,14 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
       const dsiBlock: BlockRead | null = dsi ? {
         title: "Dynamic Strength Index (DSI)",
         verdict: dsi.dsi && dsiTier ? `${dsi.dsi.ratio.toFixed(2)} · ${is ? dsiTier.is : dsiTier.en}` : (is ? dsi.reason.is : dsi.reason.en),
-        facts: dsiTier ? [is ? dsiTier.note_is : dsiTier.note_en] : [],
-        rows: [],
+        facts: [
+          ...(dsiTier ? [is ? dsiTier.note_is : dsiTier.note_en] : []),
+          ...(forceTime?.short && forceTime.shortTeam
+            ? [`${is ? SHORT_GROUP_TEXT[forceTime.short.group].title.is : SHORT_GROUP_TEXT[forceTime.short.group].title.en}: ${shortLine(forceTime.short, forceTime.shortTeam, is ? "IS" : "EN")}`]
+            : forceTime?.share ? [shareLine(forceTime.share, is ? "IS" : "EN")] : []),
+        ],
+        // Player (team median), the same rows as on the page; the RFD 0–0.05 / 0–0.25 s rows and the "(RFD 0–100 ms)" part are left out to fit the narrow card.
+        rows: forceTime ? forceTimeRows(forceTime, is).filter((r) => !/0–(50|250) ms/.test(r.label)).map((r): [string, string] => [r.label.replace(/ \(RFD.*\)$/, ""), `${r.me} (${is ? "lið" : "team"} ${r.team})`]) : [],
         footnote: is ? "CMJ ÷ IMTP hámarkskraftur. Lýsandi — breytir aldrei readiness-dómnum." : "CMJ ÷ IMTP peak force. Descriptive — never the readiness verdict.",
       } : null;
       const blocks = [dsiBlock, runningProfileRead(runningProfile, is, fieldTests), symmetryRead(vald, is, fieldTests)].filter((b): b is BlockRead => !!b);
@@ -782,7 +817,7 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
       };
       await downloadPlayerProfilePdf(payload, lang);
     } finally { setPdfBusy(false); }
-  }, [total, narrative, development, lang, selName, sel, list, vald, dsi, runningProfile, fieldTests]);
+  }, [total, narrative, development, lang, selName, sel, list, vald, dsi, forceTime, runningProfile, fieldTests]);
 
   if (list && list.length === 0) return null; // no roster → nothing to show
 

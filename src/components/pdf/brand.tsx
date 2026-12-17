@@ -321,14 +321,14 @@ export function StatGrid({ items, cols = 4 }: { items: { label: string; value: s
   );
 }
 
-/** Label/value rows inside a card. */
+/** Label/value rows inside a card. Both sides wrap when the row is too narrow for them (they printed over each other before). */
 export function KeyValues({ rows, labelWidth }: { rows: [string, React.ReactNode][]; labelWidth?: number }) {
   return (
     <View>
       {rows.map(([k, v], i) => (
         <View key={i} wrap={false} style={{ flexDirection: "row", justifyContent: "space-between", gap: 10, paddingVertical: 3.5, borderBottomWidth: i < rows.length - 1 ? 1 : 0, borderBottomColor: C.hair }}>
-          <Text style={[fb(400), { fontSize: 8.75, color: C.mute, width: labelWidth }]}>{clean(k)}</Text>
-          {typeof v === "string" || typeof v === "number" ? <Text style={[fb(600), { fontSize: 8.75, textAlign: "right", flex: labelWidth ? 1 : undefined }]}>{clean(v)}</Text> : v}
+          <Text style={[fb(400), { fontSize: 8.75, color: C.mute, ...(labelWidth ? { width: labelWidth } : { flex: 1 }) }]}>{clean(k)}</Text>
+          {typeof v === "string" || typeof v === "number" ? <Text style={[fb(600), { fontSize: 8.75, textAlign: "right", ...(labelWidth ? { flex: 1 } : { maxWidth: "65%" }) }]}>{clean(v)}</Text> : v}
         </View>
       ))}
     </View>

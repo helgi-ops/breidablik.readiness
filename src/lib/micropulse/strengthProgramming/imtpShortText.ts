@@ -67,6 +67,15 @@ export function shareLine(s: { pct100: number; pct200: number }, lang: DsiLang):
   return dsiFmt(lang).T(`Of max force: ${pc(s.pct100)} at 0.1 s · ${pc(s.pct200)} at 0.2 s`, `Af hámarkskrafti: ${pc(s.pct100)} við 0,1 s · ${pc(s.pct200)} við 0,2 s`);
 }
 
+/** N against N/s (the coach's question, 2026-12-17). VALD's RFD × the time is exactly the force gained since the pull
+ *  started: checked on all 61 of Breiðablik's pulls of the last 12 months, 365 N in 0.1 s being the middle one. */
+export function unitNote(lang: DsiLang): string {
+  return dsiFmt(lang).T(
+    "N = how much force. N/s = how fast the force grows: the force gained divided by the time it took. The time is so short that the number gets big: 365 N gained in 0.1 s is 3,650 N/s. Nobody pulls 3,650 N there; it is the pace, like km/h.",
+    "N = hve mikill kraftur. N/s = hve hratt krafturinn vex: krafturinn sem bættist við deilt með tímanum sem það tók. Tíminn er svo stuttur að talan verður há: 365 N á 0,1 s eru 3.650 N/s. Enginn togar 3.650 N þar; þetta er hraði, eins og km/klst.",
+  );
+}
+
 /** What the % on the RFD card is, with the team's middle. */
 export function shareNote(o: DsiOverview, lang: DsiLang): string {
   const { T } = dsiFmt(lang);

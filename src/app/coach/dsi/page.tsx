@@ -27,7 +27,7 @@ import {
 import { DSI_TIER_STYLE } from "@/components/coach/dsiTierStyle";
 import DsiPlayerWhy from "@/components/coach/DsiPlayerWhy";
 import ShortForceSection from "@/components/coach/ShortForceSection";
-import { shareLine, shareNote } from "@/lib/micropulse/strengthProgramming/imtpShortText";
+import { shareLine, shareNote, unitNote } from "@/lib/micropulse/strengthProgramming/imtpShortText";
 
 // Not a readiness colour: the thirds are a training emphasis, so they use the cobalt family, never green/amber/red.
 const TIER = DSI_TIER_STYLE;
@@ -337,9 +337,10 @@ export default function DsiPage() {
           <div className="space-y-1">
             <h3 id="dsi-rfd" className="font-display text-xl font-bold text-slate-900">{T("How fast the force comes (RFD)", "Hve hratt krafturinn kemur (RFD)")}</h3>
             <p className="text-[13px] text-slate-500">{T(
-              "Force gained per second in the first 0.1 s of the mid-thigh pull (the bar), highest first; the line also gives 0–0.05, 0–0.2 and 0–0.25 s and the force reached at 0.1 and 0.2 s. Early RFD depends a lot on how the pull starts, so read a player's own trend more than the order.",
-              "Kraftur sem bætist við á sekúndu fyrstu 0,1 s í toginu (súlan), hæsta fyrst; línan sýnir líka 0–0,05, 0–0,2 og 0–0,25 s og kraftinn við 0,1 og 0,2 s. Snemm-RFD fer mikið eftir því hvernig togið byrjar, svo lestu þróun leikmannsins frekar en röðina.",
+              "Force gained per second in the first 0.1 s of the mid-thigh pull (the bar), highest first; the line also gives 0–0.05, 0–0.2 and 0–0.25 s and the force reached at 0.1 s, at 0.2 s and at its highest. Early RFD depends a lot on how the pull starts, so read a player's own trend more than the order.",
+              "Kraftur sem bætist við á sekúndu fyrstu 0,1 s í toginu (súlan), hæsta fyrst; línan sýnir líka 0–0,05, 0–0,2 og 0–0,25 s og kraftinn við 0,1 s, við 0,2 s og þegar hann er mestur. Snemm-RFD fer mikið eftir því hvernig togið byrjar, svo lestu þróun leikmannsins frekar en röðina.",
             )}</p>
+            <p className="text-[13px] text-slate-500">{unitNote(lang)}</p>
             {rfdRows.some((p) => p.imtpShare) && <p className="text-[13px] text-slate-500">{shareNote(o, lang)}</p>}
             <p className="text-[13px] font-semibold text-slate-800">{o.rfdCut
               ? T(`What the session does: the lowest third of the team in RFD 0–0.1 s (under ${nN(o.rfdCut.lower)} N/s, ${o.rfdCut.n} tested) gets reactive jump work on MD-4 and MD-3 — the session's own jump when it has one, else a lateral bound is added — while their pull test is at most ${Math.round(o.rfdSessionMaxAgeDays / 7)} weeks old.${o.rfdUpper != null ? ` The upper third (above ${nN(o.rfdUpper)} N/s, same pool and same ${Math.round(o.rfdSessionMaxAgeDays / 7)}-week rule) keeps the heavy lift unchanged when DSI is in the lower third — the low ratio then comes from a very strong pull.` : ""}`,
@@ -372,8 +373,8 @@ export default function DsiPage() {
                   <span className="text-right font-display font-bold tabular-nums text-slate-900">{nN(p.imtpRfd100Ns)} N/s</span>
                   <span className="col-span-3 text-slate-500 sm:col-span-1">
                     {p.imtpShare && <span className="block font-semibold text-slate-900">{shareLine(p.imtpShare, lang)}</span>}
-                    {T(`0–0.05 s ${nN(p.imtpRfd50Ns)} · 0–0.2 s ${nN(p.imtpRfd200Ns)} · 0–0.25 s ${nN(p.imtpRfd250Ns)}`, `0–0,05 s ${nN(p.imtpRfd50Ns)} · 0–0,2 s ${nN(p.imtpRfd200Ns)} · 0–0,25 s ${nN(p.imtpRfd250Ns)}`)}
-                    <br />{T(`Force at 0.1 s ${nN(p.imtpForce100N)} N · 0.2 s ${nN(p.imtpForce200N)} N`, `Kraftur við 0,1 s ${nN(p.imtpForce100N)} N · 0,2 s ${nN(p.imtpForce200N)} N`)} · {dm(p.imtpTestDate)}
+                    {T(`0–0.05 s ${nN(p.imtpRfd50Ns)} · 0–0.2 s ${nN(p.imtpRfd200Ns)} · 0–0.25 s ${nN(p.imtpRfd250Ns)} N/s`, `0–0,05 s ${nN(p.imtpRfd50Ns)} · 0–0,2 s ${nN(p.imtpRfd200Ns)} · 0–0,25 s ${nN(p.imtpRfd250Ns)} N/s`)}
+                    <br />{T(`Force at 0.1 s ${nN(p.imtpForce100N)} N · 0.2 s ${nN(p.imtpForce200N)} N`, `Kraftur við 0,1 s ${nN(p.imtpForce100N)} N · 0,2 s ${nN(p.imtpForce200N)} N`)} · <span className="whitespace-nowrap font-semibold text-slate-900">{T(`max ${nN(p.imtpPeakForceN)} N`, `mest ${nN(p.imtpPeakForceN)} N`)}</span> · {dm(p.imtpTestDate)}
                     {old && <span className="text-[#a83e28]"> · {T("older than 12 months", "eldra en 12 mán.")}</span>}
                   </span>
                 </li>

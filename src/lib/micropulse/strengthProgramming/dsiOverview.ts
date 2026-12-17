@@ -213,14 +213,19 @@ export function testAgeDays(d: string | null, today: string): number | null {
 /** One player's IMTP force-time read for Total Player Analysis: the same numbers as the DSI page + the team median of
  *  each (players whose pull test is ≤ 12 months old), and whether RFD 0–100 ms is in the team's lowest third (imtpTeamThirds —
  *  the one value a session rule reads). Null without a pull test. */
-export type ImtpForceTimeKey = "imtpRfd50Ns" | "imtpRfd100Ns" | "imtpRfd200Ns" | "imtpRfd250Ns" | "imtpForce100N" | "imtpForce200N";
-export const IMTP_FORCE_TIME_KEYS: ImtpForceTimeKey[] = ["imtpRfd50Ns", "imtpRfd100Ns", "imtpRfd200Ns", "imtpRfd250Ns", "imtpForce100N", "imtpForce200N"];
+export type ImtpForceTimeKey = "imtpPeakForceN" | "imtpRfd50Ns" | "imtpRfd100Ns" | "imtpRfd200Ns" | "imtpRfd250Ns" | "imtpForce100N" | "imtpForce200N";
+export const IMTP_FORCE_TIME_KEYS: ImtpForceTimeKey[] = ["imtpPeakForceN", "imtpRfd50Ns", "imtpRfd100Ns", "imtpRfd200Ns", "imtpRfd250Ns", "imtpForce100N", "imtpForce200N"];
 export type ImtpForceTime = {
   testDate: string | null;
   old: boolean;
   values: Record<ImtpForceTimeKey, number | null>;
   teamMedian: Record<ImtpForceTimeKey, number | null>;
   teamN: number;
+  /** Share of the player's own max force reached at 0.1 / 0.2 s (imtpShortTime), any test age; null without it. Shown only. */
+  share: { pct100: number; pct200: number } | null;
+  /** The same read as the DSI page (pull test ≤ 12 months, ≥ 4 such players), and the team's middle it is read against. */
+  short: ShortRead | null;
+  shortTeam: ShortTeam | null;
   evidence: string;
   /** Failed pulls left out of this test (under 70 % of the test's best). */
   trialsLeftOut: number;
@@ -236,8 +241,9 @@ export function imtpForceTimeFor(playerId: string, team: Map<string, DsiCoverage
   const median = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return Math.round(s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2); };
   const values = {} as Record<ImtpForceTimeKey, number | null>;
   const teamMedian = {} as Record<ImtpForceTimeKey, number | null>;
+  const short = shortTimeReads(team, todayIso);
   for (const k of IMTP_FORCE_TIME_KEYS) {
-    values[k] = typeof me[k] === "number" ? (me[k] as number) : null;
+    values[k] = typeof me[k] === "number" ? Math.round(me[k] as number) : null;
     teamMedian[k] = median(fresh.map((v) => v[k]).filter((x): x is number => typeof x === "number"));
   }
   return {
@@ -245,6 +251,9 @@ export function imtpForceTimeFor(playerId: string, team: Map<string, DsiCoverage
     old: me.imtpTestDate ? age(me.imtpTestDate, todayIso) > DSI_MAX_TEST_AGE_DAYS : false,
     values, teamMedian,
     teamN: fresh.filter((v) => typeof v.imtpRfd100Ns === "number").length,
+    share: me.imtpShort ? { pct100: me.imtpShort.pct100, pct200: me.imtpShort.pct200 } : null,
+    short: short.reads.get(playerId) ?? null,
+    shortTeam: short.team,
     evidence: classifyValdMetric("imtpRfd0100Ns", 1)?.citation ?? "",
     trialsLeftOut: me.imtpTrialsLeftOut ?? 0,
     rfdLowThird: (() => { const r = rfdLowThirdFor(playerId, team, todayIso); return r ? { lower: r.lower, n: r.n, inSession: r.inSession } : null; })(),

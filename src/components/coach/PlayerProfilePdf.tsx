@@ -124,7 +124,7 @@ function MetricList({ title, tone, items, lang }: { title: string; tone: Tone; i
 /** Numbered lever line: bold lead, plain detail, small cite. */
 function Lever({ lead, text, cite }: { lead: string; text: string; cite?: string }) {
   return (
-    <View wrap={false} style={{ paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: C.hair }}>
+    <View wrap={false} style={{ paddingVertical: 3.5, borderBottomWidth: 1, borderBottomColor: C.hair }}>
       <Text style={[fb(600), { fontSize: 9, lineHeight: 1.35 }]}>{clean(lead)}</Text>
       <Text style={[fb(400), { fontSize: 8.75, lineHeight: 1.45, marginTop: 1 }]}>
         {clean(text)}
@@ -255,7 +255,7 @@ export function Doc({ payload, lang }: { payload: PlayerProfilePdfPayload; lang:
 
         {payload.development.length ? (
           <Section title={t.improve} wrap={payload.development.length > 4}>
-            <Card pad={10} wrap={payload.development.length > 4}>
+            <Card pad={6} style={{ paddingHorizontal: 10 }} wrap={payload.development.length > 4}>
               {payload.development.map((d, i) => (
                 <Lever key={i} lead={`${d.label}${ord(d.percentile, lang)}`} text={d.lever} cite={d.cite} />
               ))}

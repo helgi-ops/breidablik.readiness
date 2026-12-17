@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DsiCoverageInput } from "../deriveDsi";
-import { buildDsiOverview } from "../dsiOverview";
+import { buildDsiOverview, imtpForceTimeFor } from "../dsiOverview";
 import { shareLine, shareNote, shortChange, shortHeadline, shortLine, shortRows } from "../imtpShortText";
 import { IMTP_NET_100, IMTP_NET_200, IMTP_NET_PEAK, imtpShortFromRows, shortTimeReads } from "../imtpShortTime";
 
@@ -47,6 +47,11 @@ describe("shortTimeReads", () => {
   });
   it("no read under four tested players", () => {
     expect(shortTimeReads(new Map([...team].slice(0, 3)), TODAY).team).toBeNull();
+  });
+  it("gives Total Player Analysis the same share, read and team middle as the DSI page", () => {
+    const ft = imtpForceTimeFor("slow", team, TODAY)!;
+    expect(ft).toMatchObject({ share: { pct200: 35 }, short: { group: "sooner" }, shortTeam: { pct200: 60 } });
+    expect(imtpForceTimeFor("old", team, TODAY)).toMatchObject({ share: { pct200: 5 }, short: null });
   });
   it("gives the share for every pull test, also one too old for the team read", () => {
     const o = buildDsiOverview(team, [...team.keys()].map((id) => ({ id, full_name: id })), TODAY);

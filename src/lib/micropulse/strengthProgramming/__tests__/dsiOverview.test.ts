@@ -74,6 +74,8 @@ describe("imtpForceTimeFor (Total Player Analysis)", () => {
     const ft = imtpForceTimeFor("a", m, TODAY)!;
     expect(ft.values.imtpRfd100Ns).toBe(3000);
     expect(ft.teamMedian).toMatchObject({ imtpRfd100Ns: 5000, imtpForce100N: 1100, imtpRfd50Ns: null });
+    expect(ft.values.imtpPeakForceN).toBe(2500);
+    expect(ft.teamMedian.imtpPeakForceN).toBe(2500);
     expect(ft.teamN).toBe(3);
     expect(ft.old).toBe(false);
     expect(imtpForceTimeFor("old", m, TODAY)!.old).toBe(true);
