@@ -28,6 +28,7 @@ import { DSI_TIER_STYLE } from "@/components/coach/dsiTierStyle";
 import DsiPlayerWhy from "@/components/coach/DsiPlayerWhy";
 import ShortForceSection from "@/components/coach/ShortForceSection";
 import RelPowerSection from "@/components/coach/RelPowerSection";
+import DsiPowerTipCard from "@/components/coach/DsiPowerTipCard";
 import { shareLine, shareNote, unitNote } from "@/lib/micropulse/strengthProgramming/imtpShortText";
 
 // Not a readiness colour: the thirds are a training emphasis, so they use the cobalt family, never green/amber/red.
@@ -238,6 +239,9 @@ export default function DsiPage() {
           {missingHeavier.length > 0 && <div className="text-[12px] text-slate-500">{L(DSI_NO_READ.heavierAnyway)}{missingHeavier.map((p) => first(p)).join(" · ")}</div>}
         </div>
       </div>
+
+      {/* (1) A tip where DSI and the per-kg numbers point different ways (dsiPowerTip). Changes no session. */}
+      <DsiPowerTipCard o={o} lang={lang} />
 
       {/* AI explanation of the team — labelled AI, written from the rule's facts only (dsiAiFacts). */}
       <section aria-labelledby="dsi-ai" className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-5">

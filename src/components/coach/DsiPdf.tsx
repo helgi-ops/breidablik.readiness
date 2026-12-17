@@ -4,7 +4,7 @@
  * Layered read, same words as the screen (dsiText.ts): <Verdict> (rule-based) → <FactRow> (the three groups + no read)
  * → the names per group and today's exceptions → what is missing. Page 2: <AiBox> only when the coach asked for the AI
  * explanation on screen (always labelled, never split) → one row per player → the method. Then how much of the strength comes in
- * a short time (imtpShortText) and strength and power in total and per kg (relPowerText), both shown only. Last page: the raw tests.
+ * a short time (imtpShortText) and strength and power in total and per kg (relPowerText) with the tip where DSI does not agree (dsiPowerTip), all shown only. Last page: the raw tests.
  * The thirds are a training emphasis, never a readiness colour, so no traffic-light tone anywhere.
  *
  * Styling: shared MicroPulse PDF kit (src/components/pdf/brand.tsx).
@@ -16,6 +16,7 @@ import {
   DSI_GROUPS, DSI_MISSING, DSI_NO_READ, DSI_SCOPE_LINE, dsiConfidence, dsiCounterfactual, dsiDoesWhat, dsiExceptionWord,
   dsiExceptions, dsiFmt, dsiMethodText, dsiShortNames, dsiVerdict, type DsiLang,
 } from "@/lib/micropulse/strengthProgramming/dsiText";
+import { TIP_TITLE, dsiPowerTips, tipHeadline, tipLine, tipNote } from "@/lib/micropulse/strengthProgramming/dsiPowerTip";
 import { SHORT_GROUP_TEXT, shortConfidence, shortHeadline, shortMethod, shortNeed, shortRows } from "@/lib/micropulse/strengthProgramming/imtpShortText";
 import { SHORT_GROUPS } from "@/lib/micropulse/strengthProgramming/imtpShortTime";
 import { POWER_COLS, POWER_TITLE, powerConfidence, powerFacts, powerHeadline, powerMethod, powerRead, powerValue } from "@/lib/micropulse/strengthProgramming/relPowerText";
@@ -33,6 +34,10 @@ export function DsiDoc({ o, teamName, lang, ai }: { o: DsiOverview; teamName: st
   const conf = dsiConfidence(o, lang);
   const read = o.players.filter((p) => p.tier);
   const missing = o.players.filter((p) => !p.tier);
+  const tips = dsiPowerTips(o);
+  const tipLineShort = tips.length
+    ? [`${T("Worth a look", "Vert að skoða")} (${tips.length}) - ${endDot(tips.map((t) => firstName(t.p)).join(", "))} ${T("DSI and the per-kg numbers do not agree: see after the per-kg table.", "DSI og tölurnar á kg fara ekki saman: sjá á eftir töflunni á kg.")}`]
+    : [];
   const title = T("Jump vs strength (DSI)", "Stökk vs styrkur (DSI)");
 
   const groupLines = DSI_GROUPS.map((g) => {
@@ -113,7 +118,7 @@ export function DsiDoc({ o, teamName, lang, ai }: { o: DsiOverview; teamName: st
           ...DSI_GROUPS.map((g) => ({ value: String(read.filter((p) => p.tier === g.tier && !dsiExceptions(o, g.tier).includes(p)).length), label: L(g.title), sub: L(g.body) })),
           { value: String(missing.length), label: L(DSI_NO_READ.title), sub: L(DSI_NO_READ.body) },
         ]} />
-        <Bullets items={[...groupLines, noReadLine]} split />
+        <Bullets items={[...groupLines, noReadLine, ...tipLineShort]} split />
 
         {missing.length > 0 ? (
           <Section title={T("What is missing", "Hvað vantar")} mt={6}>
@@ -199,6 +204,15 @@ export function DsiDoc({ o, teamName, lang, ai }: { o: DsiOverview; teamName: st
             />
             <Body size={8.25} mt={6}>{powerMethod(lang)}</Body>
             <Provenance>{`${T("Evidence", "Heimildir")}: ${o.power.evidence}`}</Provenance>
+          </Section>
+        ) : null}
+
+        {tips.length > 0 ? (
+          <Section title={L(TIP_TITLE)} mt={6}>
+            <Body bold>{tipHeadline(tips, lang)}</Body>
+            <View style={{ height: 4 }} />
+            <Bullets items={tips.map((t) => `${t.p.name} - ${tipLine(t, o, lang)}`)} split size={8.25} />
+            <Body size={7.5} mt={3}>{tipNote(lang)}</Body>
           </Section>
         ) : null}
 

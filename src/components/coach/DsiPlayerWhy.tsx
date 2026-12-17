@@ -8,13 +8,15 @@
 
 import type { DsiOverview, DsiOverviewPlayer } from "@/lib/micropulse/strengthProgramming/dsiOverview";
 import { dsiFmt, dsiPlayerWhy, type DsiLang } from "@/lib/micropulse/strengthProgramming/dsiText";
+import { TIP_LABEL, dsiPowerTipFor, tipLine } from "@/lib/micropulse/strengthProgramming/dsiPowerTip";
 import { shortChange, shortLine } from "@/lib/micropulse/strengthProgramming/imtpShortText";
 import { DSI_TIER_STYLE } from "@/components/coach/dsiTierStyle";
 
 export default function DsiPlayerWhy({ p, o, lang }: { p: DsiOverviewPlayer; o: DsiOverview; lang: DsiLang }) {
   const w = dsiPlayerWhy(p, o, lang);
   if (!w || !p.tier) return null;
-  const { T, nN } = dsiFmt(lang);
+  const { T, L, nN } = dsiFmt(lang);
+  const tip = dsiPowerTipFor(p, o);
   const bar = (label: string, value: number | null, pct: number, cls: string) => (
     <div className="grid items-center gap-2 text-[12px]" style={{ gridTemplateColumns: "minmax(84px,110px) minmax(0,1fr) auto" }}>
       <span className="text-slate-600">{label}</span>
@@ -33,6 +35,7 @@ export default function DsiPlayerWhy({ p, o, lang }: { p: DsiOverviewPlayer; o: 
         {w.lines.map((l, i) => <li key={i}>{l}</li>)}
       </ul>
       {p.short && o.shortTeam && <p className="text-slate-700"><span className="font-semibold text-slate-900">{T("In a short time: ", "Á stuttum tíma: ")}</span>{shortLine(p.short, o.shortTeam, lang)} {shortChange(p.short, lang)}</p>}
+      {tip && <p className="text-slate-700"><span className="font-semibold text-slate-900">{L(TIP_LABEL)}</span>{tipLine(tip, o, lang)}</p>}
       <div className="space-y-0.5 border-t border-slate-200 pt-2 text-[12px] text-slate-500">
         {w.tests.map((l, i) => <div key={i}>{l}</div>)}
         <div><span className="font-semibold text-slate-700">{T("Confidence", "Vissa")}:</span> {w.confidence.text}</div>
