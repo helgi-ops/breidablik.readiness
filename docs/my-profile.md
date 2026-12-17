@@ -34,6 +34,8 @@ English. English only, by the coach's call, also when the app is set to Icelandi
   (GPS is paid), never marked "old".
 - Force-plate reads follow the coach side: CMJ mean of the test's jumps; IMTP failed pulls (< 70% of the test's best)
   out; ForceFrame hip tests split into adduction / abduction from the raw pads, groin = adduction.
+- Pull strength also shows max force (N) and the share of it reached in 0.1 and 0.2 s (`imtpShortTime`, the same read as
+  the coach's DSI page, without the team's middle). Shown only: no mark, no better / worse, since one test's pulls differ a lot.
 - A result older than 6 months is marked "Old result".
 
 ## Code

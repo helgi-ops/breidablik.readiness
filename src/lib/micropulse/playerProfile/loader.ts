@@ -14,7 +14,8 @@ import "server-only";
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
-import { batteryMetricMean, BATTERY_CODES, imtpAcceptedTrialRows } from "@/lib/integrations/vald/battery";
+import { batteryMetricMean, BATTERY_CODES, imtpAcceptedTrialRows, isPlausibleNkg } from "@/lib/integrations/vald/battery";
+import { IMTP_SHORT_CODES, imtpShortFromRows } from "@/lib/micropulse/strengthProgramming/imtpShortTime";
 import { aggregateTrialsByTest, type TrialMetricRow } from "@/lib/micropulse/vald/trialAggregate";
 import { resolveBenchmarkPop } from "@/lib/micropulse/vald/benchmarks";
 import { isHipForceFrameTest } from "@/lib/micropulse/vald/groinStrength";
@@ -53,7 +54,7 @@ async function fetchTestRows(sb: SupabaseClient, playerIds: string[]): Promise<{
     fetchAllPages<Row>((a, b) => sb.from("vald_test_metrics")
       .select("id, microplayer_id, raw_test_id, test_timestamp, trial_number, metric_code, limb, value")
       .in("microplayer_id", playerIds).eq("test_type", "IMTP")
-      .in("metric_code", [...BATTERY_CODES.imtpPeakForce, ...BATTERY_CODES.imtpRelForcePeak])
+      .in("metric_code", [...BATTERY_CODES.imtpPeakForce, ...BATTERY_CODES.imtpRelForcePeak, ...IMTP_SHORT_CODES])
       .order("id").range(a, b)),
     fetchAllPages<Row>((a, b) => sb.from("vald_nordbord_results")
       .select("id, microplayer_id, test_timestamp, left_peak_force_n, right_peak_force_n, is_valid")
@@ -101,7 +102,7 @@ function testMetricsFromRows(rows: TestRows, pop: ReturnType<typeof resolveBench
     const accepted = imtpAcceptedTrialRows(rowsIn);
     const rel = batteryMetricMean(accepted, BATTERY_CODES.imtpRelForcePeak, "Trial") ?? batteryMetricMean(accepted, BATTERY_CODES.imtpRelForcePeak, "Both");
     const peak = batteryMetricMean(accepted, BATTERY_CODES.imtpPeakForce, "Trial") ?? batteryMetricMean(accepted, BATTERY_CODES.imtpPeakForce, "Both");
-    return { date: (rowsIn[0]?.test_timestamp ?? "").slice(0, 10), relPeakForceNkg: rel == null ? null : Number(rel.toFixed(1)), peakForceN: peak };
+    return { date: (rowsIn[0]?.test_timestamp ?? "").slice(0, 10), relPeakForceNkg: isPlausibleNkg(rel) ? Number(rel.toFixed(1)) : null, peakForceN: peak, short: imtpShortFromRows(accepted) };
   }).filter((x) => x.date);
 
   const nordic: LimbTest[] = rows.nordic

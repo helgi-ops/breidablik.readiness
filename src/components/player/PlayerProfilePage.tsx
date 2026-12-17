@@ -132,6 +132,17 @@ function ResultCard({ card }: { card: ProfileCard }) {
         ) : null}
       </div>
 
+      {card.stats?.length ? (
+        <dl className="mt-2 grid grid-cols-3 gap-2">
+          {card.stats.map((s) => (
+            <div key={s.label} className="flex flex-col-reverse rounded-xl bg-zinc-50 px-2.5 py-1.5">
+              <dt className="text-[11px] leading-snug text-zinc-500">{s.label}</dt>
+              <dd className="font-display text-[15px] font-bold tabular-nums text-zinc-900">{s.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+
       <p className="mt-2 text-[14px] font-semibold leading-snug text-zinc-900">{card.verdict}</p>
       {card.facts.length ? (
         <ul className="mt-1.5 space-y-1 text-[13px] leading-snug text-zinc-700">

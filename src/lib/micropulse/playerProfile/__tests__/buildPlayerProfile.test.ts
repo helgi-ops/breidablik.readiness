@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildPlayerProfile, buildProfileCard, profileDate, type ProfileMetricInput } from "../buildPlayerProfile";
-import { cmjMetrics, enduranceMetrics, limbMetrics, sprintMetrics, topSpeedMetric } from "../adapters";
+import { cmjMetrics, enduranceMetrics, imtpMetric, limbMetrics, sprintMetrics, topSpeedMetric } from "../adapters";
 
 const TODAY = "2026-12-07";
 
@@ -81,6 +81,24 @@ describe("adapters", () => {
     expect(c.verdict).toBe("Your top speed: 29.8 km/h, your 3rd-fastest day in the last 12 months.");
     const p = buildPlayerProfile([top, ...sprintMetrics(sprint([["2026-10-01", 1.75]]), "male_football")], TODAY, { gpsCardKeys: ["top_speed"] });
     expect(p.verdict).toBe("1 test result on record. Latest: 10 m sprint 1.750 s on 1 Oct 2026, your first one.");
+  });
+
+  it("pull: max force and the share of it in 0.1 / 0.2 s, own tests only, not judged (2026-12-17)", () => {
+    const short = (pct200: number) => ({ pct100: 25.2, pct200, lo200: 22, hi200: 48, pulls: 3 });
+    const m = imtpMetric([
+      { date: "2026-12-04", relPeakForceNkg: 37.6, peakForceN: 3124.4, short: short(35.2) },
+      { date: "2026-06-01", relPeakForceNkg: 35, peakForceN: 2900, short: short(41) },
+    ], "male_football")!;
+    const c = buildProfileCard(m, TODAY)!;
+    expect(c.stats).toEqual([{ label: "Max force", value: "3,124 N" }, { label: "of it in 0.1 s", value: "25%" }, { label: "of it in 0.2 s", value: "35%" }]);
+    expect(c.facts).toHaveLength(3); // the change since the last test, the share, the research band
+    expect(c.facts[1]).toMatch(/^You reach 35% of your own max force in the first 0.2 s/);
+    const notes = c.notes.join(" ");
+    expect(notes).toContain("ranged from 22% to 48%");
+    expect(notes).toContain("35% (4 Dec 2026), 41% (1 Jun 2026)");
+    expect(JSON.stringify(c)).not.toMatch(/team|squad|percentile/i);
+    // an older test without the early values: the max force only
+    expect(buildProfileCard(imtpMetric([{ date: "2026-12-04", relPeakForceNkg: 30, peakForceN: 2400 }], "male_football")!, TODAY)!.stats).toEqual([{ label: "Max force", value: "2,400 N" }]);
   });
 
   it("Nordic shows the weaker side and the 10–15% rule of thumb", () => {

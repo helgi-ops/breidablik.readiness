@@ -46,6 +46,8 @@ export type ProfileMetricInput = {
   change?: ChangeMark | null;
   /** A published group or band for the latest value, already worded, with its citation. */
   reference?: { text: string; citation: string | null } | null;
+  /** Small numbers from the same test, right under the result (e.g. max force and the share of it reached early). Not judged. */
+  stats?: { label: string; value: string }[];
   /** Extra plain facts shown without a click (e.g. left vs right). */
   extraFacts?: string[];
   /** Caveats and how-it-is-counted lines behind "Behind the numbers". */
@@ -69,6 +71,7 @@ export type ProfileCard = {
   how: string;
   value: string;
   date: string;
+  stats: { label: string; value: string }[];
   verdict: string;
   facts: string[];
   confidence: string;
@@ -251,6 +254,7 @@ export function buildProfileCard(m: ProfileMetricInput, todayIso: string): Profi
     how: m.how,
     value: fmt(latest.value),
     date: latest.date,
+    stats: m.stats ?? [],
     verdict,
     facts: facts.slice(0, 3),
     confidence,

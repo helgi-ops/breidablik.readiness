@@ -14,6 +14,7 @@
  */
 
 import type { AthleteSignalSet, MetricSample } from "./athleteProfile";
+import { isPlausibleNkg } from "@/lib/integrations/vald/battery";
 import { computeMechanicalPower, type MechRow } from "@/lib/micropulse/load/mechanicalPower";
 import { computePeakIntensity, type PeakRow } from "@/lib/micropulse/load/peakIntensity";
 import type { ClockGrid } from "@/lib/micropulse/directionalSignature";
@@ -261,7 +262,7 @@ export function reduceImtp(rows: ImtpMetricRow[], bodyMassKg: Map<string, number
     .map(([date, d]) => ({ date, value: round(d.reduce((a, r) => a + r.value!, 0) / d.length, 1) }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  const rel = groupBy(use.filter((r) => r.metric_code === IMTP_REL_CODE), (r) => r.microplayer_id);
+  const rel = groupBy(use.filter((r) => r.metric_code === IMTP_REL_CODE && isPlausibleNkg(r.value)), (r) => r.microplayer_id);
   const abs = groupBy(use.filter((r) => r.metric_code === IMTP_ABS_CODE), (r) => r.microplayer_id);
   const perKgCount = new Set([...rel.keys(), ...[...abs.keys()].filter((pid) => isNum(bodyMassKg.get(pid)))]).size;
   const usePerKg = perKgCount > 0 && perKgCount >= abs.size;

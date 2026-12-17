@@ -17,7 +17,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { mergeSpeedDays } from "@/lib/micropulse/nearMaxExposure";
 import { aggregateTrialsByTest } from "@/lib/micropulse/vald/trialAggregate";
-import { BATTERY_CODES, batteryMetricMean } from "@/lib/integrations/vald/battery";
+import { BATTERY_CODES, batteryMetricMean, isPlausibleNkg } from "@/lib/integrations/vald/battery";
 import { GPS_SOURCES } from "./loader";
 import { goalResults, goalResultsForPlans, goalSessionMarks, playerGoalHistoryRows, teamGoalTestCandidates } from "./store";
 import { buildGoalTestDue, inTestWindow, type GoalTestDue } from "./testsDue";
@@ -111,7 +111,7 @@ export async function valdImtpResults(sb: Sb, playerId: string, startDate: strin
     const v = batteryMetricMean(vals, BATTERY_CODES.imtpRelForcePeak, "Trial") ?? batteryMetricMean(vals, BATTERY_CODES.imtpRelForcePeak, "Both");
     const n = vals.filter((r) => r.limb === "Trial").length || 1;
     return { id: `vald:${k}`, date: rows[0].test_timestamp.slice(0, 10), nkg: v, n };
-  }).filter((t): t is { id: string; date: string; nkg: number; n: number } => t.nkg != null && t.nkg > 0)
+  }).filter((t): t is { id: string; date: string; nkg: number; n: number } => isPlausibleNkg(t.nkg))
     .sort((a, b) => b.date.localeCompare(a.date)); // newest first, as the jump read
   const out: GoalResult[] = [];
   const base = tests.find((t) => t.date >= from && t.date <= addDays(startDate, 6));

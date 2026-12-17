@@ -61,6 +61,11 @@ describe("reduceImtp", () => {
     expect(m.get("a")!.max_strength).toMatchObject({ value: 27, unit: "N/kg", sampleSize: 2 });
   });
 
+  it("leaves out a per-kg value no player can pull (the plate had no body mass, 2026-12-17)", () => {
+    const m = reduceImtp([row("a", "ISO_BM_REL_FORCE_PEAK", 2224, "Trial"), row("a", "ISO_BM_REL_FORCE_PEAK", 28, "Trial", "2026-07-01T10:01:00Z")]);
+    expect(m.get("a")!.max_strength).toMatchObject({ value: 28, sampleSize: 1 });
+  });
+
   it("takes the latest test day and keeps every day on the trend series", () => {
     const m = reduceImtp([
       row("a", "ISO_BM_REL_FORCE_PEAK", 24, "Trial", "2026-01-10T10:00:00Z"),

@@ -146,6 +146,13 @@ export function batteryMetricMean(
 }
 
 /**
+ * A pull per kg above this is a weighing error, not strength (2026-12-17): one test stored 2,224 N/kg because the plate
+ * had no body mass for it. The highest real value on file is 39.6, so the cut sits far above any player. MicroPulse's rule.
+ */
+export const IMTP_MAX_NKG = 80;
+export const isPlausibleNkg = (v: number | null | undefined): v is number => typeof v === "number" && v > 0 && v <= IMTP_MAX_NKG;
+
+/**
  * IMTP trial acceptance (2026-12-04): a pull whose peak force is under 70 % of the best pull of the same test is a failed
  * / aborted trial (false start, slipped grip) and is left out of every trial mean (all metrics and limbs of that trial).
  * The 70 % is MicroPulse's rule. Comfort et al. 2019 (Strength Cond J 41(2):57–79) ask testers to repeat pulls until peak

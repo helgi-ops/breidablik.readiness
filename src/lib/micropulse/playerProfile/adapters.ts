@@ -218,7 +218,11 @@ function isoMinusDays(iso: string, n: number): string {
 // ── Force plates: jump, pull, hamstring, groin ─────────────────────────────────────────────────────────────────────
 
 export type CmjTest = { date: string; jumpHeightCm: number | null; rsiMod: number | null; relPeakPowerWkg: number | null };
-export type ImtpTest = { date: string; relPeakForceNkg: number | null; peakForceN: number | null };
+export type ImtpTest = {
+  date: string; relPeakForceNkg: number | null; peakForceN: number | null;
+  /** Share of the player's own max force reached at 0.1 / 0.2 s (imtpShortTime, the same read as the coach's DSI page). */
+  short?: { pct100: number; pct200: number; lo200: number; hi200: number; pulls: number } | null;
+};
 export type LimbTest = { date: string; leftN: number | null; rightN: number | null };
 
 /** A short "Name YYYY" citation, or null when the stored source is a description rather than a study. */
@@ -292,16 +296,36 @@ export function cmjMetrics(tests: CmjTest[], pop: PopKey): ProfileMetricInput[] 
   return out;
 }
 
+/** What the % is, how much it moves, the player's own earlier tests and what trains it. Own history only. */
+function imtpShareNotes(tests: ImtpTest[], s: NonNullable<ImtpTest["short"]>): string[] {
+  const pc = (x: number) => `${Math.round(x)}%`;
+  const all = tests.filter((t) => t.short).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+  return [
+    "The % is the force you have reached after 0.1 and 0.2 seconds, as a share of your own highest force in the same pull. It is counted above your body weight; the max force in N includes it.",
+    ...(s.pulls > 1 ? [`Your ${s.pulls} pulls in this test ranged from ${pc(s.lo200)} to ${pc(s.hi200)} at 0.2 s. It changes a lot from pull to pull, so look at several tests, not one.`] : []),
+    ...(all.length > 1 ? [`At 0.2 s in your tests: ${all.map((t) => `${pc(t.short!.pct200)} (${profileDate(t.date)})`).join(", ")}. If your max force goes up, the % can fall even when you are no slower.`] : []),
+    "Both explosive and heavy strength training can make force come faster (Maffiuletti 2016). In a 12-week trial, short explosive efforts raised the early force, while slow heavy ones raised the max force more (Balshaw 2016).",
+  ];
+}
+
 export function imtpMetric(tests: ImtpTest[], pop: PopKey): ProfileMetricInput | null {
   const rel = perDay(tests, (t) => t.relPeakForceNkg);
   if (!rel.length) return null;
   const latest = [...rel].sort((a, b) => b.date.localeCompare(a.date))[0];
-  const peak = tests.find((t) => t.date.slice(0, 10) === latest.date)?.peakForceN ?? null;
+  const sameDay = tests.filter((t) => t.date.slice(0, 10) === latest.date);
+  const test = sameDay.find((t) => t.relPeakForceNkg === latest.value) ?? sameDay[0];
+  const peak = test?.peakForceN ?? null;
+  const s = test?.short ?? null;
+  const pc = (x: number) => `${Math.round(x)}%`;
   return {
     copyKey: "imtp", key: "imtp", how: HOW_MEASURED.forceplatesPull, unit: "N/kg", decimals: 1, lowerIsBetter: false,
     history: rel, change: PB_PULL, reference: valdReference("imtpRelForceNkg", latest.value, pop),
-    extraFacts: peak != null ? [`Your peak pull: ${Math.round(peak).toLocaleString("en-GB")} N.`] : [],
-    notes: ["Peak force divided by your body weight in kilos, so a lighter and a heavier player can be compared. Pulls under 70% of your best that day are left out.", ...valdNote("imtpRelForceNkg", latest.value, pop)],
+    stats: [
+      ...(peak != null ? [{ label: "Max force", value: `${Math.round(peak).toLocaleString("en-GB")} N` }] : []),
+      ...(s ? [{ label: "of it in 0.1 s", value: pc(s.pct100) }, { label: "of it in 0.2 s", value: pc(s.pct200) }] : []),
+    ],
+    extraFacts: s ? [`You reach ${pc(s.pct200)} of your own max force in the first 0.2 s. That shows how fast you switch your strength on, not how strong you are.`] : [],
+    notes: [...(s ? imtpShareNotes(tests, s) : []), "Peak force divided by your body weight in kilos, so a lighter and a heavier player can be compared. Pulls under 70% of your best that day are left out.", ...valdNote("imtpRelForceNkg", latest.value, pop)],
   };
 }
 
