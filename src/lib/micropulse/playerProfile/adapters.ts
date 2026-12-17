@@ -217,7 +217,7 @@ function isoMinusDays(iso: string, n: number): string {
 
 // ── Force plates: jump, pull, hamstring, groin ─────────────────────────────────────────────────────────────────────
 
-export type CmjTest = { date: string; jumpHeightCm: number | null; rsiMod: number | null; relPeakPowerWkg: number | null };
+export type CmjTest = { date: string; jumpHeightCm: number | null; rsiMod: number | null; relPeakPowerWkg: number | null; /** Peak power in watts, same test. */ peakPowerW?: number | null };
 export type ImtpTest = {
   date: string; relPeakForceNkg: number | null; peakForceN: number | null;
   /** Share of the player's own max force reached at 0.1 / 0.2 s (imtpShortTime, the same read as the coach's DSI page). */
@@ -262,6 +262,15 @@ function perDay<T extends { date: string }>(tests: T[], value: (t: T) => number 
   return bestPerDay(rows, false);
 }
 
+/** The total (N or W) behind each day's per-kilo value, from the same test as that value. */
+function totalsFor<T extends { date: string }>(tests: T[], history: { date: string; value: number }[], perKg: (t: T) => number | null, total: (t: T) => number | null | undefined): { date: string; value: number }[] {
+  return history.flatMap((h) => {
+    const v = tests.find((t) => t.date.slice(0, 10) === h.date && perKg(t) === h.value);
+    const x = v ? total(v) : null;
+    return fin(x) && x > 0 ? [{ date: h.date, value: x }] : [];
+  });
+}
+
 export function cmjMetrics(tests: CmjTest[], pop: PopKey): ProfileMetricInput[] {
   const out: ProfileMetricInput[] = [];
   const latestOf = (h: { date: string; value: number }[]) => [...h].sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -287,9 +296,11 @@ export function cmjMetrics(tests: CmjTest[], pop: PopKey): ProfileMetricInput[] 
   const power = perDay(tests, (t) => t.relPeakPowerWkg);
   if (power.length) {
     const l = latestOf(power);
+    const totals = totalsFor(tests, power, (t) => t.relPeakPowerWkg, (t) => t.peakPowerW);
+    const watts = totals.find((t) => t.date === l.date)?.value;
     out.push({
       copyKey: "cmj_power", key: "cmj_power", how: HOW_MEASURED.forceplates, unit: "W/kg", decimals: 1, lowerIsBetter: false,
-      history: power, change: POWER_CHANGE, reference: valdReference("cmjRelPeakPowerWkg", l.value, pop),
+      history: power, totals, stats: watts != null ? [{ label: "Power in total", value: `${Math.round(watts).toLocaleString("en-GB")} W` }] : [], change: POWER_CHANGE, reference: valdReference("cmjRelPeakPowerWkg", l.value, pop),
       notes: ["Peak power in watts divided by your body weight in kilos.", ...valdNote("cmjRelPeakPowerWkg", l.value, pop)],
     });
   }
@@ -319,7 +330,7 @@ export function imtpMetric(tests: ImtpTest[], pop: PopKey): ProfileMetricInput |
   const pc = (x: number) => `${Math.round(x)}%`;
   return {
     copyKey: "imtp", key: "imtp", how: HOW_MEASURED.forceplatesPull, unit: "N/kg", decimals: 1, lowerIsBetter: false,
-    history: rel, change: PB_PULL, reference: valdReference("imtpRelForceNkg", latest.value, pop),
+    history: rel, totals: totalsFor(tests, rel, (t) => t.relPeakForceNkg, (t) => t.peakForceN), change: PB_PULL, reference: valdReference("imtpRelForceNkg", latest.value, pop),
     stats: [
       ...(peak != null ? [{ label: "Max force", value: `${Math.round(peak).toLocaleString("en-GB")} N` }] : []),
       ...(s ? [{ label: "of it in 0.1 s", value: pc(s.pct100) }, { label: "of it in 0.2 s", value: pc(s.pct200) }] : []),

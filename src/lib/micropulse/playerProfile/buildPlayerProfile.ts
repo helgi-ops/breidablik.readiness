@@ -19,6 +19,7 @@
  */
 import { QUALITY_WHY, refShort } from "@/lib/micropulse/goalPlan/qualityWhy";
 import type { GoalQuality } from "@/lib/micropulse/goalPlan/types";
+import { buildStrengthPower, type StrengthPower } from "./strengthPower";
 import { SECTION_MISSING, SECTION_ORDER, SECTION_TITLE, TEST_COPY, type ProfileSection } from "./testCopy";
 
 /** A result older than this is marked "old result". */
@@ -43,6 +44,8 @@ export type ProfileMetricInput = {
   lowerIsBetter: boolean;
   /** One value per test day (best or mean of the day, as the adapter decides). */
   history: { date: string; value: number }[];
+  /** The total (N or W) behind a per-kilo value, per test day, for the strength and power table. */
+  totals?: { date: string; value: number }[];
   change?: ChangeMark | null;
   /** A published group or band for the latest value, already worded, with its citation. */
   reference?: { text: string; citation: string | null } | null;
@@ -94,6 +97,8 @@ export type PlayerProfile = {
   confidence: string;
   sections: { key: ProfileSection; title: string; cards: ProfileCard[] }[];
   missing: string[];
+  /** Pull and jump power in total and per kilo, own results only; null without a test that has both. */
+  strengthPower: StrengthPower | null;
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -285,6 +290,7 @@ export function buildPlayerProfile(metrics: ProfileMetricInput[], todayIso: stri
       confidence: "",
       sections: [],
       missing,
+      strengthPower: null,
     };
   }
 
@@ -319,5 +325,5 @@ export function buildPlayerProfile(metrics: ProfileMetricInput[], todayIso: stri
     ? `Based on ${days.size} test day${days.size === 1 ? "" : "s"}${first ? ` since ${profileDate(first)}` : ""}.`
     : "";
 
-  return { present: true, verdict, facts: facts.slice(0, 3), confidence, sections, missing };
+  return { present: true, verdict, facts: facts.slice(0, 3), confidence, sections, missing, strengthPower: buildStrengthPower(metrics, todayIso) };
 }

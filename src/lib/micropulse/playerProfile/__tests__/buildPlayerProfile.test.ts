@@ -101,6 +101,21 @@ describe("adapters", () => {
     expect(buildProfileCard(imtpMetric([{ date: "2026-12-04", relPeakForceNkg: 30, peakForceN: 2400 }], "male_football")!, TODAY)!.stats).toEqual([{ label: "Max force", value: "2,400 N" }]);
   });
 
+  it("strength and power in total and per kilo: one test per row, own results only (2026-12-17)", () => {
+    const cmj = (date: string, w: number | null, wkg: number) => ({ date, jumpHeightCm: 44, rsiMod: 0.48, relPeakPowerWkg: wkg, peakPowerW: w });
+    const metrics = [
+      ...cmjMetrics([cmj("2026-12-03", 4286.4, 58.9), cmj("2026-12-03", 3900, 53), cmj("2026-04-01", null, 55)], "male_football"),
+      imtpMetric([{ date: "2026-12-08", relPeakForceNkg: 31, peakForceN: 2271 }, { date: "2026-06-01", relPeakForceNkg: 29.8, peakForceN: 2200 }], "male_football")!,
+    ];
+    const t = buildPlayerProfile(metrics, TODAY).strengthPower!;
+    expect(t.rows.map((r) => [r.name, r.total, r.perKg, r.previous])).toEqual([
+      ["Pull strength", "2,271 N", "31.0 N/kg", "2,200 N · 29.8 N/kg (1 Jun 2026)"],
+      ["Jump power", "4,286 W", "58.9 W/kg", "55.0 W/kg (1 Apr 2026)"],
+    ]);
+    expect(JSON.stringify(t)).not.toMatch(/team|squad|percentile|\d kg/i);
+    expect(buildPlayerProfile([metrics[0]], TODAY).strengthPower).toBeNull();
+  });
+
   it("Nordic shows the weaker side and the 10–15% rule of thumb", () => {
     const [m] = limbMetrics([{ date: "2026-11-01", leftN: 300, rightN: 400 }], [], "male_football");
     const c = buildProfileCard(m, TODAY)!;

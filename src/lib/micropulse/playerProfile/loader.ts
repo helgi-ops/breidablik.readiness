@@ -49,7 +49,7 @@ async function fetchTestRows(sb: SupabaseClient, playerIds: string[]): Promise<{
       .select("id, player_id, test_date, test_type, result_value, source, mas_kmh, split_10m_s")
       .in("player_id", playerIds).order("id").range(a, b)),
     fetchAllPages<Row>((a, b) => sb.from("vald_forcedecks_results")
-      .select("id, microplayer_id, raw_test_id, test_timestamp, test_type, jump_height_cm, rsi_mod, relative_peak_power_w_kg, is_valid")
+      .select("id, microplayer_id, raw_test_id, test_timestamp, test_type, jump_height_cm, rsi_mod, peak_power_w, relative_peak_power_w_kg, is_valid")
       .in("microplayer_id", playerIds).order("id").range(a, b)),
     fetchAllPages<Row>((a, b) => sb.from("vald_test_metrics")
       .select("id, microplayer_id, raw_test_id, test_timestamp, trial_number, metric_code, limb, value")
@@ -85,11 +85,11 @@ function testMetricsFromRows(rows: TestRows, pop: ReturnType<typeof resolveBench
   const trials: TrialMetricRow[] = cmjRows.map((r) => ({
     rawTestId: (r.raw_test_id as string) ?? null,
     testTimestamp: (r.test_timestamp as string) ?? "",
-    metrics: { jumpHeightCm: num(r.jump_height_cm), rsiMod: num(r.rsi_mod), relPeakPowerWkg: num(r.relative_peak_power_w_kg) },
+    metrics: { jumpHeightCm: num(r.jump_height_cm), rsiMod: num(r.rsi_mod), relPeakPowerWkg: num(r.relative_peak_power_w_kg), peakPowerW: num(r.peak_power_w) },
   }));
-  const cmjTests: CmjTest[] = aggregateTrialsByTest(trials, ["jumpHeightCm", "rsiMod", "relPeakPowerWkg"])
+  const cmjTests: CmjTest[] = aggregateTrialsByTest(trials, ["jumpHeightCm", "rsiMod", "relPeakPowerWkg", "peakPowerW"])
     .filter((a) => a.testTimestamp)
-    .map((a) => ({ date: a.testTimestamp.slice(0, 10), jumpHeightCm: a.metrics.jumpHeightCm, rsiMod: a.metrics.rsiMod, relPeakPowerWkg: a.metrics.relPeakPowerWkg }));
+    .map((a) => ({ date: a.testTimestamp.slice(0, 10), jumpHeightCm: a.metrics.jumpHeightCm, rsiMod: a.metrics.rsiMod, relPeakPowerWkg: a.metrics.relPeakPowerWkg, peakPowerW: a.metrics.peakPowerW }));
 
   // IMTP: per test, failed pulls out, then the trial mean.
   const imtpByTest = new Map<string, ImtpRow[]>();

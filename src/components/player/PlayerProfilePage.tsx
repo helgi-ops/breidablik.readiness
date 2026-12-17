@@ -18,6 +18,7 @@ import { getSupabaseClient } from "@/lib/supabaseClient";
 import ClientErrorBoundary from "@/components/util/ClientErrorBoundary";
 import PlayerIntervalSessionCard from "@/components/player/PlayerIntervalSessionCard";
 import PlayerPersonalBestCard from "@/components/player/PlayerPersonalBestCard";
+import type { StrengthPower } from "@/lib/micropulse/playerProfile/strengthPower";
 import { profileDate, RETEST_PILL, type PlayerProfile, type ProfileCard, type RetestStatus } from "@/lib/micropulse/playerProfile/buildPlayerProfile";
 
 // A test result, not a readiness colour: worse is amber (caution), never red, and the word is always shown.
@@ -69,6 +70,8 @@ export default function PlayerProfilePage() {
 
 /** The page body, given the built profile (split out so it can be rendered without a login). */
 export function ProfileView({ profile }: { profile: PlayerProfile }) {
+  // The strength and power table closes the Strength section, or Jump & power when there is no strength test.
+  const powerAfter = profile.sections.some((s) => s.key === "strength") ? "strength" : "jump";
   return (
     <div className="space-y-4" data-player-card="my-profile">
       <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5">
@@ -93,6 +96,9 @@ export function ProfileView({ profile }: { profile: PlayerProfile }) {
           {s.cards.map((c) => (
             <ClientErrorBoundary key={c.key}><ResultCard card={c} /></ClientErrorBoundary>
           ))}
+          {profile.strengthPower && s.key === powerAfter ? (
+            <ClientErrorBoundary><StrengthPowerCard t={profile.strengthPower} /></ClientErrorBoundary>
+          ) : null}
         </section>
       ))}
 
@@ -108,6 +114,51 @@ export function ProfileView({ profile }: { profile: PlayerProfile }) {
         Want to improve one of these? Choose an 8-week plan under My goal on Today. Rules work these numbers out; no AI
         writes them.
       </p>
+    </div>
+  );
+}
+
+/** Pull and jump power side by side, in total and per kilo. Own results only, not judged. */
+function StrengthPowerCard({ t }: { t: StrengthPower }) {
+  return (
+    <div data-player-card="profile-strength-power" className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5">
+      <h3 className="text-sm font-bold text-zinc-900">{t.title}</h3>
+      <p className="mt-1 text-[14px] font-semibold leading-snug text-zinc-900">{t.headline}</p>
+      <table className="mt-2 w-full text-left">
+        <thead>
+          <tr className="text-[11px] text-zinc-500">
+            <th scope="col" className="pb-1 font-normal">Latest test</th>
+            <th scope="col" className="pb-1 text-right font-normal">In total</th>
+            <th scope="col" className="pb-1 text-right font-normal">Per kilo</th>
+          </tr>
+        </thead>
+        {t.rows.map((r) => (
+          <tbody key={r.key} className="border-t border-zinc-200">
+            <tr>
+              <th scope="row" className="pt-2 pr-2 text-[13px] font-semibold text-zinc-900">
+                {r.name}
+                <span className="block text-[11px] font-normal text-zinc-500">{profileDate(r.date)}{r.old ? " · old result" : ""}</span>
+              </th>
+              <td className="whitespace-nowrap pt-2 text-right align-top font-display text-[16px] font-bold tabular-nums text-zinc-900">{r.total}</td>
+              <td className="whitespace-nowrap pt-2 pl-3 text-right align-top font-display text-[16px] font-bold tabular-nums text-zinc-900">{r.perKg}</td>
+            </tr>
+            <tr><td colSpan={3} className="pb-2 text-[12px] tabular-nums text-zinc-500">{r.previous ? `Test before: ${r.previous}` : "First test: your starting point."}</td></tr>
+          </tbody>
+        ))}
+      </table>
+      <ul className="mt-1.5 space-y-1 text-[13px] leading-snug text-zinc-700">
+        {t.facts.map((f) => (
+          <li key={f} className="flex gap-2"><span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-zinc-400" aria-hidden /><span>{f}</span></li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[11px] text-zinc-500">{t.confidence}</p>
+      <details className="mt-3 group/behind">
+        <summary className="flex cursor-pointer select-none list-none items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-700">
+          <span className="transition group-open/behind:rotate-90">▸</span>
+          Behind the numbers
+        </summary>
+        <ul className="mt-2 list-inside list-disc space-y-1 rounded-xl border border-zinc-200 bg-zinc-50/60 p-3 text-[12px] leading-relaxed text-zinc-700">{t.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+      </details>
     </div>
   );
 }
