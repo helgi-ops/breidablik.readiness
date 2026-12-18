@@ -11,6 +11,7 @@
  * Shown, never the readiness colour, the load target or the daily decision. Rules, not AI. Pure.
  */
 import { RUN_SHORT_EQ, STARTER_MINUTES, type Bi, type PlayerWeekExposure, type TeamWeekExposure } from "./weekExposure";
+import type { MovementKind } from "./movement";
 
 export type WeekExposureRead = {
   weekStart: string;
@@ -19,6 +20,8 @@ export type WeekExposureRead = {
   soFar: { through: string; nextMatch: string | null; daysLeft: number | null; verdict: Bi; facts: Bi[]; under: string[] } | null;
   /** Player name by id, for the details table (the team's own players). */
   names: Record<string, string>;
+  /** The movement count the week is read in (movement.ts): IMA on Pro units, GPS efforts on Core / Lite. */
+  movement?: MovementKind | null;
 };
 
 const DAY = 86_400_000;

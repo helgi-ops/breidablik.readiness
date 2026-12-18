@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import type { IntensityLib, IntensityRow } from "./index";
 import { DRILL_COLS, ROW_COLS } from "./loader";
+import { withPeriodMinutes } from "./movement";
 import { transferAreasOf } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { inSpace, type WhyDrill } from "./why";
 
@@ -28,13 +29,13 @@ export async function loadSpaceGames(sb: SupabaseClient, teamId: string, drills:
 export async function loadRunsOf(sb: SupabaseClient, teamId: string, drillIds: ReadonlyArray<string>, days: { from?: string; to?: string } = {}): Promise<IntensityRow[]> {
   const out: IntensityRow[] = [];
   for (let i = 0; i < drillIds.length; i += ID_CHUNK) {
-    out.push(...await fetchAllPages<IntensityRow>((f, t) => {
+    out.push(...withPeriodMinutes(await fetchAllPages<IntensityRow>((f, t) => {
       let q = sb.from("player_drill_load").select(ROW_COLS).eq("team_id", teamId).in("drill_id", drillIds.slice(i, i + ID_CHUNK));
       if (days.from) q = q.gte("session_date", days.from);
       if (days.to) q = q.lte("session_date", days.to);
       return q.order("session_date", { ascending: false }).order("period_order", { ascending: true }).order("period_norm", { ascending: true }).order("player_id", { ascending: true })
         .order("source").range(f, t) as unknown as Page<IntensityRow>;
-    }));
+    })));
   }
   return out;
 }

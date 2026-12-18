@@ -78,6 +78,8 @@ export const bothHigh = (s: { hsrPct: number | null; imaPct: number | null }): b
 export type MatchRateRow = { player_id: string; date: string; minutes: number; hsr: number | null; ima: number | null;
   /** The day's distance (m), for the drill's pace against a match (why.ts). Never used for the type. */
   dist?: number | null;
+  /** The day's acceleration + deceleration efforts (GPS, Core / Lite units: movement.ts). Never used for the type. */
+  eff?: number | null;
   /** The day's seconds of fast running in a line and of sharp speed changes and turns (Catapult FMP), for the movement
    *  line (fmp.ts). Never used for the type. */
   fmpRun?: number | null; fmpDyn?: number | null };
@@ -97,17 +99,17 @@ export function indexMatchRates(rows: MatchRateRow[]): MatchRateIndex {
 const daysBefore = (date: string, n: number) => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
 
 /** A player's match level per minute as known before `date` (summed totals ÷ summed minutes); null under the minimum. */
-export function ownMatchRate(rows: ReadonlyArray<MatchRateRow> | undefined, date: string): { hsr: number | null; ima: number | null; dist: number | null; n: number } | null {
+export function ownMatchRate(rows: ReadonlyArray<MatchRateRow> | undefined, date: string): { hsr: number | null; ima: number | null; dist: number | null; eff: number | null; n: number } | null {
   if (!rows?.length) return null;
   const from = daysBefore(date, RATE_LOOKBACK_DAYS);
   const xs = rows.filter((r) => r.date < date && r.date >= from);
   if (xs.length < RATE_MIN_MATCHES) return null;
-  const rate = (k: "hsr" | "ima" | "dist") => {
+  const rate = (k: "hsr" | "ima" | "dist" | "eff") => {
     const has = xs.filter((r) => r[k] != null);
     const min = has.reduce((s, r) => s + r.minutes, 0);
     return has.length >= RATE_MIN_MATCHES && min > 0 ? has.reduce((s, r) => s + (r[k] as number), 0) / min : null;
   };
-  return { hsr: rate("hsr"), ima: rate("ima"), dist: rate("dist"), n: xs.length };
+  return { hsr: rate("hsr"), ima: rate("ima"), dist: rate("dist"), eff: rate("eff"), n: xs.length };
 }
 
 /** One player in a set (or a run): his own numbers per minute and against his own match level. */

@@ -35,6 +35,7 @@ import {
 } from "@/lib/micropulse/drillIntensity";
 import { WEEK_GOAL_LABEL, WEEK_STATUS_TEXT, type DrillWeek } from "@/lib/micropulse/drillIntensity/week";
 import { EXPOSURE_METHOD, exposureOrder, exposureStatus, weekStarts, type WeekExposureRead } from "@/lib/micropulse/drillIntensity/weekExposureRead";
+import { CUT_PERIODS_HELP, EFFORTS_METHOD, MOVEMENT_LABEL, sessionsComeWhole, type PeriodShape } from "@/lib/micropulse/drillIntensity/movement";
 import { LOCO_HSR_PCT, IMA_HIGH_PCT, MIXED_HSR_PCT, STIMULUS_LABEL, STIMULUS_METHOD, stimulusReason, type MeasuredStimulus, type StimulusHitRate, type StimulusPlayer, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 
 const CARD = "rounded-2xl bg-white shadow-card";
@@ -172,6 +173,8 @@ function DrillIntensityPage() {
     return v === "ssg" || v === "week" ? v : "compare";
   });
   const [intensity, setIntensity] = React.useState<DrillIntensity | null>(null);
+  /** How the team's GPS sessions are cut, sent only when there is no drill to read (Lite teams: whole sessions). */
+  const [periods, setPeriods] = React.useState<PeriodShape | null>(null);
   const [weeks, setWeeks] = React.useState<{ weeks: DrillWeek[]; method: Bi; exposure: WeekExposureRead[]; citations: string[] } | null>(null);
 
   React.useEffect(() => {
@@ -187,6 +190,7 @@ function DrillIntensityPage() {
         setTeamId((t) => t ?? json.teamId ?? null);
         setTeamName((t) => t ?? json.teamName ?? null);
         setWeeks({ weeks: json.weeks as DrillWeek[], method: json.method as Bi, exposure: (json.exposure ?? []) as WeekExposureRead[], citations: (json.exposureCitations ?? []) as string[] });
+        setPeriods((json.periods ?? null) as PeriodShape | null);
       } catch {
         if (!off) setErr("Could not read the weeks.");
       }
@@ -209,6 +213,7 @@ function DrillIntensityPage() {
         setTeamId((t) => t ?? json.teamId ?? null);
         setTeamName((t) => t ?? json.teamName ?? null);
         setIntensity(json.intensity as DrillIntensity);
+        setPeriods((json.periods ?? null) as PeriodShape | null);
       } catch {
         if (!off) setErr("Could not read the drills.");
       }
@@ -372,6 +377,13 @@ function DrillIntensityPage() {
       {!sel && view === "ssg" && !overview && !err ? <p className="text-[13px] text-slate-500">{T("Reading the small-sided games…", "Les litlu spilin…")}</p> : null}
       {!sel && view === "compare" && !intensity && !err ? <p className="text-[13px] text-slate-500">{T("Reading the drills…", "Les drillin…")}</p> : null}
       {!sel && view === "week" && !weeks && !err ? <p className="text-[13px] text-slate-500">{T("Reading the weeks…", "Les vikurnar…")}</p> : null}
+
+      {!sel && view !== "ssg" && sessionsComeWhole(periods) ? (
+        <section className={`${CARD} border-[#2740e6]/30 p-4 md:p-5`}>
+          <p className="font-mono text-[11px] uppercase tracking-wider text-[#2740e6]">{T("How to get each drill's numbers", "Hvernig hvert drill fær tölur")}</p>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-slate-700">{L(CUT_PERIODS_HELP)}</p>
+        </section>
+      ) : null}
 
       {sel ? (
         <>
@@ -546,6 +558,7 @@ function ExposureStrip({ e, citations, is, L, T }: { e: WeekExposureRead; citati
       <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{sf ? T("The training week against the match — so far", "Æfingavikan á móti leik — hingað til") : T("The training week against the match", "Æfingavikan á móti leik")} · {T("rules compute — not AI", "reglur reikna — ekki AI")}</p>
       <p className="mt-2 font-[family-name:var(--font-display)] text-[19px] font-semibold leading-snug text-slate-900">{L(sf ? sf.verdict : t.verdict)}</p>
       <Facts facts={facts} L={L} />
+      {e.movement === "efforts" ? <p className="mt-2 text-[12px] text-slate-500">{T("Movement here = accelerations + braking from GPS: this team's units send no IMA.", "Hreyfingar hér = hraðaaukningar + hemlanir úr GPS: tæki liðsins senda ekki IMA.")}</p> : null}
       <p className="mt-2 text-[12px] text-slate-500">{L(t.confidence)}</p>
       <div className="mt-2">
         <ShowDetails label={{ EN: "Show details", IS: "Sýna nánar" }}>
@@ -555,7 +568,7 @@ function ExposureStrip({ e, citations, is, L, T }: { e: WeekExposureRead; citati
                 <tr className="border-b border-slate-200 text-left text-slate-500">
                   <th className="py-1.5 pr-3 font-medium">{T("Player", "Leikmaður")}</th>
                   <th className="py-1.5 pr-3 text-right font-medium">{T("Running from training", "Hlaup af æfingum")}</th>
-                  <th className="py-1.5 pr-3 text-right font-medium">{T("Movement from training", "Hreyfingar af æfingum")}</th>
+                  <th className="py-1.5 pr-3 text-right font-medium" title={e.movement ? L(MOVEMENT_LABEL[e.movement]) : undefined}>{e.movement === "efforts" ? T("Accel + braking from training", "Hraðaaukn. + hemlanir af æfingum") : T("Movement from training", "Hreyfingar af æfingum")}</th>
                   <th className="py-1.5 pr-3 text-right font-medium">{T("Running from the match", "Hlaup úr leiknum")}</th>
                   <th className="py-1.5 pr-3 text-right font-medium">{T("Match min", "Mín. í leik")}</th>
                   <th className="py-1.5 pr-3 text-right font-medium">{T("Sessions", "Æfingar")}</th>
@@ -584,6 +597,7 @@ function ExposureStrip({ e, citations, is, L, T }: { e: WeekExposureRead; citati
           </div>
           <p className="mt-2 text-[12px] text-slate-500">{T("In matches of the player's own match level: 1.0 = as much as he does in 90 minutes of a match.", "Í leikjum á við leikmanninn sjálfan: 1,0 = jafn mikið og hann gerir á 90 mínútum í leik.")}</p>
           <p className="mt-2 text-[13px] leading-relaxed text-slate-600">{L(EXPOSURE_METHOD)}</p>
+          {e.movement === "efforts" ? <p className="mt-2 text-[13px] leading-relaxed text-slate-600">{L(EFFORTS_METHOD)}</p> : null}
           {citations.length ? <p className="mt-1 text-[12px] text-slate-500">{T("Sources", "Heimildir")}: {citations.join("; ")}</p> : null}
         </ShowDetails>
       </div>

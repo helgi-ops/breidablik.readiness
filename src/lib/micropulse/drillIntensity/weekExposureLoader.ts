@@ -6,6 +6,8 @@
  *   - A day is his match when match_player_minutes has him playing that day; otherwise the day counts as training,
  *     so a top-up on match day for a player who did not play counts as training.
  *   - His match level: ownMatchRate (stimulus.ts) as known before the week, × 90.
+ *   - Movement in the team's own count (movement.ts): hard IMA on Pro units, acceleration + deceleration efforts on
+ *     Core / Lite units (no IMA) — training and match always in the same count (2026-12-18, roadmap item 4).
  *
  * Team-scoped reads only, only the columns needed (never the raw payload), paged with a unique order.
  */
@@ -13,6 +15,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { DAY_IMA_COLS, dayHardIma } from "./hardIma";
+import { dayEfforts, relabelMovement, teamMovementKind } from "./movement";
 import { indexMatchRates, ownMatchRate } from "./stimulus";
 import { loadMatchRates } from "./loader";
 import { mondayOf } from "./week";
@@ -36,7 +39,7 @@ export async function loadWeekExposure(sb: SupabaseClient, teamId: string, opts:
   type M = { player_id: string; match_date: string; minutes_played: number | string | null; is_dnp: boolean | null };
   const [load, played, sched, rates, players] = await Promise.all([
     fetchAllPages<L>((f, t) =>
-      sb.from("player_external_load_daily").select(`player_id, date, source, velocity_band5_total_distance, velocity_band6_total_distance, ${DAY_IMA_COLS}`)
+      sb.from("player_external_load_daily").select(`player_id, date, source, velocity_band5_total_distance, velocity_band6_total_distance, accel_decel_efforts, ${DAY_IMA_COLS}`)
         .eq("team_id", teamId).gte("date", first).lte("date", today)
         .order("date", { ascending: true }).order("player_id", { ascending: true }).order("source", { ascending: true })
         .range(f, t) as unknown as Page<L>),
@@ -70,12 +73,17 @@ export async function loadWeekExposure(sb: SupabaseClient, teamId: string, opts:
     const n = Number(m.minutes_played);
     if (!m.is_dnp && n > 0) mins.set(`${m.player_id}::${m.match_date}`, n);
   }
+  // The team's movement count, from its own player-days (never the plan name).
+  const kind = teamMovementKind([...byDay.values()].filter((r) => !keepers.has(r.player_id)).map((r) => ({ ima: dayHardIma(r), efforts: dayEfforts(r) })));
   const weeks = new Map<string, ExposureDay[]>();
   for (const [k, r] of byDay) {
     if (keepers.has(r.player_id)) continue;
     const b5 = num(r.velocity_band5_total_distance), b6 = num(r.velocity_band6_total_distance);
     const m = mins.get(k);
-    const d: ExposureDay = { player_id: r.player_id, date: r.date, isMatch: m != null, matchMinutes: m ?? null, hsr: b5 == null && b6 == null ? null : (b5 ?? 0) + (b6 ?? 0), hardIma: dayHardIma(r) };
+    const d: ExposureDay = { player_id: r.player_id, date: r.date, isMatch: m != null, matchMinutes: m ?? null, hsr: b5 == null && b6 == null ? null : (b5 ?? 0) + (b6 ?? 0), hardIma: kind === "ima" ? dayHardIma(r) : null };
+    // Efforts come on days the speed bands did not (Lite uploads mid-2026): such a day is missing running, not a
+    // session with none — so it is left out rather than read as 0 high-speed metres.
+    if (kind === "efforts") { if (d.hsr == null) continue; d.hardIma = dayEfforts(r); }
     const wk = mondayOf(r.date);
     weeks.set(wk, [...(weeks.get(wk) ?? []), d]);
   }
@@ -90,16 +98,19 @@ export async function loadWeekExposure(sb: SupabaseClient, teamId: string, opts:
     const per90 = new Map<string, MatchPer90>();
     for (const id of new Set(days.map((d) => d.player_id))) {
       const r = ownMatchRate(idx.get(id), weekStart);
-      if (r) per90.set(id, { hsr90: r.hsr == null ? null : r.hsr * 90, ima90: r.ima == null ? null : r.ima * 90, matches: r.n });
+      const mv = kind === "efforts" ? r?.eff : kind === "ima" ? r?.ima : null;
+      if (r) per90.set(id, { hsr90: r.hsr == null ? null : r.hsr * 90, ima90: mv == null ? null : mv * 90, matches: r.n });
     }
-    const team = teamWeekExposure(weekStart, days, per90);
+    const raw = teamWeekExposure(weekStart, days, per90);
+    const team = { ...raw, facts: raw.facts.map((f) => relabelMovement(f, kind)) };
     const inProgress = weekStart === thisWeek && !playedThisWeek;
     if (!team.judgedCount && !inProgress) continue;
     const through = days.reduce((a, d) => (d.date > a ? d.date : a), weekStart);
-    const soFar = inProgress ? soFarRead(team, { through, today, nextMatch, hsr90: new Map([...per90].map(([id, r]) => [id, r.hsr90])) }) : null;
+    const sf = inProgress ? soFarRead(team, { through, today, nextMatch, hsr90: new Map([...per90].map(([id, r]) => [id, r.hsr90])) }) : null;
+    const soFar = sf ? { ...sf, facts: sf.facts.map((f) => relabelMovement(f, kind)) } : null;
     const own: Record<string, string> = {};
     for (const p of team.players) if (names[p.player_id]) own[p.player_id] = names[p.player_id];
-    out.push({ weekStart, team, soFar, names: own });
+    out.push({ weekStart, team, soFar, names: own, movement: kind });
   }
   return out.sort((a, b) => b.weekStart.localeCompare(a.weekStart));
 }

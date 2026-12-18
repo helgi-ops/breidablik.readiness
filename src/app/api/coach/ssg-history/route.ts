@@ -20,7 +20,7 @@ import { getSupabaseServer } from "@/lib/supabaseServer";
 import { requireCoachAccessForTeam } from "@/lib/session-rpe/server";
 import { authErrorToResponse } from "@/lib/auth/httpError";
 import { loadSsgDetail, loadSsgOverview } from "@/lib/micropulse/ssgHistory/loader";
-import { loadDrillIntensity } from "@/lib/micropulse/drillIntensity/loader";
+import { loadDrillIntensity, loadPeriodShape } from "@/lib/micropulse/drillIntensity/loader";
 import { loadDrillWeeks } from "@/lib/micropulse/drillIntensity/weekLoader";
 import { WEEK_METHOD } from "@/lib/micropulse/drillIntensity/week";
 import { loadWeekExposure } from "@/lib/micropulse/drillIntensity/weekExposureLoader";
@@ -49,7 +49,9 @@ export async function GET(req: Request) {
 
     if (params.get("view") === "weeks") {
       const [weeks, exposure, teamName] = await Promise.all([loadDrillWeeks(sb, teamId), loadWeekExposure(sb, teamId), teamNameOf()]);
-      return NextResponse.json({ ok: true, teamId, teamName, weeks, method: WEEK_METHOD, exposure, exposureCitations: WEEK_EXPOSURE_CITATIONS });
+      // No drill read at all: say how the team's sessions are cut (whole sessions = cut drills into periods).
+      const periods = weeks.length ? null : await loadPeriodShape(sb, teamId);
+      return NextResponse.json({ ok: true, teamId, teamName, weeks, method: WEEK_METHOD, exposure, exposureCitations: WEEK_EXPOSURE_CITATIONS, periods });
     }
 
     // `view=week-now` (2026-12-18, Build Session's forecast): this week's training running so far, in matches, for each
@@ -63,7 +65,8 @@ export async function GET(req: Request) {
 
     if (params.get("view") === "intensity") {
       const [intensity, teamName] = await Promise.all([loadDrillIntensity(sb, teamId), teamNameOf()]);
-      return NextResponse.json({ ok: true, teamId, teamName, intensity });
+      const periods = intensity.drills.length ? null : await loadPeriodShape(sb, teamId);
+      return NextResponse.json({ ok: true, teamId, teamName, intensity, periods });
     }
 
     const [overview, teamName] = await Promise.all([loadSsgOverview(sb, teamId), teamNameOf()]);

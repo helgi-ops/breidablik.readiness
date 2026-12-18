@@ -25,6 +25,7 @@ import { IMA_GPS_METHOD, SENSES, drillsImaGps } from "@/lib/micropulse/drillInte
 import { PITCH_DOUBT_LABEL, pitchSizeText } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { WEEK_GOAL_LABEL, WEEK_STATUS_TEXT, type DrillWeek } from "@/lib/micropulse/drillIntensity/week";
 import { EXPOSURE_METHOD, exposureOrder, exposureStatus, type WeekExposureRead } from "@/lib/micropulse/drillIntensity/weekExposureRead";
+import { EFFORTS_METHOD } from "@/lib/micropulse/drillIntensity/movement";
 import { matchesText } from "@/lib/micropulse/drillIntensity/sessionForecast";
 import type { WeekPlanPayload } from "@/lib/micropulse/drillIntensity/weekPlanLoader";
 import { Body, BrandPage, Bullets, C, Card, FactRow, Label, Section, Table, Verdict, clean, fb, fileSafe, renderPdfBlob, saveBlob, type Col } from "@/components/pdf/brand";
@@ -650,7 +651,7 @@ export function DrillWeekDoc({ weekStart, w, e, method, citations, plan, teamNam
               cols={[
                 { label: T("Player", "Leikmaður"), flex: 2.6 },
                 { label: T("Running", "Hlaup"), flex: 0.9, align: "right" },
-                { label: T("Movement", "Hreyfingar"), flex: 1, align: "right" },
+                { label: e.movement === "efforts" ? T("Accel + brake", "Hröðun + heml.") : T("Movement", "Hreyfingar"), flex: 1, align: "right" },
                 { label: T("From match", "Úr leik"), flex: 0.9, align: "right" },
                 { label: T("Match min", "Mín. í leik"), flex: 0.9, align: "right" },
                 { label: T("Sessions", "Æfingar"), flex: 0.8, align: "right" },
@@ -679,6 +680,7 @@ export function DrillWeekDoc({ weekStart, w, e, method, citations, plan, teamNam
 
         <Section title={T("How this is counted", "Hvernig þetta er talið")} wrap={false}>
           {e ? <Body size={8}>{L(EXPOSURE_METHOD)}</Body> : null}
+          {e?.movement === "efforts" ? <Body size={8} mt={3}>{L(EFFORTS_METHOD)}</Body> : null}
           {plan ? <Body size={8} mt={3}>{L(plan.method)}</Body> : null}
           {e && citations.length ? <Body size={7.5} color={C.mute} mt={2}>{`${T("Sources", "Heimildir")}: ${citations.join("; ")}`}</Body> : null}
           {w ? <Body size={8} mt={e ? 4 : 0}>{L(method)}</Body> : null}

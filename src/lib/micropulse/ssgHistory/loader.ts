@@ -12,6 +12,7 @@ import { loadRunsOf, loadSpaceGames } from "@/lib/micropulse/drillIntensity/whyL
 import { loadMatchPeaks, loadMatchRates } from "@/lib/micropulse/drillIntensity/loader";
 import { indexMatchRates, meanStimulus, pitchFix, plannedStimulus, stimulusBySet, stimulusHitRate, stimulusOfRows, stimulusVerdict } from "@/lib/micropulse/drillIntensity/stimulus";
 import { ROW_COLS } from "@/lib/micropulse/drillReport/loader";
+import { withPeriodMinutes } from "@/lib/micropulse/drillIntensity/movement";
 import type { LibDrill, ReportPlayer } from "@/lib/micropulse/drillReport";
 import {
   buildSsgDetail, buildSsgOverview, sideKey, CANDIDATE_DAYS, SSG_GUIDE_DIAGRAM_PREFIX,
@@ -19,7 +20,7 @@ import {
 } from "./index";
 
 const FORMAT_COLS = "id, drill_name, drill_code, category, drill_format, field_length_m, field_width_m, area_per_player_m2, total_players, goalkeepers, stimulus_type, diagram_url, reps, description, player_load, duration_min, rest_between_reps_s, outfield_players, neutrals, transfer_areas";
-const LIGHT_COLS = "session_date, drill_id, period_norm, period_name, player_id, duration_min";
+const LIGHT_COLS = "session_date, drill_id, period_norm, period_name, player_id, duration_min, player_load, player_load_per_min";
 /** Ids per request, so the query string stays short. */
 const ID_CHUNK = 50;
 
@@ -91,7 +92,8 @@ export async function loadSsgOverview(sb: SupabaseClient, teamId: string, today:
     ),
   ]);
 
-  return buildSsgOverview({ formats, tied: tiedParts.flat(), untied });
+  // Core / Lite periods come without a duration: minutes from Player Load ÷ its per-minute rate (movement.ts).
+  return buildSsgOverview({ formats, tied: withPeriodMinutes(tiedParts.flat()), untied: withPeriodMinutes(untied) });
 }
 
 /** The team's other games on about the same space (why.ts), with their rows: its own library and its own rows only. */
@@ -106,7 +108,7 @@ async function loadNear(sb: SupabaseClient, teamId: string, drill: WhyDrill): Pr
  * reads it).
  */
 export async function loadSsgDetail(sb: SupabaseClient, teamId: string, formatId: string): Promise<SsgDetail | null> {
-  const [{ data: fr }, rows, { data: team }] = await Promise.all([
+  const [{ data: fr }, rawRows, { data: team }] = await Promise.all([
     sb.from("drill_library").select(`team_id, ${FORMAT_COLS}`).eq("id", formatId).is("deleted_at", null).maybeSingle(),
     fetchAllPages<SsgRow>((f, t) =>
       sb.from("player_drill_load").select(`session_date, ${ROW_COLS}`)
@@ -116,6 +118,7 @@ export async function loadSsgDetail(sb: SupabaseClient, teamId: string, formatId
     ),
     sb.from("teams").select("sport").eq("id", teamId).maybeSingle(),
   ]);
+  const rows = withPeriodMinutes(rawRows);
   const row = fr as (FormatRow & { team_id: string | null }) | null;
   if (!row || (row.team_id !== teamId && !rows.length)) return null;
 
