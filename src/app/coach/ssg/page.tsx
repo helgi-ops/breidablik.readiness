@@ -32,6 +32,7 @@ import {
   peakText, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric,
 } from "@/lib/micropulse/drillIntensity";
 import { WEEK_GOAL_LABEL, WEEK_STATUS_TEXT, type DrillWeek } from "@/lib/micropulse/drillIntensity/week";
+import { exposureOrder, weekStarts, type WeekExposureRead } from "@/lib/micropulse/drillIntensity/weekExposureRead";
 import { LOCO_HSR_PCT, IMA_HIGH_PCT, MIXED_HSR_PCT, STIMULUS_LABEL, STIMULUS_METHOD, stimulusReason, type MeasuredStimulus, type StimulusHitRate, type StimulusPlayer, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 
 const CARD = "rounded-2xl bg-white shadow-card";
@@ -169,7 +170,7 @@ function DrillIntensityPage() {
     return v === "ssg" || v === "week" ? v : "compare";
   });
   const [intensity, setIntensity] = React.useState<DrillIntensity | null>(null);
-  const [weeks, setWeeks] = React.useState<{ weeks: DrillWeek[]; method: Bi } | null>(null);
+  const [weeks, setWeeks] = React.useState<{ weeks: DrillWeek[]; method: Bi; exposure: WeekExposureRead[]; citations: string[] } | null>(null);
 
   React.useEffect(() => {
     if (view !== "week") return;
@@ -183,7 +184,7 @@ function DrillIntensityPage() {
         setErr(null);
         setTeamId((t) => t ?? json.teamId ?? null);
         setTeamName((t) => t ?? json.teamName ?? null);
-        setWeeks({ weeks: json.weeks as DrillWeek[], method: json.method as Bi });
+        setWeeks({ weeks: json.weeks as DrillWeek[], method: json.method as Bi, exposure: (json.exposure ?? []) as WeekExposureRead[], citations: (json.exposureCitations ?? []) as string[] });
       } catch {
         if (!off) setErr("Could not read the weeks.");
       }
@@ -379,7 +380,7 @@ function DrillIntensityPage() {
       ) : view === "compare" ? (
         intensity ? <IntensityView d={intensity} is={is} L={L} T={T} onOpen={(id) => open(id)} teamName={teamName} /> : null
       ) : view === "week" ? (
-        weeks ? <WeekView weeks={weeks.weeks} method={weeks.method} is={is} L={L} T={T} onOpen={(id) => open(id)} teamName={teamName} /> : null
+        weeks ? <WeekView weeks={weeks.weeks} method={weeks.method} exposure={weeks.exposure} citations={weeks.citations} is={is} L={L} T={T} onOpen={(id) => open(id)} teamName={teamName} /> : null
       ) : overview ? (
         <>
           {/* (0) + (1) */}
@@ -443,26 +444,29 @@ function DrillIntensityPage() {
 
 
 /** Lið 3: each training day's goal against what its drills played as, one week at a time. */
-function WeekView({ weeks, method, is, L, T, onOpen, teamName }: {
-  weeks: DrillWeek[]; method: Bi; is: boolean; L: (b: Bi) => string; T: (en: string, isText: string) => string; onOpen: (id: string) => void; teamName: string | null;
+function WeekView({ weeks, method, exposure, citations, is, L, T, onOpen, teamName }: {
+  weeks: DrillWeek[]; method: Bi; exposure: WeekExposureRead[]; citations: string[]; is: boolean; L: (b: Bi) => string; T: (en: string, isText: string) => string; onOpen: (id: string) => void; teamName: string | null;
 }) {
   const [i, setI] = React.useState(0);
   const [pdfBusy, setPdfBusy] = React.useState(false);
-  if (!weeks.length) return <p className="text-[13px] text-slate-500">{T("No drill has a run with GPS yet.", "Ekkert drill er með keyrslu með GPS enn.")}</p>;
-  const w = weeks[Math.min(i, weeks.length - 1)];
+  const starts = weekStarts(weeks, exposure);
+  if (!starts.length) return <p className="text-[13px] text-slate-500">{T("No drill has a run with GPS yet.", "Ekkert drill er með keyrslu með GPS enn.")}</p>;
+  const start = starts[Math.min(i, starts.length - 1)];
+  const w = weeks.find((x) => x.weekStart === start) ?? null;
+  const e = exposure.find((x) => x.weekStart === start) ?? null;
   const dayName = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(is ? "is-IS" : "en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
-  const end = new Date(Date.parse(`${w.weekStart}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+  const end = new Date(Date.parse(`${start}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
   const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(is ? "is-IS" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   const typeName = (t: string | null) => (t ? L(STIMULUS_LABEL[t as keyof typeof STIMULUS_LABEL] ?? { en: t, is: t }) : "—");
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
-        <button type="button" disabled={i >= weeks.length - 1} onClick={() => setI(i + 1)} className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">← {T("Earlier", "Fyrr")}</button>
-        <span className="font-semibold text-slate-900">{T("Week of", "Vika")} {short(w.weekStart)} – {short(end)}</span>
+        <button type="button" disabled={i >= starts.length - 1} onClick={() => setI(i + 1)} className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">← {T("Earlier", "Fyrr")}</button>
+        <span className="font-semibold text-slate-900">{T("Week of", "Vika")} {short(start)} – {short(end)}</span>
         <button type="button" disabled={i === 0} onClick={() => setI(i - 1)} className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">{T("Later", "Síðar")} →</button>
-        <button type="button" disabled={pdfBusy}
+        {w ? <button type="button" disabled={pdfBusy}
           onClick={async () => {
-            if (pdfBusy) return;
+            if (pdfBusy || !w) return;
             setPdfBusy(true);
             try {
               const { downloadDrillWeekPdf } = await import("@/components/coach/SsgPdf");
@@ -473,18 +477,22 @@ function WeekView({ weeks, method, is, L, T, onOpen, teamName }: {
           }}
           className="ml-auto rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
           {pdfBusy ? T("Making PDF…", "Bý til PDF…") : T("PDF of this week", "PDF af þessari viku")}
-        </button>
+        </button> : null}
       </div>
 
+      {e ? <ExposureStrip e={e} citations={citations} is={is} L={L} T={T} /> : null}
+
       {/* (0) + (1) */}
-      <section className={`${CARD} p-4 md:p-5`}>
-        <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{T("Rules compute — not AI · shown, not judged", "Reglur reikna — ekki AI · sýnt, ekki dæmt")}</p>
+      {w ? <section className={`${CARD} p-4 md:p-5`}>
+        <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{T("The drills against the day's plan · rules compute — not AI · shown, not judged", "Drillin á móti áætlun dagsins · reglur reikna — ekki AI · sýnt, ekki dæmt")}</p>
         <p className="mt-2 font-[family-name:var(--font-display)] text-[19px] font-semibold leading-snug text-slate-900">{L(w.verdict)}</p>
         <Facts facts={w.facts} L={L} />
         <p className="mt-2 text-[12px] text-slate-500">{T("Confidence", "Vissa")}: {L(w.confidence)}</p>
-      </section>
+      </section> : <section className={`${CARD} p-4 md:p-5`}>
+        <p className="text-[13.5px] text-slate-600">{T("No drill was tied to a GPS period this week, so the drills are not read against the day's plan.", "Ekkert drill var tengt GPS-kafla í vikunni, svo drillin eru ekki lesin á móti áætlun dagsins.")}</p>
+      </section>}
 
-      {w.days.map((d) => (
+      {(w?.days ?? []).map((d) => (
         <section key={d.date} className={`${CARD} p-4 md:p-5`}>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-[15px] font-semibold capitalize text-slate-900">{dayName(d.date)}</h2>
@@ -513,6 +521,71 @@ function WeekView({ weeks, method, is, L, T, onOpen, teamName }: {
         <p className="text-[13px] leading-relaxed text-slate-600">{L(method)}</p>
       </ShowDetails>
     </>
+  );
+}
+
+const EXPOSURE_METHOD: Bi = {
+  en: "Running = high-speed running (speed bands 5 + 6) in the week's training, divided by the player's own high-speed running per 90 minutes of match. Movement = hard accelerations, braking and turns (IMA, medium and high) the same way. The match is kept apart (\u201cfrom the match\u201d). A day counts as his match when he played in it; a top-up on match day for a player who did not play counts as training. Short on running = under half a match from training, or under a full match for a player who played under 45 minutes. Read for players with 2+ training sessions in the week and 3+ matches of 45+ minutes in the year before. The lines are MicroPulse's, not from a study. Match running follows tactics, so here it is only the yardstick, never a fitness read. Never the readiness colour.",
+  is: "Hlaup = háhraðahlaup (hraðabönd 5 + 6) á æfingum vikunnar, deilt með háhraðahlaupum leikmannsins sjálfs á hverjar 90 mínútur í leik. Hreyfingar = harðar hraðaaukningar, hemlanir og snúningar (IMA, miðlungs og hátt) á sama hátt. Leikurinn er talinn sér („úr leiknum“). Dagur telst leikur hans þegar hann spilaði; uppbót á leikdegi hjá þeim sem spilaði ekki telst æfing. Vantar hlaup = undir hálfum leik af æfingum, eða undir heilum leik hjá þeim sem spilaði undir 45 mínútur. Lesið hjá leikmönnum með 2+ æfingar í vikunni og 3+ leiki með 45+ mínútum árið á undan. Línurnar eru MicroPulse, ekki úr rannsókn. Hlaup í leik fylgja leikskipulagi, svo hér eru þau aðeins mælikvarði, aldrei mat á formi. Aldrei readiness-liturinn.",
+};
+
+/** The training week against the match (weekExposure): verdict → facts → per-player table behind "Show details". */
+function ExposureStrip({ e, citations, is, L, T }: { e: WeekExposureRead; citations: string[]; is: boolean; L: (b: Bi) => string; T: (en: string, isText: string) => string }) {
+  const t = e.team, sf = e.soFar;
+  const facts = sf ? sf.facts : [...t.facts, ...(t.counterfactual ? [t.counterfactual] : [])];
+  const f = (x: number | null) => (x == null ? "–" : is ? x.toFixed(1).replace(".", ",") : x.toFixed(1));
+  const status = (p: WeekExposureRead["team"]["players"][number]) => {
+    if (p.status === "not_judged") return { text: T("not read", "ekki lesinn"), flag: false };
+    if (sf) return sf.under.includes(p.player_id) ? { text: T("under half a match so far", "undir hálfum leik hingað til"), flag: true } : { text: T("half a match or more so far", "hálfur leikur eða meira hingað til"), flag: false };
+    return p.status === "short_on_running" ? { text: T("short on running", "vantar hlaup"), flag: true } : { text: T("enough running", "nóg hlaup"), flag: false };
+  };
+  return (
+    <section className={`${CARD} p-4 md:p-5`}>
+      <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{sf ? T("The training week against the match — so far", "Æfingavikan á móti leik — hingað til") : T("The training week against the match", "Æfingavikan á móti leik")} · {T("rules compute — not AI", "reglur reikna — ekki AI")}</p>
+      <p className="mt-2 font-[family-name:var(--font-display)] text-[19px] font-semibold leading-snug text-slate-900">{L(sf ? sf.verdict : t.verdict)}</p>
+      <Facts facts={facts} L={L} />
+      <p className="mt-2 text-[12px] text-slate-500">{L(t.confidence)}</p>
+      <div className="mt-2">
+        <ShowDetails label={{ EN: "Show details", IS: "Sýna nánar" }}>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-[12.5px]">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-slate-500">
+                  <th className="py-1.5 pr-3 font-medium">{T("Player", "Leikmaður")}</th>
+                  <th className="py-1.5 pr-3 text-right font-medium">{T("Running from training", "Hlaup af æfingum")}</th>
+                  <th className="py-1.5 pr-3 text-right font-medium">{T("Movement from training", "Hreyfingar af æfingum")}</th>
+                  <th className="py-1.5 pr-3 text-right font-medium">{T("Running from the match", "Hlaup úr leiknum")}</th>
+                  <th className="py-1.5 pr-3 text-right font-medium">{T("Match min", "Mín. í leik")}</th>
+                  <th className="py-1.5 pr-3 text-right font-medium">{T("Sessions", "Æfingar")}</th>
+                  <th className="py-1.5 pr-3 font-medium">{T("Status", "Staða")}</th>
+                  <th className="py-1.5 text-right font-medium">{T("High-speed m missing", "Háhraða-m sem vantar")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {exposureOrder(t.players).map((p) => {
+                  const s = status(p);
+                  return (
+                    <tr key={p.player_id}>
+                      <td className="py-1.5 pr-3 text-slate-800">{e.names[p.player_id] ?? T("Player", "Leikmaður")}</td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">{f(p.run.training)}</td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">{f(p.move.training)}</td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums text-slate-500">{p.run.match == null ? "–" : `+${f(p.run.match)}`}</td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">{p.matchMinutes ? Math.round(p.matchMinutes) : "–"}</td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">{p.sessions}</td>
+                      <td className="py-1.5 pr-3"><span className={`rounded px-1.5 py-0.5 text-[11.5px] font-semibold ${s.flag ? "bg-[#2740e6]/10 text-[#2740e6]" : "bg-slate-100 text-slate-600"}`}>{s.text}</span></td>
+                      <td className="py-1.5 text-right tabular-nums">{!sf && p.missingHsrM != null ? p.missingHsrM : "–"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-[12px] text-slate-500">{T("In matches of the player's own match level: 1.0 = as much as he does in 90 minutes of a match.", "Í leikjum á við leikmanninn sjálfan: 1,0 = jafn mikið og hann gerir á 90 mínútum í leik.")}</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-slate-600">{L(EXPOSURE_METHOD)}</p>
+          {citations.length ? <p className="mt-1 text-[12px] text-slate-500">{T("Sources", "Heimildir")}: {citations.join("; ")}</p> : null}
+        </ShowDetails>
+      </div>
+    </section>
   );
 }
 

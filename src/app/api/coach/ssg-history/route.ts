@@ -1,6 +1,9 @@
 /**
  * GET /api/coach/ssg-history[?format=<drill id>|?view=intensity|?view=weeks] — the coach's drill-intensity / SSG page (2026-12-10).
  *
+ * `view=weeks` also carries the training week against the match (weekExposure, 2026-12-18): running and hard movements
+ * from training in matches of the player's own match level, for the last 26 weeks.
+ *
  * `view=intensity` (2026-12-11): every drill the team has run with GPS, drill against drill, per player per minute.
  *
  * Without `format`: every small-sided game in the team's drill library with how often it has been run with GPS, and
@@ -18,6 +21,8 @@ import { loadSsgDetail, loadSsgOverview } from "@/lib/micropulse/ssgHistory/load
 import { loadDrillIntensity } from "@/lib/micropulse/drillIntensity/loader";
 import { loadDrillWeeks } from "@/lib/micropulse/drillIntensity/weekLoader";
 import { WEEK_METHOD } from "@/lib/micropulse/drillIntensity/week";
+import { loadWeekExposure } from "@/lib/micropulse/drillIntensity/weekExposureLoader";
+import { WEEK_EXPOSURE_CITATIONS } from "@/lib/micropulse/drillIntensity/weekExposure";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,8 +46,8 @@ export async function GET(req: Request) {
     }
 
     if (params.get("view") === "weeks") {
-      const [weeks, teamName] = await Promise.all([loadDrillWeeks(sb, teamId), teamNameOf()]);
-      return NextResponse.json({ ok: true, teamId, teamName, weeks, method: WEEK_METHOD });
+      const [weeks, exposure, teamName] = await Promise.all([loadDrillWeeks(sb, teamId), loadWeekExposure(sb, teamId), teamNameOf()]);
+      return NextResponse.json({ ok: true, teamId, teamName, weeks, method: WEEK_METHOD, exposure, exposureCitations: WEEK_EXPOSURE_CITATIONS });
     }
 
     if (params.get("view") === "intensity") {
