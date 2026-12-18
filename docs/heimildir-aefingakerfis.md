@@ -13,7 +13,7 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Í viðmótinu má smella á stutta tilvísun til að sjá fulla heimild (eða ástæðuna fyrir því að hún er óstaðfest).
 - Kóðinn: `src/lib/micropulse/references/ruleRefs.ts`. Próf passar að hver tilvísun í kóðanum sé hér.
 
-Æfingakerfið: 212 heimildir staðfestar og 5 ekki. Aðrar heimildir: 61 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 283 staðfestar og 13 ekki.
+Æfingakerfið: 215 heimildir staðfestar og 5 ekki. Aðrar heimildir: 61 staðfestar og 3 ekki. Meiðsli, endurkoma og merki: 283 staðfestar og 13 ekki.
 
 ## Heimildir
 
@@ -112,6 +112,8 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Hill-Haas SV, Dawson B, Impellizzeri FM, Coutts AJ. Physiology of small-sided games training in football: a systematic review. Sports Med 2011;41(3):199–220. doi:10.2165/11539740-000000000-00000 PMID 21395363
 - Hirsch SM, Frost DM. Considerations for Velocity-Based Training: The Instruction to Move "As Fast As Possible" Is Less Effective Than a Target Velocity. J Strength Cond Res 2021;35(Suppl 1):S89–S94. Published ahead of print 2019. doi:10.1519/JSC.0000000000003233 PMID 31268998
 - Hoff J, Helgerud J. Endurance and strength training for soccer players: physiological considerations. Sports Med 2004;34(3):165–180. doi:10.2165/00007256-200434030-00003 PMID 14987126
+- Hopkins WG. Measures of reliability in sports medicine and science. Sports Med 2000;30(1):1–15. doi:10.2165/00007256-200030010-00001 PMID 10907753
+- Hopkins WG. How to interpret changes in an athletic performance test. Sportscience 2004;8:1–7. sportsci.org/jour/04/wghtests.htm
 - van der Horst N, Smits DW, Petersen J, Goedhart EA, Backx FJ. The preventive effect of the nordic hamstring exercise on hamstring injuries in amateur soccer players: a randomized controlled trial. Am J Sports Med 2015;43(6):1316–1323. doi:10.1177/0363546515574057 PMID 25794868
 - Impellizzeri FM, McCall A, van Smeden M. Why methods matter in a meta-analysis: a reappraisal showed inconclusive injury preventive effect of Nordic hamstring exercise. J Clin Epidemiol 2021;140:111–124. doi:10.1016/j.jclinepi.2021.09.007 PMID 34520846
 - Impellizzeri FM, Tenan MS, Kempton T, Novak A, Coutts AJ. Acute:Chronic Workload Ratio: Conceptual Issues and Fundamental Pitfalls. Int J Sports Physiol Perform 2020;15(6):907–913. doi:10.1123/ijspp.2019-0864 PMID 32502973
@@ -229,6 +231,7 @@ VALD-viðmið, endurheimt eftir leik, ísómetrískar æfingar, viðmið í þol
 - Wagle JP, Taber CB, Cunanan AJ, Bingham GE, Carroll KM, DeWeese BH, Sato K, Stone MH. Accentuated eccentric loading for training and performance: a review. Sports Med 2017;47(12):2473–2495. doi:10.1007/s40279-017-0755-6
 - Weakley J, Mann B, Banyard H, McLaren S, Scott T, Garcia-Ramos A. Velocity-based training: from theory to application. Strength Cond J 2021;43(2):31–49.
 - Weakley JJS, Till K, Read DB, Roe GAB, Darrall-Jones J, Phibbs PJ, Jones B. The effects of traditional, superset, and tri-set resistance training structures on perceived intensity and physiological responses. Eur J Appl Physiol 2017;117(9):1877–1889. doi:10.1007/s00421-017-3680-3 PMID 28698987
+- Weir JP. Quantifying test-retest reliability using the intraclass correlation coefficient and the SEM. J Strength Cond Res 2005;19(1):231–240. doi:10.1519/15184.1 PMID 15705040
 - West DJ, Owen NJ, Jones MR, Bracken RM, Cook CJ, Cunningham DJ, Shearer DA, Finn CV, Newton RU, Crewther BT, Kilduff LP. Relationships between force-time characteristics of the isometric midthigh pull and dynamic performance in professional rugby league players. J Strength Cond Res 2011;25(11):3070–3075. doi:10.1519/JSC.0b013e318212dcd5 PMID 21993026
 - Wisløff U, Castagna C, Helgerud J, Jones R, Hoff J. Strong correlation of maximal squat strength with sprint performance and vertical jump height in elite soccer players. Br J Sports Med 2004;38:285–288. doi:10.1136/bjsm.2002.002071
 - Zhao Z, Ma Z, Wu C, Zheng X, Liu T, Deng N, Zhou K. The effects of French contrast training on lower limb athletic performance in healthy adults: a systematic review and meta-analysis. Front Physiol 2025;16:1672353. doi:10.3389/fphys.2025.1672353 PMID 40917803

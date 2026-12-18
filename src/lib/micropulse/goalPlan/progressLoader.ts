@@ -25,7 +25,9 @@ import { HISTORY_MAX, buildGoalHistoryItem, isHistoryRow, type GoalHistoryItem }
 import { addDays, placedSessionsUpTo, toTeamDayType, type TeamCalendar } from "./today";
 import { goalSeasonForTeam } from "./season";
 import { noMatchWeekSince, sanitizeMdStructures, sanitizeNoMatchWeek } from "@/lib/micropulse/strengthProgramming/structures";
-import { RESULT_AFTER_END_DAYS, adherence, effortDays, goalOutcome, gpsContext, type GoalProgress, type GoalResult, type GpsDay, type GpsKind, type GpsMetric } from "./outcome";
+import { RESULT_AFTER_END_DAYS, adherence, effortDays, goalOutcome, gpsContext, isNoiseReadQuality, outcomeFromTestProfile, type GoalMeasure, type NoiseReadQuality, type GoalOutcome, type GoalProgress, type GoalResult, type GpsDay, type GpsKind, type GpsMetric } from "./outcome";
+import { goalOutcome as testProfileOutcome, type GoalTestPoint, type MetricKey } from "@/lib/micropulse/testProfile";
+import { loadTeamTestProfileCached, type TeamTestProfile } from "@/lib/micropulse/testProfile/loader";
 import type { GoalPlanRow } from "./requests";
 import type { GoalQuality } from "./types";
 
@@ -162,14 +164,43 @@ async function gpsDays(sb: Sb, playerId: string, kind: GpsKind, from: string, to
   })));
 }
 
+/** The coach's typed results that are the same test as a test-profile metric (the rest stay in the results list). */
+const COACH_TO_METRIC: Partial<Record<GoalMeasure, MetricKey>> = { sprint_10m_s: "sprint_10m", cmj_cm: "cmj_jump_height", imtp_nkg: "imtp_peak_force_rel" };
+
+/** Goals the test profile covers: the goal's own tests (VALD, sprint gates, the coach's typed results) read against
+ *  each test's normal noise. Tests count up to 3 weeks after the end, as the fixed-mark outcome. One rule for the goal
+ *  card and the coach's team table. */
+export function noiseOutcomeFromProfile(
+  tp: TeamTestProfile, playerId: string, quality: NoiseReadQuality,
+  startDate: string, endDate: string, until: string, todayIso: string, coach: GoalResult[],
+): GoalOutcome {
+  const last = addDays(endDate, RESULT_AFTER_END_DAYS);
+  const typed: GoalTestPoint[] = coach.flatMap((r) => { const m = COACH_TO_METRIC[r.measure]; return m ? [{ metric: m, date: r.test_date.slice(0, 10), value: r.value }] : []; });
+  const tests = [...(tp.players.get(playerId)?.points ?? []), ...typed].filter((t) => t.date <= last && t.date <= todayIso);
+  return outcomeFromTestProfile(testProfileOutcome({ quality, startDate, today: until, tests, pairs: tp.pairs }));
+}
+
+async function noiseOutcome(
+  sb: Sb, teamId: string, playerId: string, quality: NoiseReadQuality,
+  startDate: string, endDate: string, until: string, todayIso: string, coach: GoalResult[],
+): Promise<GoalOutcome> {
+  const tp = await loadTeamTestProfileCached(sb, teamId, todayIso);
+  return noiseOutcomeFromProfile(tp, playerId, quality, startDate, endDate, until, todayIso, coach);
+}
+
+/** The last day a plan's progress counts: today, the end, or the day it paused or stopped. */
+export function planUntil(row: Pick<GoalPlanRow, "status" | "end_date" | "paused_at" | "closed_at">, todayIso: string): string {
+  const stopAt = row.status === "paused" ? row.paused_at?.slice(0, 10) : row.status === "cancelled" ? row.closed_at?.slice(0, 10) : null;
+  return [todayIso, row.end_date, stopAt].filter((d): d is string => !!d).sort()[0];
+}
+
 /** Progress of an approved, paused, finished or stopped plan. null before approval. */
 export async function loadGoalProgress(
   sb: Sb, teamId: string, row: GoalPlanRow, todayIso: string, opts: { gps?: boolean } = {},
 ): Promise<GoalProgress | null> {
   if (!row.plan || !row.start_date || !row.end_date || row.plan.status !== "ok") return null;
   if (!["approved", "paused", "completed", "cancelled"].includes(row.status)) return null;
-  const stopAt = row.status === "paused" ? row.paused_at?.slice(0, 10) : row.status === "cancelled" ? row.closed_at?.slice(0, 10) : null;
-  const until = [todayIso, row.end_date, stopAt].filter((d): d is string => !!d).sort()[0];
+  const until = planUntil(row, todayIso);
   const wantGps = opts.gps !== false;
   const gpsKind: GpsKind | null = wantGps && (row.quality === "top_speed" || row.quality === "braking" || row.quality === "acceleration") ? row.quality : null;
   const noGps = { metric: "peak" as GpsMetric, days: [] as GpsDay[] };
@@ -184,9 +215,12 @@ export async function loadGoalProgress(
   ]);
   const results = [...vald, ...coach].sort((a, b) => a.test_date.localeCompare(b.test_date));
   const due = until >= row.start_date ? placedSessionsUpTo(row.plan, row.quality, row.start_date, until, cal, season) : [];
+  const noise = isNoiseReadQuality(row.quality)
+    ? await noiseOutcome(sb, teamId, row.player_id, row.quality, row.start_date, row.end_date, until, todayIso, coach).catch(() => null)
+    : null;
   return {
     results,
-    outcome: goalOutcome(row.quality, results),
+    outcome: noise ?? goalOutcome(row.quality, results),
     adherence: adherence(due, marks, todayIso),
     marks,
     gps: gpsKind ? gpsContext(gpsKind, gps.days, row.start_date, row.end_date, until, gps.metric) : null,

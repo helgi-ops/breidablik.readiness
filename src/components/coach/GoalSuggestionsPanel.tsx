@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { authFetch } from "@/lib/client/authFetch";
 import GoalPlanSendPanel from "@/components/trainer/GoalPlanSendPanel";
+import { JumpStrategyBlock, useTestProfile, type TestProfileData } from "@/components/coach/TestProfileViews";
 import type { DsiOverview } from "@/lib/micropulse/strengthProgramming/dsiOverview";
 import { dsiFmt } from "@/lib/micropulse/strengthProgramming/dsiText";
 import {
@@ -67,6 +68,8 @@ export default function GoalSuggestionsPanel({ isEN }: { isEN: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reload]);
 
+  // How each player jumps (test profile, 2026-12-18): one read for the whole tab, shown inside the player's why.
+  const { data: profile } = useTestProfile(null);
   const rows = useMemo(() => (data ? suggestionRows(data.overview, data.suggestions, data.openGoals) : []), [data]);
   const groups = useMemo(() => suggestionGroups(rows, lang), [rows, lang]);
 
@@ -122,7 +125,7 @@ export default function GoalSuggestionsPanel({ isEN }: { isEN: boolean }) {
                     </span>
                     <span className="shrink-0"><KeyNumber r={r} lang={lang} today={data.today} /></span>
                   </button>
-                  {on ? <PlayerWhy r={r} data={data} isEN={isEN} onSent={() => setReload((n) => n + 1)} /> : null}
+                  {on ? <PlayerWhy r={r} data={data} profile={profile} isEN={isEN} onSent={() => setReload((n) => n + 1)} /> : null}
                 </li>
               );
             })}
@@ -153,7 +156,7 @@ function KeyNumber({ r, lang, today }: { r: SuggestionRow; lang: "EN" | "IS"; to
   return <span className="inline-block min-w-[72px] whitespace-nowrap text-right text-[13px] font-semibold tabular-nums text-slate-700">{txt}</span>;
 }
 
-function PlayerWhy({ r, data, isEN, onSent }: { r: SuggestionRow; data: Data; isEN: boolean; onSent: () => void }) {
+function PlayerWhy({ r, data, profile, isEN, onSent }: { r: SuggestionRow; data: Data; profile: TestProfileData | null; isEN: boolean; onSent: () => void }) {
   const lang = isEN ? "EN" : "IS";
   const T = (en: string, is: string) => (isEN ? en : is);
   const d = suggestionDetail(r, data.overview, lang);
@@ -179,6 +182,11 @@ function PlayerWhy({ r, data, isEN, onSent }: { r: SuggestionRow; data: Data; is
       ) : null}
       {d.borderline ? <p className="rounded-lg bg-white px-3 py-2 text-slate-700 ring-1 ring-slate-200">{d.borderline}</p> : null}
       {d.nextStep ? <p className="font-medium text-slate-800">{T("Next step", "Næsta skref")}: {d.nextStep}</p> : null}
+      {(() => {
+        // How he jumps, with a soft note when it and the goal picked here point different ways. The coach decides.
+        const tp = profile?.rows.find((x) => x.playerId === r.player.playerId);
+        return tp?.strategy ? <div className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200"><JumpStrategyBlock row={tp} quality={quality} isEN={isEN} compact /></div> : null;
+      })()}
       {d.teamSession ? <p className="text-[13px] text-slate-600">{d.teamSession}</p> : null}
 
       {d.why ? (

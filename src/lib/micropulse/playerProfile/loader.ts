@@ -12,6 +12,7 @@ import "server-only";
  * The test reads are shared with the coach's Retests page (`loadTeamTestMetrics`): the same queries for a list of
  * players, then the same adapters per player, so a coach and a player always see the same comparison.
  */
+import { loadTeamNoisePairs, withNoisePairs } from "@/lib/micropulse/testProfile/loader";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { BATTERY_CODES } from "@/lib/integrations/vald/battery";
@@ -114,7 +115,7 @@ export async function loadPlayerProfile(sb: SupabaseClient, playerId: string, to
 
   const fromIso = new Date(Date.parse(`${todayIso}T00:00:00Z`) - LOOKBACK_DAYS * 86_400_000).toISOString().slice(0, 10);
 
-  const [{ byPlayer, paddles }, speedRows] = await Promise.all([
+  const [{ byPlayer, paddles }, speedRows, pairs] = await Promise.all([
     fetchTestRows(sb, [playerId]),
     gpsAllowed
       ? fetchAllPages<Record<string, unknown>>((a, b) =>
@@ -124,6 +125,8 @@ export async function loadPlayerProfile(sb: SupabaseClient, playerId: string, to
             .gte("date", fromIso).lte("date", todayIso)
             .order("date", { ascending: true }).order("player_id").order("source").range(a, b))
       : Promise.resolve([] as Record<string, unknown>[]),
+    // The test noise from repeat tests of the whole squad (no teammate's value reaches the player, only the noise).
+    loadTeamNoisePairs(sb, teamId, todayIso),
   ]);
   const rows = byPlayer.get(playerId) ?? emptyRows();
 
@@ -135,7 +138,7 @@ export async function loadPlayerProfile(sb: SupabaseClient, playerId: string, to
   const sprintMax = rows.fitness.find((r) => r.test_type === "sprint_max" && num(r.result_value) != null)?.result_value ?? null;
   const top = gpsAllowed ? topSpeedMetric(speedDays, todayIso, sprintMax) : null;
 
-  const tests = testMetricsFromRows(rows, pop, paddles);
+  const tests = withNoisePairs(testMetricsFromRows(rows, pop, paddles), pairs);
   // Same card order as before: sprints, top speed, then the rest.
   const sprintKeys = new Set(sprintMetrics(rows.fitness, pop).map((m) => m.key));
   const metrics: ProfileMetricInput[] = [
@@ -158,12 +161,15 @@ export async function loadTeamTestMetrics(sb: SupabaseClient, teamId: string): P
   const t = team as { gender?: string | null; sport?: string | null } | null;
   const pop = resolveBenchmarkPop(t?.gender, t?.sport);
   const list = ((roster ?? []) as Array<{ id: string; full_name: string | null }>);
-  const { byPlayer, paddles } = await fetchTestRows(sb, list.map((p) => p.id));
+  const [{ byPlayer, paddles }, pairs] = await Promise.all([
+    fetchTestRows(sb, list.map((p) => p.id)),
+    loadTeamNoisePairs(sb, teamId, new Date().toISOString().slice(0, 10)),
+  ]);
   return {
     players: list.map((p) => ({
       id: p.id,
       name: p.full_name ?? "",
-      metrics: testMetricsFromRows(byPlayer.get(p.id) ?? emptyRows(), pop, paddles),
+      metrics: withNoisePairs(testMetricsFromRows(byPlayer.get(p.id) ?? emptyRows(), pop, paddles), pairs),
     })),
   };
 }

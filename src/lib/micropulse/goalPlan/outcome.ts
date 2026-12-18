@@ -18,6 +18,8 @@
 
 import { QUALITY_LABEL } from "./common";
 import type { Bi, GoalQuality, GoalSessionSlot } from "./types";
+import type { GoalOutcome as TpGoalOutcome } from "@/lib/micropulse/testProfile";
+import { OUTCOME_LABEL, TEST_NOISE_RULE } from "@/lib/micropulse/testProfile/scores";
 
 export type GoalMeasure = "flying_20m_s" | "top_speed_kmh" | "sprint_10m_s" | "cut_test_s" | "cmj_cm" | "imtp_nkg" | "lift_test_kg";
 export const GOAL_MEASURES: GoalMeasure[] = ["flying_20m_s", "top_speed_kmh", "sprint_10m_s", "cut_test_s", "cmj_cm", "imtp_nkg", "lift_test_kg"];
@@ -163,7 +165,34 @@ export type GoalOutcome = {
   main: GoalMeasure | null;
   verdict: Bi;
   measures: MeasureOutcome[];
+  /** Set when the test profile read the outcome against each test's normal noise (2026-12-18, the coach's choice: the
+   *  goals it covers — max strength, explosive, acceleration, top speed). Its facts and next step replace the
+   *  fixed-mark lines, and `rule` replaces the plan's printed "clear change" line, so one card never says two things. */
+  noise?: {
+    status: TpGoalOutcome["status"];
+    label: Bi;
+    weeks: number | null;
+    facts: Bi[];
+    nextStep: Bi;
+    rule: Bi;
+  };
 };
+
+/** The goals the test profile reads (the rest keep the fixed marks above). */
+export const NOISE_READ_QUALITIES = ["max_strength", "explosive", "acceleration", "top_speed"] as const satisfies readonly GoalQuality[];
+export type NoiseReadQuality = (typeof NOISE_READ_QUALITIES)[number];
+export const isNoiseReadQuality = (q: GoalQuality): q is NoiseReadQuality => (NOISE_READ_QUALITIES as readonly string[]).includes(q);
+
+/** The test profile's outcome in the goal page's shape. */
+export function outcomeFromTestProfile(o: TpGoalOutcome): GoalOutcome {
+  const state: OutcomeState = o.status === "achieved" ? "improved"
+    : o.status === "worse" ? "worse"
+      : o.status === "partly" || o.status === "no_change" ? "no_clear_change" : "waiting";
+  return {
+    state, main: null, verdict: o.verdict, measures: [],
+    noise: { status: o.status, label: OUTCOME_LABEL[o.status], weeks: o.weeks, facts: o.facts, nextStep: o.nextStep, rule: TEST_NOISE_RULE },
+  };
+}
 
 const fmt = (v: number, d: number) => v.toFixed(d);
 const fmtIs = (v: number, d: number) => v.toFixed(d).replace(".", ",");

@@ -23,7 +23,9 @@ const CARD = "rounded-2xl bg-white shadow-card";
 // A test result, not a readiness colour: worse is amber (caution), never red, and the word is always shown.
 const TONE: Record<RetestStatus, string> = {
   better: "bg-emerald-50 text-[#1c7a4a]",
+  likely_better: "bg-emerald-50/60 text-[#1c7a4a]",
   same: "bg-slate-100 text-slate-600",
+  likely_worse: "bg-amber-50/60 text-[#9a5f12]",
   worse: "bg-amber-50 text-[#9a5f12]",
   changed: "bg-white text-slate-500 border border-slate-200",
   first: "bg-white text-slate-500 border border-dashed border-slate-300",
@@ -117,7 +119,7 @@ export default function RetestsPage() {
 function TestCard({ t, lang, today }: { t: RetestTest; lang: "EN" | "IS"; today: string }) {
   const isEN = lang === "EN";
   const { dm } = dsiFmt(lang, today);
-  const chips = (["worse", "better", "same", "changed", "first"] as RetestStatus[]).filter((s) => t.counts[s] > 0);
+  const chips = (["worse", "likely_worse", "better", "likely_better", "same", "changed", "first"] as RetestStatus[]).filter((s) => t.counts[s] > 0);
   return (
     <section className={`${CARD} p-4 md:p-5`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">

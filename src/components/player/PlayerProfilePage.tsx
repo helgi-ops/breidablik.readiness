@@ -24,7 +24,9 @@ import { profileDate, RETEST_PILL, type PlayerProfile, type ProfileCard, type Re
 // A test result, not a readiness colour: worse is amber (caution), never red, and the word is always shown.
 const RETEST_TONE: Partial<Record<RetestStatus, string>> = {
   better: "bg-emerald-50 text-[#1c7a4a]",
+  likely_better: "bg-emerald-50/60 text-[#1c7a4a]",
   same: "bg-zinc-100 text-zinc-600",
+  likely_worse: "bg-amber-50/60 text-[#9a5f12]",
   worse: "bg-amber-50 text-[#9a5f12]",
 };
 

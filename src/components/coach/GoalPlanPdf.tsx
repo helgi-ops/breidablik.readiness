@@ -47,13 +47,13 @@ export function GoalPlanDoc({ d, lang }: { d: GoalPlanPdfData; lang: Lang }) {
   const main = o?.measures.find((m) => m.measure === o.main) ?? null;
 
   const tone: Tone = o?.state === "improved" ? "cobalt" : o?.state === "worse" ? "amber" : "neutral";
-  const label = o
+  const label = o?.noise ? L(o.noise.label) : o
     ? o.state === "improved" ? T("Clear change", "Skýr breyting")
       : o.state === "no_clear_change" ? T("No clear change", "Engin skýr breyting")
         : o.state === "worse" ? T("Changed the wrong way", "Breyting í ranga átt") : T("Waiting for tests", "Bíður prófa")
     : T("Plan", "Áætlun");
   const headline = o ? L(o.verdict) : L(plan.verdict);
-  const body = o?.state === "waiting"
+  const body = o?.noise ? L(o.noise.nextStep) : o?.state === "waiting"
     ? `${T("Tests:", "Próf:")} ${L(plan.tests.what)}`
     : main ? `${T("Clear change from", "Skýr breyting frá")} ${MEASURE_DEF[main.measure].clearPct}% · ${L(MEASURE_DEF[main.measure].clearBasis)}.` : undefined;
 
@@ -88,7 +88,7 @@ export function GoalPlanDoc({ d, lang }: { d: GoalPlanPdfData; lang: Lang }) {
         <FactRow facts={facts} />
 
         {progress ? (
-          <Section title={T("Test results", "Prófniðurstöður")} hint={L(plan.tests.change)}>
+          <Section title={T("Test results", "Prófniðurstöður")} hint={L(o?.noise ? o.noise.rule : plan.tests.change)}>
             {progress.results.length ? (
               <Table
                 cols={[
@@ -109,7 +109,7 @@ export function GoalPlanDoc({ d, lang }: { d: GoalPlanPdfData; lang: Lang }) {
             ) : (
               <Text style={[fb(400), { fontSize: 9, color: C.mute }]}>{T("No test results yet.", "Engar prófniðurstöður enn.")}</Text>
             )}
-            {o ? <View style={{ marginTop: 6 }}><Bullets items={o.measures.map((m) => L(m.line))} /></View> : null}
+            {o ? <View style={{ marginTop: 6 }}><Bullets items={(o.noise ? o.noise.facts : o.measures.map((m) => m.line)).map(L)} /></View> : null}
             {progress.gps ? <Provenance>{L(progress.gps.line)}</Provenance> : null}
           </Section>
         ) : null}

@@ -37,6 +37,19 @@ describe("compareWithLast — one rule for My profile and the coach", () => {
     expect(compareWithLast(groin([["2026-11-01", 400], ["2026-12-04", 400]]))!.status).toBe("same");
     expect(compareWithLast(groin([["2026-12-04", 400]]))!.status).toBe("first");
   });
+  it("a test the test profile knows is read against its noise: real at 2×, likely at 1× (2026-12-18)", () => {
+    const j = (h: Array<[string, number]>, pairs?: Array<[number, number]>) => ({ ...jump(h), noiseMetric: "cmj_jump_height" as const, pairs });
+    // provisional noise for jump height = 3.9% → real from 7.8%
+    expect(compareWithLast(j([["2026-11-01", 40], ["2026-12-04", 41.5]]))!.status).toBe("same");
+    expect(compareWithLast(j([["2026-11-01", 40], ["2026-12-04", 41.6]]))!.status).toBe("likely_better");
+    expect(compareWithLast(j([["2026-11-01", 40], ["2026-12-04", 43.2]]))!.status).toBe("better");
+    expect(compareWithLast(j([["2026-11-01", 40], ["2026-12-04", 38.4]]))!.status).toBe("likely_worse");
+    expect(compareWithLast(j([["2026-11-01", 40], ["2026-12-04", 36.8]]))!.status).toBe("worse");
+    expect(compareWithLast(j([["2026-11-01", 40], ["2026-12-04", 43.2]]))!.mark).toMatchObject({ pct: 7.8, by: "Hopkins 2000" });
+    // 10+ repeat pairs with little noise: the measured noise is used, and a smaller change is real
+    const tight: Array<[number, number]> = Array.from({ length: 12 }, (_, i) => [40, 40 + (i % 2 ? 0.2 : -0.2)]);
+    expect(compareWithLast(j([["2026-11-01", 40], ["2026-12-04", 41.5]], tight))!.status).toBe("better");
+  });
   it("top speed from GPS is not a test", () => {
     expect(compareWithLast({ ...jump([["2026-12-04", 30]]), valueOverride: { value: 30, date: "2026-12-04" } })).toBeNull();
   });
@@ -53,11 +66,11 @@ describe("buildTeamRetests", () => {
 
   it("the verdict counts retests in the window; first tests are not retests", () => {
     const t = buildTeamRetests(players, TODAY, "EN", 30);
-    expect(t.verdict).toBe("4 retests in the last 30 days (3 players): 2 better, 1 the same, 1 worse.");
+    expect(t.verdict).toBe("4 retests in the last 30 days (3 players): 2 real improvement, 1 within noise, 1 real drop.");
     expect(t.notTested).toBe(1);
-    expect(t.facts[0]).toBe("Worse: Jump height (CMJ): Anton E. It can be fatigue, less training or test noise: retest before drawing a conclusion.");
+    expect(t.facts[0]).toBe("Real drop: Jump height (CMJ): Anton E. It can be fatigue, less training or test noise: retest before drawing a conclusion.");
     expect(t.facts[2]).toMatch(/1 difference on tests with no mark \(Groin squeeze \(ForceFrame\)\) is shown but not counted\.$/);
-    expect(t.facts[1]).toBe("Better: 10 m sprint: Anton E.; Jump height (CMJ): Anton L.");
+    expect(t.facts[1]).toBe("Real improvement: 10 m sprint: Anton E.; Jump height (CMJ): Anton L.");
   });
   it("rows: worse first, change words, mark line naming who set it", () => {
     const t = buildTeamRetests(players, TODAY, "EN", 30);
@@ -73,7 +86,7 @@ describe("buildTeamRetests", () => {
   });
   it("Icelandic: decimal comma, Icelandic names and words", () => {
     const t = buildTeamRetests(players, TODAY, "IS", 30);
-    expect(t.verdict).toBe("4 endurpróf síðustu 30 daga (3 leikmenn): 2 betri, 1 eins, 1 verri.");
+    expect(t.verdict).toBe("4 endurpróf síðustu 30 daga (3 leikmenn): 2 raunveruleg framför, 1 innan sveiflu, 1 raunveruleg lækkun.");
     const j = t.tests.find((x) => x.key === "cmj_height")!;
     expect(j.name).toBe("Stökkhæð (CMJ)");
     expect(j.rows[0].change).toBe("2,0 cm lægra");

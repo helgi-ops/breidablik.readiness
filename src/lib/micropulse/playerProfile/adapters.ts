@@ -67,6 +67,7 @@ export function sprintMetrics(rows: FitnessRow[], pop: PopKey): ProfileMetricInp
       lowerIsBetter: true,
       history: days.map((d) => ({ date: d.date, value: d.value })),
       change: GATE_CHANGE,
+      noiseMetric: type,
       reference: ref ? { text: `${compareToReference(latest.value, ref).replace(/^./, (c) => c.toUpperCase())}: ${ref.group}`, citation: ref.citation } : null,
       notes,
     });
@@ -279,7 +280,7 @@ export function cmjMetrics(tests: CmjTest[], pop: PopKey): ProfileMetricInput[] 
     const l = latestOf(height);
     out.push({
       copyKey: "cmj_height", key: "cmj_height", how: HOW_MEASURED.forceplates, unit: "cm", decimals: 1, lowerIsBetter: false,
-      history: height, change: JUMP_CHANGE, reference: valdReference("cmjJumpHeightCm", l.value, pop),
+      history: height, change: JUMP_CHANGE, noiseMetric: "cmj_jump_height", reference: valdReference("cmjJumpHeightCm", l.value, pop),
       notes: ["Each test is the mean of your jumps that day, not your single best jump, so one lucky jump doesn't move it.", ...valdNote("cmjJumpHeightCm", l.value, pop)],
     });
   }
@@ -289,7 +290,7 @@ export function cmjMetrics(tests: CmjTest[], pop: PopKey): ProfileMetricInput[] 
     const l = latestOf(rsi);
     out.push({
       copyKey: "cmj_rsi", key: "cmj_rsi", how: HOW_MEASURED.forceplates, unit: "", decimals: 2, lowerIsBetter: false,
-      history: rsi, change: RSI_CHANGE, reference: valdReference("cmjRsiMod", l.value, pop),
+      history: rsi, change: RSI_CHANGE, noiseMetric: "cmj_rsi_mod", reference: valdReference("cmjRsiMod", l.value, pop),
       notes: ["Jump height in metres divided by the time from the start of the dip to take-off, in seconds.", ...valdNote("cmjRsiMod", l.value, pop)],
     });
   }
@@ -300,7 +301,7 @@ export function cmjMetrics(tests: CmjTest[], pop: PopKey): ProfileMetricInput[] 
     const watts = totals.find((t) => t.date === l.date)?.value;
     out.push({
       copyKey: "cmj_power", key: "cmj_power", how: HOW_MEASURED.forceplates, unit: "W/kg", decimals: 1, lowerIsBetter: false,
-      history: power, totals, stats: watts != null ? [{ label: "Power in total", value: `${Math.round(watts).toLocaleString("en-GB")} W` }] : [], change: POWER_CHANGE, reference: valdReference("cmjRelPeakPowerWkg", l.value, pop),
+      history: power, totals, noiseMetric: "cmj_peak_power_rel", stats: watts != null ? [{ label: "Power in total", value: `${Math.round(watts).toLocaleString("en-GB")} W` }] : [], change: POWER_CHANGE, reference: valdReference("cmjRelPeakPowerWkg", l.value, pop),
       notes: ["Peak power in watts divided by your body weight in kilos.", ...valdNote("cmjRelPeakPowerWkg", l.value, pop)],
     });
   }
@@ -330,7 +331,7 @@ export function imtpMetric(tests: ImtpTest[], pop: PopKey): ProfileMetricInput |
   const pc = (x: number) => `${Math.round(x)}%`;
   return {
     copyKey: "imtp", key: "imtp", how: HOW_MEASURED.forceplatesPull, unit: "N/kg", decimals: 1, lowerIsBetter: false,
-    history: rel, totals: totalsFor(tests, rel, (t) => t.relPeakForceNkg, (t) => t.peakForceN), change: PB_PULL, reference: valdReference("imtpRelForceNkg", latest.value, pop),
+    history: rel, totals: totalsFor(tests, rel, (t) => t.relPeakForceNkg, (t) => t.peakForceN), change: PB_PULL, noiseMetric: "imtp_peak_force_rel", reference: valdReference("imtpRelForceNkg", latest.value, pop),
     stats: [
       ...(peak != null ? [{ label: "Max force", value: `${Math.round(peak).toLocaleString("en-GB")} N` }] : []),
       ...(s ? [{ label: "of it in 0.1 s", value: pc(s.pct100) }, { label: "of it in 0.2 s", value: pc(s.pct200) }] : []),
@@ -358,7 +359,7 @@ export function limbMetrics(nordic: LimbTest[], groin: LimbTest[], pop: PopKey):
     const gap = t ? sideGap(t.leftN, t.rightN) : null;
     out.push({
       copyKey: "nordic", key: "nordic", how: HOW_MEASURED.nordbord, unit: "N", decimals: 0, lowerIsBetter: false,
-      history: nb, change: PB_NORDIC, reference: valdReference("nordbordForceN", l.value, pop),
+      history: nb, change: PB_NORDIC, noiseMetric: "nordbord_mean", reference: valdReference("nordbordForceN", l.value, pop),
       extraFacts: gap ? [gap] : [],
       notes: ["The number is the mean of your left and right leg's peak force.", ...valdNote("nordbordForceN", l.value, pop)],
     });
@@ -370,7 +371,7 @@ export function limbMetrics(nordic: LimbTest[], groin: LimbTest[], pop: PopKey):
     const gap = t ? sideGap(t.leftN, t.rightN) : null;
     out.push({
       copyKey: "groin", key: "groin", how: HOW_MEASURED.forceframe, unit: "N", decimals: 0, lowerIsBetter: false,
-      history: gr, change: GROIN_CHANGE, extraFacts: gap ? [gap] : [],
+      history: gr, change: GROIN_CHANGE, noiseMetric: "forceframe_add_mean", extraFacts: gap ? [gap] : [],
       notes: ["The number is the mean of your left and right leg's squeeze. A gap between the legs in this test was not linked to groin injury (Vigneswaran 2025)."],
     });
   }

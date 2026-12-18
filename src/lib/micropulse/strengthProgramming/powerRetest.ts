@@ -8,6 +8,7 @@
  */
 import { cmjMetrics, imtpMetric, type CmjTest, type ImtpTest } from "@/lib/micropulse/playerProfile/adapters";
 import { compareWithLast, type ProfileMetricInput, type RetestStatus } from "@/lib/micropulse/playerProfile/buildPlayerProfile";
+import type { MetricKey } from "@/lib/micropulse/testProfile";
 
 export type PowerRetest = {
   status: RetestStatus;
@@ -47,13 +48,14 @@ function read(m: ProfileMetricInput | null | undefined): PowerRetest | undefined
   };
 }
 
-export function powerRetestsFrom(cmj: CmjTest[], imtp: ImtpTest[]): PowerRetests {
-  // The population only picks the reference group, which is not read here.
-  const m = cmjMetrics(cmj, "male_football");
+export function powerRetestsFrom(cmj: CmjTest[], imtp: ImtpTest[], pairs: Partial<Record<MetricKey, Array<[number, number]>>> = {}): PowerRetests {
+  // The population only picks the reference group, which is not read here. The team's repeat-test pairs set the noise.
+  const tag = (x: ProfileMetricInput | null | undefined) => { if (x?.noiseMetric && pairs[x.noiseMetric]) x.pairs = pairs[x.noiseMetric]; return x; };
+  const m = cmjMetrics(cmj, "male_football").map((x) => tag(x)!);
   const shares = imtp.filter((t) => t.short && t.relPeakForceNkg != null).sort((a, b) => b.date.localeCompare(a.date));
   const before = shares.find((t) => t.date < shares[0].date);
   return {
-    pullNkg: read(imtpMetric(imtp, "male_football")),
+    pullNkg: read(tag(imtpMetric(imtp, "male_football"))),
     jumpWkg: read(m.find((x) => x.key === "cmj_power")),
     jumpCm: read(m.find((x) => x.key === "cmj_height")),
     share200: before ? { now: Math.round(shares[0].short!.pct200), prev: Math.round(before.short!.pct200), prevDate: before.date } : null,

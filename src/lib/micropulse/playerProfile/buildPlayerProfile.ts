@@ -17,6 +17,7 @@
  *    squeeze: 6.3% (Ryan 2019).
  * Where there is no such mark the difference is shown without calling it better or worse than noise.
  */
+import { realChange, typicalErrorPct, type ChangeBand, type MetricKey } from "@/lib/micropulse/testProfile";
 import { QUALITY_WHY, refShort } from "@/lib/micropulse/goalPlan/qualityWhy";
 import type { GoalQuality } from "@/lib/micropulse/goalPlan/types";
 import { buildStrengthPower, type StrengthPower } from "./strengthPower";
@@ -47,6 +48,11 @@ export type ProfileMetricInput = {
   /** The total (N or W) behind a per-kilo value, per test day, for the strength and power table. */
   totals?: { date: string; value: number }[];
   change?: ChangeMark | null;
+  /** The test profile's metric for this test (2026-12-18): when set, the change is read against the test's normal noise
+   *  (realChange: twice the noise = real, once = likely). `pairs` = the team's repeat tests ≤ 14 days apart, from which
+   *  the noise is measured once there are 10 or more; else the engine's provisional value. */
+  noiseMetric?: MetricKey;
+  pairs?: Array<[number, number]>;
   /** A published group or band for the latest value, already worded, with its citation. */
   reference?: { text: string; citation: string | null } | null;
   /** Small numbers from the same test, right under the result (e.g. max force and the share of it reached early). Not judged. */
@@ -132,12 +138,16 @@ function diffWords(diff: number, m: ProfileMetricInput, fmt: (v: number) => stri
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 
 /** Latest test against the one before it:
- *  - better / worse: the change is bigger than the test's "real change" mark, in that direction;
- *  - same: identical, or inside the mark;
+ *  - tests the test profile knows (noiseMetric): against the test's normal noise (typical error, Hopkins 2000) —
+ *    better / worse = twice the noise or more, likely_better / likely_worse = once, same = less;
+ *  - other tests: better / worse = bigger than the test's "real change" mark, same = inside it;
  *  - changed: the test has no published or MicroPulse mark, so the difference is shown and not judged;
  *  - first: only one test so far.
  *  The player's My profile and the coach's Retests page both read this, so they always agree. */
-export type RetestStatus = "better" | "same" | "worse" | "changed" | "first";
+export type RetestStatus = "better" | "likely_better" | "same" | "likely_worse" | "worse" | "changed" | "first";
+const BAND_STATUS: Record<ChangeBand, RetestStatus> = {
+  real_better: "better", likely_better: "likely_better", within_noise: "same", likely_worse: "likely_worse", real_worse: "worse",
+};
 export type RetestRead = {
   status: RetestStatus;
   latest: { date: string; value: number };
@@ -164,14 +174,18 @@ export function compareWithLast(m: ProfileMetricInput): RetestRead | null {
   const pts = profilePoints(m);
   if (!pts.length) return null;
   const latest = pts[0];
-  const mark = m.change ?? null;
-  if (pts.length === 1) return { status: "first", latest, previous: null, diff: null, pct: null, days: null, mark };
+  let mark = m.change ?? null;
+  if (pts.length === 1) return { status: "first", latest, previous: null, diff: null, pct: null, days: null, mark: m.noiseMetric ? noiseMark(m.noiseMetric, m.pairs) : mark };
   const previous = pts[1];
   const diff = latest.value - previous.value;
   const pct = previous.value !== 0 ? (Math.abs(diff) / Math.abs(previous.value)) * 100 : 0;
   const days = daysBetween(previous.date, latest.date);
   let status: RetestStatus;
-  if (diff === 0) status = "same";
+  if (m.noiseMetric && previous.value > 0) {
+    const rc = realChange(m.noiseMetric, previous.value, latest.value, { pairs: m.pairs });
+    mark = noiseMark(m.noiseMetric, m.pairs);
+    status = diff === 0 ? "same" : BAND_STATUS[rc.band];
+  } else if (diff === 0) status = "same";
   else if (!mark) status = "changed";
   else {
     const real = pct > mark.pct && (mark.abs == null || Math.abs(diff) > mark.abs);
@@ -183,11 +197,24 @@ export function compareWithLast(m: ProfileMetricInput): RetestRead | null {
   return { status, latest, previous, diff: Number((printed(latest.value) - printed(previous.value)).toFixed(m.decimals)), pct, days, mark };
 }
 
+/** The test's noise as a change mark: real at twice the typical error (the noise itself is shown in the source). */
+export function noiseMark(metric: MetricKey, pairs?: Array<[number, number]>): ChangeMark {
+  const { te, source } = typicalErrorPct(metric, pairs);
+  const n = Math.round(te * 10) / 10;
+  return {
+    pct: Math.round(2 * te * 10) / 10,
+    by: "Hopkins 2000",
+    source: `this test's normal noise between two test days is about ±${n}% (${source === "repeat_pairs" ? "measured from repeat tests taken a few days apart" : "a provisional MicroPulse value until there are 10 repeat tests taken a few days apart"}). A change of twice that or more is real, once that is likely, less is within the noise (Hopkins 2000).`,
+  };
+}
+
 /** The player's pill on a card: only for a judged change. */
 export const RETEST_PILL: Partial<Record<RetestStatus, string>> = {
-  better: "Better than last test",
-  same: "Same as last test",
-  worse: "Worse than last test",
+  better: "Real improvement since last test",
+  likely_better: "Likely better than last test",
+  same: "Within normal test noise",
+  likely_worse: "Likely worse than last test",
+  worse: "Real drop since last test",
 };
 
 function whyFor(q: GoalQuality | null): { why: ProfileWhy | null; citations: string[] } {
@@ -237,7 +264,12 @@ export function buildProfileCard(m: ProfileMetricInput, todayIso: string): Profi
     const since = `since your last test (${profileDate(prev.date)})`;
     if (retest.diff === 0) facts.push(`Same as your last test (${profileDate(prev.date)}).`);
     else if (retest.status === "changed") facts.push(cap(`${diffWords(retest.diff, m, fmt)} ${since}.`));
-    else facts.push(cap(`${diffWords(retest.diff, m, fmt)} ${since}: ${retest.status === "same" ? "within" : "more than"} the usual difference between two tests.`));
+    else if (m.noiseMetric) {
+      const how = retest.status === "same" ? "within the test's normal noise"
+        : retest.status === "likely_better" || retest.status === "likely_worse" ? "more than the test's normal noise, not yet twice it"
+          : "twice the test's normal noise or more, so a real change";
+      facts.push(cap(`${diffWords(retest.diff, m, fmt)} ${since}: ${how}.`));
+    } else facts.push(cap(`${diffWords(retest.diff, m, fmt)} ${since}: ${retest.status === "same" ? "within" : "more than"} the usual difference between two tests.`));
   }
   for (const f of m.extraFacts ?? []) facts.push(f);
   if (m.reference) facts.push(m.reference.citation ? `${m.reference.text} (${m.reference.citation}).` : `${m.reference.text}.`);
@@ -249,7 +281,8 @@ export function buildProfileCard(m: ProfileMetricInput, todayIso: string): Profi
     ?? (n === 1 ? "1 test: a starting point, not yet a trend." : `${n} tests since ${profileDate(pts[n - 1].date)}.`);
 
   const notes = [...(m.notes ?? [])];
-  if (m.change) notes.push(`"The usual difference between two tests": ${m.change.source}`);
+  if (m.noiseMetric) notes.push(`"The test's normal noise": ${noiseMark(m.noiseMetric, m.pairs).source}`);
+  else if (m.change) notes.push(`"The usual difference between two tests": ${m.change.source}`);
   const { why, citations } = whyFor(copy.why);
   const allCitations = [...new Set([...(m.reference?.citation ? [m.reference.citation] : []), ...citations])];
 

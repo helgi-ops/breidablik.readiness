@@ -21,20 +21,22 @@ describe("buildProfileCard", () => {
     expect(c.why?.matters).toMatch(/\(.+\)$/); // research line carries its study
   });
 
-  it("new best names the previous best; a change over 3% on gates is real", () => {
+  it("new best names the previous best; twice the test's noise on gates is real (2026-12-18)", () => {
     const [m] = sprintMetrics(sprint([["2026-08-12", 1.82], ["2026-12-07", 1.74]]), "male_football");
     const c = buildProfileCard(m, TODAY)!;
     expect(c.newBest).toBe(true);
     expect(c.verdict).toBe("New best. Your previous best was 1.820 s (12 Aug 2026).");
-    expect(c.facts[0]).toBe("0.080 s faster since your last test (12 Aug 2026): more than the usual difference between two tests.");
-    expect(c.notes.join(" ")).toMatch(/Altmann 2019/);
+    expect(c.facts[0]).toBe("0.080 s faster since your last test (12 Aug 2026): twice the test's normal noise or more, so a real change.");
+    expect(c.retest).toBe("better");
+    expect(c.notes.join(" ")).toMatch(/normal noise .*±2%.*Hopkins 2000/);
   });
 
   it("worse than best says by how much, and a small change is within test noise", () => {
     const [m] = sprintMetrics(sprint([["2026-08-12", 1.70], ["2026-12-07", 1.72]]), "male_football");
     const c = buildProfileCard(m, TODAY)!;
     expect(c.verdict).toBe("0.020 s slower than your best (1.700 s, 12 Aug 2026).");
-    expect(c.facts[0]).toMatch(/within the usual difference/);
+    expect(c.facts[0]).toMatch(/within the test's normal noise/);
+    expect(c.retest).toBe("same");
   });
 
   it("marks an old result and never compares with teammates", () => {
@@ -113,9 +115,11 @@ describe("adapters", () => {
       ["Jump power", "4,286 W", "58.9 W/kg", "55.0 W/kg (1 Apr 2026)"],
     ]);
     expect(JSON.stringify(t)).not.toMatch(/team|squad|percentile|\d kg/i);
+    // Against each test's noise (2026-12-18): the pull +4% is inside its 5% provisional noise; jump power +7% is over
+    // twice its 3% noise.
     expect(t.rows.map((r) => r.retest)).toEqual([
-      { status: "better", pill: "Better than last test", change: "1.2 N/kg higher per kilo." },
-      { status: "same", pill: "Same as last test", change: "3.9 W/kg higher per kilo." },
+      { status: "same", pill: "Within normal test noise", change: "1.2 N/kg higher per kilo." },
+      { status: "better", pill: "Real improvement since last test", change: "3.9 W/kg higher per kilo." },
     ]);
     expect(buildPlayerProfile([metrics[0]], TODAY).strengthPower).toBeNull();
   });

@@ -19,6 +19,7 @@ import { dsiFreshRatios } from "./dsiRule";
 import { IMTP_SHORT_CODES, imtpShortFromRows } from "./imtpShortTime";
 import { powerRetestsFrom } from "./powerRetest";
 import { cmjTestsFromRows, imtpTestsFromRows, type ImtpRow as ForceImtpRow } from "@/lib/micropulse/playerProfile/forceTests";
+import { loadTeamNoisePairs } from "@/lib/micropulse/testProfile/loader";
 
 type Sb = { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -68,7 +69,7 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
   const ids = ((roster ?? []) as Array<{ id: string }>).map((r) => r.id);
   if (!ids.length) return new Map();
 
-  const [cmjRows, imtpRows] = await Promise.all([
+  const [cmjRows, imtpRows, pairs] = await Promise.all([
     fetchAllPages<Record<string, unknown>>((from, to) =>
       fromSince(sb.from("vald_forcedecks_results")
         .select("microplayer_id, raw_test_id, test_timestamp, peak_force_n, jump_height_cm, rsi_mod, peak_power_w, relative_peak_power_w_kg, is_valid, test_type")
@@ -87,6 +88,8 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
         .order("id", { ascending: true }) // a unique tie-break: every trial of a test shares one timestamp, so without it pages overlap and drop trials
         .range(from, to) as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>,
     ).catch(() => [] as Record<string, unknown>[]),
+    // Only for the retests: the same test noise as My profile and the goal card.
+    opts.retests ? loadTeamNoisePairs(sb, teamId, new Date().toISOString().slice(0, 10)) : Promise.resolve({}),
   ]);
 
   // CMJ: valid + CMJ family (test_type null or ~cmj), mirror buildRtpAssessment's filter.
@@ -197,7 +200,7 @@ export async function loadDsiForTeam(sb: Sb, teamId: string, opts: { sinceIso?: 
       imtpForce100N: sameTest(f100, id, i?.date),
       imtpForce200N: sameTest(f200, id, i?.date),
       imtpShort: i && shortRows.has(id) ? imtpShortFromRows(shortRows.get(id)!) : null,
-      ...(opts.retests ? { retests: powerRetestsFrom(cmjTestsFromRows(cmjOf.get(id) ?? []), imtpTestsFromRows((imtpOf.get(id) ?? []) as ForceImtpRow[])) } : {}),
+      ...(opts.retests ? { retests: powerRetestsFrom(cmjTestsFromRows(cmjOf.get(id) ?? []), imtpTestsFromRows((imtpOf.get(id) ?? []) as ForceImtpRow[]), pairs) } : {}),
     });
   }
   return out;

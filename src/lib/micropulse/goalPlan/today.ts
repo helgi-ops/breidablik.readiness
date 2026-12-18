@@ -757,7 +757,9 @@ export function buildGoalFinishedCard(input: GoalFinishedInput): GoalTodayCard |
   const main = outcome.measures.find((m) => m.measure === outcome.main) ?? null;
   const facts: Bi[] = [
     input.adherence.due ? input.adherence.line : null,
-    outcome.state === "waiting"
+    outcome.noise
+      ? outcome.state === "waiting" ? outcome.noise.nextStep : outcome.noise.facts[0] ?? null
+      : outcome.state === "waiting"
       ? plan.tests.what
       : main
         ? { en: "The plan compares your week-1 test with your week-8 retest; a small change is read as no clear change.", is: "Áætlunin ber saman prófið í viku 1 og endurprófið í viku 8; lítil breyting er lesin sem engin skýr breyting." }
@@ -765,8 +767,8 @@ export function buildGoalFinishedCard(input: GoalFinishedInput): GoalTodayCard |
     { en: "Want to keep going? Ask for a new goal under Today → See more → My goal.", is: "Viltu halda áfram? Biddu um nýtt markmið undir Í dag → Skoða meira → Markmiðið mitt." },
   ].filter((f): f is Bi => !!f).slice(0, 3);
   const details: Bi[] = [
-    ...outcome.measures.filter((m) => m.measure !== outcome.main).map((m) => m.line),
-    plan.tests.change,
+    ...(outcome.noise ? outcome.noise.facts.slice(1) : outcome.measures.filter((m) => m.measure !== outcome.main).map((m) => m.line)),
+    outcome.noise ? outcome.noise.rule : plan.tests.change,
     { en: "Rules compare the tests; there is no AI here. The plan never changed your check-in colour or the team's session.", is: "Reglur bera prófin saman; hér er engin gervigreind. Áætlunin breytti aldrei litnum þínum né æfingu liðsins." },
     { en: `Sources: ${plan.refs.map((r) => r.short).join(", ")}.`, is: `Heimildir: ${plan.refs.map((r) => r.short).join(", ")}.` },
   ];

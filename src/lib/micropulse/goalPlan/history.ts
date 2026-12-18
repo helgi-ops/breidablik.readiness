@@ -88,9 +88,9 @@ export function buildGoalHistoryItem(input: {
   // The main test is already in the verdict (same rule as the finished card on Today).
   const tested = outcome.measures.filter((m) => (m.baseline || m.retest) && (outcome.state === "waiting" || m.measure !== outcome.main));
   const details: Bi[] = [
-    ...tested.map((m) => m.line),
+    ...(outcome.noise ? outcome.noise.facts : tested.map((m) => m.line)),
     ...(outcome.state === "waiting" && input.testsWhat ? [{ en: `Tests in the plan: ${input.testsWhat.en}`, is: `Próf áætlunarinnar: ${input.testsWhat.is}` }] : []),
-    ...(input.testsChange ? [input.testsChange] : []),
+    ...(outcome.noise ? [outcome.noise.rule] : input.testsChange ? [input.testsChange] : []),
     { en: "Rules compare the tests; there is no AI here. The plan never changed your check-in colour or the team's session.", is: "Reglur bera prófin saman; hér er engin gervigreind. Áætlunin breytti aldrei litnum þínum né æfingu liðsins." },
   ];
 

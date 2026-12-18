@@ -19,10 +19,10 @@ const t = buildPowerTable(new Map([
 const row = (id: string) => t.rows.find((r) => r.playerId === id)!;
 
 describe("powerRetest: better, the same or worse than the player's own last test", () => {
-  it("judges only past the test's own mark", () => {
-    expect(rowRetest(row("a"), "jumpWkg")).toMatchObject({ status: "better", prev: 52.2, diff: 6.9, markPct: 10.4 });
-    expect(rowRetest(row("b"), "jumpWkg")).toMatchObject({ status: "same" });
-    expect(rowRetest(row("b"), "jumpCm")).toMatchObject({ status: "worse", diff: -2 });
+  it("judges against the test's normal noise: real at twice it, likely at once (2026-12-18)", () => {
+    expect(rowRetest(row("a"), "jumpWkg")).toMatchObject({ status: "better", prev: 52.2, diff: 6.9, markPct: 6, markBy: "Hopkins 2000" });
+    expect(rowRetest(row("b"), "jumpWkg")).toMatchObject({ status: "likely_worse" }); // −3.8%: over the 3% noise, under 6%
+    expect(rowRetest(row("b"), "jumpCm")).toMatchObject({ status: "likely_worse", diff: -2 }); // −5%: over 3.9%, under 7.8%
     expect(rowRetest(row("c"), "jumpCm")).toMatchObject({ status: "same" });
     expect(rowRetest(row("a"), "pullNkg")).toMatchObject({ status: "first", prev: null });
     expect(rowRetest(row("c"), "pullNkg")).toBeNull();
@@ -33,22 +33,26 @@ describe("powerRetest: better, the same or worse than the player's own last test
   });
 
   it("words: the result, the total, and a long gap is said", () => {
-    expect(retestCell(rowRetest(row("a"), "jumpWkg")!, "EN")).toBe("Better +6.9");
-    expect(retestCell(rowRetest(row("b"), "jumpCm")!, "IS")).toBe("Verri −2,0");
+    expect(retestCell(rowRetest(row("a"), "jumpWkg")!, "EN")).toBe("Real improvement +6.9");
+    expect(retestCell(rowRetest(row("b"), "jumpCm")!, "IS")).toBe("Líklega lakara −2,0");
     expect(retestCell(rowRetest(row("a"), "pullNkg")!, "EN")).toBe("First test");
-    expect(retestCell(rowRetest(row("c"), "jumpWkg")!, "EN")).toBe("Same");
+    expect(retestCell(rowRetest(row("c"), "jumpWkg")!, "EN")).toBe("Within normal noise");
     const b = retestPlayerLines(row("b"), "EN");
-    expect(b[0]).toBe("Pull per kg: better (36.3 N/kg, was 21.6 on 4 Dec 2024, +68%). In total 2,518 N, was 1,490. Over a year between the tests: a different set-up can explain part of it.");
+    expect(b[0]).toBe("Pull per kg: real improvement (36.3 N/kg, was 21.6 on 4 Dec 2024, +68%). In total 2,518 N, was 1,490. Over a year between the tests: a different set-up can explain part of it.");
     expect(b[2]).not.toMatch(/Over a year/);
-    expect(retestRowLine(row("a"), "EN")).toBe("Pull first test · power better · height better");
+    expect(retestRowLine(row("a"), "EN")).toBe("Pull first test · power real improvement · height real improvement");
   });
 
   it("the team: counts, who, and the marks", () => {
     const lines = retestTeamLines(t, "EN");
-    expect(lines.map((x) => x.head)).toEqual(["Pull per kg: 1 better, 0 the same, 0 worse", "Jump power per kg: 1 better, 2 the same, 0 worse", "Jump height: 1 better, 1 the same, 1 worse"]);
-    expect(lines[0].body).toContain("(1 of 2 have tested again). Better: Ben. 1 compared with a test over a year old");
-    expect(lines[2].body).toBe("(3 of 3 have tested again). Worse: Ben. Better: Ari.");
-    expect(retestMethod(t, "EN")).toMatch(/pull per kg 3% \(MicroPulse\), jump power per kg 10\.4% \(Carroll 2019\), jump height 3\.2% \(Carroll 2019\)/);
+    expect(lines.map((x) => x.head)).toEqual([
+      "Pull per kg: 1 real improvement, 0 within noise, 0 real drop",
+      "Jump power per kg: 1 real improvement, 1 within noise, 1 likely worse, 0 real drop",
+      "Jump height: 1 real improvement, 1 within noise, 1 likely worse, 0 real drop",
+    ]);
+    expect(lines[0].body).toContain("(1 of 2 have tested again). Real improvement: Ben. 1 compared with a test over a year old");
+    expect(lines[2].body).toBe("(3 of 3 have tested again). Likely worse: Ben. Real improvement: Ari.");
+    expect(retestMethod(t, "EN")).toMatch(/pull per kg 10% \(Hopkins 2000\), jump power per kg 6% \(Hopkins 2000\), jump height 7\.8% \(Hopkins 2000\)/);
   });
 
   it("says nothing when the reader did not ask for retests", () => {

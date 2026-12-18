@@ -25,8 +25,15 @@ English. English only, by the coach's call, also when the app is set to Icelandi
   ICC 0.41); groin squeeze 6.3% (Ryan 2019); endurance 3% / 5% (MicroPulse's working marks, said as such); pull 3%,
   Nordic 15 N and 3% (MicroPulse's personal-best margins). A test without a mark would show the difference without
   calling it real or noise.
-- The same rule (`compareWithLast`) gives the card's Better / Same / Worse pill and the coach's Retests page
-  (`/coach/retests`), so both always agree.
+- Since 2026-12-18 (the coach's choice, test profile brief) the tests the test profile knows — 10/30 m sprints, jump
+  height, jump quickness, jump power per kg, pull per kg, Nordic, groin squeeze — are read against the test's normal
+  noise instead (`realChange`, `src/lib/micropulse/testProfile`): twice the typical error or more = "Real improvement" /
+  "Real drop", once = "Likely better" / "Likely worse", less = "Within normal test noise" (Hopkins 2000). The noise is
+  measured from the squad's repeat tests ≤ 14 days apart once there are 10 pairs, else the engine's provisional value;
+  the player sees only the noise, never a teammate's value. Tests without an engine metric (505, the 10–30 m stretch,
+  endurance) keep the marks above, worded with the same labels (no "likely" band).
+- The same rule (`compareWithLast`) gives the card's pill and the coach's Retests page (`/coach/retests`) and the DSI
+  page's retests, so all always agree.
 - Reference groups: sprints = `SPRINT_REFERENCE` (Oleksy 2024 men, Booysen 2019 / Gepfert 2026 women), worded
   faster / slower than, never a grade; force plates = `classifyValdMetric` (same bands as the coach), a band with no
   published norm is called "a rough guide"; endurance = `classifyFitnessResult`.

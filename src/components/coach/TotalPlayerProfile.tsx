@@ -35,6 +35,7 @@ import { RETEST_COL, RETEST_TESTS, RETEST_TITLE, retestCell, retestMethod, retes
 import { RETEST_TEXT_TONE } from "@/lib/micropulse/playerProfile/retestLabel";
 import { POWER_COLS, POWER_TITLE, powerConfidence, powerHeadline, powerMethod, powerPairLine, powerPlayerLine, powerRead, powerValue } from "@/lib/micropulse/strengthProgramming/relPowerText";
 import RelPowerTable from "@/components/coach/RelPowerTable";
+import { PlayerJumpStrategy } from "@/components/coach/TestProfileViews";
 import ShowDetails from "@/components/common/ShowDetails";
 import { SHORT_GROUP_TEXT, shareLine, shortLine, unitNote } from "@/lib/micropulse/strengthProgramming/imtpShortText";
 import ValdAssessmentBlock, { type ValdSlice } from "@/components/coach/ValdAssessmentBlock";
@@ -948,6 +949,7 @@ export default function TotalPlayerProfile({ onPlayerChange }: { onPlayerChange?
 
           {/* Strength and power, in total and per kg — the DSI page's table, this player marked */}
           <PowerBlock t={strengthPower} playerId={sel} is={lang === "IS"} />
+          <PlayerJumpStrategy playerId={sel} isEN={lang !== "IS"} />
 
           {/* Running profile + left–right balance — descriptive side blocks, shown not judged */}
           {(() => {

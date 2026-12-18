@@ -34,6 +34,7 @@ import { useLang } from "@/lib/lang";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import PagePurpose from "@/components/coach/PagePurpose";
 import PlayerExercisePicksPanel from "@/components/coach/PlayerExercisePicksPanel";
+import { GoalOutcomesPanel } from "@/components/coach/TestProfileViews";
 import GoalSuggestionsPanel from "@/components/coach/GoalSuggestionsPanel";
 import { GoalPlanView } from "@/components/coach/GoalPlanPreviewCard";
 import type { Bi, GoalPlan, GoalQuality } from "@/lib/micropulse/goalPlan/types";
@@ -121,7 +122,7 @@ const initials = (name: string | null) =>
 const fmtDate = (iso: string | null, isEN: boolean) =>
   iso ? new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(isEN ? "en-GB" : "is-IS", { day: "numeric", month: "short" }) : "";
 
-type Tab = "requests" | "choices" | "suggestions";
+type Tab = "requests" | "choices" | "suggestions" | "outcomes";
 
 export default function GoalRequestsPage() {
   // useSearchParams (the ?tab= deep link) needs a Suspense boundary, as on the Strength hub.
@@ -148,7 +149,7 @@ function GoalRequestsBody() {
   const params = useSearchParams();
   const [picked, setPicked] = React.useState<Tab | null>(null);
   const fromUrl = params.get("tab");
-  const tab: Tab = picked ?? (fromUrl === "choices" || fromUrl === "suggestions" ? fromUrl : "requests");
+  const tab: Tab = picked ?? (fromUrl === "choices" || fromUrl === "suggestions" || fromUrl === "outcomes" ? fromUrl : "requests");
   // One column (2026-12-06, the coach's call): the list, or one player's review with a way back. Kept in the URL (?id=).
   const openRequest = (id: string | null) => {
     setSel(id);
@@ -224,6 +225,7 @@ function GoalRequestsBody() {
           ["requests", T("Requests and plans", "Beiðnir og áætlanir")],
           ["choices", T("Players' choices", "Val leikmanna")],
           ["suggestions", T("System suggestions", "Tillögur kerfisins")],
+          ["outcomes", T("Goal outcomes", "Niðurstöður markmiða")],
         ] as const).map(([key, label]) => {
           const on = tab === key;
           return (
@@ -309,6 +311,8 @@ function GoalRequestsBody() {
         </>
       ) : tab === "suggestions" ? (
         <GoalSuggestionsPanel isEN={isEN} />
+      ) : tab === "outcomes" ? (
+        <GoalOutcomesPanel isEN={isEN} />
       ) : (
         <PlayerExercisePicksPanel isEN={isEN} />
       )}
@@ -704,7 +708,7 @@ function ProgressPanel({ id, data, progress, isEN, testDue = false, onChanged }:
   const o = progress.outcome;
   const def = MEASURE_DEF[measure];
   const canEnter = row.status === "approved" || row.status === "paused" || row.status === "completed";
-  const outcomeLabel = o.state === "improved" ? T("Clear change", "Skýr breyting")
+  const outcomeLabel = o.noise ? L(o.noise.label) : o.state === "improved" ? T("Clear change", "Skýr breyting")
     : o.state === "no_clear_change" ? T("No clear change", "Engin skýr breyting")
       : o.state === "worse" ? T("Changed the wrong way", "Breyting í ranga átt") : T("Waiting for tests", "Bíður prófa");
   const main = o.measures.find((m) => m.measure === o.main) ?? null;
@@ -752,7 +756,10 @@ function ProgressPanel({ id, data, progress, isEN, testDue = false, onChanged }:
       </div>
       <ul className="space-y-1 text-[13.5px] text-slate-700">
         <li>{L(progress.adherence.line)}</li>
-        {main ? <li>{T(`Clear change from ${MEASURE_DEF[main.measure].clearPct}%`, `Skýr breyting frá ${MEASURE_DEF[main.measure].clearPct}%`)} · {L(MEASURE_DEF[main.measure].clearBasis)}.</li> : <li>{L(plan.tests.what)}</li>}
+        {o.noise ? <>
+          {o.noise.facts.slice(0, 2).map((f, i) => <li key={i}>{L(f)}</li>)}
+          <li className="font-medium text-slate-800">{L(o.noise.nextStep)}</li>
+        </> : main ? <li>{T(`Clear change from ${MEASURE_DEF[main.measure].clearPct}%`, `Skýr breyting frá ${MEASURE_DEF[main.measure].clearPct}%`)} · {L(MEASURE_DEF[main.measure].clearBasis)}.</li> : <li>{L(plan.tests.what)}</li>}
       </ul>
 
       {progress.results.length ? (
@@ -808,9 +815,9 @@ function ProgressPanel({ id, data, progress, isEN, testDue = false, onChanged }:
       <details className="text-[11.5px] text-slate-600">
         <summary className={SUMMARY}>{T("Show details", "Sýna nánar")}</summary>
         <ul className="mt-1.5 list-inside list-disc space-y-1">
-          {o.measures.map((m) => <li key={m.measure}>{L(m.line)}</li>)}
+          {o.noise ? o.noise.facts.slice(2).map((f, i) => <li key={`f${i}`}>{L(f)}</li>) : o.measures.map((m) => <li key={m.measure}>{L(m.line)}</li>)}
           {progress.gps ? <li>{L(progress.gps.line)}</li> : null}
-          <li>{L(plan.tests.change)}</li>
+          <li>{L(o.noise ? o.noise.rule : plan.tests.change)}</li>
           <li>{T(`Counted up to ${fmtDate(progress.until, true)}. A session counts as due once its day has passed; the player ticks done or not done on Today.`, `Talið til ${fmtDate(progress.until, false)}. Æfing telst á dagskrá þegar dagurinn er liðinn; leikmaðurinn merkir búið eða ekki gert á Í dag.`)}</li>
           <li>{T("Rules compare the tests; there is no AI here.", "Reglur bera prófin saman; hér er engin gervigreind.")}</li>
         </ul>

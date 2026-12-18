@@ -1,6 +1,7 @@
 /** Every word about a retest in the strength and power table (powerRetest): the DSI page, Total Player Analysis and both
  *  PDFs. Pure. Each player against their own last test, never against a team-mate. */
 import { RETEST_LABEL, RETEST_LONG_GAP_DAYS } from "@/lib/micropulse/playerProfile/retestLabel";
+import { countWords } from "@/lib/micropulse/playerProfile/teamRetests";
 import type { RetestStatus } from "@/lib/micropulse/playerProfile/buildPlayerProfile";
 import { dsiFmt, dsiShortNames, type DsiLang } from "./dsiText";
 import type { PowerRetest, PowerRetestKey } from "./powerRetest";
@@ -86,8 +87,8 @@ export function retestTeamLines(t: PowerTable, lang: DsiLang): Array<{ key: Powe
     const old = xs.filter(({ x }) => (x.days ?? 0) > RETEST_LONG_GAP_DAYS).length;
     return [{
       key: test.key,
-      head: T(`${L(test.label)}: ${of("better").length} better, ${of("same").length} the same, ${of("worse").length} worse`, `${L(test.label)}: ${of("better").length} betri, ${of("same").length} eins, ${of("worse").length} verri`),
-      body: T(`(${again} of ${xs.length} have tested again).`, `(${again} af ${xs.length} hafa tekið prófið aftur).`) + who("worse") + who("better")
+      head: `${L(test.label)}: ${countWords((s) => of(s).length, lang)}`,
+      body: T(`(${again} of ${xs.length} have tested again).`, `(${again} af ${xs.length} hafa tekið prófið aftur).`) + who("worse") + who("likely_worse") + who("better") + who("likely_better")
         + (old ? T(` ${old} compared with a test over a year old: a different set-up can explain part of it.`, ` ${old} ${old === 1 ? "borinn" : "bornir"} saman við próf sem er meira en ársgamalt: önnur uppsetning getur skýrt hluta af því.`) : ""),
     }];
   });
@@ -101,7 +102,7 @@ export function retestMethod(t: PowerTable, lang: DsiLang): string {
     return x ? [`${L(test.label).toLowerCase()} ${lang === "IS" ? String(x.markPct).replace(".", ",") : x.markPct}% (${x.markBy})`] : [];
   });
   return marks.length ? T(
-    `Better / worse: each player against their own last test, when the change is bigger than the usual difference between two tests: ${marks.join(", ")}. Less = the same. DSI itself is a ratio, so it is never called better or worse.`,
-    `Betri / verri: hver leikmaður borinn saman við sitt eigið síðasta próf, þegar breytingin er meiri en venjulegur munur milli tveggja prófa: ${marks.join(", ")}. Minna = eins. DSI er hlutfall og er því aldrei kallað betra eða verra.`,
+    `Each player against their own last test, read against the test's normal noise (Hopkins 2000). A real change at: ${marks.join(", ")} (twice the noise); half of that = likely; less = within noise. DSI itself is a ratio, so it is never called better or worse here.`,
+    `Hver leikmaður borinn saman við sitt eigið síðasta próf, lesið á móti eðlilegri sveiflu prófsins (Hopkins 2000). Raunveruleg breyting frá: ${marks.join(", ")} (tvöföld sveifla); helmingur þess = líkleg; minna = innan sveiflu. DSI er hlutfall og er því ekki kallað betra eða verra hér.`,
   ) : "";
 }

@@ -14,7 +14,7 @@
  */
 import { dsiShortNames } from "@/lib/micropulse/strengthProgramming/dsiText";
 import { FITNESS_TESTS, isFitnessTestType } from "@/lib/micropulse/load/fitnessTests";
-import { compareWithLast, defaultFormat, type ProfileMetricInput, type RetestStatus } from "./buildPlayerProfile";
+import { compareWithLast, defaultFormat, noiseMark, type ProfileMetricInput, type RetestStatus } from "./buildPlayerProfile";
 import { TEST_COPY } from "./testCopy";
 
 export type RetestLang = "EN" | "IS";
@@ -55,7 +55,7 @@ export type TeamRetests = {
 
 export const RETEST_WINDOWS = [30, 90, 365] as const;
 
-const STATUS_ORDER: RetestStatus[] = ["worse", "better", "same", "changed", "first"];
+const STATUS_ORDER: RetestStatus[] = ["worse", "likely_worse", "better", "likely_better", "same", "changed", "first"];
 
 export { RETEST_LABEL } from "./retestLabel";
 
@@ -105,6 +105,14 @@ function changeWords(diff: number, m: ProfileMetricInput, lang: RetestLang): str
 
 function markLine(m: ProfileMetricInput, lang: RetestLang): string {
   const IS = lang === "IS";
+  if (m.noiseMetric) {
+    const mk = noiseMark(m.noiseMetric, m.pairs);
+    const te = localNum(String(Math.round((mk.pct / 2) * 10) / 10), lang);
+    const real = localNum(String(mk.pct), lang);
+    return IS
+      ? `Lesið á móti eðlilegri sveiflu prófsins (±${te}%): ${real}% eða meira = raunveruleg breyting, ${te}% = líkleg, minna = innan sveiflu (Hopkins 2000).`
+      : `Read against the test's normal noise (±${te}%): ${real}% or more = a real change, ${te}% = likely, less = within noise (Hopkins 2000).`;
+  }
   const mk = m.change;
   if (!mk) {
     return IS
@@ -120,6 +128,19 @@ function markLine(m: ProfileMetricInput, lang: RetestLang): string {
   return IS
     ? `Betri eða verri = breyting ${size} frá síðasta prófi (${who}). Minna en það = eins.`
     : `Better or worse = a change of ${size} since the last test (${who}). Less than that = the same.`;
+}
+
+/** "2 real improvement, 1 within noise, 1 real drop": the real bands and noise always, the likely bands only when any. */
+export function countWords(n: (s: RetestStatus) => number, lang: RetestLang): string {
+  const IS = lang === "IS";
+  const parts: Array<[RetestStatus, string, string, boolean]> = [
+    ["better", "real improvement", "raunveruleg framför", true],
+    ["likely_better", "likely better", "líklega betra", false],
+    ["same", "within noise", "innan sveiflu", true],
+    ["likely_worse", "likely worse", "líklega lakara", false],
+    ["worse", "real drop", "raunveruleg lækkun", true],
+  ];
+  return parts.filter(([s, , , always]) => always || n(s) > 0).map(([s, en, is]) => `${n(s)} ${IS ? is : en}`).join(", ");
 }
 
 /** End a sentence once: "Anton E." already ends with a dot. */
@@ -166,7 +187,7 @@ export function buildTeamRetests(players: RetestPlayerInput[], todayIso: string,
   }
 
   const tests: RetestTest[] = [...byTest.values()].map(({ m, rows }) => {
-    const counts = { better: 0, same: 0, worse: 0, changed: 0, first: 0 } as Record<RetestStatus, number>;
+    const counts = { better: 0, likely_better: 0, same: 0, likely_worse: 0, worse: 0, changed: 0, first: 0 } as Record<RetestStatus, number>;
     for (const r of rows) counts[r.status] += 1;
     rows.sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.name.localeCompare(b.name));
     return {
@@ -182,7 +203,7 @@ export function buildTeamRetests(players: RetestPlayerInput[], todayIso: string,
   const all = tests.flatMap((t) => t.rows.map((r) => ({ ...r, test: t.name })));
   const n = (st: RetestStatus) => all.filter((r) => r.status === st).length;
   // Judged = a retest on a test with a mark. "Changed" (no mark) is shown per test but kept out of the headline count.
-  const judged = all.filter((r) => r.status === "better" || r.status === "same" || r.status === "worse");
+  const judged = all.filter((r) => r.status !== "changed" && r.status !== "first");
   const judgedPlayers = new Set(judged.map((r) => r.playerId)).size;
   const changed = n("changed");
   const noMarkTests = tests.filter((t) => t.counts.changed > 0).map((t) => t.name);
@@ -191,8 +212,8 @@ export function buildTeamRetests(players: RetestPlayerInput[], todayIso: string,
   let verdict: string;
   if (judged.length) {
     verdict = IS
-      ? `${judged.length} endurpróf ${windowWords} (${judgedPlayers} leikmenn): ${n("better")} betri, ${n("same")} eins, ${n("worse")} verri.`
-      : `${judged.length} retest${judged.length === 1 ? "" : "s"} ${windowWords} (${judgedPlayers} player${judgedPlayers === 1 ? "" : "s"}): ${n("better")} better, ${n("same")} the same, ${n("worse")} worse.`;
+      ? `${judged.length} endurpróf ${windowWords} (${judgedPlayers} leikmenn): ${countWords(n, lang)}.`
+      : `${judged.length} retest${judged.length === 1 ? "" : "s"} ${windowWords} (${judgedPlayers} player${judgedPlayers === 1 ? "" : "s"}): ${countWords(n, lang)}.`;
   } else if (changed) {
     verdict = IS
       ? `${changed} endurpróf ${windowWords}, öll í prófum án viðmiðs: munurinn er sýndur en ekki dæmdur.`
@@ -210,14 +231,14 @@ export function buildTeamRetests(players: RetestPlayerInput[], todayIso: string,
   const better = all.filter((r) => r.status === "better");
   if (worse.length) {
     facts.push(IS
-      ? `Verri: ${endDot(nameList(worse, lang))} Getur verið þreyta, minni þjálfun eða mæliskekkja: endurtakið prófið áður en dregin er ályktun.`
-      : `Worse: ${endDot(nameList(worse, lang))} It can be fatigue, less training or test noise: retest before drawing a conclusion.`);
+      ? `Raunveruleg lækkun: ${endDot(nameList(worse, lang))} Getur verið þreyta, minni þjálfun eða mæliskekkja: endurtakið prófið áður en dregin er ályktun.`
+      : `Real drop: ${endDot(nameList(worse, lang))} It can be fatigue, less training or test noise: retest before drawing a conclusion.`);
   }
-  if (better.length) facts.push(`${IS ? "Betri" : "Better"}: ${endDot(nameList(better, lang))}`);
+  if (better.length) facts.push(`${IS ? "Raunveruleg framför" : "Real improvement"}: ${endDot(nameList(better, lang))}`);
   if (judged.length || changed) {
     const how = IS
-      ? "Hver leikmaður er borinn saman við sitt síðasta próf, aldrei við liðsfélaga. „Eins“ = breytingin er innan venjulegs munar milli tveggja prófa; hvert próf segir hvaðan viðmiðið kemur."
-      : "Each player is compared with their own last test, never with teammates. \"The same\" = the change is inside the usual difference between two tests; each test says where its mark comes from.";
+      ? "Hver leikmaður er borinn saman við sitt síðasta próf, aldrei við liðsfélaga. „Innan sveiflu“ = breytingin er innan venjulegs munar milli tveggja prófa; hvert próf segir hvaðan viðmiðið kemur."
+      : "Each player is compared with their own last test, never with teammates. \"Within noise\" = the change is inside the usual difference between two tests; each test says where its mark comes from.";
     const rest = changed && judged.length
       ? IS
         ? ` ${changed} ${changed === 1 ? "breyting" : "breytingar"} í prófum án viðmiðs (${noMarkTests.join(", ")}) ${changed === 1 ? "er sýnd en ekki talin" : "eru sýndar en ekki taldar"}.`
