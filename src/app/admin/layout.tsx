@@ -68,6 +68,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
           <nav className="flex items-center gap-3 text-sm text-muted-foreground">
             <a href="/admin/drill-upload" className="font-medium text-foreground hover:underline">⬆️ Hlaða í safn þjálfara</a>
+            <a href="/admin/drill-share" className="hover:text-foreground transition-colors">{lang === "IS" ? "Drilludeiling" : "Drill sharing"}</a>
             <a href="/admin/security" className="hover:text-foreground transition-colors">{lang === "IS" ? "Öryggi" : "Security"}</a>
             <a href="/coach" className="hover:text-foreground transition-colors">← Þjálfari</a>
           </nav>

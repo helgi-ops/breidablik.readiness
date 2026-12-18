@@ -30,6 +30,8 @@
   "decision_exceptions",
   "decision_override_log",
   "drill_library",
+  "drill_share_consent",
+  "drill_share_consent_log",
   "email_reminder_log",
   "exec_access_log",
   "exec_teams",
