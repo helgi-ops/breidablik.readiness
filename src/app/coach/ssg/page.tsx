@@ -17,6 +17,7 @@ import Link from "next/link";
 import ShowDetails from "@/components/common/ShowDetails";
 import DrillWhyCard from "@/components/coach/DrillWhyCard";
 import WeekPlanCard from "@/components/coach/WeekPlanCard";
+import type { WeekPlanPayload } from "@/lib/micropulse/drillIntensity/weekPlanLoader";
 import { ImaGpsDrills } from "@/components/coach/ImaGpsCards";
 import { IMA_GPS_METHOD, drillsImaGps } from "@/lib/micropulse/drillIntensity/imaGps";
 import { useLang } from "@/lib/lang";
@@ -471,7 +472,14 @@ function WeekView({ weeks, method, exposure, citations, is, L, T, onOpen, teamNa
             setPdfBusy(true);
             try {
               const { downloadDrillWeekPdf } = await import("@/components/coach/SsgPdf");
-              await downloadDrillWeekPdf({ weekStart: start, w, e, method, citations }, teamName, is ? "IS" : "EN");
+              // This week, while its match is ahead: the plan and the rules' drill too (same read as the card).
+              let plan: { payload: WeekPlanPayload; method: Bi } | null = null;
+              if (i === 0 && e?.soFar) {
+                const res = await authFetch("/api/coach/week-plan", { cache: "no-store" }).catch(() => null);
+                const j = res?.ok ? await res.json().catch(() => null) : null;
+                if (j?.ok && j.plan) plan = { payload: j.plan as WeekPlanPayload, method: j.method as Bi };
+              }
+              await downloadDrillWeekPdf({ weekStart: start, w, e, method, citations, plan }, teamName, is ? "IS" : "EN");
             } catch (e) {
               console.warn("Week PDF failed:", e);
             } finally { setPdfBusy(false); }

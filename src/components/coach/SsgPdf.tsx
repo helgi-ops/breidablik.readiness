@@ -25,6 +25,8 @@ import { IMA_GPS_METHOD, SENSES, drillsImaGps } from "@/lib/micropulse/drillInte
 import { PITCH_DOUBT_LABEL, pitchSizeText } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { WEEK_GOAL_LABEL, WEEK_STATUS_TEXT, type DrillWeek } from "@/lib/micropulse/drillIntensity/week";
 import { EXPOSURE_METHOD, exposureOrder, exposureStatus, type WeekExposureRead } from "@/lib/micropulse/drillIntensity/weekExposureRead";
+import { matchesText } from "@/lib/micropulse/drillIntensity/sessionForecast";
+import type { WeekPlanPayload } from "@/lib/micropulse/drillIntensity/weekPlanLoader";
 import { Body, BrandPage, Bullets, C, Card, FactRow, Label, Section, Table, Verdict, clean, fb, fileSafe, renderPdfBlob, saveBlob, type Col } from "@/components/pdf/brand";
 
 type Lang = "EN" | "IS";
@@ -568,9 +570,13 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
 }
 
 // ── 4. The week, planned against played ──────────────────────────────────────
-export type DrillWeekPdfInput = { weekStart: string; w: DrillWeek | null; e: WeekExposureRead | null; method: Bi; citations: string[] };
+export type DrillWeekPdfInput = {
+  weekStart: string; w: DrillWeek | null; e: WeekExposureRead | null; method: Bi; citations: string[];
+  /** The rest of the week before the match + the rules' drill (current week only; weekPlan.ts). */
+  plan?: { payload: WeekPlanPayload; method: Bi } | null;
+};
 
-export function DrillWeekDoc({ weekStart, w, e, method, citations, teamName, lang }: DrillWeekPdfInput & { teamName: string | null; lang: Lang }) {
+export function DrillWeekDoc({ weekStart, w, e, method, citations, plan, teamName, lang }: DrillWeekPdfInput & { teamName: string | null; lang: Lang }) {
   const is = lang === "IS";
   const T = (en: string, isText: string) => (is ? isText : en);
   const L = (b: Bi) => (is ? b.is : b.en);
@@ -601,6 +607,8 @@ export function DrillWeekDoc({ weekStart, w, e, method, citations, teamName, lan
             </>
           );
         })() : null}
+
+        {plan ? <WeekPlanBlock p={plan.payload} is={is} /> : null}
 
         {w ? <View style={{ marginTop: e ? 8 : 0 }}>
           <Verdict label={T("The drills against the day's plan - rules compute, not AI - shown, not judged", "Drillin á móti áætlun dagsins - reglur reikna, ekki AI - sýnt, ekki dæmt")} headline={L(w.verdict)} />
@@ -671,12 +679,51 @@ export function DrillWeekDoc({ weekStart, w, e, method, citations, teamName, lan
 
         <Section title={T("How this is counted", "Hvernig þetta er talið")} wrap={false}>
           {e ? <Body size={8}>{L(EXPOSURE_METHOD)}</Body> : null}
+          {plan ? <Body size={8} mt={3}>{L(plan.method)}</Body> : null}
           {e && citations.length ? <Body size={7.5} color={C.mute} mt={2}>{`${T("Sources", "Heimildir")}: ${citations.join("; ")}`}</Body> : null}
           {w ? <Body size={8} mt={e ? 4 : 0}>{L(method)}</Body> : null}
           {w ? <Body size={8} mt={3}>{L(STIMULUS_METHOD)}</Body> : null}
         </Section>
       </BrandPage>
     </Document>
+  );
+}
+
+/** The rest of the week before the match, and the rules' drill when it falls short — with the coach's yes / no. */
+function WeekPlanBlock({ p, is }: { p: WeekPlanPayload; is: boolean }) {
+  const T = (en: string, isText: string) => (is ? isText : en);
+  const L = (b: Bi) => (is ? b.is : b.en);
+  const r = p.read, s = r.suggestion;
+  const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(is ? "is-IS" : "en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
+  const how = (o: NonNullable<typeof s>["options"][number]) => (o.sets != null ? `${o.sets}x${o.setMin} ${T("min", "mín")}` : `${o.minutes} ${T("min", "mín")}`);
+  const said = s ? p.decisions.filter((d) => d.day === s.day).at(-1) ?? null : null;
+  return (
+    <Section title={T("The rest of the week before the match - rules compute, not AI", "Restin af vikunni fyrir leik - reglur reikna, ekki AI")} mt={8} wrap={false}>
+      <Body size={9.5} bold>{L(r.verdict)}</Body>
+      {r.facts.length ? <View style={{ marginTop: 3 }}><Bullets items={r.facts.map(L)} size={8.25} /></View> : null}
+      {s && s.options.length ? (
+        <Card tone="cobalt" pad={9} style={{ marginTop: 5 }}>
+          <Label color={C.cobalt}>{T("Suggested drill - the coach decides", "Tillaga að drillu - þjálfarinn ákveður")}</Label>
+          <Body size={9} bold>{`${how(s.options[0])} ${T("of", "af")} ${s.options[0].code ? `${s.options[0].code} · ` : ""}${s.options[0].name} - ${day(s.day)}${s.md ? ` (${s.md})` : ""}`}</Body>
+          <Body size={8.25} mt={2}>{L(s.counterfactual)}</Body>
+          {s.options.map((o, k) => (
+            <Body key={o.id} size={7.75} color={C.mute} mt={k === 0 ? 3 : 1}>
+              {`${k === 0 ? T("Suggested", "Tillaga") : T("Or", "Eða")}: ${o.code ?? o.name} · ${how(o)} · ${T("about", "um")} ${matchesText(o.run, is)} ${T("match of running", "leikur af hlaupum")} · ${o.hsrPct}% ${T("of match running per min", "af hlaupum í leik á mín.")} · ${o.runs} ${T(o.runs === 1 ? "run" : "runs", o.runs === 1 ? "keyrsla" : "keyrslur")}${o.few ? T(" (few)", " (fáar)") : ""}${o.usualMin ? ` · ${T("usually", "venjulega")} ${o.usualMin} ${T("min", "mín")}` : ""} · ${T(`${o.reach} reach`, `${o.reach} ná`)}`}
+            </Body>
+          ))}
+          <Body size={8} mt={3} bold={!!said}>
+            {said
+              ? `${said.decision === "accepted" ? T("The coach said yes", "Þjálfarinn sagði já") : T("The coach said no", "Þjálfarinn sagði nei")}${said.drillName ? ` (${said.drillName})` : ""}${said.reason ? `: "${said.reason}"` : ""}.`
+              : T("Not answered yet.", "Ekki svarað enn.")}
+          </Body>
+        </Card>
+      ) : null}
+      {r.note ? <Body size={8.25} mt={4}>{L(r.note)}</Body> : null}
+      {r.after.under.length ? (
+        <Body size={8} mt={4}>{`${T("Still under half a match after the plan", "Enn undir hálfum leik eftir planið")}: ${r.after.under.map((id) => p.names[id] ?? T("not on the squad now", "ekki í hópnum núna")).join(", ")}.`}</Body>
+      ) : null}
+      <Body size={8} color={C.mute} mt={3}>{L(r.confidence)}</Body>
+    </Section>
   );
 }
 
