@@ -80,3 +80,18 @@ export function exposureOrder(players: PlayerWeekExposure[]): PlayerWeekExposure
 export function weekStarts(drillWeeks: ReadonlyArray<{ weekStart: string }>, exposure: ReadonlyArray<WeekExposureRead>): string[] {
   return [...new Set([...drillWeeks.map((w) => w.weekStart), ...exposure.map((e) => e.weekStart)])].sort((a, b) => b.localeCompare(a));
 }
+
+/** How the week is read (screen + PDF). */
+export const EXPOSURE_METHOD: Bi = {
+  en: "Running = high-speed running (speed bands 5 + 6) in the week's training, divided by the player's own high-speed running per 90 minutes of match. Movement = hard accelerations, braking and turns (IMA, medium and high) the same way. The match is kept apart (\u201cfrom the match\u201d). A day counts as his match when he played in it; a top-up on match day for a player who did not play counts as training. Short on running = under half a match from training, or under a full match for a player who played under 45 minutes. Read for players with 2+ training sessions in the week and 3+ matches of 45+ minutes in the year before. The lines are MicroPulse's, not from a study. Match running follows tactics, so here it is only the yardstick, never a fitness read. Never the readiness colour.",
+  is: "Hlaup = háhraðahlaup (hraðabönd 5 + 6) á æfingum vikunnar, deilt með háhraðahlaupum leikmannsins sjálfs á hverjar 90 mínútur í leik. Hreyfingar = harðar hraðaaukningar, hemlanir og snúningar (IMA, miðlungs og hátt) á sama hátt. Leikurinn er talinn sér („úr leiknum“). Dagur telst leikur hans þegar hann spilaði; uppbót á leikdegi hjá þeim sem spilaði ekki telst æfing. Vantar hlaup = undir hálfum leik af æfingum, eða undir heilum leik hjá þeim sem spilaði undir 45 mínútur. Lesið hjá leikmönnum með 2+ æfingar í vikunni og 3+ leiki með 45+ mínútum árið á undan. Línurnar eru MicroPulse, ekki úr rannsókn. Hlaup í leik fylgja leikskipulagi, svo hér eru þau aðeins mælikvarði, aldrei mat á formi. Aldrei readiness-liturinn.",
+};
+
+/** A player's line in the table: the full-week status, or the so-far one while the match is still to come. */
+export function exposureStatus(p: PlayerWeekExposure, soFar: WeekExposureRead["soFar"]): { text: Bi; flag: boolean } {
+  if (p.status === "not_judged") return { text: { en: "not read", is: "ekki lesinn" }, flag: false };
+  if (soFar) return soFar.under.includes(p.player_id)
+    ? { text: { en: "under half a match so far", is: "undir hálfum leik hingað til" }, flag: true }
+    : { text: { en: "half a match or more so far", is: "hálfur leikur eða meira hingað til" }, flag: false };
+  return p.status === "short_on_running" ? { text: { en: "short on running", is: "vantar hlaup" }, flag: true } : { text: { en: "enough running", is: "nóg hlaup" }, flag: false };
+}

@@ -24,6 +24,7 @@ import { STIMULUS_LABEL, STIMULUS_METHOD, samePlan, stimulusReason, type Measure
 import { IMA_GPS_METHOD, SENSES, drillsImaGps } from "@/lib/micropulse/drillIntensity/imaGps";
 import { PITCH_DOUBT_LABEL, pitchSizeText } from "@/lib/micropulse/pitchSession/ssgPitch";
 import { WEEK_GOAL_LABEL, WEEK_STATUS_TEXT, type DrillWeek } from "@/lib/micropulse/drillIntensity/week";
+import { EXPOSURE_METHOD, exposureOrder, exposureStatus, type WeekExposureRead } from "@/lib/micropulse/drillIntensity/weekExposureRead";
 import { Body, BrandPage, Bullets, C, Card, FactRow, Label, Section, Table, Verdict, clean, fb, fileSafe, renderPdfBlob, saveBlob, type Col } from "@/components/pdf/brand";
 
 type Lang = "EN" | "IS";
@@ -567,14 +568,16 @@ export function DrillIntensityDoc({ d, drills, scopeLabel, sortLabel, teamName, 
 }
 
 // ── 4. The week, planned against played ──────────────────────────────────────
-export function DrillWeekDoc({ w, method, teamName, lang }: { w: DrillWeek; method: Bi; teamName: string | null; lang: Lang }) {
+export type DrillWeekPdfInput = { weekStart: string; w: DrillWeek | null; e: WeekExposureRead | null; method: Bi; citations: string[] };
+
+export function DrillWeekDoc({ weekStart, w, e, method, citations, teamName, lang }: DrillWeekPdfInput & { teamName: string | null; lang: Lang }) {
   const is = lang === "IS";
   const T = (en: string, isText: string) => (is ? isText : en);
   const L = (b: Bi) => (is ? b.is : b.en);
   const loc = is ? "is-IS" : "en-GB";
   const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00:00Z`).toLocaleDateString(loc, { ...o, timeZone: "UTC" });
-  const end = new Date(Date.parse(`${w.weekStart}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
-  const range = `${fmt(w.weekStart, { day: "numeric", month: "short" })} - ${fmt(end, { day: "numeric", month: "short", year: "numeric" })}`;
+  const end = new Date(Date.parse(`${weekStart}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+  const range = `${fmt(weekStart, { day: "numeric", month: "short" })} - ${fmt(end, { day: "numeric", month: "short", year: "numeric" })}`;
   const typeName = (t: string | null) => (t ? L(STIMULUS_LABEL[t as MeasuredStimulus] ?? { en: t, is: t }) : "-");
   const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
   return (
@@ -587,11 +590,25 @@ export function DrillWeekDoc({ w, method, teamName, lang }: { w: DrillWeek; meth
         subtitle={`${teamName ? `${teamName} · ` : ""}${T("Week of", "Vika")} ${range}`}
         note={T("Rules compute - not AI. Shown, not judged against a target. Never the readiness colour.", "Reglur reikna - ekki AI. Sýnt, ekki metið á móti markmiði. Aldrei readiness-liturinn.")}
       >
-        <Verdict label={T("Rules compute - not AI - shown, not judged", "Reglur reikna - ekki AI - sýnt, ekki dæmt")} headline={L(w.verdict)} />
-        {w.facts.length ? <Bullets items={w.facts.map(L)} /> : null}
-        <Body size={8} color={C.mute} mt={3}>{`${T("Confidence", "Vissa")}: ${L(w.confidence)}`}</Body>
+        {e ? (() => {
+          const sf = e.soFar;
+          const facts = sf ? sf.facts : [...e.team.facts, ...(e.team.counterfactual ? [e.team.counterfactual] : [])];
+          return (
+            <>
+              <Verdict label={sf ? T("The training week against the match - so far - rules compute, not AI", "Æfingavikan á móti leik - hingað til - reglur reikna, ekki AI") : T("The training week against the match - rules compute, not AI", "Æfingavikan á móti leik - reglur reikna, ekki AI")} headline={L(sf ? sf.verdict : e.team.verdict)} />
+              {facts.length ? <Bullets items={facts.map(L)} /> : null}
+              <Body size={8} color={C.mute} mt={3}>{L(e.team.confidence)}</Body>
+            </>
+          );
+        })() : null}
 
-        {w.days.map((d, k) => {
+        {w ? <View style={{ marginTop: e ? 8 : 0 }}>
+          <Verdict label={T("The drills against the day's plan - rules compute, not AI - shown, not judged", "Drillin á móti áætlun dagsins - reglur reikna, ekki AI - sýnt, ekki dæmt")} headline={L(w.verdict)} />
+          {w.facts.length ? <Bullets items={w.facts.map(L)} /> : null}
+          <Body size={8} color={C.mute} mt={3}>{`${T("Confidence", "Vissa")}: ${L(w.confidence)}`}</Body>
+        </View> : <Body size={8.5} color={C.mute} mt={8}>{T("No drill was tied to a GPS period this week, so the drills are not read against the day's plan.", "Ekkert drill var tengt GPS-kafla í vikunni, svo drillin eru ekki lesin á móti áætlun dagsins.")}</Body>}
+
+        {(w?.days ?? []).map((d, k) => {
           const head = [d.mdLabel, d.goal ? L(WEEK_GOAL_LABEL[d.goal] ?? { en: d.goal, is: d.goal }) : null].filter(Boolean).join(" · ");
           return (
             <Section key={d.date} title={`${cap(fmt(d.date, { weekday: "long", day: "numeric", month: "short" }))}${head ? ` · ${head}` : ""}`} hint={L(d.line)} mt={k === 0 ? 8 : 4}>
@@ -619,9 +636,44 @@ export function DrillWeekDoc({ w, method, teamName, lang }: { w: DrillWeek; meth
           );
         })}
 
+        {e ? (
+          <Section title={T("Each player: training against his own match", "Hver leikmaður: æfingar á móti eigin leik")} hint={T("In matches of the player's own match level: 1.0 = as much as he does in 90 minutes of a match.", "Í leikjum á við leikmanninn sjálfan: 1,0 = jafn mikið og hann gerir á 90 mínútum í leik.")} mt={8}>
+            <Table
+              cols={[
+                { label: T("Player", "Leikmaður"), flex: 2.6 },
+                { label: T("Running", "Hlaup"), flex: 0.9, align: "right" },
+                { label: T("Movement", "Hreyfingar"), flex: 1, align: "right" },
+                { label: T("From match", "Úr leik"), flex: 0.9, align: "right" },
+                { label: T("Match min", "Mín. í leik"), flex: 0.9, align: "right" },
+                { label: T("Sessions", "Æfingar"), flex: 0.8, align: "right" },
+                { label: T("Status", "Staða"), flex: 2.2 },
+                { label: T("HS m missing", "Háhraða-m vantar"), flex: 1.1, align: "right" },
+              ]}
+              rows={exposureOrder(e.team.players).map((p) => {
+                const s = exposureStatus(p, e.soFar);
+                const f1 = (x: number | null) => (x == null ? "-" : is ? x.toFixed(1).replace(".", ",") : x.toFixed(1));
+                return [
+                  clean(e.names[p.player_id] ?? T("Not on the squad now", "Ekki í hópnum núna")),
+                  f1(p.run.training),
+                  f1(p.move.training),
+                  p.run.match == null ? "-" : `+${f1(p.run.match)}`,
+                  p.matchMinutes ? String(Math.round(p.matchMinutes)) : "-",
+                  String(p.sessions),
+                  <Text key="s" style={[fb(s.flag ? 600 : 400), { fontSize: 7.75, color: s.flag ? C.ink : C.mute }]}>{clean(L(s.text))}</Text>,
+                  !e.soFar && p.missingHsrM != null ? String(p.missingHsrM) : "-",
+                ];
+              })}
+              size={7.75}
+              dense
+            />
+          </Section>
+        ) : null}
+
         <Section title={T("How this is counted", "Hvernig þetta er talið")} wrap={false}>
-          <Body size={8}>{L(method)}</Body>
-          <Body size={8} mt={3}>{L(STIMULUS_METHOD)}</Body>
+          {e ? <Body size={8}>{L(EXPOSURE_METHOD)}</Body> : null}
+          {e && citations.length ? <Body size={7.5} color={C.mute} mt={2}>{`${T("Sources", "Heimildir")}: ${citations.join("; ")}`}</Body> : null}
+          {w ? <Body size={8} mt={e ? 4 : 0}>{L(method)}</Body> : null}
+          {w ? <Body size={8} mt={3}>{L(STIMULUS_METHOD)}</Body> : null}
         </Section>
       </BrandPage>
     </Document>
@@ -647,7 +699,7 @@ export async function downloadDrillIntensityPdf(d: DrillIntensity, drills: Inten
   saveBlob(blob, `${fileSafe(`${teamName ?? "team"} ${lang === "IS" ? "akefd drilla" : "drill intensity"}`).toLowerCase()}.pdf`);
 }
 
-export async function downloadDrillWeekPdf(w: DrillWeek, method: Bi, teamName: string | null, lang: Lang) {
-  const blob = await renderPdfBlob(() => <DrillWeekDoc w={w} method={method} teamName={teamName} lang={lang} />);
-  saveBlob(blob, `${fileSafe(`${teamName ?? "team"} ${lang === "IS" ? "vikan" : "week"} ${w.weekStart}`).toLowerCase()}.pdf`);
+export async function downloadDrillWeekPdf(input: DrillWeekPdfInput, teamName: string | null, lang: Lang) {
+  const blob = await renderPdfBlob(() => <DrillWeekDoc {...input} teamName={teamName} lang={lang} />);
+  saveBlob(blob, `${fileSafe(`${teamName ?? "team"} ${lang === "IS" ? "vikan" : "week"} ${input.weekStart}`).toLowerCase()}.pdf`);
 }

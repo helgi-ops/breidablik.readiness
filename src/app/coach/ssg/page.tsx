@@ -32,7 +32,7 @@ import {
   peakText, type DrillIntensity, type IntensityDrill, type IntensityKind, type IntensityMetric,
 } from "@/lib/micropulse/drillIntensity";
 import { WEEK_GOAL_LABEL, WEEK_STATUS_TEXT, type DrillWeek } from "@/lib/micropulse/drillIntensity/week";
-import { exposureOrder, weekStarts, type WeekExposureRead } from "@/lib/micropulse/drillIntensity/weekExposureRead";
+import { EXPOSURE_METHOD, exposureOrder, exposureStatus, weekStarts, type WeekExposureRead } from "@/lib/micropulse/drillIntensity/weekExposureRead";
 import { LOCO_HSR_PCT, IMA_HIGH_PCT, MIXED_HSR_PCT, STIMULUS_LABEL, STIMULUS_METHOD, stimulusReason, type MeasuredStimulus, type StimulusHitRate, type StimulusPlayer, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 
 const CARD = "rounded-2xl bg-white shadow-card";
@@ -464,20 +464,20 @@ function WeekView({ weeks, method, exposure, citations, is, L, T, onOpen, teamNa
         <button type="button" disabled={i >= starts.length - 1} onClick={() => setI(i + 1)} className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">← {T("Earlier", "Fyrr")}</button>
         <span className="font-semibold text-slate-900">{T("Week of", "Vika")} {short(start)} – {short(end)}</span>
         <button type="button" disabled={i === 0} onClick={() => setI(i - 1)} className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">{T("Later", "Síðar")} →</button>
-        {w ? <button type="button" disabled={pdfBusy}
+        <button type="button" disabled={pdfBusy}
           onClick={async () => {
-            if (pdfBusy || !w) return;
+            if (pdfBusy) return;
             setPdfBusy(true);
             try {
               const { downloadDrillWeekPdf } = await import("@/components/coach/SsgPdf");
-              await downloadDrillWeekPdf(w, method, teamName, is ? "IS" : "EN");
+              await downloadDrillWeekPdf({ weekStart: start, w, e, method, citations }, teamName, is ? "IS" : "EN");
             } catch (e) {
               console.warn("Week PDF failed:", e);
             } finally { setPdfBusy(false); }
           }}
           className="ml-auto rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
           {pdfBusy ? T("Making PDF…", "Bý til PDF…") : T("PDF of this week", "PDF af þessari viku")}
-        </button> : null}
+        </button>
       </div>
 
       {e ? <ExposureStrip e={e} citations={citations} is={is} L={L} T={T} /> : null}
@@ -524,21 +524,12 @@ function WeekView({ weeks, method, exposure, citations, is, L, T, onOpen, teamNa
   );
 }
 
-const EXPOSURE_METHOD: Bi = {
-  en: "Running = high-speed running (speed bands 5 + 6) in the week's training, divided by the player's own high-speed running per 90 minutes of match. Movement = hard accelerations, braking and turns (IMA, medium and high) the same way. The match is kept apart (\u201cfrom the match\u201d). A day counts as his match when he played in it; a top-up on match day for a player who did not play counts as training. Short on running = under half a match from training, or under a full match for a player who played under 45 minutes. Read for players with 2+ training sessions in the week and 3+ matches of 45+ minutes in the year before. The lines are MicroPulse's, not from a study. Match running follows tactics, so here it is only the yardstick, never a fitness read. Never the readiness colour.",
-  is: "Hlaup = háhraðahlaup (hraðabönd 5 + 6) á æfingum vikunnar, deilt með háhraðahlaupum leikmannsins sjálfs á hverjar 90 mínútur í leik. Hreyfingar = harðar hraðaaukningar, hemlanir og snúningar (IMA, miðlungs og hátt) á sama hátt. Leikurinn er talinn sér („úr leiknum“). Dagur telst leikur hans þegar hann spilaði; uppbót á leikdegi hjá þeim sem spilaði ekki telst æfing. Vantar hlaup = undir hálfum leik af æfingum, eða undir heilum leik hjá þeim sem spilaði undir 45 mínútur. Lesið hjá leikmönnum með 2+ æfingar í vikunni og 3+ leiki með 45+ mínútum árið á undan. Línurnar eru MicroPulse, ekki úr rannsókn. Hlaup í leik fylgja leikskipulagi, svo hér eru þau aðeins mælikvarði, aldrei mat á formi. Aldrei readiness-liturinn.",
-};
 
 /** The training week against the match (weekExposure): verdict → facts → per-player table behind "Show details". */
 function ExposureStrip({ e, citations, is, L, T }: { e: WeekExposureRead; citations: string[]; is: boolean; L: (b: Bi) => string; T: (en: string, isText: string) => string }) {
   const t = e.team, sf = e.soFar;
   const facts = sf ? sf.facts : [...t.facts, ...(t.counterfactual ? [t.counterfactual] : [])];
   const f = (x: number | null) => (x == null ? "–" : is ? x.toFixed(1).replace(".", ",") : x.toFixed(1));
-  const status = (p: WeekExposureRead["team"]["players"][number]) => {
-    if (p.status === "not_judged") return { text: T("not read", "ekki lesinn"), flag: false };
-    if (sf) return sf.under.includes(p.player_id) ? { text: T("under half a match so far", "undir hálfum leik hingað til"), flag: true } : { text: T("half a match or more so far", "hálfur leikur eða meira hingað til"), flag: false };
-    return p.status === "short_on_running" ? { text: T("short on running", "vantar hlaup"), flag: true } : { text: T("enough running", "nóg hlaup"), flag: false };
-  };
   return (
     <section className={`${CARD} p-4 md:p-5`}>
       <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{sf ? T("The training week against the match — so far", "Æfingavikan á móti leik — hingað til") : T("The training week against the match", "Æfingavikan á móti leik")} · {T("rules compute — not AI", "reglur reikna — ekki AI")}</p>
@@ -563,16 +554,16 @@ function ExposureStrip({ e, citations, is, L, T }: { e: WeekExposureRead; citati
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {exposureOrder(t.players).map((p) => {
-                  const s = status(p);
+                  const s = exposureStatus(p, sf);
                   return (
                     <tr key={p.player_id}>
-                      <td className="py-1.5 pr-3 text-slate-800">{e.names[p.player_id] ?? T("Player", "Leikmaður")}</td>
+                      <td className="py-1.5 pr-3 text-slate-800">{e.names[p.player_id] ?? T("Not on the squad now", "Ekki í hópnum núna")}</td>
                       <td className="py-1.5 pr-3 text-right tabular-nums">{f(p.run.training)}</td>
                       <td className="py-1.5 pr-3 text-right tabular-nums">{f(p.move.training)}</td>
                       <td className="py-1.5 pr-3 text-right tabular-nums text-slate-500">{p.run.match == null ? "–" : `+${f(p.run.match)}`}</td>
                       <td className="py-1.5 pr-3 text-right tabular-nums">{p.matchMinutes ? Math.round(p.matchMinutes) : "–"}</td>
                       <td className="py-1.5 pr-3 text-right tabular-nums">{p.sessions}</td>
-                      <td className="py-1.5 pr-3"><span className={`rounded px-1.5 py-0.5 text-[11.5px] font-semibold ${s.flag ? "bg-[#2740e6]/10 text-[#2740e6]" : "bg-slate-100 text-slate-600"}`}>{s.text}</span></td>
+                      <td className="py-1.5 pr-3"><span className={`rounded px-1.5 py-0.5 text-[11.5px] font-semibold ${s.flag ? "bg-[#2740e6]/10 text-[#2740e6]" : "bg-slate-100 text-slate-600"}`}>{L(s.text)}</span></td>
                       <td className="py-1.5 text-right tabular-nums">{!sf && p.missingHsrM != null ? p.missingHsrM : "–"}</td>
                     </tr>
                   );
