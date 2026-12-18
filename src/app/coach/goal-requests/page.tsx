@@ -26,6 +26,9 @@ export const dynamic = "force-dynamic";
  *
  * System suggestions (2026-12-07, tab ?tab=suggestions): the 8-week goal the jump and pull tests suggest for every
  * player, explained in full (GoalSuggestionsPanel), with the plan preview and the coach's start.
+ *
+ * Test vs pitch (roadmap 2027 item 7, ?tab=pitch): each player's jump and pull tests beside his GPS peaks, as a place
+ * in the squad (TestVsPitchPanel). Shown only.
  */
 
 import * as React from "react";
@@ -36,6 +39,7 @@ import PagePurpose from "@/components/coach/PagePurpose";
 import PlayerExercisePicksPanel from "@/components/coach/PlayerExercisePicksPanel";
 import { GoalOutcomesPanel } from "@/components/coach/TestProfileViews";
 import GoalSuggestionsPanel from "@/components/coach/GoalSuggestionsPanel";
+import TestVsPitchPanel from "@/components/coach/TestVsPitchPanel";
 import { GoalPlanView } from "@/components/coach/GoalPlanPreviewCard";
 import type { Bi, GoalPlan, GoalQuality } from "@/lib/micropulse/goalPlan/types";
 import {
@@ -122,7 +126,7 @@ const initials = (name: string | null) =>
 const fmtDate = (iso: string | null, isEN: boolean) =>
   iso ? new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(isEN ? "en-GB" : "is-IS", { day: "numeric", month: "short" }) : "";
 
-type Tab = "requests" | "choices" | "suggestions" | "outcomes";
+type Tab = "requests" | "choices" | "suggestions" | "outcomes" | "pitch";
 
 export default function GoalRequestsPage() {
   // useSearchParams (the ?tab= deep link) needs a Suspense boundary, as on the Strength hub.
@@ -149,7 +153,7 @@ function GoalRequestsBody() {
   const params = useSearchParams();
   const [picked, setPicked] = React.useState<Tab | null>(null);
   const fromUrl = params.get("tab");
-  const tab: Tab = picked ?? (fromUrl === "choices" || fromUrl === "suggestions" || fromUrl === "outcomes" ? fromUrl : "requests");
+  const tab: Tab = picked ?? (fromUrl === "choices" || fromUrl === "suggestions" || fromUrl === "outcomes" || fromUrl === "pitch" ? fromUrl : "requests");
   // One column (2026-12-06, the coach's call): the list, or one player's review with a way back. Kept in the URL (?id=).
   const openRequest = (id: string | null) => {
     setSel(id);
@@ -226,6 +230,7 @@ function GoalRequestsBody() {
           ["choices", T("Players' choices", "Val leikmanna")],
           ["suggestions", T("System suggestions", "Tillögur kerfisins")],
           ["outcomes", T("Goal outcomes", "Niðurstöður markmiða")],
+          ["pitch", T("Test vs pitch", "Próf á móti velli")],
         ] as const).map(([key, label]) => {
           const on = tab === key;
           return (
@@ -313,6 +318,8 @@ function GoalRequestsBody() {
         <GoalSuggestionsPanel isEN={isEN} />
       ) : tab === "outcomes" ? (
         <GoalOutcomesPanel isEN={isEN} />
+      ) : tab === "pitch" ? (
+        <TestVsPitchPanel isEN={isEN} />
       ) : (
         <PlayerExercisePicksPanel isEN={isEN} />
       )}
