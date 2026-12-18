@@ -3,12 +3,14 @@
  * a drill (player_drill_load, the team's own) and those drills' library rows. Drills come by id from the team's own
  * rows, as the Post-Training report reads them, so a coach-owned drill the team ran is included. Plus each player's
  * match peaks (Catapult's 1/3/5-min peak per minute on days he played 45+ min) to read the sets against.
+ * Goalkeepers are left out (2026-12-18, the coach's call): a drill's intensity is what it gives the outfield players.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/supabasePaginate";
 import { buildDrillIntensity, PEAK_LOOKBACK_DAYS, PEAK_MIN_MATCH_MINUTES, PEAK_WINDOWS, type DrillIntensity, type IntensityLib, type IntensityRow, type MatchPeak } from "./index";
 import { DAY_IMA_COLS, dayHardIma } from "./hardIma";
 import { RATE_LOOKBACK_DAYS, RATE_MIN_MATCH_MINUTES, type MatchRateRow } from "./stimulus";
+import { positionGroup } from "@/lib/micropulse/periodization";
 
 /** The load columns the engine reads (no heart rate: it is not compared here). */
 export const ROW_COLS = "session_date, player_id, period_norm, period_name, period_order, drill_id, drill_code, bout_no, matched_by, duration_min, player_load, distance_m, vel_b5, vel_b6, max_velocity, ima_accel, ima_decel, ima_cod_total, ima_accel_low, ima_accel_med, ima_accel_high, ima_decel_low, ima_decel_med, ima_decel_high, ima_cod_low, ima_cod_med, high_ima, long_runs, explosive_efforts, explosive_efforts_b2, fmp_running_high_s, fmp_dynamic_high_s";
@@ -17,13 +19,21 @@ export const DRILL_COLS = "id, drill_name, drill_code, category, drill_format, d
 const ID_CHUNK = 100;
 type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 
+/** The team's goalkeepers (the periodization hub's GK/MARK/KEEP rule); players with no position are not. */
+export async function loadGoalkeeperIds(sb: SupabaseClient, teamId: string): Promise<Set<string>> {
+  const { data, error } = await sb.from("players").select("id, position").eq("team_id", teamId).not("position", "is", null);
+  if (error) throw new Error(error.message);
+  return new Set(((data ?? []) as Array<{ id: string; position: string | null }>).filter((p) => positionGroup(p.position).key === 0).map((p) => p.id));
+}
+
 export async function loadDrillIntensity(sb: SupabaseClient, teamId: string): Promise<DrillIntensity> {
-  const rows = await fetchAllPages<IntensityRow>((f, t) =>
+  const [all, keepers] = await Promise.all([fetchAllPages<IntensityRow>((f, t) =>
     sb.from("player_drill_load").select(ROW_COLS)
       .eq("team_id", teamId).not("drill_id", "is", null)
       .order("session_date", { ascending: false }).order("period_order", { ascending: true }).order("period_norm", { ascending: true }).order("player_id", { ascending: true })
       .order("source").range(f, t) as unknown as Page<IntensityRow>,
-  );
+  ), loadGoalkeeperIds(sb, teamId)]);
+  const rows = keepers.size ? all.filter((r) => !keepers.has(r.player_id)) : all;
   const ids = [...new Set(rows.map((r) => r.drill_id).filter((x): x is string => !!x))];
   const drills: IntensityLib[] = [];
   for (let i = 0; i < ids.length; i += ID_CHUNK) {
