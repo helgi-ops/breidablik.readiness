@@ -16,6 +16,8 @@ import * as React from "react";
 import Link from "next/link";
 import ShowDetails from "@/components/common/ShowDetails";
 import DrillWhyCard from "@/components/coach/DrillWhyCard";
+import PlayerInDrillView from "@/components/coach/PlayerInDrillView";
+import type { PidRead } from "@/lib/micropulse/drillIntensity/playerInDrill";
 import WeekPlanCard from "@/components/coach/WeekPlanCard";
 import type { WeekPlanPayload } from "@/lib/micropulse/drillIntensity/weekPlanLoader";
 import { ImaGpsDrills } from "@/components/coach/ImaGpsCards";
@@ -42,7 +44,7 @@ import { LOCO_HSR_PCT, IMA_HIGH_PCT, MIXED_HSR_PCT, STIMULUS_LABEL, STIMULUS_MET
 const CARD = "rounded-2xl bg-white shadow-card";
 const COLS: MetricKey[] = ["pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
 type Scope = "guide" | "run" | "all";
-type View = "compare" | "ssg" | "week" | "season";
+type View = "compare" | "ssg" | "week" | "season" | "players";
 
 const isPm = (k: MetricKey): k is PerMinMetric => (PER_MIN_METRICS as readonly MetricKey[]).includes(k);
 const dec = (n: number, digits: number, is: boolean) => { const s = n.toFixed(digits); return is ? s.replace(".", ",") : s; };
@@ -171,9 +173,10 @@ function DrillIntensityPage() {
   const [perMin, setPerMin] = React.useState(true);
   const [view, setView] = React.useState<View>(() => {
     const v = new URLSearchParams(window.location.search).get("view");
-    return v === "ssg" || v === "week" || v === "season" ? v : "compare";
+    return v === "ssg" || v === "week" || v === "season" || v === "players" ? v : "compare";
   });
   const [intensity, setIntensity] = React.useState<DrillIntensity | null>(null);
+  const [pid, setPid] = React.useState<PidRead | null>(null);
   /** How the team's GPS sessions are cut, sent only when there is no drill to read (Lite teams: whole sessions). */
   const [periods, setPeriods] = React.useState<PeriodShape | null>(null);
   const [weeks, setWeeks] = React.useState<{ weeks: DrillWeek[]; method: Bi; exposure: WeekExposureRead[]; citations: string[] } | null>(null);
@@ -202,6 +205,27 @@ function DrillIntensityPage() {
 
   // Each view reads only its own data (the two reads are not small): the table on "Drill against drill", the games on
   // the SSG view. Both also give the team id the tie/untie buttons need.
+  // "The player in the drill" (roadmap 2027 item 8): read once, when the tab opens.
+  React.useEffect(() => {
+    if (view !== "players") return;
+    let off = false;
+    (async () => {
+      try {
+        const res = await authFetch("/api/coach/ssg-history?view=players", { cache: "no-store" });
+        const json = await res.json();
+        if (off) return;
+        if (!res.ok || !json.ok) { setErr(json.error ?? "Could not read the players."); return; }
+        setErr(null);
+        setTeamId((t) => t ?? json.teamId ?? null);
+        setTeamName((t) => t ?? json.teamName ?? null);
+        setPid(json.players as PidRead);
+      } catch {
+        if (!off) setErr("Could not read the players.");
+      }
+    })();
+    return () => { off = true; };
+  }, [reload, view]);
+
   React.useEffect(() => {
     if (view !== "compare") return;
     let off = false;
@@ -370,6 +394,7 @@ function DrillIntensityPage() {
           { k: "ssg" as View, label: T("Small-sided games, run by run", "Lítil spil, keyrsla fyrir keyrslu") },
           { k: "week" as View, label: T("The week: planned against played", "Vikan: áætlað á móti spiluðu") },
           { k: "season" as View, label: T("The season: planned against played", "Tímabilið: áætlað á móti spiluðu") },
+          { k: "players" as View, label: T("The player in the drill", "Leikmaðurinn í drillunni") },
         ]).map((o) => (
           <button key={o.k} type="button" role="tab" aria-selected={!sel && view === o.k} onClick={() => switchView(o.k)}
             className={`px-3 py-1.5 font-semibold ${!sel && view === o.k ? "bg-[#2740e6] text-white" : "text-slate-600 hover:bg-slate-50"}`}>{o.label}</button>
@@ -379,6 +404,7 @@ function DrillIntensityPage() {
       {err ? <p className="text-[13px] text-[#a83e28]">{err}</p> : null}
       {!sel && view === "ssg" && !overview && !err ? <p className="text-[13px] text-slate-500">{T("Reading the small-sided games…", "Les litlu spilin…")}</p> : null}
       {!sel && view === "compare" && !intensity && !err ? <p className="text-[13px] text-slate-500">{T("Reading the drills…", "Les drillin…")}</p> : null}
+      {!sel && view === "players" && !pid && !err ? <p className="text-[13px] text-slate-500">{T("Reading the players…", "Les leikmennina…")}</p> : null}
       {!sel && (view === "week" || view === "season") && !weeks && !err ? <p className="text-[13px] text-slate-500">{T("Reading the weeks…", "Les vikurnar…")}</p> : null}
 
       {!sel && view !== "ssg" && sessionsComeWhole(periods) ? (
@@ -398,6 +424,8 @@ function DrillIntensityPage() {
         intensity ? <IntensityView d={intensity} is={is} L={L} T={T} onOpen={(id) => open(id)} teamName={teamName} /> : null
       ) : view === "week" ? (
         weeks ? <WeekView weeks={weeks.weeks} method={weeks.method} exposure={weeks.exposure} citations={weeks.citations} is={is} L={L} T={T} onOpen={(id) => open(id)} teamName={teamName} /> : null
+      ) : view === "players" ? (
+        pid ? <PlayerInDrillView d={pid} is={is} L={L} T={T} /> : null
       ) : view === "season" ? (
         weeks ? <SeasonView weeks={weeks.weeks} is={is} L={L} T={T} /> : null
       ) : overview ? (

@@ -8,6 +8,8 @@
  *
  * `view=intensity` (2026-12-11): every drill the team has run with GPS, drill against drill, per player per minute.
  *
+ * `view=players` (roadmap 2027 item 8): who keeps coming out short in the same kind of drill, with a top-up.
+ *
  * Without `format`: every small-sided game in the team's drill library with how often it has been run with GPS, and
  * the SSG periods of the last 90 days not tied to a game yet. With `format`: that game's runs, one per day it was
  * run, and the latest run against the one before. Read-only; shown, never judged (never a plan, a goal or the
@@ -25,6 +27,7 @@ import { loadDrillWeeks } from "@/lib/micropulse/drillIntensity/weekLoader";
 import { WEEK_METHOD } from "@/lib/micropulse/drillIntensity/week";
 import { loadWeekExposure } from "@/lib/micropulse/drillIntensity/weekExposureLoader";
 import { WEEK_EXPOSURE_CITATIONS } from "@/lib/micropulse/drillIntensity/weekExposure";
+import { loadPlayerInDrill } from "@/lib/micropulse/drillIntensity/playerInDrillLoader";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -61,6 +64,11 @@ export async function GET(req: Request) {
       const sf = cur?.soFar ?? null;
       const runs = sf ? cur.team.players.filter((p) => p.status !== "not_judged" && p.run.training != null).map((p) => p.run.training as number) : [];
       return NextResponse.json({ ok: true, week: sf ? { weekStart: cur.weekStart, through: sf.through, nextMatch: sf.nextMatch, runs } : null });
+    }
+
+    if (params.get("view") === "players") {
+      const [players, teamName] = await Promise.all([loadPlayerInDrill(sb, teamId), teamNameOf()]);
+      return NextResponse.json({ ok: true, teamId, teamName, players });
     }
 
     if (params.get("view") === "intensity") {
