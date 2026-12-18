@@ -6,7 +6,7 @@
  * the engine's trial CVs were measured on that score (brief 2026-12-18). Repeat pairs = the same player's two tests of
  * the same kind ≤ 14 days apart with no goal start in between (Hopkins 2000: the typical error from test–retest pairs).
  */
-import { REPEAT_PAIR_MAX_DAYS, type Bi, type CmjScore, type CmjStrategy, type GoalOutcome as TpOutcome, type MetricKey } from "./index";
+import { REPEAT_PAIR_MAX_DAYS, type Bi, type ChangeBand, type CmjScore, type CmjStrategy, type GoalOutcome as TpOutcome, type MetricKey } from "./index";
 
 const num = (v: unknown): number | null => {
   const n = typeof v === "string" ? Number(v) : typeof v === "number" ? v : NaN;
@@ -128,7 +128,11 @@ export type TestProfileRow = {
   strategy: { type: CmjStrategy["type"]; label: Bi; verdict: Bi; facts: Bi[]; focus: Bi; date: string } | null;
   goal: {
     quality: string; label: Bi; status: string; startDate: string; endDate: string;
-    outcome: { status: TpOutcome["status"]; label: Bi; verdict: Bi; facts: Bi[]; nextStep: Bi; dueRetest: boolean } | null;
+    outcome: {
+      status: TpOutcome["status"]; label: Bi; verdict: Bi; facts: Bi[]; nextStep: Bi; dueRetest: boolean;
+      /** Each of the goal's tests with a before and after: primary (the goal's own) or guard (must not drop). */
+      changes?: Array<{ metric: MetricKey; primary: boolean; band: ChangeBand; changePct: number; tePct: number; teSource: "repeat_pairs" | "provisional" }>;
+    } | null;
     note: Bi | null;
   } | null;
 };

@@ -11,8 +11,9 @@ import { useEffect, useState } from "react";
 import { authFetch } from "@/lib/client/authFetch";
 import { strategyGoalNote, type TestProfileRow } from "@/lib/micropulse/testProfile/scores";
 import type { Bi, GoalOutcome } from "@/lib/micropulse/testProfile";
+import { NOISE_SOURCE_LABEL, type NoiseRow } from "@/lib/micropulse/testProfile/outcomeReport";
 
-export type TestProfileData = { today: string; rows: TestProfileRow[]; cutsFrom: number; rule: Bi; citations: readonly string[]; method: Bi };
+export type TestProfileData = { today: string; rows: TestProfileRow[]; cutsFrom: number; rule: Bi; citations: readonly string[]; method: Bi; noise?: NoiseRow[]; teamName?: string | null };
 
 const CARD = "rounded-2xl bg-white shadow-card";
 const EYEBROW = "font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500";
@@ -86,6 +87,8 @@ export function GoalOutcomesPanel({ isEN }: { isEN: boolean }) {
   const L = (b: Bi) => (isEN ? b.en : b.is);
   const T = (en: string, is: string) => (isEN ? en : is);
   const { data, err } = useTestProfile(null);
+  const [pdfBusy, setPdfBusy] = useState<"team" | "anon" | null>(null);
+  const [pdfErr, setPdfErr] = useState<string | null>(null);
   if (err) return <p className="text-[13px] text-[#a83e28]">{err}</p>;
   if (!data) return <p className="text-[13px] text-slate-500">{T("Reading the tests…", "Les prófin…")}</p>;
 
@@ -108,13 +111,41 @@ export function GoalOutcomesPanel({ isEN }: { isEN: boolean }) {
   else if (read.length && !judged) facts.push(T("The goals are read when the retest comes (from week 4; due from week 6).", "Markmiðin eru lesin þegar endurprófið kemur (frá viku 4; á dagskrá frá viku 6)."));
   if (notes.length) facts.push(T(`Worth a look — the jump and the goal point different ways: ${notes.map((r) => first(r.name)).join(", ")}. The coach decides; nothing changes on its own.`,
     `Vert að skoða — stökkið og markmiðið vísa sitt í hvora áttina: ${notes.map((r) => first(r.name)).join(", ")}. Þjálfarinn ákveður; ekkert breytist sjálfkrafa.`));
+  /** The retest outcome report (roadmap item 1): the same rows counted on one page, with or without names. */
+  const pdf = async (anonymous: boolean) => {
+    setPdfBusy(anonymous ? "anon" : "team"); setPdfErr(null);
+    try {
+      const [{ downloadGoalOutcomeReportPdf }, { goalOutcomeReport }] = await Promise.all([
+        import("@/components/coach/GoalOutcomeReportPdf"), import("@/lib/micropulse/testProfile/outcomeReport"),
+      ]);
+      const report = goalOutcomeReport(data.rows, data.noise ?? [], { today: data.today, anonymous });
+      await downloadGoalOutcomeReportPdf({ report, teamName: data.teamName ?? null, rule: data.rule, citations: data.citations }, isEN ? "EN" : "IS");
+    } catch (e) {
+      setPdfErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPdfBusy(null);
+    }
+  };
   const other = withGoal.length - read.length;
   if (other) facts.push(T(`${other} goal${other === 1 ? "" : "s"} (braking, jump, strength + power) keep the goal page's own fixed marks.`, `${other} markmið (hemlun, stökk, styrkur + kraftur) halda föstum viðmiðum markmiðasíðunnar.`));
 
   return (
     <div className="space-y-4">
       <div className={`${CARD} space-y-2 p-5`}>
-        <p className={EYEBROW}>{T("Goal outcomes · rules, not AI", "Niðurstöður markmiða · reglur, ekki gervigreind")}</p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <p className={EYEBROW}>{T("Goal outcomes · rules, not AI", "Niðurstöður markmiða · reglur, ekki gervigreind")}</p>
+          {read.length ? (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={!!pdfBusy} onClick={() => void pdf(false)} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-[12px] font-medium text-slate-800 hover:border-[#2740e6] disabled:opacity-50">
+                {pdfBusy === "team" ? T("Making PDF…", "Bý til PDF…") : T("Outcome report (PDF)", "Árangursskýrsla (PDF)")}
+              </button>
+              <button type="button" disabled={!!pdfBusy} onClick={() => void pdf(true)} title={T("The same counts with no player names, to show other clubs with the club's consent.", "Sömu tölur án nafna leikmanna, til að sýna öðrum félögum með samþykki félagsins.")} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-[12px] font-medium text-slate-800 hover:border-[#2740e6] disabled:opacity-50">
+                {pdfBusy === "anon" ? T("Making PDF…", "Bý til PDF…") : T("Without names (PDF)", "Án nafna (PDF)")}
+              </button>
+            </div>
+          ) : null}
+        </div>
+        {pdfErr ? <p className="text-[12px] text-[#a83e28]">{pdfErr}</p> : null}
         <p className="font-display text-[18px] font-bold leading-snug text-slate-900">{verdict}</p>
         <ul className="list-disc space-y-1 pl-5 text-[13.5px] text-slate-600">{facts.map((f, i) => <li key={i}>{f}</li>)}</ul>
       </div>
@@ -170,6 +201,14 @@ export function GoalOutcomesPanel({ isEN }: { isEN: boolean }) {
           <p>{T("A goal is judged on its own tests: max strength = the mid-thigh pull per kg; explosive = jump quickness (RSImod), DSI and early pull force; acceleration = 10 m and jump power per kg; top speed = 30 m. Jump height (or quickness for top speed) is watched so it does not drop. Under 4 weeks is too early.",
             "Markmið er metið á eigin prófum: hámarksstyrkur = tog frá miðju læri á kg; sprengikraftur = snerpa í stökki (RSImod), DSI og snemmkraftur í togi; hröðun = 10 m og stökkafl á kg; hámarkshraði = 30 m. Fylgst er með að stökkhæð (eða snerpa fyrir hámarkshraða) lækki ekki. Undir 4 vikum er of snemmt.")}</p>
           <p>{L(data.method)}</p>
+          {data.noise?.length ? (
+            <div>
+              <p className="font-medium text-slate-800">{T("The noise of each test", "Sveifla hvers prófs")}</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[12.5px] text-slate-600">
+                {data.noise.map((n) => <li key={n.metric}>{L(n.label)}: ±{isEN ? n.tePct : String(n.tePct).replace(".", ",")}% · {L(NOISE_SOURCE_LABEL(n))}</li>)}
+              </ul>
+            </div>
+          ) : null}
           <p className="text-[12px] text-slate-500">{T("Sources", "Heimildir")}: {data.citations.join(", ")}</p>
         </div>
       </details>

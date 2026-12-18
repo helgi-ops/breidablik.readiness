@@ -16,8 +16,10 @@ import { authErrorToResponse } from "@/lib/auth/httpError";
 import { loadTeamTestProfileCached, strategyOf } from "@/lib/micropulse/testProfile/loader";
 import { STRATEGY_LABEL, TEST_NOISE_RULE, TEST_PROFILE_CITATIONS, strategyGoalNote, type TestProfileRow } from "@/lib/micropulse/testProfile/scores";
 import { goalResultsForPlans } from "@/lib/micropulse/goalPlan/store";
-import { noiseOutcomeFromProfile, planUntil } from "@/lib/micropulse/goalPlan/progressLoader";
-import { isNoiseReadQuality } from "@/lib/micropulse/goalPlan/outcome";
+import { noiseReadFromProfile, planUntil } from "@/lib/micropulse/goalPlan/progressLoader";
+import { NOISE_READ_QUALITIES, isNoiseReadQuality, outcomeFromTestProfile } from "@/lib/micropulse/goalPlan/outcome";
+import { GOAL_METRICS, METRICS, typicalErrorPct, type MetricKey } from "@/lib/micropulse/testProfile";
+import type { NoiseRow } from "@/lib/micropulse/testProfile/outcomeReport";
 import { QUALITY_LABEL } from "@/lib/micropulse/goalPlan/common";
 import type { GoalQuality } from "@/lib/micropulse/goalPlan/types";
 import type { GoalPlanStatus } from "@/lib/micropulse/goalPlan/requests";
@@ -38,10 +40,11 @@ export async function GET(req: Request) {
     const today = new Date().toISOString().slice(0, 10);
     const since = new Date(Date.parse(`${today}T00:00:00Z`) - FINISHED_DAYS * 86_400_000).toISOString().slice(0, 10);
 
-    const [tp, { data: plans, error }] = await Promise.all([
+    const [tp, { data: plans, error }, { data: team }] = await Promise.all([
       loadTeamTestProfileCached(sb, teamId, today),
       sb.from("player_goal_plans").select("id, player_id, quality, status, start_date, end_date, paused_at, closed_at")
         .eq("team_id", teamId).in("status", ["approved", "paused", "completed"]).not("start_date", "is", null),
+      sb.from("teams").select("name").eq("id", teamId).maybeSingle(),
     ]);
     if (error) throw new Error(error.message);
     // The newest plan per player that is running, paused, or finished in the window.
@@ -60,15 +63,18 @@ export async function GET(req: Request) {
       const plan = latest.get(pid);
       let goal: TestProfileRow["goal"] = null;
       if (plan?.start_date && plan.end_date) {
-        const o = isNoiseReadQuality(plan.quality)
-          ? noiseOutcomeFromProfile(tp, pid, plan.quality, plan.start_date, plan.end_date, planUntil(plan, today), today, coach.get(plan.id) ?? [])
+        const raw = isNoiseReadQuality(plan.quality)
+          ? noiseReadFromProfile(tp, pid, plan.quality, plan.start_date, plan.end_date, planUntil(plan, today), today, coach.get(plan.id) ?? [])
           : null;
+        const o = raw ? outcomeFromTestProfile(raw) : null;
         goal = {
           quality: plan.quality, label: QUALITY_LABEL[plan.quality], status: plan.status, startDate: plan.start_date, endDate: plan.end_date,
           outcome: o?.noise ? {
             status: o.noise.status, label: o.noise.label, verdict: o.verdict, facts: o.noise.facts, nextStep: o.noise.nextStep,
             // The engine's own rule: a goal without a retest is due one from week 6.
             dueRetest: o.noise.status === "no_retest" && plan.status !== "completed" && Math.floor((Date.parse(today) - Date.parse(plan.start_date)) / (7 * 86_400_000)) >= 6,
+            changes: raw ? [...raw.primary.map((c) => ({ c, primary: true })), ...raw.guard.map((c) => ({ c, primary: false }))]
+              .map(({ c, primary }) => ({ metric: c.metric, primary, band: c.band, changePct: c.changePct, tePct: c.tePct, teSource: c.teSource })) : [],
           } : null,
           note: s ? strategyGoalNote(s.type, plan.quality) : null,
         };
@@ -80,8 +86,14 @@ export async function GET(req: Request) {
       });
     }
     rows.sort((a, b) => a.name.localeCompare(b.name));
+    // Each goal test's noise and where it comes from (the outcome report shows which are still provisional).
+    const noiseMetrics = [...new Set(NOISE_READ_QUALITIES.flatMap((q) => [...GOAL_METRICS[q].primary, ...GOAL_METRICS[q].guard]))] as MetricKey[];
+    const noise: NoiseRow[] = noiseMetrics.map((m) => {
+      const t = typicalErrorPct(m, tp.pairs[m]);
+      return { metric: m, label: METRICS[m].label, tePct: Math.round(t.te * 10) / 10, source: t.source, pairs: tp.pairs[m]?.length ?? 0 };
+    });
     return NextResponse.json({
-      ok: true, today, rows, cutsFrom: tp.cutsFrom, rule: TEST_NOISE_RULE, citations: TEST_PROFILE_CITATIONS,
+      ok: true, today, rows, noise, teamName: (team as { name?: string } | null)?.name ?? null, cutsFrom: tp.cutsFrom, rule: TEST_NOISE_RULE, citations: TEST_PROFILE_CITATIONS,
       method: {
         en: `How he jumps: the latest jump of the last 12 months (mean of the two best jumps) against the squad's thirds from ${tp.cutsFrom} players — jump height, and time to take-off for quick or slow. A shown read; it never changes a plan or the readiness colour.`,
         is: `Hvernig hann stekkur: nýjasta stökk síðustu 12 mánaða (meðaltal tveggja bestu stökkanna) á móti þriðjungum hópsins frá ${tp.cutsFrom} leikmönnum — stökkhæð, og tími að flugtaki fyrir snöggt eða hægt. Aðeins sýnt; breytir aldrei plani né lit dagsins.`,

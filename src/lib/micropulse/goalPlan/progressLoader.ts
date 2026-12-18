@@ -26,7 +26,7 @@ import { addDays, placedSessionsUpTo, toTeamDayType, type TeamCalendar } from ".
 import { goalSeasonForTeam } from "./season";
 import { noMatchWeekSince, sanitizeMdStructures, sanitizeNoMatchWeek } from "@/lib/micropulse/strengthProgramming/structures";
 import { RESULT_AFTER_END_DAYS, adherence, effortDays, goalOutcome, gpsContext, isNoiseReadQuality, outcomeFromTestProfile, type GoalMeasure, type NoiseReadQuality, type GoalOutcome, type GoalProgress, type GoalResult, type GpsDay, type GpsKind, type GpsMetric } from "./outcome";
-import { goalOutcome as testProfileOutcome, type GoalTestPoint, type MetricKey } from "@/lib/micropulse/testProfile";
+import { goalOutcome as testProfileOutcome, type GoalOutcome as TpGoalOutcome, type GoalTestPoint, type MetricKey } from "@/lib/micropulse/testProfile";
 import { loadTeamTestProfileCached, type TeamTestProfile } from "@/lib/micropulse/testProfile/loader";
 import type { GoalPlanRow } from "./requests";
 import type { GoalQuality } from "./types";
@@ -174,10 +174,19 @@ export function noiseOutcomeFromProfile(
   tp: TeamTestProfile, playerId: string, quality: NoiseReadQuality,
   startDate: string, endDate: string, until: string, todayIso: string, coach: GoalResult[],
 ): GoalOutcome {
+  return outcomeFromTestProfile(noiseReadFromProfile(tp, playerId, quality, startDate, endDate, until, todayIso, coach));
+}
+
+/** The engine's own read behind `noiseOutcomeFromProfile`, with each test's change (the team outcome report counts
+ *  these). Same tests, same window. */
+export function noiseReadFromProfile(
+  tp: TeamTestProfile, playerId: string, quality: NoiseReadQuality,
+  startDate: string, endDate: string, until: string, todayIso: string, coach: GoalResult[],
+): TpGoalOutcome {
   const last = addDays(endDate, RESULT_AFTER_END_DAYS);
   const typed: GoalTestPoint[] = coach.flatMap((r) => { const m = COACH_TO_METRIC[r.measure]; return m ? [{ metric: m, date: r.test_date.slice(0, 10), value: r.value }] : []; });
   const tests = [...(tp.players.get(playerId)?.points ?? []), ...typed].filter((t) => t.date <= last && t.date <= todayIso);
-  return outcomeFromTestProfile(testProfileOutcome({ quality, startDate, today: until, tests, pairs: tp.pairs }));
+  return testProfileOutcome({ quality, startDate, today: until, tests, pairs: tp.pairs });
 }
 
 async function noiseOutcome(
