@@ -13,7 +13,7 @@
  * Every path here must also be in the matcher in src/proxy.ts (a test checks this).
  */
 
-export type RuleName = "ai" | "upload" | "public_form" | "invite";
+export type RuleName = "ai" | "upload" | "public_form" | "invite" | "connector";
 
 type Rule = { name: RuleName; windowSec: number; perToken: number | null; perIp: number };
 
@@ -24,6 +24,8 @@ export const RULES: Record<RuleName, Rule> = {
   upload: { name: "upload", windowSec: TEN_MINUTES, perToken: 120, perIp: 400 },
   public_form: { name: "public_form", windowSec: TEN_MINUTES, perToken: null, perIp: 5 },
   invite: { name: "invite", windowSec: TEN_MINUTES, perToken: null, perIp: 120 },
+  // The team AI connector (/api/mcp): an AI asks in bursts, a few tool calls per question.
+  connector: { name: "connector", windowSec: TEN_MINUTES, perToken: 300, perIp: 600 },
 };
 
 const WRITE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -109,6 +111,9 @@ export const UPLOAD_PATHS = [
 
 export const PUBLIC_FORM_PATHS = ["/api/public/demo-request"] as const;
 
+/** The team AI connector: a read key per team is the credential (src/app/api/mcp/route.ts). */
+export const CONNECTOR_PATHS = ["/api/mcp"] as const;
+
 /** Reached without a login: the token in the link is the credential, so limit how fast links can be guessed. */
 export const INVITE_PATHS = [
   "/api/client-invites/:path*",
@@ -135,6 +140,7 @@ const TABLE = [
   ...compile(AI_WRITE_PATHS, "ai", WRITE),
   ...compile(AI_READ_PATHS, "ai", ANY),
   ...compile(UPLOAD_PATHS, "upload", WRITE),
+  ...compile(CONNECTOR_PATHS, "connector", ANY),
 ];
 
 /** Which limit applies to this request, or null if none does. */

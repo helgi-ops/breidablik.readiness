@@ -283,6 +283,8 @@ export const adminLinks: SidebarLink[] = [
   { href: "/coach/reporting-center",  label: { EN: "Reporting center",  IS: "Skýrslumiðstöð" } },
   { href: "/coach/ksi-report",        label: { EN: "KSÍ Report",        IS: "KSÍ skýrsla" } },
   { href: "/coach/integrations",      label: { EN: "Integrations",      IS: "Tengingar" } },
+  // The team AI connector (roadmap 2027 item 6): read keys for the coach's own AI over MCP.
+  { href: "/coach/ai-connector",      label: { EN: "AI connector",      IS: "Gervigreindartenging" } },
   { href: "/coach/catapult-upload",   label: { EN: "Catapult CSV upload", IS: "Catapult CSV upload" } },
   { href: "/coach/integrations/titan", label: { EN: "Titan CSV upload",  IS: "Titan CSV upload" } },
   { href: "/coach/vald-upload",       label: { EN: "VALD CSV upload",   IS: "VALD CSV upload" } },
