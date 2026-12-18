@@ -4,6 +4,8 @@
  * `view=weeks` also carries the training week against the match (weekExposure, 2026-12-18): running and hard movements
  * from training in matches of the player's own match level, for the last 26 weeks.
  *
+ * `view=week-now` (2026-12-18): this week's training running so far, per judged player, for Build Session's forecast.
+ *
  * `view=intensity` (2026-12-11): every drill the team has run with GPS, drill against drill, per player per minute.
  *
  * Without `format`: every small-sided game in the team's drill library with how often it has been run with GPS, and
@@ -48,6 +50,15 @@ export async function GET(req: Request) {
     if (params.get("view") === "weeks") {
       const [weeks, exposure, teamName] = await Promise.all([loadDrillWeeks(sb, teamId), loadWeekExposure(sb, teamId), teamNameOf()]);
       return NextResponse.json({ ok: true, teamId, teamName, weeks, method: WEEK_METHOD, exposure, exposureCitations: WEEK_EXPOSURE_CITATIONS });
+    }
+
+    // `view=week-now` (2026-12-18, Build Session's forecast): this week's training running so far, in matches, for each
+    // player the week read judges — no names. Null when the week has no so-far read (its match is played, or no data).
+    if (params.get("view") === "week-now") {
+      const [cur] = await loadWeekExposure(sb, teamId, { weeks: 1 });
+      const sf = cur?.soFar ?? null;
+      const runs = sf ? cur.team.players.filter((p) => p.status !== "not_judged" && p.run.training != null).map((p) => p.run.training as number) : [];
+      return NextResponse.json({ ok: true, week: sf ? { weekStart: cur.weekStart, through: sf.through, nextMatch: sf.nextMatch, runs } : null });
     }
 
     if (params.get("view") === "intensity") {

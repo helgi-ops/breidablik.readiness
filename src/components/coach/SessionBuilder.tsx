@@ -21,6 +21,8 @@ import {
 } from "@/lib/drill-recommendations";
 import { useLang, type Lang } from "@/lib/lang";
 import { MeasuredIntensityLine, useMeasuredIntensity } from "@/components/coach/MeasuredIntensity";
+import SessionForecastCard, { ForecastRowLine } from "@/components/coach/SessionForecast";
+import { forecastItem, type ForecastItem } from "@/lib/micropulse/drillIntensity/sessionForecast";
 import { sumSessionDrillLoad, comparePlannedToTarget } from "@/lib/micropulse/pitchSession/drillLoad";
 import { profileFromDrillLoadRow, sessionLoadProfile, mergeLoadFactors, DEFAULT_LOAD_FACTORS, type DrillLoadProfile, type LoadCategory, type LoadFactors } from "@/lib/micropulse/load/drillLoadProfile";
 import { classifyDrillLoadType, drillFitForMdDay, type DrillLoadSignal, type DrillMdFit } from "@/lib/micropulse/load/drillMdFit";
@@ -954,6 +956,15 @@ export default function SessionBuilder({ teamId, teamSport = null }: { teamId: s
       setDownloadingPdf(false);
     }
   }
+
+  // The planned session in matches (roadmap item 2, 2026-12-18): each drill's measured % of match per minute × its
+  // planned minutes of play. Same numbers as the drill intensity page; shown, never judged.
+  const forecastItems = useMemo<ForecastItem[]>(() => items.map((it) => ({
+    key: it.uid,
+    name: it.drill.drill_name,
+    minutes: (it.drill.duration_min ?? 0) * it.sets,
+    measured: measured.get(String(it.drill.id))?.measured ?? null,
+  })), [items, measured]);
 
   // ── Totals ──────────────────────────────────────────────────────────────────
   const totals = useMemo(() => {
@@ -2477,6 +2488,10 @@ export default function SessionBuilder({ teamId, teamSport = null }: { teamId: s
                       {measured.has(String(d.id)) ? (
                         <div className="mt-1"><MeasuredIntensityLine d={measured.get(String(d.id))} is={lang === "IS"} minutes={dur > 0 ? dur : null} compact /></div>
                       ) : null}
+                      {(() => {
+                        const fi = forecastItems.find((x) => x.key === it.uid);
+                        return fi?.measured ? <div className="mt-0.5"><ForecastRowLine item={forecastItem(fi)} is={lang === "IS"} /></div> : null;
+                      })()}
                       <div className="mt-1.5 flex items-center gap-3 text-[11px] text-slate-600">
                         <span>PL <span className="font-semibold tabular-nums text-slate-900">{n(pl, 0)}</span></span>
                         <span>Min <span className="font-semibold tabular-nums text-slate-900">{n(dur, 0)}</span></span>
@@ -2519,6 +2534,7 @@ export default function SessionBuilder({ teamId, teamSport = null }: { teamId: s
               })}
             </ul>
           )}
+          {items.length > 0 ? <SessionForecastCard items={forecastItems} sessionDate={selectedWeekDate} is={lang === "IS"} /> : null}
           </div>
         </div>
       </div>
