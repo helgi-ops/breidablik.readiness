@@ -16,6 +16,7 @@ import * as React from "react";
 import Link from "next/link";
 import ShowDetails from "@/components/common/ShowDetails";
 import DrillWhyCard from "@/components/coach/DrillWhyCard";
+import WeekPlanCard from "@/components/coach/WeekPlanCard";
 import { ImaGpsDrills } from "@/components/coach/ImaGpsCards";
 import { IMA_GPS_METHOD, drillsImaGps } from "@/lib/micropulse/drillIntensity/imaGps";
 import { useLang } from "@/lib/lang";
@@ -481,6 +482,8 @@ function WeekView({ weeks, method, exposure, citations, is, L, T, onOpen, teamNa
       </div>
 
       {e ? <ExposureStrip e={e} citations={citations} is={is} L={L} T={T} /> : null}
+      {/* The rest of this week before the match + the rules' drill when it falls short (current week only). */}
+      {i === 0 && e?.soFar ? <WeekPlanCard is={is} /> : null}
 
       {/* (0) + (1) */}
       {w ? <section className={`${CARD} p-4 md:p-5`}>

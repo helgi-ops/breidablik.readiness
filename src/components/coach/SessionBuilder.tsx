@@ -1367,6 +1367,28 @@ export default function SessionBuilder({ teamId, teamSport = null }: { teamId: s
       });
     }
   }, [lang]);
+  // A drill the week view suggested (roadmap item 3, 2026-12-18): /coach?tab=drills&day=YYYY-MM-DD&add=<drill id>&sets=N
+  // opens that day with the drill and its sets in the session. Applied once; the coach edits and saves as usual.
+  const suggestedRef = useRef(false);
+  useEffect(() => {
+    if (suggestedRef.current || !weekPlan.length || !drills.length || typeof window === "undefined") return;
+    const q = new URLSearchParams(window.location.search);
+    const day = q.get("day"), add = q.get("add"), sets = Math.max(1, Math.min(12, Number(q.get("sets")) || 1));
+    if (!day || !add) return;
+    suggestedRef.current = true;
+    const d = weekPlan.find((x) => x.date === day);
+    const drill = drills.find((x) => String(x.id) === add);
+    // Applied once: take the suggestion out of the address so a later visit to the tab doesn't add it again.
+    q.delete("day"); q.delete("add"); q.delete("sets");
+    window.history.replaceState(null, "", `${window.location.pathname}${q.toString() ? `?${q}` : ""}`);
+    if (!d || !drill) return;
+    // After this render (the URL is read once the week and the library are in).
+    queueMicrotask(() => {
+      loadWeekDay(d, [drill]);
+      setItems((prev) => prev.map((it) => (String(it.drill.id) === add ? { ...it, sets } : it)));
+    });
+  }, [weekPlan, drills, loadWeekDay]);
+
   useEffect(() => {
     if (!teamId) return;
     let cancelled = false;
