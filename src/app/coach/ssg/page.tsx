@@ -35,13 +35,14 @@ import {
 } from "@/lib/micropulse/drillIntensity";
 import { WEEK_GOAL_LABEL, WEEK_STATUS_TEXT, type DrillWeek } from "@/lib/micropulse/drillIntensity/week";
 import { EXPOSURE_METHOD, exposureOrder, exposureStatus, weekStarts, type WeekExposureRead } from "@/lib/micropulse/drillIntensity/weekExposureRead";
+import { buildSeasonRead, gradeDay, PLAN_VS_PLAYED_METHOD, PLAYED_LABEL, type PlayedAs, type SeasonRow } from "@/lib/micropulse/drillIntensity/planVsPlayed";
 import { CUT_PERIODS_HELP, EFFORTS_METHOD, MOVEMENT_LABEL, sessionsComeWhole, type PeriodShape } from "@/lib/micropulse/drillIntensity/movement";
 import { LOCO_HSR_PCT, IMA_HIGH_PCT, MIXED_HSR_PCT, STIMULUS_LABEL, STIMULUS_METHOD, stimulusReason, type MeasuredStimulus, type StimulusHitRate, type StimulusPlayer, type StimulusRead } from "@/lib/micropulse/drillIntensity/stimulus";
 
 const CARD = "rounded-2xl bg-white shadow-card";
 const COLS: MetricKey[] = ["pl", "dist", "hsr", "sprint", "accel", "decel", "cod", "expl"];
 type Scope = "guide" | "run" | "all";
-type View = "compare" | "ssg" | "week";
+type View = "compare" | "ssg" | "week" | "season";
 
 const isPm = (k: MetricKey): k is PerMinMetric => (PER_MIN_METRICS as readonly MetricKey[]).includes(k);
 const dec = (n: number, digits: number, is: boolean) => { const s = n.toFixed(digits); return is ? s.replace(".", ",") : s; };
@@ -170,7 +171,7 @@ function DrillIntensityPage() {
   const [perMin, setPerMin] = React.useState(true);
   const [view, setView] = React.useState<View>(() => {
     const v = new URLSearchParams(window.location.search).get("view");
-    return v === "ssg" || v === "week" ? v : "compare";
+    return v === "ssg" || v === "week" || v === "season" ? v : "compare";
   });
   const [intensity, setIntensity] = React.useState<DrillIntensity | null>(null);
   /** How the team's GPS sessions are cut, sent only when there is no drill to read (Lite teams: whole sessions). */
@@ -178,7 +179,8 @@ function DrillIntensityPage() {
   const [weeks, setWeeks] = React.useState<{ weeks: DrillWeek[]; method: Bi; exposure: WeekExposureRead[]; citations: string[] } | null>(null);
 
   React.useEffect(() => {
-    if (view !== "week") return;
+    if (view !== "week" && view !== "season") return;
+    if (weeks) return; // one read serves both the week and the season
     let off = false;
     (async () => {
       try {
@@ -196,7 +198,7 @@ function DrillIntensityPage() {
       }
     })();
     return () => { off = true; };
-  }, [reload, view]);
+  }, [reload, view]); // eslint-disable-line react-hooks/exhaustive-deps -- `weeks` only short-cuts a second read
 
   // Each view reads only its own data (the two reads are not small): the table on "Drill against drill", the games on
   // the SSG view. Both also give the team id the tie/untie buttons need.
@@ -367,6 +369,7 @@ function DrillIntensityPage() {
           { k: "compare" as View, label: T("Drill against drill", "Drill á móti drilli") },
           { k: "ssg" as View, label: T("Small-sided games, run by run", "Lítil spil, keyrsla fyrir keyrslu") },
           { k: "week" as View, label: T("The week: planned against played", "Vikan: áætlað á móti spiluðu") },
+          { k: "season" as View, label: T("The season: planned against played", "Tímabilið: áætlað á móti spiluðu") },
         ]).map((o) => (
           <button key={o.k} type="button" role="tab" aria-selected={!sel && view === o.k} onClick={() => switchView(o.k)}
             className={`px-3 py-1.5 font-semibold ${!sel && view === o.k ? "bg-[#2740e6] text-white" : "text-slate-600 hover:bg-slate-50"}`}>{o.label}</button>
@@ -376,7 +379,7 @@ function DrillIntensityPage() {
       {err ? <p className="text-[13px] text-[#a83e28]">{err}</p> : null}
       {!sel && view === "ssg" && !overview && !err ? <p className="text-[13px] text-slate-500">{T("Reading the small-sided games…", "Les litlu spilin…")}</p> : null}
       {!sel && view === "compare" && !intensity && !err ? <p className="text-[13px] text-slate-500">{T("Reading the drills…", "Les drillin…")}</p> : null}
-      {!sel && view === "week" && !weeks && !err ? <p className="text-[13px] text-slate-500">{T("Reading the weeks…", "Les vikurnar…")}</p> : null}
+      {!sel && (view === "week" || view === "season") && !weeks && !err ? <p className="text-[13px] text-slate-500">{T("Reading the weeks…", "Les vikurnar…")}</p> : null}
 
       {!sel && view !== "ssg" && sessionsComeWhole(periods) ? (
         <section className={`${CARD} border-[#2740e6]/30 p-4 md:p-5`}>
@@ -395,6 +398,8 @@ function DrillIntensityPage() {
         intensity ? <IntensityView d={intensity} is={is} L={L} T={T} onOpen={(id) => open(id)} teamName={teamName} /> : null
       ) : view === "week" ? (
         weeks ? <WeekView weeks={weeks.weeks} method={weeks.method} exposure={weeks.exposure} citations={weeks.citations} is={is} L={L} T={T} onOpen={(id) => open(id)} teamName={teamName} /> : null
+      ) : view === "season" ? (
+        weeks ? <SeasonView weeks={weeks.weeks} is={is} L={L} T={T} /> : null
       ) : overview ? (
         <>
           {/* (0) + (1) */}
@@ -524,6 +529,7 @@ function WeekView({ weeks, method, exposure, citations, is, L, T, onOpen, teamNa
             </span>
           </div>
           <p className="mt-1 text-[13.5px] text-slate-700">{L(d.line)}</p>
+          {(() => { const g = gradeDay(d); return g ? <p className="mt-1 text-[13.5px] font-medium text-slate-900">{L(g.line)}</p> : null; })()}
           <ul className="mt-2 divide-y divide-slate-100 text-[13px]">
             {d.drills.map((x, k) => (
               <li key={`${x.id}-${k}`} className="py-1.5">
@@ -547,6 +553,82 @@ function WeekView({ weeks, method, exposure, citations, is, L, T, onOpen, teamNa
   );
 }
 
+
+function SeasonRows({ title, rows, used, L, T }: { title: string; rows: SeasonRow[]; used: PlayedAs[]; L: (b: Bi) => string; T: (en: string, isText: string) => string }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[520px] text-[12.5px]">
+        <thead>
+          <tr className="border-b border-slate-200 text-left text-slate-500">
+            <th className="py-1.5 pr-3 font-medium">{title}</th>
+            <th className="py-1.5 pr-3 text-right font-medium">{T("Sessions", "Æfingar")}</th>
+            <th className="py-1.5 pr-3 text-right font-medium">{T("As planned", "Eins og skipulagt")}</th>
+            {used.map((t) => <th key={t} className="py-1.5 pr-3 text-right font-medium">{L(PLAYED_LABEL[t])}</th>)}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {rows.map((x) => (
+            <tr key={x.key}>
+              <td className="py-1.5 pr-3 text-slate-800">{L(x.label)}</td>
+              <td className="py-1.5 pr-3 text-right tabular-nums">{x.sessions}</td>
+              <td className="py-1.5 pr-3 text-right tabular-nums font-semibold">{x.asPlanned}</td>
+              {used.map((t) => <td key={t} className="py-1.5 pr-3 text-right tabular-nums text-slate-600">{x.played[t] ?? "–"}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Planned against played over the season (planVsPlayed.ts): verdict → facts → tables behind "Show details". */
+function SeasonView({ weeks, is, L, T }: { weeks: DrillWeek[]; is: boolean; L: (b: Bi) => string; T: (en: string, isText: string) => string }) {
+  const r = React.useMemo(() => buildSeasonRead(weeks), [weeks]);
+  const types: PlayedAs[] = ["mechanical", "mixed", "locomotive", "light", "split"];
+  const used = types.filter((t) => [...r.byGoal].some((x) => (x.played[t] ?? 0) > 0));
+  const dateOf = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(is ? "is-IS" : "en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  return (
+    <>
+      <section className={`${CARD} p-4 md:p-5`}>
+        <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{T("Planned against played, each session · rules compute — not AI · shown, not judged", "Áætlað á móti spiluðu, hver æfing · reglur reikna — ekki AI · sýnt, ekki metið")}</p>
+        <p className="mt-2 font-[family-name:var(--font-display)] text-[19px] font-semibold leading-snug text-slate-900">{L(r.verdict)}</p>
+        <Facts facts={r.facts} L={L} />
+        <p className="mt-2 text-[12px] text-slate-500">{T("Confidence", "Vissa")}: {L(r.confidence)}</p>
+      </section>
+      {r.sessions.length ? (
+        <section className={`${CARD} p-4 md:p-5`}>
+          <h2 className="text-[16px] font-semibold text-slate-900">{T("Each session", "Hver æfing")} <span className="font-normal text-slate-500">· {r.sessions.length}</span></h2>
+          <ul className="mt-2 divide-y divide-slate-100 text-[13px]">
+            {r.sessions.slice(0, 12).map((g) => (
+              <li key={g.date} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1.5">
+                <span className="w-28 shrink-0 capitalize text-slate-500">{dateOf(g.date)}</span>
+                <span className="min-w-0 flex-1 text-slate-800">{L(g.line)}</span>
+                <span className={`rounded px-1.5 py-0.5 text-[11.5px] font-semibold ${g.asPlanned ? "bg-slate-100 text-slate-600" : "bg-[#2740e6]/10 text-[#2740e6]"}`}>{g.asPlanned ? T("as planned", "eins og skipulagt") : T("other type", "önnur gerð")}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3">
+            <ShowDetails label={{ EN: "Show details", IS: "Sýna nánar" }}>
+              <div className="space-y-4">
+                <SeasonRows used={used} L={L} T={T} title={T("Planned as", "Skipulagt sem")} rows={r.byGoal} />
+                <SeasonRows used={used} L={L} T={T} title={T("MD day", "MD-dagur")} rows={r.byMd} />
+                <SeasonRows used={used} L={L} T={T} title={T("Month", "Mánuður")} rows={r.byMonth} />
+                {r.sessions.length > 12 ? (
+                  <ul className="divide-y divide-slate-100 text-[12.5px]">
+                    {r.sessions.slice(12).map((g) => (
+                      <li key={g.date} className="flex flex-wrap gap-x-3 py-1"><span className="w-28 shrink-0 capitalize text-slate-500">{dateOf(g.date)}</span><span className="min-w-0 flex-1 text-slate-700">{L(g.line)}</span></li>
+                    ))}
+                  </ul>
+                ) : null}
+                <p className="text-[13px] leading-relaxed text-slate-600">{L(PLAN_VS_PLAYED_METHOD)}</p>
+              </div>
+            </ShowDetails>
+          </div>
+        </section>
+      ) : null}
+    </>
+  );
+}
 
 /** The training week against the match (weekExposure): verdict → facts → per-player table behind "Show details". */
 function ExposureStrip({ e, citations, is, L, T }: { e: WeekExposureRead; citations: string[]; is: boolean; L: (b: Bi) => string; T: (en: string, isText: string) => string }) {
