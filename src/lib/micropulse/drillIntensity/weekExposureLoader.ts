@@ -18,6 +18,7 @@ import { loadMatchRates } from "./loader";
 import { mondayOf } from "./week";
 import { teamWeekExposure, type ExposureDay, type MatchPer90 } from "./weekExposure";
 import { soFarRead, type WeekExposureRead } from "./weekExposureRead";
+import { positionGroup } from "@/lib/micropulse/periodization";
 
 /** Weeks read back from the current one (half a year: one in-season stretch). */
 export const WEEKS = 26;
@@ -46,8 +47,17 @@ export async function loadWeekExposure(sb: SupabaseClient, teamId: string, opts:
         .range(f, t) as unknown as Page<M>),
     sb.from("match_schedule").select("match_date").eq("team_id", teamId).gte("match_date", thisWeek).lte("match_date", addDays(today, 7)),
     loadMatchRates(sb, teamId, first),
-    sb.from("players").select("id, full_name").eq("team_id", teamId),
+    sb.from("players").select("id, full_name, position").eq("team_id", teamId),
   ]);
+
+  const names: Record<string, string> = {};
+  // Goalkeepers are left out of the week read (2026-12-18, the coach's call): their match running is a different job,
+  // so "half a match of running" is no yardstick for them. Same goalkeeper rule as the periodization hub (GK/MARK/KEEP).
+  const keepers = new Set<string>();
+  for (const p of (players.data ?? []) as Array<{ id: string; full_name: string | null; position: string | null }>) {
+    if (p.full_name) names[p.id] = p.full_name;
+    if (positionGroup(p.position).key === 0) keepers.add(p.id);
+  }
 
   // One row per player-day: Catapult over a manual row.
   const byDay = new Map<string, L>();
@@ -62,6 +72,7 @@ export async function loadWeekExposure(sb: SupabaseClient, teamId: string, opts:
   }
   const weeks = new Map<string, ExposureDay[]>();
   for (const [k, r] of byDay) {
+    if (keepers.has(r.player_id)) continue;
     const b5 = num(r.velocity_band5_total_distance), b6 = num(r.velocity_band6_total_distance);
     const m = mins.get(k);
     const d: ExposureDay = { player_id: r.player_id, date: r.date, isMatch: m != null, matchMinutes: m ?? null, hsr: b5 == null && b6 == null ? null : (b5 ?? 0) + (b6 ?? 0), hardIma: dayHardIma(r) };
@@ -70,8 +81,6 @@ export async function loadWeekExposure(sb: SupabaseClient, teamId: string, opts:
   }
 
   const idx = indexMatchRates(rates);
-  const names: Record<string, string> = {};
-  for (const p of (players.data ?? []) as Array<{ id: string; full_name: string | null }>) if (p.full_name) names[p.id] = p.full_name;
   const matchDays = ((sched.data ?? []) as Array<{ match_date: string }>).map((m) => m.match_date).sort();
   const playedThisWeek = matchDays.some((d) => d <= today);
   const nextMatch = matchDays.find((d) => d > today) ?? null;
