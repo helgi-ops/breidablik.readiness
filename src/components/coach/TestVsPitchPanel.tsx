@@ -58,15 +58,37 @@ export default function TestVsPitchPanel({ isEN }: { isEN: boolean }) {
 export function TestVsPitchView({ data, isEN }: { data: Data; isEN: boolean }) {
   const L = (b: Bi) => (isEN ? b.en : b.is);
   const T = (en: string, is: string) => (isEN ? en : is);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfErr, setPdfErr] = useState<string | null>(null);
 
   const read = data.players.filter((p) => p.group);
   const notRead = data.players.filter((p) => !p.group);
   const fmt = (v: number, d: number) => (isEN ? v.toFixed(d) : v.toFixed(d).replace(".", ","));
+  /** The same read printed for the team (roadmap item 7). */
+  const pdf = async () => {
+    setPdfBusy(true); setPdfErr(null);
+    try {
+      const { downloadTestVsPitchPdf } = await import("@/components/coach/TestVsPitchPdf");
+      await downloadTestVsPitchPdf(data, isEN ? "EN" : "IS");
+    } catch (e) {
+      setPdfErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPdfBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
       <div className={`${CARD} space-y-2 p-5`}>
-        <p className={EYEBROW}>{T("Test vs pitch · rules, not AI", "Próf á móti velli · reglur, ekki gervigreind")}</p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <p className={EYEBROW}>{T("Test vs pitch · rules, not AI", "Próf á móti velli · reglur, ekki gervigreind")}</p>
+          {read.length ? (
+            <button type="button" disabled={pdfBusy} onClick={() => void pdf()} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-[12px] font-medium text-slate-800 hover:border-[#2740e6] disabled:opacity-50">
+              {pdfBusy ? T("Making PDF…", "Bý til PDF…") : T("Test vs pitch (PDF)", "Próf á móti velli (PDF)")}
+            </button>
+          ) : null}
+        </div>
+        {pdfErr ? <p className="text-[12px] text-[#a83e28]">{pdfErr}</p> : null}
         <p className="font-display text-[18px] font-bold leading-snug text-slate-900">{L(data.verdict)}</p>
         {data.facts.length ? <ul className="list-disc space-y-1 pl-5 text-[13.5px] text-slate-600">{data.facts.map((f, i) => <li key={i}>{L(f)}</li>)}</ul> : null}
         <p className="text-[12px] text-slate-500">{L(data.confidence)}</p>
