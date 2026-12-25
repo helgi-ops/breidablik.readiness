@@ -2,7 +2,7 @@
 
 // Uppfærð heimasíða — kemur í stað src/app/home/page.tsx
 // Breytingar: video-kort í hero, "video" secciónu eftir hero, númeruð skref,
-// Breiðablik case-study tölur (úr MicroPulse-Case-Study-Breidablik-EN), Vimeo í "See in action",
+// case-study tölur (félagið ekki nafngreint), Vimeo í "See in action",
 // intelligence-skjáskot fjarlægt, video-modal (Vimeo intro).
 
 import * as React from "react";
@@ -39,7 +39,7 @@ const COPY: Record<Lang, CopyShape> = {
       sub: "One daily view for coaching, performance, and medical staff — built on the GPS data you already own. Every verdict is explained in plain language, with no analyst required.",
       primary: "Start with Free",
       secondary: "Book a demo",
-      trust: "Trusted by Breiðablik performance staff · Explainable Performance Intelligence",
+      trust: "Used by performance staff at a top-division club · Explainable Performance Intelligence",
       watch: "Watch the intro",
     },
     video: {
@@ -61,9 +61,9 @@ const COPY: Record<Lang, CopyShape> = {
       ],
     },
     proof: {
-      title: "Proven with Breiðablik UBK",
-      sub: "Three months on top of Catapult with the Men's First Team — February to May 2026.",
-      note: "Numbers from Breiðablik UBK Men's First Team, used with permission.",
+      title: "Proven with a top-division club",
+      sub: "Three months on top of Catapult with a men's first team — February to May 2026.",
+      note: "Numbers from a men's first team in top-division football. The club is not named.",
       stats: [
         { n: "2,265", d: "Readiness verdicts issued" },
         { n: "28", d: "Players monitored daily" },
@@ -118,7 +118,7 @@ const COPY: Record<Lang, CopyShape> = {
       sub: "Eitt daglegt yfirlit fyrir þjálfara-, performance- og medical staff — byggt á GPS-gögnunum sem þú átt nú þegar. Hver niðurstaða er útskýrð á mannamáli, án greiningarmanns.",
       primary: "Byrjaðu ókeypis",
       secondary: "Bókaðu demo",
-      trust: "Notað af performance teymi Breiðabliks · Útskýranleg ákvarðanataka",
+      trust: "Notað af performance teymi hjá liði í efstu deild · Útskýranleg ákvarðanataka",
       watch: "Horfðu á kynninguna",
     },
     video: {
@@ -140,9 +140,9 @@ const COPY: Record<Lang, CopyShape> = {
       ],
     },
     proof: {
-      title: "Sannreynt með Breiðablik UBK",
-      sub: "Þrír mánuðir ofan á Catapult með meistaraflokki karla — febrúar til maí 2026.",
-      note: "Tölur frá meistaraflokki karla hjá Breiðablik UBK, notaðar með leyfi.",
+      title: "Sannreynt með liði í efstu deild",
+      sub: "Þrír mánuðir ofan á Catapult með meistaraflokki karla hjá liði í efstu deild — febrúar til maí 2026.",
+      note: "Tölur frá meistaraflokki karla í efstu deild. Félagið er ekki nafngreint.",
       stats: [
         { n: "2.265", d: "Readiness niðurstöður gefnar" },
         { n: "28", d: "Leikmenn vaktaðir daglega" },

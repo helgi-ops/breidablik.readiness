@@ -47,7 +47,7 @@ export const ARTICLES: BlogArticle[] = [
     sectionsIS: [
       {
         heading: `Inngangur`,
-        body: `Fátt í íþróttavísindum er jafn ódýrt, einfalt og vanmetið og ein spurning eftir æfingu: „Hversu erfið var þessi æfing, á skalanum 0–10?" Út frá því einu — margfölduðu með lengd æfingarinnar — er hægt að reikna innra þjálfunarálag hvers leikmanns, fylgjast með uppsöfnun, greina einhæfni í álagi og meta áhættu á ofþjálfun og meiðslum. Þessi aðferð heitir session-RPE og hún er í dag ein mest rannsakaða og mest notaða álagsmæling í íþróttum heims (Haddad o.fl., 2017).
+        body: `Fátt í íþróttavísindum er jafn ódýrt, einfalt og vanmetið og ein spurning eftir æfingu: „Hversu erfið var þessi æfing, á skalanum 0–10?" Út frá því einu — margfölduðu með lengd æfingarinnar — er hægt að reikna innra þjálfunarálag hvers leikmanns, fylgjast með uppsöfnun, greina einhæfni í álagi og sjá hvaða vikur þarf að skoða betur. Þessi aðferð heitir session-RPE og hún er í dag ein mest rannsakaða og mest notaða álagsmæling í íþróttum heims (Haddad o.fl., 2017).
 
 Þessi grein fer yfir hvaðan aðferðin kemur, hversu vel hún stenst vísindalega skoðun, hvernig hún tengist „innra vs ytra álagi", hvernig monotony og strain eru reiknuð, og — það sem mestu skiptir — hvernig á að safna og nota RPE þannig að tölurnar þýði raunverulega eitthvað.`,
       },
@@ -197,7 +197,7 @@ Athugasemd: Heimildir eru settar fram í APA stíl með tenglum í frumheimildir
     sectionsEN: [
       {
         heading: `Introduction`,
-        body: `Few things in sport science are as cheap, as simple, and as underrated as one question after training: "How hard was that session, on a scale of 0–10?" From that single answer — multiplied by the session's duration — you can quantify each player's internal training load, track its accumulation, detect monotony in the load, and gauge the risk of overtraining and injury. This method is called session-RPE, and it is today one of the most researched and most widely used load metrics in world sport (Haddad et al., 2017).
+        body: `Few things in sport science are as cheap, as simple, and as underrated as one question after training: "How hard was that session, on a scale of 0–10?" From that single answer — multiplied by the session's duration — you can quantify each player's internal training load, track its accumulation, detect monotony in the load, and spot the weeks that need a closer look. This method is called session-RPE, and it is today one of the most researched and most widely used load metrics in world sport (Haddad et al., 2017).
 
 This article covers where the method comes from, how well it holds up to scientific scrutiny, how it relates to the "internal vs external load" framework, how monotony and strain are calculated, and — most importantly — how to collect and use RPE so that the numbers actually mean something.`,
       },
@@ -363,15 +363,15 @@ Note: References are formatted in APA style with links to the primary sources.`,
         heading: `Stökk sem er niðri segir ekki af hverju`,
         body: `Vertical stökk með mótkreppu (countermovement jump, CMJ) — hefðbundna stökkið þar sem leikmaður dýfir sér og springur upp á kraftplötu — er eitt besta hlutlæga þreytutæki íþrótta. En eitt og sér hefur það blindan blett: það mælir heildarúttak. Lægra stökk segir að leikmaðurinn framleiddi minna, ekki hvort orsökin sé þreytt taugakerfi, skemmdur vöðvavefur eða heildar-dýfa í svefni og streitu. Lífeðlisfræðingar hafa bent á þetta í áratugi (Gandevia, 2001): sama krafttap getur átt sér mjög ólíkar rætur.
 
-Þetta skiptir máli því lausnin er ólík fyrir hvert. Miðlæg (tauga) þreyta jafnar sig með hvíld og svefni á klukkustundum; útlæg (vefja) þreyta vegna eccentrískrar vöðvaskemmdar getur varað í daga og þarf álagsvernd, ekki bara blund. Þess vegna er gagnlega spurningin ekki „er stökkið hans niðri?" — heldur „stökkið hans er niðri, vegna hvers?" MicroPulse er byggt til að svara seinni spurningunni út frá gögnum sem það safnar nú þegar.`,
+Þetta skiptir máli því lausnin er ólík fyrir hvert. Taugaþreyta er ekki alltaf farin eftir eina nótt: daginn eftir fótboltaleik gátu leikmenn enn ekki virkjað vöðvann að fullu (Brownstein o.fl., 2017) og eftir þungar hnébeygjur tók það meira en 48 klst (Thomas o.fl., 2018). Vefjaþreyta vegna eccentrískrar vöðvaskemmdar getur varað í daga og þarf álagsvernd, ekki bara hvíld. Þess vegna er gagnlega spurningin ekki „er stökkið hans niðri?" — heldur „stökkið hans er niðri, vegna hvers?" MicroPulse er byggt til að svara seinni spurningunni út frá gögnum sem það safnar nú þegar.`,
       },
       {
         heading: `Að staðsetja þreytuna: þrír ásar`,
         body: `MicroPulse skiptir taugavöðvaþreytu í þrjár merktar tegundir og les hverja úr ólíku merki sem það hefur nú þegar:
 
-TAUGA (NEURAL) — sprengikrafts-eiginleikarnir sem taugakerfið knýr. Lækkun í hámarksafli stökksins, krafthraða (RFD — hversu hratt kraftur er byggður) eða sammiðja impúlsi bendir til minnkaðs miðlægs drifs. Snemmbúið RFD er sérstaklega tauga-drifið og fellur á undan stökkhæð (D'Emanuele, 2021).
+TAUGA (NEURAL) — sprengikrafts-eiginleikarnir sem taugakerfið knýr. Lækkun í hámarksafli stökksins, krafthraða (RFD — hversu hratt kraftur er byggður) eða sammiðja impúlsi er lesin sem taugahliðin. Snemmbúið RFD ræðst mikið af því hversu hratt taugakerfið kveikir á vöðvanum (Maffiuletti o.fl., 2016) og fellur meira en hámarkskraftur þegar íþróttafólk er þreytt (D'Emanuele, 2021). Stökk getur ekki sannað hvar þreytan situr, svo þessi skipting er vinnulestur MicroPulse, ekki mæling á taugakerfinu.
 
-VEFUR (TISSUE) — vöðva-/útlægu eiginleikarnir. Þegar tímasetning stökksins breytist — lengri eccentrískur (niður) fasi, lengri samdráttartími — á meðan hæðin hreyfist varla, er leikmaðurinn hljóðlega að breyta stökkstefnu sinni til að vernda auman vef. Þessir tíma- og eccentrísku mælikvarðar haldast afbrigðilegir lengst eftir vöðvaskemmd (Gathercole, 2015).
+VEFUR (TISSUE) — vöðva-/útlægu eiginleikarnir. Þegar tímasetning stökksins breytist — lengri eccentrískur (niður) fasi, lengri samdráttartími — á meðan hæðin hreyfist varla, er leikmaðurinn hljóðlega að breyta stökkstefnu sinni til að vernda auman vef. Í einni rannsókn voru tímamælikvarðar stökksins enn lengri 72 klst eftir erfiða hlaupalotu, þegar flestir aðrir stökkmælikvarðar voru komnir í eðlilegt horf (Gathercole, 2015).
 
 KERFI (SYSTEMIC) — heildarmyndin. Lélegur svefn, lítil orka, mikil streita og fjöl-daga lækkun í viðbúnaði úr daglegu líðanarmælingunni benda á heildarþreytu sem hvíld, ekki vefjavinna, leysir.
 
@@ -385,7 +385,7 @@ Daglega líðanarmælingin, CMJ og álagsgögnin kveikja hvert á sínum ási; l
       },
       {
         heading: `Að lesa það fyrr, og minna gróft`,
-        body: `Tvær betrumbætur gera lesturinn fyrri og skarpari. Í fyrsta lagi snemmbúinn krafthraði — hversu hratt kraftur rís fyrstu 100–200 millisekúndurnar — fellur á undan stökkhæð og er knúinn af taugadrifi, sem gerir hann að fyrirvara-flaggi fyrir miðlæga þreytu (D'Emanuele, 2021). Hann er mældur sem gluggaður, kraft-normalíseraður halli (aldrei augnabliks-toppur, sem er of hávaðasamur).
+        body: `Tvær betrumbætur gera lesturinn fyrri og skarpari. Í fyrsta lagi snemmbúinn krafthraði — hversu hratt kraftur rís fyrstu 100–200 millisekúndurnar — fellur meira en hámarkskraftur þegar íþróttafólk er þreytt (D'Emanuele, 2021) og ræðst mikið af taugadrifi. Þess vegna er hann gagnlegt merki snemma. Yfirlitið bar hann saman við hámarkskraft, ekki stökkhæð. Hann er mældur sem gluggaður, kraft-normalíseraður halli (aldrei augnabliks-toppur, sem er of hávaðasamur).
 
 Í öðru lagi er flugtíma-á-móti-samdráttartíma hlutfallið (FT:CT) — hversu mikið loft leikmaðurinn fær á hverja ýti-tíma-einingu — næmur þreytumælikvarði hjá hópíþróttafólki: eftir leik hjá atvinnumönnum í ástralskum fótbolta var það eini hoppmælikvarðinn sem lækkaði greinilega, og það var enn lægra daginn eftir (Cormack, Newton og McGuigan, 2008). MicroPulse meðhöndlar nú FT:CT sem aðal-sprengikrafts mælikvarðann og heldur RSI-modified sem aukalestri fremur en að reiða sig á hann. Ekkert af þessu fer framhjá hávaða-hliðinu að ofan — þau erfa það.`,
       },
@@ -415,13 +415,19 @@ Cormack, S. J., Newton, R. U., & McGuigan, M. R. (2008). Neuromuscular and endoc
 
 Claudino, J. G., Cronin, J., Mezêncio, B., McMaster, D. T., McGuigan, M., Tricoli, V., Amadio, A. C., & Serrão, J. C. (2017). The countermovement jump to monitor neuromuscular status: A meta-analysis. Journal of Science and Medicine in Sport, 20(4), 397–402. https://doi.org/10.1016/j.jsams.2016.08.011
 
-Hader, K., Rumpf, M. C., Hertzog, M., Kilduff, L. P., Girard, O., & Silva, J. R. (2019). Monitoring the athlete match response: Can external load variables predict post-match acute and residual fatigue in soccer? A systematic review with meta-analysis. Sports Medicine – Open, 5, 53. https://doi.org/10.1186/s40798-019-0219-7
+Hader, K., Rumpf, M. C., Hertzog, M., Kilduff, L. P., Girard, O., & Silva, J. R. (2019). Monitoring the athlete match response: Can external load variables predict post-match acute and residual fatigue in soccer? A systematic review with meta-analysis. Sports Medicine – Open, 5, 48. https://doi.org/10.1186/s40798-019-0219-7
 
 Neyroud, D., Kayser, B., & Place, N. (2016). Are there critical fatigue thresholds? Aggregated vs. individual data. Frontiers in Physiology, 7, 376. https://doi.org/10.3389/fphys.2016.00376
 
 Nédélec, M., McCall, A., Carling, C., Legall, F., Berthoin, S., & Dupont, G. (2012). Recovery in soccer, part I: Post-match fatigue and time course of recovery. Sports Medicine, 42(12), 997–1015.
 
 Silva, J. R., Rumpf, M. C., Hertzog, M., Castagna, C., Farooq, A., Girard, O., & Hader, K. (2018). Acute and residual soccer match-related fatigue: A systematic review and meta-analysis. Sports Medicine, 48(3), 539–583.
+
+Brownstein, C. G., Dent, J. P., Parker, P., Hicks, K. M., Howatson, G., Goodall, S., & Thomas, K. (2017). Etiology and recovery of neuromuscular fatigue following competitive soccer match-play. Frontiers in Physiology, 8, 831. https://doi.org/10.3389/fphys.2017.00831
+
+Thomas, K., Brownstein, C. G., Dent, J., Parker, P., Goodall, S., & Howatson, G. (2018). Neuromuscular fatigue and recovery after heavy resistance, jump, and sprint training. Medicine & Science in Sports & Exercise, 50(12), 2526–2535. https://doi.org/10.1249/MSS.0000000000001733
+
+Maffiuletti, N. A., Aagaard, P., Blazevich, A. J., Folland, J., Tillin, N., & Duchateau, J. (2016). Rate of force development: Physiological and methodological considerations. European Journal of Applied Physiology, 116(6), 1091–1116. https://doi.org/10.1007/s00421-016-3346-6
 
 Gandevia, S. C. (2001). Spinal and supraspinal factors in human muscle fatigue. Physiological Reviews, 81(4), 1725–1789.
 
@@ -433,15 +439,15 @@ Athugasemd: Heimildir eru settar fram í APA 7. útgáfu stíl; atriði voru san
         heading: `A jump that's down can't tell you why`,
         body: `A countermovement jump — the standard hop where a player dips and explodes upward on a force plate — is one of the best objective fatigue tools in sport. But on its own it has a blind spot: it measures net output. A lower jump tells you the player produced less, not whether the cause is a tired nervous system, damaged muscle tissue, or a whole-body dip in sleep and stress. Physiologists have made this point for decades (Gandevia, 2001): the same drop in force can come from very different places.
 
-That matters because the fix is different for each. Central (neural) fatigue clears with rest and sleep in hours; peripheral (tissue) fatigue from eccentric muscle damage can linger for days and needs load protection, not just a nap. So the useful question isn't "is his jump down?" — it's "his jump is down, because of what?" MicroPulse is built to answer the second question from data it already collects.`,
+That matters because the fix is different for each. Neural fatigue is not always gone after one night: after a football match, players still could not fully activate the muscle a day later (Brownstein et al., 2017), and after heavy squats it took more than 48 hours (Thomas et al., 2018). Tissue fatigue from eccentric muscle damage can last for days and needs load protection, not just rest. So the useful question isn't "is his jump down?" — it's "his jump is down, because of what?" MicroPulse is built to answer the second question from data it already collects.`,
       },
       {
         heading: `Locating the fatigue: three axes`,
         body: `MicroPulse splits neuromuscular fatigue into three labelled types and reads each from a different signal it already has:
 
-NEURAL — the explosive, nervous-system-driven qualities. A drop in the jump's peak power, rate of force development (how fast force is built) or concentric impulse points to reduced central drive. Early-phase RFD in particular is neural-dominated and falls before jump height does (D'Emanuele, 2021).
+NEURAL — the explosive, nervous-system-driven qualities. A drop in the jump's peak power, rate of force development (how fast force is built) or concentric impulse is read as the neural side. Early-phase RFD depends heavily on how fast the nervous system switches the muscle on (Maffiuletti et al., 2016), and it drops more than maximal force when athletes are tired (D'Emanuele, 2021). A jump cannot prove where the fatigue sits, so this split is MicroPulse's working read, not a measurement of the nervous system.
 
-TISSUE — the muscular/peripheral qualities. When the jump's timing changes — a longer eccentric (lowering) phase, a longer contraction time — while height barely moves, the player is quietly changing his jump strategy to protect sore tissue. These time-and-eccentric metrics stay abnormal longest after muscle damage (Gathercole, 2015).
+TISSUE — the muscular/peripheral qualities. When the jump's timing changes — a longer eccentric (lowering) phase, a longer contraction time — while height barely moves, the player is quietly changing his jump strategy to protect sore tissue. In one study, time-related jump metrics were still longer 72 hours after a hard running session, when most other jump metrics were back to normal (Gathercole, 2015).
 
 SYSTEMIC — the whole-body picture. Poor sleep, low energy, high stress and multi-day readiness declines from the daily check-in point to global fatigue that rest, not tissue work, resolves.
 
@@ -455,7 +461,7 @@ So every CMJ metric must clear its own measurement noise before it can flag: the
       },
       {
         heading: `Reading it earlier, and less bluntly`,
-        body: `Two refinements make the read earlier and sharper. First, early-phase rate of force development — how fast force rises in the first 100–200 milliseconds — drops before jump height and is dominated by neural drive, making it an early-warning flag for central fatigue (D'Emanuele, 2021). It is measured as a windowed, force-normalised slope (never an instantaneous peak, which is too noisy).
+        body: `Two refinements make the read earlier and sharper. First, early-phase rate of force development — how fast force rises in the first 100–200 milliseconds — falls more than maximal force when athletes are tired (D'Emanuele, 2021) and depends heavily on neural drive. That makes it a useful early signal. The review compared it with maximal force, not with jump height. It is measured as a windowed, force-normalised slope (never an instantaneous peak, which is too noisy).
 
 Second, the flight-time-to-contraction-time ratio (FT:CT) — how much air the player gets per unit of push time — is a sensitive fatigue read in team-sport athletes: after an elite Australian football match it was the only jump measure with a clear drop, and it was still down the next day (Cormack, Newton & McGuigan, 2008). MicroPulse now treats FT:CT as the primary explosive-quality metric and keeps RSI-modified as a secondary read rather than leaning on it. None of these bypass the noise gate above — they inherit it.`,
       },
@@ -485,13 +491,19 @@ Cormack, S. J., Newton, R. U., & McGuigan, M. R. (2008). Neuromuscular and endoc
 
 Claudino, J. G., Cronin, J., Mezêncio, B., McMaster, D. T., McGuigan, M., Tricoli, V., Amadio, A. C., & Serrão, J. C. (2017). The countermovement jump to monitor neuromuscular status: A meta-analysis. Journal of Science and Medicine in Sport, 20(4), 397–402. https://doi.org/10.1016/j.jsams.2016.08.011
 
-Hader, K., Rumpf, M. C., Hertzog, M., Kilduff, L. P., Girard, O., & Silva, J. R. (2019). Monitoring the athlete match response: Can external load variables predict post-match acute and residual fatigue in soccer? A systematic review with meta-analysis. Sports Medicine – Open, 5, 53. https://doi.org/10.1186/s40798-019-0219-7
+Hader, K., Rumpf, M. C., Hertzog, M., Kilduff, L. P., Girard, O., & Silva, J. R. (2019). Monitoring the athlete match response: Can external load variables predict post-match acute and residual fatigue in soccer? A systematic review with meta-analysis. Sports Medicine – Open, 5, 48. https://doi.org/10.1186/s40798-019-0219-7
 
 Neyroud, D., Kayser, B., & Place, N. (2016). Are there critical fatigue thresholds? Aggregated vs. individual data. Frontiers in Physiology, 7, 376. https://doi.org/10.3389/fphys.2016.00376
 
 Nédélec, M., McCall, A., Carling, C., Legall, F., Berthoin, S., & Dupont, G. (2012). Recovery in soccer, part I: Post-match fatigue and time course of recovery. Sports Medicine, 42(12), 997–1015.
 
 Silva, J. R., Rumpf, M. C., Hertzog, M., Castagna, C., Farooq, A., Girard, O., & Hader, K. (2018). Acute and residual soccer match-related fatigue: A systematic review and meta-analysis. Sports Medicine, 48(3), 539–583.
+
+Brownstein, C. G., Dent, J. P., Parker, P., Hicks, K. M., Howatson, G., Goodall, S., & Thomas, K. (2017). Etiology and recovery of neuromuscular fatigue following competitive soccer match-play. Frontiers in Physiology, 8, 831. https://doi.org/10.3389/fphys.2017.00831
+
+Thomas, K., Brownstein, C. G., Dent, J., Parker, P., Goodall, S., & Howatson, G. (2018). Neuromuscular fatigue and recovery after heavy resistance, jump, and sprint training. Medicine & Science in Sports & Exercise, 50(12), 2526–2535. https://doi.org/10.1249/MSS.0000000000001733
+
+Maffiuletti, N. A., Aagaard, P., Blazevich, A. J., Folland, J., Tillin, N., & Duchateau, J. (2016). Rate of force development: Physiological and methodological considerations. European Journal of Applied Physiology, 116(6), 1091–1116. https://doi.org/10.1007/s00421-016-3346-6
 
 Gandevia, S. C. (2001). Spinal and supraspinal factors in human muscle fatigue. Physiological Reviews, 81(4), 1725–1789.
 
@@ -689,73 +701,89 @@ Note on citations: bibliographic details were checked against PubMed records. Re
     slug: "met-taekni-meidslafovarnir",
     date: "2026-04-06",
     readMin: 5,
-    category: "meidslafovarnir",
+    category: "thjalfunarfraedi",
     author: "MicroPulse",
     audience: "both",
-    titleIS: "MET tækni: Hvernig muscle energy technique dregur \u00far mei\u00f0slah\u00e6ttu",
-    titleEN: "MET Technique: How Muscle Energy Technique Reduces Injury Risk",
+    titleIS: "MET tækni: Hvað muscle energy technique getur gert og hvað ekki",
+    titleEN: "MET Technique: What Muscle Energy Technique Can and Cannot Do",
     summaryIS:
-      "Muscle Energy Technique (MET) er ein \u00e1hrifa\u00edr\u00edkasta lei\u00f0in til a\u00f0 b\u00e6ta hreyfigetu og draga \u00far v\u00f6\u00f0vaspennu. H\u00e9r er hvernig og hvers vegna h\u00fan virkar.",
+      "Muscle Energy Technique (MET) er virk leið til að auka hreyfigetu. Hér er hvað rannsóknirnar sýna, og hvað þær sýna ekki.",
     summaryEN:
-      "Muscle Energy Technique (MET) is one of the most effective ways to improve range of motion and reduce muscle tension. Here is how and why it works.",
+      "Muscle Energy Technique (MET) is an active way to improve range of motion. Here is what the research shows, and what it does not.",
     sectionsIS: [
       {
-        heading: "Hva\u00f0 er MET?",
-        body: `Muscle Energy Technique (MET) er virk teygjua\u00f0fer\u00f0 \u00fear sem leikma\u00f0urinn beitir v\u00e6gri spennu gegn vi\u00f0n\u00e1mi \u00ed 5\u20136 sek\u00fandur, slappnar s\u00ed\u00f0an af og fer d\u00fdpra \u00ed teygjuna. \u00d3l\u00edkt hef\u00f0bundnum teygjum er leikma\u00f0urinn virkur \u00fe\u00e1tttakandi \u2014 v\u00f6\u00f0vinn dregst saman \u00e1\u00f0ur en hann slappnar af, sem virkjar Golgi-sinavi\u00f0br\u00f6g\u00f0 og leyfir meiri lengingu.
+        heading: "Hvað er MET?",
+        body: `Muscle Energy Technique (MET) er virk teygjuaðferð þar sem leikmaðurinn spennir vöðvann létt gegn viðnámi í 5–6 sekúndur, slakar svo á og fer dýpra í teygjuna. Ólíkt óvirkri teygju er leikmaðurinn þátttakandi: vöðvinn dregst saman áður en hann er teygður.
 
-MET er ekki n\u00fd hugmynd; h\u00fan hefur veri\u00f0 notu\u00f0 af sj\u00fakra\u00fej\u00e1lfurum \u00ed \u00e1ratugi. N\u00fdjustu ranns\u00f3knirnar s\u00fdna \u00fe\u00f3 a\u00f0 h\u00fan er s\u00e9rstaklega \u00e1hrifa\u00edr\u00edk sem hluti af warm-up og cool-down hj\u00e1 \u00ed\u00fer\u00f3ttaf\u00f3lki til a\u00f0 koma \u00ed veg fyrir \u00e1verka \u00e1 v\u00f6\u00f0vum og li\u00f0\u00fe\u00f3fi.`,
+MET er ekki ný hugmynd. Osteópatar og sjúkraþjálfarar hafa notað hana í áratugi.`,
       },
       {
-        heading: "Hvers vegna er MET betri en passive teygja?",
-        body: `Passive teygja (halda kyrrt \u00ed 30 sek) eykur t\u00edmabundi\u00f0 range of motion, en ranns\u00f3knir s\u00fdna a\u00f0 v\u00f6\u00f0vinn gleymir henni flj\u00f3tt. MET er \u00f6\u00f0ruv\u00edsi vegna \u00feess a\u00f0 h\u00fan notar isometric samdra\u00e1tt sem sendir taugamerki til mi\u00f0taugakerfis \u2014 a\u00f0 n\u00fa s\u00e9 \u00f3h\u00e6tt a\u00f0 lengja. \u00deetta skilar varanlegri lengingu og virkari hreyfigetu.
-
-Kerfisbundin yfirlit og safngreiningar sty\u00f0ja \u00feessi \u00e1hrif. Muscle energy techniques auka \u00e1rei\u00f0anlega hreyfigetu og draga \u00far verkjum hj\u00e1 fj\u00f6lbreyttum h\u00f3pum (Thomas o.fl., 2019), og fyrir aftanl\u00e6risv\u00f6\u00f0va s\u00e9rstaklega skilar MET meiri hreyfigetu en \u00f3virk teygja (Kang o.fl., 2023). St\u00e6r\u00f0 \u00e1hrifanna er breytileg milli ranns\u00f3kna og einstaklinga, svo l\u00edta ber \u00e1 MET sem \u00e1rei\u00f0anlega lei\u00f0 til a\u00f0 b\u00e6ta og vi\u00f0halda hreyfigetu fremur en trygg\u00f0a mei\u00f0slaforv\u00f6rn.`,
+        heading: "Hvernig virkar hún?",
+        body: `Lengi var sagt að spennan kveikti á viðbragði (Golgi-sinaviðbragði) sem slakaði á vöðvanum. Rannsóknir á náskyldri aðferð, PNF-teygjum, styðja þá skýringu ekki. Líklegri skýring er að þú þolir meiri teygju á eftir, en nákvæmlega hvers vegna er ekki vitað (Sharman o.fl., 2006).`,
       },
       {
-        heading: "Hvernig nota leikmenn MET \u00ed MicroPulse?",
-        body: `\u00deegar leikma\u00f0ur merkir \u00ed check-in a\u00f0 hann finni til \u00ed tilteknum v\u00f6\u00f0vah\u00f3pi, sendir MicroPulse kerfi\u00f0 vi\u00f0eigandi MET-\u00e6fingu \u00e1 Today s\u00ed\u00f0una hans. Til d\u00e6mis: ef leikma\u00f0ur skrifar \u00abst\u00edfur aftan \u00ed l\u00e6ri\u00bb f\u00e6r hann Hamstring MET protocol \u2014 3 \u00d7 5 sek spenna gegn vi\u00f0n\u00e1mi, s\u00ed\u00f0an auka teygjuna.
+        heading: "Hvað sýna rannsóknirnar?",
+        body: `Hreyfigeta. Safngreining á 19 rannsóknum á aftanlærisvöðvum fann aðeins meiri hreyfigetu með MET en með teygjum í sitjandi teygjuprófi, um 1,7 cm að meðaltali. Í réttiprófi á hné var enginn munur á MET og öðrum aðferðum. Höfundarnir kalla eftir betri rannsóknum (Kang o.fl., 2023).
 
-\u00dej\u00e1lfarar sj\u00e1 einnig hva\u00f0a sv\u00e6\u00f0i eru mest flaggu\u00f0 \u00e1 coach dashboard og geta brugist vi\u00f0 me\u00f0 adjusted warm-up fyrir alla h\u00f3pinn.`,
+Verkir. Yfirlit á 26 rannsóknum fann að MET getur dregið úr verkjum í mjóbaki, langvinnum hálsverkjum og langvinnum tennisolnboga, og aukið hreyfigetu þegar hún er skert (Thomas o.fl., 2019).
+
+Meiðsli. Hvorugt yfirlitið sýnir að MET fækki meiðslum. Notaðu hana til að auka hreyfigetu, ekki sem meiðslavörn.`,
       },
       {
-        heading: "MET \u00ed stuttu m\u00e1li",
-        body: "1) Far\u00f0u \u00ed teygjust\u00f6\u00f0u. 2) Spenndu gegn vi\u00f0n\u00e1mi \u00ed 5 sek (~20\u201330% af max). 3) Slakka\u00f0u \u00e1 og far\u00f0u d\u00fdpra. 4) Endurtaktu 3 sinnum \u00e1 hvora hli\u00f0. \u00deetta tekur 60 sek\u00fandur \u00e1 hvern v\u00f6\u00f0vah\u00f3p og skilar mun meiri lengingu en sama t\u00edminn \u00ed passive teygju.",
+        heading: "Hvernig nota leikmenn MET í MicroPulse?",
+        body: `Þegar leikmaður merkir í check-in að hann finni til í tilteknum vöðvahópi, sendir MicroPulse viðeigandi MET-æfingu á Today síðuna hans. Dæmi: ef leikmaður skrifar «stífur aftan í læri» fær hann Hamstring MET protocol: 3 × 5 sek spenna gegn viðnámi og svo dýpri teygja.
+
+Þjálfarar sjá líka hvaða svæði eru oftast merkt og geta aðlagað upphitun hópsins. Skyndilegur eða mikill verkur á að fara til sjúkraþjálfara eða læknis, ekki í teygju.`,
+      },
+      {
+        heading: "MET í stuttu máli",
+        body: "1) Farðu í teygjustöðu. 2) Spenntu létt gegn viðnámi í 5 sek (um 20% af hámarki dugar). 3) Slakaðu á og farðu aðeins dýpra. 4) Endurtaktu 3 sinnum á hvora hlið. Þetta tekur um mínútu á hvern vöðvahóp.",
       },
       {
         heading: "Heimildir",
         body: `Kang, Y.-H., Ha, W.-B., Geum, J.-H., Woo, H., Han, Y.-H., Park, S.-H., & Lee, J.-H. (2023). Effect of muscle energy technique on hamstring flexibility: A systematic review and meta-analysis. Healthcare, 11(8), 1089. https://doi.org/10.3390/healthcare11081089
 
+Sharman, M. J., Cresswell, A. G., & Riek, S. (2006). Proprioceptive neuromuscular facilitation stretching: Mechanisms and clinical implications. Sports Medicine, 36(11), 929–939. https://doi.org/10.2165/00007256-200636110-00002
+
 Thomas, E., Cavallaro, A. R., Mani, D., Bianco, A., & Palma, A. (2019). The efficacy of muscle energy techniques in symptomatic and asymptomatic subjects: A systematic review. Chiropractic & Manual Therapies, 27, 35. https://doi.org/10.1186/s12998-019-0258-7
 
-Athugasemd: Heimildir eru settar fram \u00ed APA 7. \u00fatg\u00e1fu st\u00edl; atri\u00f0i voru sannreynd \u00ed g\u00f6gnum \u00fatgefenda og PubMed.`,
+Athugasemd: Heimildir eru settar fram í APA 7. útgáfu stíl; atriði voru sannreynd í gögnum útgefenda og PubMed.`,
       },
     ],
     sectionsEN: [
       {
         heading: "What is MET?",
-        body: `Muscle Energy Technique (MET) is an active stretching method where the athlete applies gentle tension against resistance for 5\u20136 seconds, then relaxes and moves deeper into the stretch. Unlike passive stretching, the athlete is an active participant \u2014 the muscle contracts before relaxing, triggering the Golgi tendon reflex and allowing greater elongation.
+        body: `Muscle Energy Technique (MET) is an active stretching method. The athlete tenses the muscle lightly against resistance for 5–6 seconds, then relaxes and moves deeper into the stretch. Unlike passive stretching, the athlete takes part: the muscle contracts before it is stretched.
 
-MET is not new; physiotherapists have used it for decades. Recent research shows it is particularly effective as part of warm-up and cool-down routines for athletes to prevent muscle and soft-tissue injuries.`,
+MET is not new. Osteopaths and physiotherapists have used it for decades.`,
       },
       {
-        heading: "Why is MET better than passive stretching?",
-        body: `Passive stretching (hold still for 30 sec) temporarily increases range of motion, but research shows the muscle forgets it quickly. MET works differently because it uses isometric contraction to send neural signals to the central nervous system \u2014 that it is safe to lengthen now. This produces more lasting elongation and active range of motion.
+        heading: "How does it work?",
+        body: `The old explanation was that the contraction triggers a reflex (the Golgi tendon reflex) that relaxes the muscle. Research on a close relative, PNF stretching, does not support that. The more likely explanation is that you tolerate more stretch afterwards, but exactly why is not known (Sharman et al., 2006).`,
+      },
+      {
+        heading: "What does the research show?",
+        body: `Range of motion. A meta-analysis of 19 trials on the hamstrings found slightly more flexibility with MET than with stretching in the sit-and-reach test, about 1.7 cm on average. In a knee-extension test there was no difference between MET and other techniques. The authors ask for better studies (Kang et al., 2023).
 
-Systematic reviews support these effects. Muscle energy techniques reliably increase range of motion and reduce pain across a range of populations (Thomas et al., 2019), and for the hamstrings specifically MET produces greater flexibility gains than passive stretching (Kang et al., 2023). The magnitude varies between studies and individuals, so MET is best seen as a dependable way to build and maintain range of motion rather than a guaranteed injury-reduction protocol.`,
+Pain. A review of 26 studies found that MET can reduce low back pain, chronic neck pain and chronic tennis elbow, and can increase range of motion when it is limited (Thomas et al., 2019).
+
+Injuries. Neither review shows that MET reduces injuries. Use it to improve range of motion, not as injury prevention.`,
       },
       {
         heading: "How do players use MET in MicroPulse?",
-        body: `When a player indicates soreness in a specific muscle group during check-in, MicroPulse sends the appropriate MET exercise to their Today page. For example: if a player writes \u00abstiff behind the thigh\u00bb they receive a Hamstring MET protocol \u2014 3 \u00d7 5 sec tension against resistance, then deepen the stretch.
+        body: `When a player reports soreness in a muscle group during check-in, MicroPulse sends a matching MET exercise to their Today page. Example: a player who writes «stiff behind the thigh» gets a Hamstring MET protocol: 3 × 5 sec of tension against resistance, then a deeper stretch.
 
-Coaches also see which areas are most flagged on the coach dashboard and can respond with an adjusted warm-up for the whole group.`,
+Coaches also see which areas are reported most and can adjust the warm-up for the group. Sudden or strong pain should go to a physio or doctor, not into a stretch.`,
       },
       {
         heading: "MET in a nutshell",
-        body: "1) Get into the stretch position. 2) Push against resistance for 5 sec (~20\u201330% max effort). 3) Relax and go deeper. 4) Repeat 3 times per side. This takes 60 seconds per muscle group and produces far greater elongation than the same time spent in passive stretching.",
+        body: "1) Get into the stretch position. 2) Push lightly against resistance for 5 sec (about 20% of maximum is enough). 3) Relax and go a little deeper. 4) Repeat 3 times per side. It takes about a minute per muscle group.",
       },
       {
         heading: "References",
         body: `Kang, Y.-H., Ha, W.-B., Geum, J.-H., Woo, H., Han, Y.-H., Park, S.-H., & Lee, J.-H. (2023). Effect of muscle energy technique on hamstring flexibility: A systematic review and meta-analysis. Healthcare, 11(8), 1089. https://doi.org/10.3390/healthcare11081089
+
+Sharman, M. J., Cresswell, A. G., & Riek, S. (2006). Proprioceptive neuromuscular facilitation stretching: Mechanisms and clinical implications. Sports Medicine, 36(11), 929–939. https://doi.org/10.2165/00007256-200636110-00002
 
 Thomas, E., Cavallaro, A. R., Mani, D., Bianco, A., & Palma, A. (2019). The efficacy of muscle energy techniques in symptomatic and asymptomatic subjects: A systematic review. Chiropractic & Manual Therapies, 27, 35. https://doi.org/10.1186/s12998-019-0258-7
 
@@ -923,7 +951,7 @@ The MicroPulse drill engine calculates this automatically: you enter player coun
       },
       {
         heading: "Practical tips",
-        body: "The pitch sizes here are MicroPulse's worked examples, not from a study. Want more running and a higher heart rate? Use fewer players and more area per player (3v3 on 40×30 m, about 200 m² per player). Want more work in tight space and less running? Shrink the area per player (5v5 on 30×20 m, about 60 m² per player). Want to get close to match running? 6v6 on 50×35 m gives about 145 m² per player. That matches match total distance in a game without goalkeepers, but not high-intensity running or sprinting (Riboli et al. 2020). Use the MicroPulse SSG calculator on the drill tab to preview the effects of these variables before designing your session.",
+        body: "The pitch sizes here are MicroPulse's worked examples, not from a study. Want more running and a higher heart rate? Use fewer players and more area per player (3v3 on 40×30 m, about 200 m² per player). Want more work in tight space and less running? Shrink the area per player (5v5 on 30×20 m, about 60 m² per player). Want to get close to match running? 6v6 on 50×35 m gives about 145 m² per player. In a game without goalkeepers that is enough space to reach match total distance, but not match high-intensity running or sprinting (Riboli et al. 2020). Use the MicroPulse SSG calculator on the drill tab to preview the effects of these variables before designing your session.",
       },
       {
         heading: "References",
@@ -961,11 +989,11 @@ Note: References are formatted in APA 7th edition style; details verified agains
         heading: "Innanhúss vs utanhúss: Hvað breytist?",
         body: `Stærsti munurinn er GPS-mælikvarðarnir. Utanhúss (fótbolti) notar hraðasvið, sprettvegalengd og efnaskiptaafl (metabolic power). Innanhúss er GPS-merkið of veikt fyrir þessa mælikvarða, svo við notum í staðinn Player Load, IMA (Inertial Movement Analysis) og stefnubreytingar (COD, Changes of Direction).
 
-Player Load er hröðunarbyggður mælikvarði sem virkar vel innanhúss. IMA-mælikvarðar greina hröðun, hraðaminnkun og stefnubreytingar sem eru lykilþættir í körfubolta. Þetta gefur þjálfurum heildarmynd af álagi á hvern leikmann, jafnvel þótt GPS-merki sé ekki til staðar.`,
+Player Load er hröðunarbyggður mælikvarði sem virkar vel innanhúss. IMA-mælikvarðar greina hröðun, hraðaminnkun og stefnubreytingar sem eru lykilþættir í körfubolta. Þetta gefur þjálfurum gagnlega mynd af hreyfiálagi hvers leikmanns, jafnvel þótt GPS-merki sé ekki til staðar.`,
       },
       {
         heading: "Körfubolti í MicroPulse",
-        body: `Körfuboltalið sjá: Player Load, PL/mín, IMA COD, IMA Accels/Decels, hámarkshraða, heildarvegalengd og stökkfjölda. ACWR er reiknað út frá Player Load í stað heildarvegalengdar.
+        body: `Körfuboltalið sjá: Player Load, PL/mín, IMA COD, IMA Accels/Decels og stökkfjölda. Hraði og vegalengd krefjast GPS eða staðsetningarkerfis innanhúss, svo ekki búast við þeim úr hreyfiskynjaranum einum. ACWR er reiknað út frá Player Load í stað heildarvegalengdar.
 
 Algeng meiðslasvæði í körfubolta eru hné (verkur framan á hné), kálfi/hásin, mjóbak og mjöðm. Fix modules-kerfið sendir viðeigandi MET-æfingar þegar leikmaður merkir við þessi svæði.
 
@@ -995,11 +1023,11 @@ Athugasemd: Heimildir eru settar fram í APA 7. útgáfu stíl; atriði voru san
         heading: "Indoor vs outdoor: What changes?",
         body: `The biggest difference is GPS metrics. Outdoor (football) uses velocity bands, sprint distance and metabolic power. Indoor GPS signal is too weak for these metrics, so we use Player Load, IMA (Inertial Movement Analysis) and COD (Changes of Direction) instead.
 
-Player Load is an acceleration-based metric that works well indoors. IMA metrics detect acceleration, deceleration and direction changes that are key in basketball. This gives coaches a complete picture of load per player, even without GPS signal.`,
+Player Load is an acceleration-based metric that works well indoors. IMA metrics detect acceleration, deceleration and direction changes that are key in basketball. This gives coaches a useful picture of each player's movement load, even without GPS signal.`,
       },
       {
         heading: "Basketball in MicroPulse",
-        body: `Basketball teams see: Player Load, PL/min, IMA COD, IMA Accels/Decels, Max Velocity, Total Distance and Jump Count. ACWR is calculated from Player Load instead of total distance.
+        body: `Basketball teams see: Player Load, PL/min, IMA COD, IMA Accels/Decels and Jump Count. Speed and distance need GPS or an indoor positioning system, so do not expect them from the movement sensor alone. ACWR is calculated from Player Load instead of total distance.
 
 Common basketball injury areas are knee (anterior knee pain), calf/Achilles, lower back and hip. The fix modules system sends appropriate MET exercises when a player indicates soreness in these areas.
 
@@ -1035,13 +1063,13 @@ Note: References are formatted in APA 7th edition style; details verified agains
     titleIS: "Team Match Insight: að tengja hlaupatölur, xG og úrslit",
     titleEN: "Team Match Insight: connecting running data, xG and results",
     summaryIS:
-      "Ný greiningarsíða í MicroPulse les GPS- og IMA-hreyfingu á móti úrslitum leikja og Wyscout-tölfræði (xG). Hér er hvað hún gerir, hvað gögn Breiðabliks sýna — og hvers vegna hún segir aldrei að hlaup valdi sigri.",
+      "Ný greiningarsíða í MicroPulse les GPS- og IMA-hreyfingu á móti úrslitum leikja og Wyscout-tölfræði (xG). Hér er hvað hún gerir, hvað gögn liðs í efstu deild sýna — og hvers vegna hún segir aldrei að hlaup valdi sigri.",
     summaryEN:
-      "A new analysis screen in MicroPulse reads GPS and IMA movement against match results and Wyscout stats (xG). Here is what it does, what Breiðablik's own data shows — and why it never claims running causes winning.",
+      "A new analysis screen in MicroPulse reads GPS and IMA movement against match results and Wyscout stats (xG). Here is what it does, what a top-division team's own data shows — and why it never claims running causes winning.",
     sectionsIS: [
       {
         heading: "Af hverju Team Match Insight?",
-        body: `Þjálfarateymi Breiðabliks spurði einfaldrar en djúprar spurningar: er munur á hlaupatölum í sigrum og töpum? Og ef svo er — tengist hann einhverju sem skiptir máli í leiknum sjálfum, eins og færum og marklíkindum (xG)?
+        body: `Þjálfarateymi liðs í efstu deild spurði einfaldrar en djúprar spurningar: er munur á hlaupatölum í sigrum og töpum? Og ef svo er — tengist hann einhverju sem skiptir máli í leiknum sjálfum, eins og færum og marklíkindum (xG)?
 
 Vandinn er að svarið liggur ekki í einum leik. Einn leikur er hávaði: liðið getur hlaupið mikið og tapað, hlaupið lítið og unnið. Team Match Insight safnar saman öllum leikjum tímabilsins, les GPS- og IMA-hreyfingu hvers leiks á móti úrslitum og Wyscout-tölfræði, og dregur fram mynstrin sem sjást fyrst þegar nógu margir leikir eru komnir saman. Þetta er lýsandi lag (descriptive) — það hjálpar þér að skilja hvernig liðið spilar, án þess að snerta daglegu ákvörðunina um hver er grænn, gulur eða rauður.`,
       },
@@ -1058,14 +1086,14 @@ Fylgni við úrslit. Hver hreyfimælikvarði á móti úrslitastigi (sigur = 1, 
 xG × hreyfing. Marklíkindi liðsins (xG með og xG á móti) á móti hreyfingu leiksins — þetta lag opnaðist þegar við bættum við niðurhalaðri Wyscout-tölfræði per leik, án nokkurs API.`,
       },
       {
-        heading: "Hvað gögn Breiðabliks sýna",
+        heading: "Hvað gögn liðsins sýna",
         body: `Yfir 20 leiki þessa tímabils (11 sigrar, 5 jafntefli, 4 töp) er munurinn á sigrum og töpum skýr — og hann liggur í vörninni.
 
-Í sigrum gaf Breiðablik frá sér að meðaltali 1,69 í xG; í töpum 2,84. Á sama tíma lækkaði sóknar-xG liðsins ekki í töpunum — það var í raun ögn hærra (2,15 í töpum á móti 1,79 í sigrum). Með öðrum orðum: liðið skapaði nóg í leikjunum sem það tapaði; það sem breyttist var hvað það gaf frá sér. Þetta er varnarleg saga, og það er nákvæmlega sú tegund innsæis sem hvorki markatafla né hlaupatölur einar og sér gefa þér.
+Í sigrum gaf liðið frá sér að meðaltali 1,69 í xG; í töpum 2,84. Á sama tíma lækkaði sóknar-xG liðsins ekki í töpunum — það var í raun ögn hærra (2,15 í töpum á móti 1,79 í sigrum). Með öðrum orðum: liðið skapaði nóg í leikjunum sem það tapaði; það sem breyttist var hvað það gaf frá sér. Þetta er varnarleg saga, og það er nákvæmlega sú tegund innsæis sem hvorki markatafla né hlaupatölur einar og sér gefa þér.
 
 En úrtakið er lítið — aðeins fjögur töp á tímabilinu — svo þetta er vísbending, ekki niðurstaða. Síðan merkir alltaf við þegar tölur byggja á fáum leikjum.
 
-Síðan minnir líka á að úrslit og frammistaða eru ekki það sama. Breiðablik tapaði 4:3 fyrir Fram þrátt fyrir að búa til meira í xG (3,01 á móti 2,77), og vann KR 6:3 þótt liðið væri undir í xG (2,83 á móti 3,59). Einn leikur getur logið; mynstur margra leikja gerir það síður.`,
+Síðan minnir líka á að úrslit og frammistaða eru ekki það sama. Liðið tapaði einum leik þrátt fyrir að búa til meira í xG (3,01 á móti 2,77), og vann annan þótt það væri undir í xG (2,83 á móti 3,59). Einn leikur getur logið; mynstur margra leikja gerir það síður.`,
       },
       {
         heading: "Fylgnigreining: hvað mælist með úrslitum?",
@@ -1093,7 +1121,7 @@ Fyrirvari: úrtakið er lítið — aðeins þrjú til fjögur töp með gögnum
       },
       {
         heading: "Hreyfing á móti úrslitum",
-        body: `Þegar hreyfimælikvarðar eru lesnir á móti úrslitum koma fram tengsl sem eru rökrétt en verða að skoðast varlega vegna lítils úrtaks. Í gögnum Breiðabliks hallast heildarvegalengd á mínútu og háhraðahlaup á mínútu í átt að betri úrslitum, meðan sumir stefnubreytingaþættir hallast hina áttina. Kerfið reiknar Pearson-fylgni beint úr gögnunum og raðar mælikvörðunum eftir styrk, en það merkir alltaf við þegar úrtakið er of lítið til að treysta tölunni.
+        body: `Þegar hreyfimælikvarðar eru lesnir á móti úrslitum koma fram tengsl sem eru rökrétt en verða að skoðast varlega vegna lítils úrtaks. Í gögnum liðsins höfðu háhraðahlaup og sprettir nánast engin tengsl við úrslit, en fleiri hraðanir og hraðaminnkanir á mínútu fylgdu verri úrslitum. Kerfið reiknar Pearson-fylgni beint úr gögnunum og raðar mælikvörðunum eftir styrk, en það merkir alltaf við þegar úrtakið er of lítið til að treysta tölunni.
 
 Mikilvægt: fylgni við season-xG (uppsafnað per leikmann) er veik — í kringum 0,3 — sem er einmitt það sem búast má við. Að hlaupa meira gerir þig ekki að betri markaskapara; þessir tveir hlutir mælast bara stundum saman. Team Match Insight sýnir þessa veiku fylgni heiðarlega frekar en að fela hana.`,
       },
@@ -1121,13 +1149,13 @@ Gabbett, T. J. (2016). The training—injury prevention paradox: should athletes
 
 Rathke, A. (2017). An examination of expected goals and shot efficiency in soccer. Journal of Human Sport and Exercise, 12(2proc), S514–S529. https://doi.org/10.14198/jhse.2017.12.Proc2.05
 
-Athugasemd: Tölur um Breiðablik eru reiknaðar úr Wyscout-liðstölfræði per leik (20 leikir á þessu tímabili, 2026) og innri GPS/IMA-gögnum kerfisins. Heimildir eru í APA 7. útgáfu stíl og voru sannreyndar í gögnum útgefenda.`,
+Athugasemd: Tölur um liðið eru reiknaðar úr Wyscout-liðstölfræði per leik (20 leikir á þessu tímabili, 2026) og innri GPS/IMA-gögnum kerfisins. Heimildir eru í APA 7. útgáfu stíl og voru sannreyndar í gögnum útgefenda.`,
       },
     ],
     sectionsEN: [
       {
         heading: "Why Team Match Insight?",
-        body: `Breiðablik's coaching staff asked a simple but deep question: is there a difference in running data between wins and losses? And if so, does it connect to anything that matters in the game itself, like chances created and expected goals (xG)?
+        body: `The coaching staff of a top-division team asked a simple but deep question: is there a difference in running data between wins and losses? And if so, does it connect to anything that matters in the game itself, like chances created and expected goals (xG)?
 
 The catch is that the answer is not in any single match. One match is noise: a team can run a lot and lose, or run little and win. Team Match Insight gathers every match of the season, reads each match's GPS and IMA movement against the result and Wyscout stats, and surfaces the patterns that only appear once enough matches stack up. This is a descriptive layer — it helps you understand how the team plays, without ever touching the daily decision of who is green, amber or red.`,
       },
@@ -1144,14 +1172,14 @@ Correlation with results. Each movement metric against a result score (win = 1, 
 xG × movement. The team's expected goals (xG for and xG against) against the match's movement — this layer opened up once we added downloaded per-match Wyscout stats, with no API.`,
       },
       {
-        heading: "What Breiðablik's data shows",
+        heading: "What the team's data shows",
         body: `Over this season's 20 matches (11 wins, 5 draws, 4 losses) the difference between wins and losses is clear — and it sits in defence.
 
-In wins Breiðablik conceded 1.69 xG on average; in losses, 2.84. At the same time the team's own attacking xG did not drop in the losses — it was in fact slightly higher (2.15 in losses vs 1.79 in wins). In other words: the team created enough in the games it lost; what changed was what it gave up. This is a defensive story, and it is exactly the kind of insight neither the scoreline nor running data alone will give you.
+In wins the team conceded 1.69 xG on average; in losses, 2.84. At the same time the team's own attacking xG did not drop in the losses — it was in fact slightly higher (2.15 in losses vs 1.79 in wins). In other words: the team created enough in the games it lost; what changed was what it gave up. This is a defensive story, and it is exactly the kind of insight neither the scoreline nor running data alone will give you.
 
 But the sample is small — only four losses this season — so this is a signal, not a verdict. The screen always flags when a number rests on few matches.
 
-The screen also reminds you that results and performance are not the same thing. Breiðablik lost 4:3 to Fram despite creating more in xG (3.01 vs 2.77), and beat KR 6:3 while being out-created on xG (2.83 vs 3.59). One match can lie; a pattern across many matches is far less likely to.`,
+The screen also reminds you that results and performance are not the same thing. The team lost one match despite creating more in xG (3.01 vs 2.77), and won another while being out-created on xG (2.83 vs 3.59). One match can lie; a pattern across many matches is far less likely to.`,
       },
       {
         heading: "Correlation analysis: what tracks with results?",
@@ -1179,7 +1207,7 @@ Caveat: the sample is small — only three to four losses with data — so these
       },
       {
         heading: "Movement against results",
-        body: `When movement metrics are read against results, relationships appear that make sense but must be read carefully because of the small sample. In Breiðablik's data, total distance per minute and high-speed running per minute lean toward better results, while some change-of-direction components lean the other way. The system computes Pearson correlations directly from the data and ranks the metrics by strength, but it always flags when the sample is too small to trust the number.
+        body: `When movement metrics are read against results, relationships appear that make sense but must be read carefully because of the small sample. In the team's data, high-speed running and sprints had almost no link with results, while more accelerations and decelerations per minute went with worse results. The system computes Pearson correlations directly from the data and ranks the metrics by strength, but it always flags when the sample is too small to trust the number.
 
 Importantly: the correlation with season xG (accumulated per player) is weak — around 0.3 — which is exactly what you would expect. Running more does not make you a better chance-creator; the two things simply coincide sometimes. Team Match Insight shows that weak correlation honestly rather than hiding it.`,
       },
@@ -1207,7 +1235,7 @@ Gabbett, T. J. (2016). The training—injury prevention paradox: should athletes
 
 Rathke, A. (2017). An examination of expected goals and shot efficiency in soccer. Journal of Human Sport and Exercise, 12(2proc), S514–S529. https://doi.org/10.14198/jhse.2017.12.Proc2.05
 
-Note: Breiðablik figures are computed from per-match Wyscout team stats (this season's 20 matches, 2026) and the system's internal GPS/IMA data. References are formatted in APA 7th edition style and were verified against publisher records.`,
+Note: The team's figures are computed from per-match Wyscout team stats (this season's 20 matches, 2026) and the system's internal GPS/IMA data. References are formatted in APA 7th edition style and were verified against publisher records.`,
       },
     ],
   },
@@ -1387,7 +1415,7 @@ Svo verjanlegasta niðurstaðan er ekki að ein tiltekin taugabraut "slokkni." H
 
 Í áreynslu breytist sjálfvirk stjórnun verulega. Parasympatísk áhrif á hjartað eru dregin til baka og sympatísk virkni eykst eftir því sem ákefð eykst. Hjartsláttur og hjartaútfall aukast, blóðflæði er endurdreift og hjarta- og æðakerfið styður efnaskiptakröfur vinnandi vöðva. Þegar áreynslu lýkur byrja þessi ferli að færast aftur í átt að hvíldarstjórnun. En þau endurstillast ekki samstundis.
 
-Parasympatísk endurvirkjun hjartans og sympatísk afturköllun gerast smám saman í endurheimt, og tímarásin er breytileg eftir ákefð, þjálfunarástandi, umhverfisaðstæðum og einstaklingnum. Það gefur okkur aðra gagnlega leið til að hugsa um endurheimt eftir leik. Leikmaðurinn er kannski hættur að hlaupa, en lífeðlisfræðilega umskiptin frá keppni yfir í hvíld eiga sér enn stað. Og eftir kvöldleik skipta þessi umskipti máli því næsta stóra endurheimtar-tækifærið er svefn.`,
+Parasympatísk endurvirkjun hjartans og sympatísk afturköllun gerast smám saman í endurheimt, og tímarásin er breytileg eftir ákefð, þjálfunarástandi, umhverfisaðstæðum og einstaklingnum. Yfirlit Stanley og félaga (2013) gefur gróf tímamörk fyrir hjartað: allt að 24 klst eftir létta þolæfingu, 24–48 klst eftir þröskuldsæfingu og að minnsta kosti 48 klst eftir æfingu á hárri ákefð. Þar kemur líka fram að þessi klukka fylgir ekki endurheimt vöðvanna. Það gefur okkur aðra gagnlega leið til að hugsa um endurheimt eftir leik. Leikmaðurinn er kannski hættur að hlaupa, en lífeðlisfræðilega umskiptin frá keppni yfir í hvíld eiga sér enn stað. Og eftir kvöldleik skipta þessi umskipti máli því næsta stóra endurheimtar-tækifærið er svefn.`,
       },
       {
         heading: `Endurheimt er ekki bara "sympatískt af, parasympatískt á"`,
@@ -1499,6 +1527,8 @@ Carter & Ray (2008), American Journal of Physiology — Sympathetic responses to
 
 Buchheit (2014), Frontiers in Physiology — Monitoring training status with HR measures: do all roads lead to Rome? Um gagnsemi og túlkunar-áskoranir hjartsláttar- og HRV-mælinga.
 
+Stanley o.fl. (2013), Sports Medicine — Cardiac Parasympathetic Reactivation Following Exercise: Implications for Training Prescription. Yfirlit yfir hversu lengi parasympatísk stjórn hjartans er að jafna sig eftir þolæfingar á mismunandi ákefð.
+
 Laborde o.fl. (2022), Neuroscience & Biobehavioral Reviews — Effects of voluntary slow breathing on heart rate and heart rate variability: kerfisbundin yfirferð og safngreining. Safngreining sýnir að hæg sjálfráð öndun eykur vagal-miðlað HRV.
 
 Þessi grein er fræðandi fremur en læknisráð. Íþróttafólk með svima, yfirlið, viðvarandi hjartsláttarónot, taugaeinkenni, grun um heilahristing eða önnur áhyggjuefni þarf viðeigandi læknismat. Eftir höfuðáverka ganga staðfest heilahristings-mat og stigskipt endurkomu-ferli fyrir almennum endurheimtar-aðferðum.`,
@@ -1541,7 +1571,7 @@ What we should avoid is extending this mechanism too far. Lactate and other exer
 
 During exercise, autonomic regulation shifts dramatically. Parasympathetic influence on the heart is withdrawn and sympathetic activity increases as exercise intensity rises. Heart rate and cardiac output increase, blood flow is redistributed and the cardiovascular system supports the metabolic demands of working muscle. When exercise stops, those processes begin moving back toward resting regulation. But they do not reset instantaneously.
 
-Cardiac parasympathetic reactivation and sympathetic withdrawal occur progressively during recovery, and the time course varies according to exercise intensity, training status, environmental conditions and the individual athlete. That gives us another useful way of thinking about post-match recovery. The athlete may have stopped running, but the physiological transition from competition to rest is still taking place. And after an evening match, that transition matters because the next major recovery opportunity is sleep.`,
+Cardiac parasympathetic reactivation and sympathetic withdrawal occur progressively during recovery, and the time course varies according to exercise intensity, training status, environmental conditions and the individual athlete. A review by Stanley and colleagues (2013) gives rough time frames for the heart: up to 24 hours after an easy aerobic session, 24–48 hours after a threshold session and at least 48 hours after a high-intensity one. It also notes that this clock does not match the recovery of the muscles. That gives us another useful way of thinking about post-match recovery. The athlete may have stopped running, but the physiological transition from competition to rest is still taking place. And after an evening match, that transition matters because the next major recovery opportunity is sleep.`,
       },
       {
         heading: `Recovery is not simply "sympathetic off, parasympathetic on"`,
@@ -1653,6 +1683,8 @@ Carter & Ray (2008), American Journal of Physiology — Sympathetic responses to
 
 Buchheit (2014), Frontiers in Physiology — Monitoring training status with HR measures: do all roads lead to Rome? On the usefulness and interpretation challenges of heart-rate and HRV-derived measures.
 
+Stanley et al. (2013), Sports Medicine — Cardiac Parasympathetic Reactivation Following Exercise: Implications for Training Prescription. Review of how long the heart's parasympathetic control takes to recover after aerobic sessions of different intensity.
+
 Laborde et al. (2022), Neuroscience & Biobehavioral Reviews — Effects of voluntary slow breathing on heart rate and heart rate variability: a systematic review and meta-analysis. Meta-analytic evidence that slow voluntary breathing increases vagally mediated HRV.
 
 This article is educational rather than medical advice. Athletes with dizziness, syncope, persistent palpitations, neurological symptoms, suspected concussion or other concerning symptoms require appropriate medical assessment. Following head injury, established concussion assessment and graded return-to-sport procedures take priority over general recovery strategies.`,
@@ -1679,7 +1711,7 @@ This article is educational rather than medical advice. Athletes with dizziness,
         heading: `Hvað „ísómetría" þýðir í raun`,
         body: `Ísómetrísk samdráttur framleiðir kraft án breytinga á liðhorni — þú ýtir eða heldur gegn einhverju sem hreyfist ekki. Þessi einfalda takmörkun gefur þrjá eiginleika sem skipta máli:
 
-Mikill kraftur við lágan vélrænan kostnað. Þar sem ekkert eccentric lengingarálag er, framleiðir ísómetría mikinn kraft en veldur mun minni vöðvaskemmd en þung dýnamísk lyfting. Það er rótin að lág-þreytu orðsporinu.
+Mikill kraftur við lágan vélrænan kostnað. Þar sem ekkert eccentric lengingarálag er, framleiðir ísómetría mikinn kraft en veldur yfirleitt minni vöðvaskemmd en þung dýnamísk lyfting. Það er rótin að lág-þreytu orðsporinu.
 
 Liðhorns-sértækni. Styrkaukning þéttist í kringum hornið sem þú æfir, dreifist um það bil 15–20° hvorum megin. Þetta er bæði takmörkun og verkfæri: æfðu hornið þar sem leikmaður er veikur, eða þar sem íþróttin krefst krafts.
 
@@ -1689,7 +1721,7 @@ Til eru tvær ólíkar gerðir, og munurinn skiptir máli. Overcoming (líka kal
       },
       {
         heading: `Haltu lengi, ekki bara fast`,
-        body: `Algengt eðlishvöt er að meðhöndla ísómetríu eins og högg: slá eins fast og hratt og hægt er í augnablik. Lum og félagar (2021) prófuðu einmitt þetta í landsliðs-floorball leikmönnum yfir sex vikur. Einn hópur gerði hraðar, ó-haldar ísómetrískar hnébeygjur — hver endurtekning knúin eins hratt og fast og hægt er upp í 80–90% af hámarki í um eina sekúndu. Hinn byggði kraft smám saman upp í 75% af hámarki og hélt í þrjár sekúndur. Haldna-hópurinn kom skýrt betur út, með stórri framför umfram viðmið í 30 m sprett og í hámarkskrafti ísómetrískrar hnébeygju við bæði liðhorn. Skilaboðin: fyrir styrk sem yfirfærist á sprett slær þriggja sekúndna haldið nálægt hámarksátaki hraða púlsinn. Hraðar endurtekningar eiga enn heima fyrir hreinan krafthraða, en eru ekki sjálfgefnar.`,
+        body: `Algengt eðlishvöt er að meðhöndla ísómetríu eins og högg: slá eins fast og hratt og hægt er í augnablik. Lum og félagar (2021) prófuðu einmitt þetta í landsliðs-floorball leikmönnum yfir sex vikur. Einn hópur gerði hraðar, ó-haldar ísómetrískar hnébeygjur — hver endurtekning knúin eins hratt og fast og hægt er upp í 80–90% af hámarki í um eina sekúndu. Hinn byggði kraft smám saman upp í 75% af hámarki og hélt í þrjár sekúndur. Haldna-hópurinn kom skýrt betur út, með stórri framför umfram viðmið í 30 m sprett og í hámarkskrafti ísómetrískrar hnébeygju við bæði liðhorn. Skilaboðin: í þessari rannsókn skilaði þriggja sekúndna hald við um 75% af hámarki meiru fyrir styrk og sprett en hraður púls nálægt hámarki. Hraðar endurtekningar eiga enn heima fyrir hreinan krafthraða, en eru ekki sjálfgefnar.`,
       },
       {
         heading: `Æfðu fleiri en eitt horn`,
@@ -1701,7 +1733,7 @@ Til eru tvær ólíkar gerðir, og munurinn skiptir máli. Overcoming (líka kal
       },
       {
         heading: `Lág-þreytu kosturinn`,
-        body: `Hér verður ísómetría taktískt gagnleg fyrir leikjaþétt lið. Lum & Howatson (2025) létu styrktar-þjálfað íþróttafólk klára samsvarandi lotur af sömu þremur æfingum — bakhnébeygja, réttstöðulyfta (RDL), klofbeygja — gerðar annaðhvort ísómetrískt eða sem þung dýnamísk styrktarþjálfun, og mældu svo sprett, stökk og IMTP eftir 5 mínútur og 24 klst. Þunga dýnamíska lotan olli greinilega meiri lækkun í spretti og kraftútkomu, bæði strax og heilum degi síðar, meðan ísómetríska lotan skildi íþróttafólkið eftir ferskara og með hærri upplifaða endurheimt eftir 24 klst — þrátt fyrir að framleiða meiri heildar kraft-tíma impuls í vinnunni sjálfri. Með öðrum orðum: þú getur hlaðið íþróttamann marktækt án þess að borga fyrir það á leikdegi. Í þungri viku er ísómetrískt styrktaráreiti leið til að halda áfram að þjálfa gæðin en vernda ferskleika.`,
+        body: `Hér verður ísómetría taktískt gagnleg fyrir leikjaþétt lið. Lum & Howatson (2025) létu styrktar-þjálfað íþróttafólk klára samsvarandi lotur af sömu þremur æfingum — bakhnébeygja, réttstöðulyfta (RDL), klofbeygja — gerðar annaðhvort ísómetrískt eða sem þung dýnamísk styrktarþjálfun, og mældu svo sprett, stökk og IMTP eftir 5 mínútur og 24 klst. Þunga dýnamíska lotan olli meiri lækkun í kraftútkomu, bæði strax og heilum degi síðar. Sprettir versnuðu líka meira strax á eftir, en degi síðar munaði aðeins um hundraðasta úr sekúndu. Eftir ísómetrísku lotuna mat íþróttafólkið endurheimt sína hærri eftir 24 klst, þrátt fyrir meiri heildar kraft-tíma impuls í vinnunni sjálfri. Aðeins tíu tóku þátt, svo líttu á þetta sem lofandi vísbendingu: líklega má hlaða íþróttamann vel með minni kostnaði daginn eftir. Í þungri viku er ísómetrískt styrktaráreiti leið til að halda áfram að þjálfa gæðin en vernda ferskleika.`,
       },
       {
         heading: `Örvun fyrir sprengivinnu`,
@@ -1713,7 +1745,7 @@ Til eru tvær ólíkar gerðir, og munurinn skiptir máli. Overcoming (líka kal
       },
       {
         heading: `Ýta á móti halda: passaðu aðferðina við markmiðið`,
-        body: `Loks eru gerðirnar tvær ekki víxlanlegar. Rannsókn Lum o.fl. (2026) (within-subject) bar saman að ýta (overcoming) á móti að halda (yielding) yfir sex vikur. Að ýta virtist betra fyrir styrk; að halda virtist betra fyrir formfræðilega aðlögun — vöðvaþykkt, sérstaklega í rectus femoris. Báðar juku vöðva. Valreglan er því einföld: gríptu til overcoming ísómetríu þegar markmiðið er hámarkskraftur, og yielding ísómetríu þegar markmiðið er vefur — vöðvavöxtur, sin, eða stýrða álagsþolið sem þú vilt í endurhæfingu.`,
+        body: `Loks eru gerðirnar tvær ekki víxlanlegar. Rannsókn Lum o.fl. (2026) (within-subject) bar saman að ýta (overcoming) á móti að halda (yielding) yfir sex vikur. Að ýta virtist betra fyrir styrk; að halda virtist betra fyrir formfræðilega aðlögun — vöðvaþykkt, sérstaklega í rectus femoris. Báðar juku vöðva. Þetta var lítil rannsókn (10 fullorðnir, ekki íþróttafólk), svo líttu á þetta sem upphafsreglu: gríptu til overcoming ísómetríu þegar markmiðið er hámarkskraftur, og yielding ísómetríu þegar markmiðið er vefur — vöðvavöxtur, sin, eða stýrða álagsþolið sem þú vilt í endurhæfingu.`,
       },
       {
         heading: `Sina-lagið`,
@@ -1723,7 +1755,7 @@ Til eru tvær ólíkar gerðir, og munurinn skiptir máli. Overcoming (líka kal
         heading: `Hvernig á að forrita hana`,
         body: `Sjálfgefin, verjanleg uppsetning lítur svona út:
 
-Skammtur. Haldnar lotur um það bil þrjár til fimm sekúndur við nálægt hámarksátak, fyrir nokkrar gæða-endurtekningar frekar en mikið magn. Æfðu tvö eða þrjú liðhorn yfir hreyfinguna, með áherslu á lengri vöðvalengd. Haltu litlum skammti inni í prógramminu samfellt frekar en í einangruðum blokkum.
+Skammtur. Haldnar lotur um það bil þrjár til fimm sekúndur við um 75% af hámarki eða meira, fyrir nokkrar gæða-endurtekningar frekar en mikið magn. Æfðu tvö eða þrjú liðhorn yfir hreyfinguna, með áherslu á lengri vöðvalengd. Haltu litlum skammti inni í prógramminu, annaðhvort samfellt eða í endurteknum blokkum: eina langa rannsóknin fann engan mun þar á milli.
 
 Aðferð eftir markmiði. Overcoming (ýta gegn föstu) þegar þú vilt styrk og krafthraða. Yielding (halda þungri stöðu) þegar þú vilt vöðva- eða vefjaaðlögun og stýrt álagsþol.
 
@@ -1741,7 +1773,7 @@ Framvinda. Þar sem útkoman er mælanleg, framþróaðu eftir ásettu átaki og
       },
       {
         heading: `Heiðarleg samantekt`,
-        body: `Gögnin fyrir ísómetríska styrktarþjálfun eru raunverulega uppörvandi, en lesa á þau með takmörkunum í huga: margar þessara rannsókna nota lítil úrtök, nokkrar koma frá einni rannsóknarstofu, og ein búnaðarlausa niðurstaðan er í kyrrsetu-hópi. Það kallar á sjálfstraust um stefnu áhrifanna og hógværð um nákvæma stærð þeirra. Vel stutt er kjarna-myndin: haltu í nokkrar sekúndur nálægt hámarki, æfðu nokkur horn, haltu því inni allt árið, treystu á það þegar þú þarft styrk án þreytu, örvaðu með því fyrir sprengivinnu, og veldu ýta eða halda eftir markmiði. Fyrir lið án stórrar íþróttavísinda-áhafnar gæti ísómetría verið verðmætasta, ódýrasta styrktarverkfærið sem völ er á: ódýrt, mælanlegt, liðhorns-sértækt og milt við endurheimt.`,
+        body: `Gögnin fyrir ísómetríska styrktarþjálfun eru raunverulega uppörvandi, en lesa á þau með takmörkunum í huga: margar þessara rannsókna nota lítil úrtök, nokkrar koma frá einni rannsóknarstofu, og ein búnaðarlausa niðurstaðan er í kyrrsetu-hópi. Það kallar á sjálfstraust um stefnu áhrifanna og hógværð um nákvæma stærð þeirra. Vel stutt er kjarna-myndin: haltu fast í nokkrar sekúndur, æfðu nokkur horn, haltu því inni í prógramminu, treystu á það þegar þú þarft styrk án þreytu, örvaðu með því fyrir sprengivinnu, og veldu ýta eða halda eftir markmiði. Fyrir lið án stórrar íþróttavísinda-áhafnar gæti ísómetría verið verðmætasta, ódýrasta styrktarverkfærið sem völ er á: ódýrt, mælanlegt, liðhorns-sértækt og milt við endurheimt.`,
       },
       {
         heading: `Heimildir`,
@@ -1775,7 +1807,7 @@ Rio E, o.fl. Isometric exercise induces analgesia and reduces inhibition in pate
         heading: `What "isometric" really means`,
         body: `An isometric contraction produces force without a change in joint angle — you push or hold against something that does not move. That simple constraint gives isometrics three properties that matter for training:
 
-High force at low mechanical cost. Because there is no eccentric lengthening under load, isometrics generate large forces while producing far less muscle damage than heavy dynamic lifting. That is the root of their low-fatigue reputation.
+High force at low mechanical cost. Because there is no eccentric lengthening under load, isometrics generate large forces while usually producing less muscle damage than heavy dynamic lifting. That is the root of their low-fatigue reputation.
 
 Joint-angle specificity. Strength gains concentrate around the angle you train, spreading roughly 15–20° either side. This is a limitation and a tool: train the angle where an athlete is weak, or where the sport demands force.
 
@@ -1785,7 +1817,7 @@ There are two distinct kinds, and the distinction turns out to matter. Overcomin
       },
       {
         heading: `Hold long, not just hard`,
-        body: `A common instinct is to treat an isometric like a punch: hit it as fast and hard as possible for a moment. Lum and colleagues (2021) tested exactly this in national floorball players over six weeks. One group performed rapid, non-sustained isometric squats — each rep driven as fast and hard as possible to 80–90% of maximum for about one second. The other built force gradually to 75% of maximum and held for three seconds. The sustained-hold group came out clearly ahead, with large improvements over control in 30-metre sprint time and in isometric-squat peak force at both knee angles tested. The practical message: for building strength that transfers to sprinting, a three-second sustained hold near maximal effort beats a quick maximal pulse. Rapid contractions still have their place for pure rate of force development, but they are not the default.`,
+        body: `A common instinct is to treat an isometric like a punch: hit it as fast and hard as possible for a moment. Lum and colleagues (2021) tested exactly this in national floorball players over six weeks. One group performed rapid, non-sustained isometric squats — each rep driven as fast and hard as possible to 80–90% of maximum for about one second. The other built force gradually to 75% of maximum and held for three seconds. The sustained-hold group came out clearly ahead, with large improvements over control in 30-metre sprint time and in isometric-squat peak force at both knee angles tested. The practical message: in this study, a three-second hold at about 75% of maximum did more for strength and sprinting than a quick, near-maximal pulse. Rapid contractions still have their place for pure rate of force development, but they are not the default.`,
       },
       {
         heading: `Train more than one angle`,
@@ -1797,7 +1829,7 @@ There are two distinct kinds, and the distinction turns out to matter. Overcomin
       },
       {
         heading: `The low-fatigue advantage`,
-        body: `This is where isometrics become tactically useful for a fixture-congested team. Lum & Howatson (2025) had resistance-trained athletes complete matched sessions of the same three exercises — back squat, Romanian deadlift, split squat — performed either as isometrics or as heavy dynamic resistance training, then measured sprint, jump and isometric mid-thigh pull at 5 minutes and 24 hours afterward. The heavy dynamic session caused a clearly larger drop in sprint performance and in force output, both immediately and a full day later, while the isometric session left athletes fresher and with higher perceived recovery at 24 hours — despite producing greater total force-time impulse during the work itself. In other words, you can load an athlete meaningfully without paying for it on match day. On a heavy week, an isometric strength stimulus is a way to keep training the quality while protecting freshness.`,
+        body: `This is where isometrics become tactically useful for a fixture-congested team. Lum & Howatson (2025) had resistance-trained athletes complete matched sessions of the same three exercises — back squat, Romanian deadlift, split squat — performed either as isometrics or as heavy dynamic resistance training, then measured sprint, jump and isometric mid-thigh pull at 5 minutes and 24 hours afterward. The heavy dynamic session caused a larger drop in force output, both immediately and a full day later. Sprinting also dropped more right after it, but a day later the sprint difference was only about a hundredth of a second. The isometric session left athletes with higher perceived recovery at 24 hours, despite producing greater total force-time impulse during the work itself. Only ten athletes took part, so read this as a promising sign: you can probably load an athlete well at a lower cost to the next day. On a heavy week, an isometric strength stimulus is a way to keep training the quality while protecting freshness.`,
       },
       {
         heading: `Priming before explosive work`,
@@ -1809,7 +1841,7 @@ There are two distinct kinds, and the distinction turns out to matter. Overcomin
       },
       {
         heading: `Push versus hold: match the method to the goal`,
-        body: `Finally, the two flavours of isometric are not interchangeable. A within-subject trial by Lum et al. (2026) compared pushing (overcoming) against holding (yielding) training over six weeks. Pushing tended to be better for strength; holding tended to be better for morphological adaptation — muscle thickness, particularly of the rectus femoris. Both grew muscle. So the selection rule is simple: reach for overcoming isometrics when the target is maximal force, and yielding isometrics when the target is tissue — hypertrophy, tendon, or the controlled-load tolerance you want in rehab.`,
+        body: `Finally, the two flavours of isometric are not interchangeable. A within-subject trial by Lum et al. (2026) compared pushing (overcoming) against holding (yielding) training over six weeks. Pushing tended to be better for strength; holding tended to be better for morphological adaptation — muscle thickness, particularly of the rectus femoris. Both grew muscle. It was a small study (10 adults, not athletes), so treat this as a starting rule: reach for overcoming isometrics when the target is maximal force, and yielding isometrics when the target is tissue — hypertrophy, tendon, or the controlled-load tolerance you want in rehab.`,
       },
       {
         heading: `The tendon layer`,
@@ -1819,7 +1851,7 @@ There are two distinct kinds, and the distinction turns out to matter. Overcomin
         heading: `How to program it`,
         body: `Pulling the threads together, a defensible default looks like this:
 
-Dose. Sustained holds of about three to five seconds at near-maximal intent, for a handful of quality repetitions rather than high volume. Train two or three joint angles across the movement, biased toward longer muscle lengths. Keep a small dose in the programme continuously rather than in isolated blocks.
+Dose. Sustained holds of about three to five seconds at roughly 75% of maximum or harder, for a handful of quality repetitions rather than high volume. Train two or three joint angles across the movement, biased toward longer muscle lengths. Keep a small dose in the programme, either all the time or in repeated blocks: the one long study found no difference between the two.
 
 Method by goal. Overcoming (pushing against something fixed) when you want strength and rate of force development. Yielding (holding a heavy position) when you want muscle or tissue adaptation and controlled load tolerance.
 
@@ -1837,7 +1869,7 @@ In MicroPulse: the isometric protocol library (\`/coach/isometric-protocols\`) a
       },
       {
         heading: `The honest summary`,
-        body: `The evidence for isometric strength training is genuinely encouraging, but it should be read with its limits in view: many of these studies use small samples, several come from a single research group, and one of the equipment-free findings is in a sedentary population. That argues for confidence in the direction of the effects and modesty about their exact size. What is well supported is the core practical picture — hold for a few seconds near maximum, train several angles, keep it in year-round, lean on it when you need strength without fatigue, prime with it before explosive work, and pick pushing or holding to match your goal. For a team without a large sport-science staff, isometrics may be the highest-value, lowest-cost strength tool available: cheap, measurable, joint-specific, and kind to recovery.`,
+        body: `The evidence for isometric strength training is genuinely encouraging, but it should be read with its limits in view: many of these studies use small samples, several come from a single research group, and one of the equipment-free findings is in a sedentary population. That argues for confidence in the direction of the effects and modesty about their exact size. What is well supported is the core practical picture — hold hard for a few seconds, train several angles, keep it in the programme, lean on it when you need strength without fatigue, prime with it before explosive work, and pick pushing or holding to match your goal. For a team without a large sport-science staff, isometrics may be the highest-value, lowest-cost strength tool available: cheap, measurable, joint-specific, and kind to recovery.`,
       },
       {
         heading: `References`,

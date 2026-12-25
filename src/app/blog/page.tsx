@@ -91,7 +91,9 @@ export default function BlogListingPage() {
 
         {/* ── Category filter ── */}
         <div className="mb-8 flex flex-wrap gap-2">
-          {(["all", "meidslafovarnir", "alagsstjornun", "thjalfunarfraedi"] as const).map((cat) => {
+          {(["all", "meidslafovarnir", "alagsstjornun", "thjalfunarfraedi"] as const)
+            .filter((cat) => cat === "all" || ARTICLES.some((a) => a.category === cat))
+            .map((cat) => {
             const active = filter === cat;
             const label =
               cat === "all"
