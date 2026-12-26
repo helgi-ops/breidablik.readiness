@@ -34,6 +34,538 @@ export const AUDIENCE_LABELS: Record<BlogArticle["audience"], { is: string; en: 
 
 export const ARTICLES: BlogArticle[] = [
   {
+    slug: "strong-isnt-fast-rate-of-force-development",
+    date: "2026-12-25",
+    readMin: 7,
+    category: "thjalfunarfraedi",
+    author: "MicroPulse",
+    audience: "coaches",
+    titleIS: `Sterkur er ekki það sama og snöggur: hvernig taugakerfið byggir upp kraft hratt`,
+    titleEN: `Strong isn't the same as fast: how your nervous system builds force quickly`,
+    summaryIS: `Tveir leikmenn geta verið jafn sterkir en annar nær kraftinum miklu fyrr. Munurinn ræðst að stórum hluta af því hversu hratt taugakerfið kveikir á vöðvanum. Það er hægt að þjálfa.`,
+    summaryEN: `Two players can be equally strong, yet one gets to that force much sooner. A large part of the difference is how fast the nervous system switches the muscle on. And you can train it.`,
+    sectionsIS: [
+      {
+        heading: `Jafn sterkir, ólíkt fyrsta skref`,
+        body: `Tveir leikmenn taka sömu þyngd í hnébeygju. Annar vinnur fyrstu tvo metrana í hvert skipti. Hvers vegna?
+
+Skref í spretti bíður ekki eftir hámarkskraftinum. Fóturinn er á jörðinni í sekúndubrot en það tekur yfirleitt 0,3 sekúndur eða meira að ná fullum krafti (Aagaard o.fl., 2002). Það skiptir því ekki bara máli hversu mikinn kraft þú átt, heldur hversu mikið af honum þú nærð að nota í tæka tíð.
+
+Þetta kallast krafthraði (rate of force development, RFD): hversu hratt krafturinn rís.`,
+      },
+      {
+        heading: `Taugakerfið hefur tvær leiðir til að auka kraft`,
+        body: `Hreyfieining er ein taugafruma og vöðvaþræðirnir sem hún stjórnar. Til að auka kraft getur taugakerfið gert tvennt:
+
+1. Kveikt á fleiri hreyfieiningum.
+
+2. Látið hverja þeirra senda boð hraðar. Það kallast boðtíðni (rate coding).
+
+Við lítinn kraft skiptir mestu að kveikja á fleiri einingum. Þegar krafturinn eykst, og sérstaklega í hröðum samdrætti, vinnur boðtíðnin mestu vinnuna (Enoka og Duchateau, 2017).`,
+      },
+      {
+        heading: `Hröðustu boðin koma á undan kraftinum`,
+        body: `Árið 2019 mældu vísindamenn stakar taugafrumur á meðan 20 karlar spenntu einn vöðva framan á sköflungi eins hratt og þeir gátu. Frumurnar kviknuðu í stuttri hrinu og gátu sent meira en 200 boð á sekúndu. Boðtíðnin náði hámarki áður en krafturinn kom fram. Þeir sem höfðu hraðari taugaboð byggðu líka upp kraft hraðar (Del Vecchio o.fl., 2019b).
+
+Stór hluti verksins er með öðrum orðum búinn áður en nokkur hreyfing sést.`,
+      },
+      {
+        heading: `Er hægt að þjálfa þetta?`,
+        body: `Já. Fjórar niðurstöður er gott að þekkja.
+
+Hraður samdráttur með léttri þyngd. Fimm manns æfðu hraðar hreyfingar gegn 30–40% af hámarki. Á eftir kviknuðu hreyfieiningarnar fyrr og sendu boð hraðar (Van Cutsem o.fl., 1998). Þetta er mjög lítil rannsókn en hún sýnir að boðin sjálf geta breyst.
+
+Þung styrktarþjálfun. Fimmtán karlar lyftu þungt í 14 vikur. Styrkurinn jókst um 16% og krafthraðinn um 17–26% eftir því hvaða tímagluggi var skoðaður (Aagaard o.fl., 2002).
+
+Aðeins fjórar vikur. Boðtíðni hreyfieininga jókst eftir fjögurra vikna styrktarþjálfun (Del Vecchio o.fl., 2019a).
+
+Ásetningurinn skiptir máli. Safngreining á 54 rannsóknum skoðaði hvaða þjálfun bætir mesta krafthraða. Hraðar hreyfingar virkuðu. Það gerðu hægar hreyfingar líka þegar fólk reyndi að hreyfa sig hratt. Hægar hreyfingar án þess ásetnings sýndu engin skýr áhrif (Blazevich o.fl., 2020).`,
+      },
+      {
+        heading: `Hvað þýðir þetta í lyftingasalnum?`,
+        body: `Rannsóknirnar styðja að nota bæði þunga og sprengikrafta vinnu og biðja um hraða. Reglurnar hér að neðan eru mínar ákvarðanir sem þjálfari, byggðar á því.
+
+Sprengivinna fyrst. Gerðu hana á meðan leikmaðurinn er ferskur, á undan þungu settunum.
+
+Fullur ásetningur í hverri endurtekningu. Reyndu að hreyfa stöngina hratt, líka þegar hún fer hægt.
+
+Hættu áður en hraðinn hverfur. Hægt og þreytt stökk þjálfar ekki hröð boð.
+
+Haltu þungum lyftum inni. Styrkurinn er þakið. Krafthraðinn segir til um hversu fljótt þú kemst þangað.
+
+Ekki búast við endalausum framförum. Í safngreiningunni kom mest af framförunum yfirleitt á fyrstu vikunum. Breyttu áreitinu þegar framfarirnar stöðvast.`,
+      },
+      {
+        heading: `Farðu varlega með tölurnar`,
+        body: `Það er erfitt að mæla krafthraða vel (Maffiuletti o.fl., 2016). Útkoman breytist með fyrirmælunum, með því hvernig leikmaðurinn byrjar átakið og eftir því hvaða tímagluggi er notaður. Þess vegna:
+
+Notaðu alltaf sama próf, sömu fyrirmæli og sama tímaglugga.
+
+Berðu leikmanninn saman við sjálfan sig, ekki við töflu.
+
+Ekki bregðast við lítilli breytingu eftir eitt próf.`,
+      },
+      {
+        heading: `Hvernig MicroPulse notar hugmyndina`,
+        body: `MicroPulse les ísómetrískt mid-thigh pull og stökkið saman. Ef leikmaður er sterkur en lengi að byggja upp kraft leggur kerfið til meiri sprengivinnu. Ef hann er snöggur en ekki sterkur leggur það til meiri styrk. Þetta er tillaga og rökin fylgja með, en þjálfarinn ákveður.`,
+      },
+      {
+        heading: `Það sem við vitum ekki enn`,
+        body: `Flestar taugafrumurannsóknirnar notuðu einn lítinn vöðva og átak án hreyfingar. Sprettur eða stökk er miklu flóknara. Við vitum að krafthraði batnar með þjálfun. Hversu mikið af því skilar sér í fyrstu tveimur metrunum í leik er óvissara.`,
+      },
+      {
+        heading: `Heimildir`,
+        body: `Aagaard, P., Simonsen, E. B., Andersen, J. L., Magnusson, P., & Dyhre-Poulsen, P. (2002). Increased rate of force development and neural drive of human skeletal muscle following resistance training. Journal of Applied Physiology, 93(4), 1318–1326. https://doi.org/10.1152/japplphysiol.00283.2002
+
+Blazevich, A. J., Wilson, C. J., Alcaraz, P. E., & Rubio-Arias, J. A. (2020). Effects of resistance training movement pattern and velocity on isometric muscular rate of force development: A systematic review with meta-analysis and meta-regression. Sports Medicine, 50(5), 943–963. https://doi.org/10.1007/s40279-019-01239-x
+
+Del Vecchio, A., Casolo, A., Negro, F., Scorcelletti, M., Bazzucchi, I., Enoka, R., Felici, F., & Farina, D. (2019a). The increase in muscle force after 4 weeks of strength training is mediated by adaptations in motor unit recruitment and rate coding. The Journal of Physiology, 597(7), 1873–1887. https://doi.org/10.1113/JP277250
+
+Del Vecchio, A., Negro, F., Holobar, A., Casolo, A., Folland, J. P., Felici, F., & Farina, D. (2019b). You are as fast as your motor neurons: Speed of recruitment and maximal discharge of motor neurons determine the maximal rate of force development in humans. The Journal of Physiology, 597(9), 2445–2456. https://doi.org/10.1113/JP277396
+
+Enoka, R. M., & Duchateau, J. (2017). Rate coding and the control of muscle force. Cold Spring Harbor Perspectives in Medicine, 7(10), a029702. https://doi.org/10.1101/cshperspect.a029702
+
+Maffiuletti, N. A., Aagaard, P., Blazevich, A. J., Folland, J., Tillin, N., & Duchateau, J. (2016). Rate of force development: Physiological and methodological considerations. European Journal of Applied Physiology, 116(6), 1091–1116. https://doi.org/10.1007/s00421-016-3346-6
+
+Van Cutsem, M., Duchateau, J., & Hainaut, K. (1998). Changes in single motor unit behaviour contribute to the increase in contraction speed after dynamic training in humans. The Journal of Physiology, 513(1), 295–305. https://doi.org/10.1111/j.1469-7793.1998.295by.x
+
+Athugasemd: Heimildir eru settar fram í APA 7. útgáfu stíl; atriði voru sannreynd í gögnum útgefenda og PubMed. Greinin er fræðsluefni, ekki læknisráð.`,
+      },
+    ],
+    sectionsEN: [
+      {
+        heading: `Same strength, different first step`,
+        body: `Two players squat the same weight. One wins the first two metres every time. Why?
+
+A sprint step does not wait for your maximum. The foot is on the ground for a fraction of a second, while reaching full force usually takes 0.3 seconds or more (Aagaard et al., 2002). So what counts is not only how much force you have. It is how much of it you can use in time.
+
+Coaches call this rate of force development, or RFD: how fast force rises.`,
+      },
+      {
+        heading: `The nervous system has two ways to get more force`,
+        body: `A motor unit is one nerve cell and the muscle fibres it controls. To make more force, the nervous system can do two things:
+
+1. Switch on more motor units.
+
+2. Make each one fire faster. This is called rate coding.
+
+At low force, switching on more units matters most. Above that, and especially in fast contractions, firing rate does most of the work (Enoka & Duchateau, 2017).`,
+      },
+      {
+        heading: `The fastest firing comes before the force`,
+        body: `In 2019, researchers recorded single nerve cells while 20 men pushed as fast as they could with one shin muscle. The cells switched on in a short burst and could fire more than 200 times a second. The firing peaked before the force appeared. The men whose nerve cells fired faster also built force faster (Del Vecchio et al., 2019b).
+
+In other words, much of the job is done before you can see any movement.`,
+      },
+      {
+        heading: `Can you train it?`,
+        body: `Yes. Four findings are worth knowing.
+
+Fast contractions with a light load. Five people trained fast movements against 30–40% of their maximum. Afterwards their motor units switched on earlier and fired faster (Van Cutsem et al., 1998). It is a very small study, but it shows that the signal itself can change.
+
+Heavy strength training. Fifteen men did 14 weeks of heavy lifting. Their strength rose by about 16%, and their RFD by about 17–26% depending on the time window (Aagaard et al., 2002).
+
+Only four weeks. Strength training for four weeks raised the firing rate of motor units compared with before (Del Vecchio et al., 2019a).
+
+Intent matters. A meta-analysis of 54 studies looked at which training improves peak RFD. Fast movements worked. So did slow movements when people tried to move fast. Slow movements without that intent showed no clear effect (Blazevich et al., 2020).`,
+      },
+      {
+        heading: `What this means in the gym`,
+        body: `The research supports using both heavy and explosive work, and asking for speed. The rules below are my coaching decisions, built on that.
+
+Explosive work first. Do it while the player is fresh, before the heavy sets.
+
+Full intent on every rep. Try to move the bar fast, even when it moves slowly.
+
+Stop before the speed goes. A slow, tired jump does not train a fast signal.
+
+Keep heavy lifting in the plan. Strength is the ceiling. Speed is how quickly you get there.
+
+Do not expect it to keep growing. In the meta-analysis, the largest gains tended to come in the first weeks. Change the stimulus when progress stops.`,
+      },
+      {
+        heading: `Be careful with the numbers`,
+        body: `RFD is hard to measure well (Maffiuletti et al., 2016). The result changes with the instructions you give, how the player starts the push and which time window you use. So:
+
+Use the same test, the same instructions and the same time window every time.
+
+Compare the player with himself, not with a table.
+
+Do not react to a small change after one test.`,
+      },
+      {
+        heading: `How MicroPulse uses the idea`,
+        body: `MicroPulse reads the isometric mid-thigh pull and the jump together. If a player is strong but slow to build force, it suggests more explosive work. If he is fast but not strong, it suggests more strength. It is a suggestion with the reasons shown, and the coach decides.`,
+      },
+      {
+        heading: `What we don't know yet`,
+        body: `Most of the nerve-cell studies used one small muscle and a push without movement. A sprint or a jump is far more complex. We know that RFD improves with training. How much of that shows up in the first two metres of a match is less certain.`,
+      },
+      {
+        heading: `References`,
+        body: `Aagaard, P., Simonsen, E. B., Andersen, J. L., Magnusson, P., & Dyhre-Poulsen, P. (2002). Increased rate of force development and neural drive of human skeletal muscle following resistance training. Journal of Applied Physiology, 93(4), 1318–1326. https://doi.org/10.1152/japplphysiol.00283.2002
+
+Blazevich, A. J., Wilson, C. J., Alcaraz, P. E., & Rubio-Arias, J. A. (2020). Effects of resistance training movement pattern and velocity on isometric muscular rate of force development: A systematic review with meta-analysis and meta-regression. Sports Medicine, 50(5), 943–963. https://doi.org/10.1007/s40279-019-01239-x
+
+Del Vecchio, A., Casolo, A., Negro, F., Scorcelletti, M., Bazzucchi, I., Enoka, R., Felici, F., & Farina, D. (2019a). The increase in muscle force after 4 weeks of strength training is mediated by adaptations in motor unit recruitment and rate coding. The Journal of Physiology, 597(7), 1873–1887. https://doi.org/10.1113/JP277250
+
+Del Vecchio, A., Negro, F., Holobar, A., Casolo, A., Folland, J. P., Felici, F., & Farina, D. (2019b). You are as fast as your motor neurons: Speed of recruitment and maximal discharge of motor neurons determine the maximal rate of force development in humans. The Journal of Physiology, 597(9), 2445–2456. https://doi.org/10.1113/JP277396
+
+Enoka, R. M., & Duchateau, J. (2017). Rate coding and the control of muscle force. Cold Spring Harbor Perspectives in Medicine, 7(10), a029702. https://doi.org/10.1101/cshperspect.a029702
+
+Maffiuletti, N. A., Aagaard, P., Blazevich, A. J., Folland, J., Tillin, N., & Duchateau, J. (2016). Rate of force development: Physiological and methodological considerations. European Journal of Applied Physiology, 116(6), 1091–1116. https://doi.org/10.1007/s00421-016-3346-6
+
+Van Cutsem, M., Duchateau, J., & Hainaut, K. (1998). Changes in single motor unit behaviour contribute to the increase in contraction speed after dynamic training in humans. The Journal of Physiology, 513(1), 295–305. https://doi.org/10.1111/j.1469-7793.1998.295by.x
+
+Note: References are formatted in APA 7th edition style; details verified against publisher and PubMed records. This article is educational, not medical advice.`,
+      },
+    ],
+  },
+  {
+    slug: "post-activation-potentiation-honestly",
+    date: "2026-12-25",
+    readMin: 6,
+    category: "thjalfunarfraedi",
+    author: "MicroPulse",
+    audience: "coaches",
+    titleIS: `Þung lyfta á undan stökki: hvað gerir hún í raun?`,
+    titleEN: `Heavy lift before a jump: what does it really do?`,
+    summaryIS: `Þung lyfta getur gert næsta stökk eða sprett aðeins betri. Áhrifin eru raunveruleg en lítil, og þau ráðast af styrk leikmannsins og hvíldinni á milli.`,
+    summaryEN: `A heavy lift can make the next jump or sprint a little better. The effect is real but small, and it depends on how strong the player is and how long you rest.`,
+    sectionsIS: [
+      {
+        heading: `Hugmyndin`,
+        body: `Þú tekur nokkrar þungar hnébeygjur. Þú hvílir. Svo stekkur þú, og stekkur aðeins hærra en venjulega.
+
+Þetta er ein vinsælasta hugmyndin í sprengikraftsþjálfun. Þess vegna para þjálfarar þunga lyftu við stökk. En hvað sýna rannsóknirnar og hvað er óskhyggja?`,
+      },
+      {
+        heading: `Tvennt sem heitir næstum það sama`,
+        body: `Post-activation potentiation (PAP) gerist inni í vöðvanum. Eftir erfiðan samdrátt svarar vöðvinn næsta boði sterkar. Þetta varir stutt: áhrifin helmingast á um 28 sekúndum.
+
+Post-activation performance enhancement (PAPE) er það sem þjálfarar sjá: betra stökk eða sprettur nokkrum mínútum síðar. Þá er mest af hinu eiginlega PAP horfið. Ávinningurinn kemur líklega að minnsta kosti að hluta frá heitari vöðva, meira vatni í vöðvanum og betri virkjun (Blazevich og Babault, 2019).
+
+Þegar leikmaður stekkur hærra sex mínútum eftir hnébeygju er það því PAPE. Í flestum greinum er það enn kallað PAP.`,
+      },
+      {
+        heading: `Hversu mikil eru áhrifin?`,
+        body: `Safngreining á 47 rannsóknum fann lítil áhrif á stökk og köst og miðlungsmikil á spretti (Seitz og Haff, 2016).
+
+Í sprettum undir 40 metrum fann yfirlit á 15 rannsóknum um 0,03 sekúndna bætingu á fyrstu 10 metrunum (de Oliveira o.fl., 2017). Það er lítið en þó ekki ekkert.
+
+Farðu samt varlega. Ef samanburðurinn er við enga almennilega upphitun getur þunga lyftan einfaldlega verið góð upphitun. Heitari vöðvi byggir upp kraft hraðar: um 3–4% fyrir hverja gráðu (Wilson o.fl., 2025). Blazevich og Babault (2019) benda á að lítið sé til sem sýnir viðbótarávinning þegar leikmaðurinn hefur þegar hitað vel upp.`,
+      },
+      {
+        heading: `Hverjir græða á þessu?`,
+        body: `Sterkir leikmenn. Báðar stóru safngreiningarnar fundu meiri áhrif hjá sterkara og reyndara fólki (Wilson o.fl., 2013; Seitz og Haff, 2016). Nýrri greining á stökkhæð fann bætingu hjá íþróttafólki sem gat tekið að minnsta kosti tvöfalda líkamsþyngd í hnébeygju, en enga hjá hinum (Xu o.fl., 2025).
+
+Fyrir ungan leikmann sem er ekki orðinn sterkur er besta notkunin á þungri hnébeygju að verða sterkari af henni.`,
+      },
+      {
+        heading: `Hversu lengi á að hvíla?`,
+        body: `Strax eftir þungu lyftuna er leikmaðurinn þreyttur. Síðan dvínar þreytan hraðar en ávinningurinn og það er glugginn sem þú leitar að.
+
+Í einni safngreiningu virkaði 7–10 mínútna hvíld best. Eftir meira en 10 mínútur voru áhrifin nánast horfin (Wilson o.fl., 2013). Sterkari leikmenn þurfa mögulega styttri hvíld og veikari lengri (Seitz og Haff, 2016).
+
+Þetta er mjög misjafnt milli fólks. Prófaðu með þínum leikmönnum: sama stökk, sama upphitun og 3, 6 og 9 mínútna hvíld, hvert á sínum degi.`,
+      },
+      {
+        heading: `Svona nota ég þetta`,
+        body: `Þetta eru mínar ákvarðanir sem þjálfari, ekki niðurstöður rannsókna.
+
+Á æfingu: Ég para þunga lyftu við stökk af því að það sparar tíma og þjálfar styrk og hraða í sömu lotu. Ef stökkið verður líka aðeins betra er það bónus, ekki markmiðið.
+
+Fyrir leik: Góð upphitun fyrst. Ég myndi aldrei prófa þunga lyftu í fyrsta sinn á leikdegi.
+
+Með ungum leikmönnum: Styrkur fyrst. Pörunin má bíða.
+
+Og ef stökkið versnar eftir þunga settið var hvíldin of stutt eða lyftan of erfið.`,
+      },
+      {
+        heading: `Hvernig MicroPulse notar hugmyndina`,
+        body: `Í MicroPulse á þung lyfta pöruð við stökk heima þremur dögum fyrir leik, á hraða- og sprengikraftsdeginum. Þyngdin fer eftir tölum leikmannsins sjálfs. Þjálfarinn getur breytt því.`,
+      },
+      {
+        heading: `Það sem við vitum ekki enn`,
+        body: `Rannsóknir nota mjög ólíkar lyftur, hvíldir og upphitanir, svo meðaltölin fela margt. Við vitum líka miklu meira um eitt stökk á einum degi en um heilt tímabil. Lítil bæting í dag sannar ekki betri þjálfunaráhrif yfir marga mánuði.`,
+      },
+      {
+        heading: `Heimildir`,
+        body: `Blazevich, A. J., & Babault, N. (2019). Post-activation potentiation versus post-activation performance enhancement in humans: Historical perspective, underlying mechanisms, and current issues. Frontiers in Physiology, 10, 1359. https://doi.org/10.3389/fphys.2019.01359
+
+de Oliveira, J. J., Crisp, A. H., Barbosa, C. G. R., Silva, A. S., Baganha, R. J., & Verlengia, R. (2017). Effect of postactivation potentiation on short sprint performance: A systematic review and meta-analysis. Asian Journal of Sports Medicine, 8(4), e14566. https://doi.org/10.5812/asjsm.14566
+
+Seitz, L. B., & Haff, G. G. (2016). Factors modulating post-activation potentiation of jump, sprint, throw, and upper-body ballistic performances: A systematic review with meta-analysis. Sports Medicine, 46(2), 231–240. https://doi.org/10.1007/s40279-015-0415-7
+
+Wilson, C. J., Nunes, J. P., & Blazevich, A. J. (2025). The effect of muscle warm-up on voluntary and evoked force-time parameters: A systematic review and meta-analysis with meta-regression. Journal of Sport and Health Science, 14, 101024. https://doi.org/10.1016/j.jshs.2025.101024
+
+Wilson, J. M., Duncan, N. M., Marin, P. J., Brown, L. E., Loenneke, J. P., Wilson, S. M. C., Jo, E., Lowery, R. P., & Ugrinowitsch, C. (2013). Meta-analysis of postactivation potentiation and power: Effects of conditioning activity, volume, gender, rest periods, and training status. Journal of Strength and Conditioning Research, 27(3), 854–859. https://doi.org/10.1519/JSC.0b013e31825c2bdb
+
+Xu, Y., Dai, J., Liang, X., & Zhang, Y. (2025). Personalized warm-up strategies for adult athletes: A meta-analysis based on athletic level, gender, and region. Frontiers in Physiology, 16, 1706583. https://doi.org/10.3389/fphys.2025.1706583
+
+Athugasemd: Heimildir eru settar fram í APA 7. útgáfu stíl; atriði voru sannreynd í gögnum útgefenda og PubMed. Greinin er fræðsluefni, ekki læknisráð.`,
+      },
+    ],
+    sectionsEN: [
+      {
+        heading: `The idea`,
+        body: `You do a few heavy squats. You rest. Then you jump, and you jump a little higher than usual.
+
+This is one of the most popular ideas in power training. It is the reason coaches pair a heavy lift with a jump. But what does the research show, and what is wishful thinking?`,
+      },
+      {
+        heading: `Two things with almost the same name`,
+        body: `Post-activation potentiation (PAP) is something that happens inside the muscle. After a hard contraction, the muscle responds more strongly to the next signal. It is short: the effect is halved in about 28 seconds.
+
+Post-activation performance enhancement (PAPE) is what coaches see: a better jump or sprint several minutes later. By then most of the classic PAP is gone. The gain probably comes at least partly from a warmer muscle, more water in the muscle and better activation (Blazevich & Babault, 2019).
+
+So when a player jumps higher six minutes after a squat, that is PAPE. Most articles still call it PAP.`,
+      },
+      {
+        heading: `How big is the effect?`,
+        body: `A meta-analysis of 47 studies found a small effect on jumps and throws and a moderate one on sprints (Seitz & Haff, 2016).
+
+For sprints under 40 metres, a review of 15 studies found about 0.03 seconds over the first 10 metres (de Oliveira et al., 2017). That is small, but it is not nothing.
+
+Be careful, though. If the comparison is no real warm-up, the heavy lift may simply be a good warm-up. A warmer muscle produces force faster: about 3–4% for each degree (Wilson et al., 2025). Blazevich and Babault (2019) point out that there is little evidence of extra benefit when the player has already warmed up fully.`,
+      },
+      {
+        heading: `Who gets it?`,
+        body: `Strong players. Both large meta-analyses found bigger effects in stronger and more experienced people (Wilson et al., 2013; Seitz & Haff, 2016). A newer analysis of jump height found gains in athletes who could squat at least twice their body weight, and none in those who could not (Xu et al., 2025).
+
+For a young player who is not strong yet, the best way to use a heavy squat is to get stronger from it.`,
+      },
+      {
+        heading: `How long should you rest?`,
+        body: `Right after the heavy lift the player is tired. Later the tiredness fades faster than the benefit, and that is the window you are looking for.
+
+In one meta-analysis, 7–10 minutes of rest worked best. After more than 10 minutes the effect was almost gone (Wilson et al., 2013). Stronger players may need less rest, and weaker ones more (Seitz & Haff, 2016).
+
+It varies a lot between people. Test it with your own players: same jump, same warm-up, and rest of 3, 6 and 9 minutes on different days.`,
+      },
+      {
+        heading: `How I use it`,
+        body: `These are my coaching decisions, not findings from a study.
+
+In training: I pair a heavy lift with a jump because it saves time and trains strength and speed in the same block. If the jump also gets a little better, that is a bonus, not the goal.
+
+Before a match: a good warm-up first. I would never try a heavy lift for the first time on match day.
+
+With young players: strength first. The pairing can wait.
+
+And if the jump gets worse after the heavy set, the rest was too short or the lift was too hard.`,
+      },
+      {
+        heading: `How MicroPulse uses the idea`,
+        body: `In MicroPulse, a heavy lift paired with jumps belongs three days before the match, the speed and power day. The weight follows from the player's own numbers. The coach can change it.`,
+      },
+      {
+        heading: `What we don't know yet`,
+        body: `Studies use very different lifts, rests and warm-ups, so the averages hide a lot. We also know much more about one jump on one day than about a whole season. A small gain today does not prove a better training effect over months.`,
+      },
+      {
+        heading: `References`,
+        body: `Blazevich, A. J., & Babault, N. (2019). Post-activation potentiation versus post-activation performance enhancement in humans: Historical perspective, underlying mechanisms, and current issues. Frontiers in Physiology, 10, 1359. https://doi.org/10.3389/fphys.2019.01359
+
+de Oliveira, J. J., Crisp, A. H., Barbosa, C. G. R., Silva, A. S., Baganha, R. J., & Verlengia, R. (2017). Effect of postactivation potentiation on short sprint performance: A systematic review and meta-analysis. Asian Journal of Sports Medicine, 8(4), e14566. https://doi.org/10.5812/asjsm.14566
+
+Seitz, L. B., & Haff, G. G. (2016). Factors modulating post-activation potentiation of jump, sprint, throw, and upper-body ballistic performances: A systematic review with meta-analysis. Sports Medicine, 46(2), 231–240. https://doi.org/10.1007/s40279-015-0415-7
+
+Wilson, C. J., Nunes, J. P., & Blazevich, A. J. (2025). The effect of muscle warm-up on voluntary and evoked force-time parameters: A systematic review and meta-analysis with meta-regression. Journal of Sport and Health Science, 14, 101024. https://doi.org/10.1016/j.jshs.2025.101024
+
+Wilson, J. M., Duncan, N. M., Marin, P. J., Brown, L. E., Loenneke, J. P., Wilson, S. M. C., Jo, E., Lowery, R. P., & Ugrinowitsch, C. (2013). Meta-analysis of postactivation potentiation and power: Effects of conditioning activity, volume, gender, rest periods, and training status. Journal of Strength and Conditioning Research, 27(3), 854–859. https://doi.org/10.1519/JSC.0b013e31825c2bdb
+
+Xu, Y., Dai, J., Liang, X., & Zhang, Y. (2025). Personalized warm-up strategies for adult athletes: A meta-analysis based on athletic level, gender, and region. Frontiers in Physiology, 16, 1706583. https://doi.org/10.3389/fphys.2025.1706583
+
+Note: References are formatted in APA 7th edition style; details verified against publisher and PubMed records. This article is educational, not medical advice.`,
+      },
+    ],
+  },
+  {
+    slug: "microdosing-strength-in-season",
+    date: "2026-12-25",
+    readMin: 7,
+    category: "alagsstjornun",
+    author: "MicroPulse",
+    audience: "coaches",
+    titleIS: `Microdosing: sami styrkur, styttri æfingar`,
+    titleEN: `Microdosing strength in season: same work, shorter sessions`,
+    summaryIS: `Microdosing þýðir ekki að gera minna. Það þýðir að skipta vikuskammtinum í fleiri og styttri æfingar. Hér er hvað rannsóknirnar sýna, hver lágmarksskammturinn er og hvernig vikan getur litið út.`,
+    summaryEN: `Microdosing does not mean doing less. It means splitting the week's work into more, shorter sessions. Here is what the research shows, what the minimum dose is and what a week can look like.`,
+    sectionsIS: [
+      {
+        heading: `Vandinn sem allir þjálfarar þekkja`,
+        body: `Tímabilið byrjar. Leikirnir koma hver á eftir öðrum og lyftingaæfingin er það fyrsta sem fær að víkja. Nokkrum vikum síðar er styrkurinn af undirbúningstímabilinu farinn að dvína.
+
+Microdosing er eitt svar við þessu. En orðið er oft misskilið.`,
+      },
+      {
+        heading: `Microdosing er ekki lágmarksskammtur`,
+        body: `Microdosing þýðir að skipta heildarvinnu vikunnar í tíðar og stuttar æfingar (Cuthbert o.fl., 2024). Heildin er sú sama.
+
+Lágmarksskammtur er annað: það minnsta sem þú getur gert og samt haldið því sem þú átt.
+
+Hvort tveggja er gagnlegt. En ef þú minnkar heildina og kallar það microdosing ertu að gera minna, og það er gott að vita af því.`,
+      },
+      {
+        heading: `Kostar það styrk að skipta vinnunni upp?`,
+        body: `Það lítur ekki út fyrir það. Safngreining á vel þjálfuðu fólki fann engan skýran mun á styrk eftir æfingatíðni á 6–12 vikum (Cuthbert o.fl., 2021). Þú getur því fært vinnuna til svo hún passi við leikjadagskrána.
+
+Í fótbolta gerðu 20 akademíuleikmenn sömu styrktaráætlun ýmist á tveimur eða fjórum æfingum í viku, fimm vikur af hvoru. Fjórar stuttar æfingar skiluðu miðlungsmeiri framförum í togprófinu og í styrk aftanlæris. Leikmennirnir kláruðu líka meira af því sem var á áætlun (Cuthbert, 2022).
+
+Það síðasta er kannski mikilvægast. Besta áætlunin er sú sem er framkvæmd.
+
+Þetta var lítil rannsókn úr doktorsritgerð, svo líttu á hana sem lofandi vísbendingu en ekki sönnun.`,
+      },
+      {
+        heading: `Hversu lítið dugar til að halda styrk?`,
+        body: `Fjórtán atvinnumenn í fótbolta æfðu styrk tvisvar í viku á undirbúningstímabilinu. Á tímabilinu tók helmingurinn eina æfingu í viku en hinir eina aðra hverja viku. Eftir 12 vikur hafði ein æfing í viku haldið bæði styrk og spretthraða. Ein aðra hverja viku dugði ekki (Rønnestad o.fl., 2011).
+
+Hjá almenningi er hægt að halda styrk í allt að 32 vikur með einni æfingu í viku og einu setti í hverri æfingu, svo lengi sem þyngdin helst mikil (Spiering o.fl., 2021). Höfundarnir segja að gögnin dugi ekki til að gefa íþróttafólki nákvæmar tölur.
+
+Mynstrið er þó skýrt: fækkaðu settum og æfingum ef þú þarft, en haltu þyngdinni.`,
+      },
+      {
+        heading: `En stökkin?`,
+        body: `52 strákar úr U17-liðum í fótbolta stunduðu stökkþjálfun í átta vikur. Einn hópur tók 82 stökk í viku á tveimur æfingum en annar 41 stökk á fjórum. Báðir bættu stökk og 10 metra sprett meira en samanburðarhópurinn og enginn munur var á milli þeirra (Liu o.fl., 2024).
+
+Hér gerði seinni hópurinn í raun helmingi minna. Það er bæði microdosing og minni skammtur, og hjá þessum ungu leikmönnum dugði það.`,
+      },
+      {
+        heading: `Svona getur vikan litið út`,
+        body: `Þetta er dæmi um hvernig ég myndi setja hana upp með einum leik í viku. Þetta er mín ákvörðun sem þjálfari, ekki uppskrift úr rannsókn. MD-4 þýðir fjórum dögum fyrir leik. Hver æfing er 20–25 mínútur, á undan fótboltaæfingu.
+
+MD-4: Þungir fætur. Ein lyfta á báðum fótum og ein æfing fyrir aftanlæri.
+
+MD-3: Hraði og sprengikraftur. Lyfta pöruð við stökk og eitthvað fyrir efri hluta.
+
+MD-2: Viðhald. Létt og hröð fótavinna og efri hluti. Ekkert þungt.
+
+MD-1: Virkjun. Nokkrar hraðar endurtekningar, stutt og ferskt.
+
+Leikmenn sem spiluðu lítið fá meiri vinnu daginn eftir leik. Þeir sem spiluðu mikið fá hana ekki.`,
+      },
+      {
+        heading: `Þrenn mistök`,
+        body: `Of létt. Stuttar æfingar verða auðveldlega léttar æfingar. Haltu að minnsta kosti einni þungri lyftu í vikunni.
+
+Of mikið á hverjum degi. Ef leikmaðurinn er þreyttur eftir 20 mínútur var þetta ekki microdosing.
+
+Engin skráning. Með mörgum litlum æfingum er auðvelt að missa yfirsýn. Leggðu vikuna saman.`,
+      },
+      {
+        heading: `Hvernig MicroPulse notar hugmyndina`,
+        body: `Á tímabilinu dreifir MicroPulse styrktarvinnunni sjálfgefið yfir leikvikuna á stuttar æfingar. Þjálfarinn getur skipt yfir í færri og lengri. Æfing dagsins lagar sig að viðbúnaði leikmannsins og þjálfarinn á síðasta orðið.`,
+      },
+      {
+        heading: `Það sem við vitum ekki enn`,
+        body: `Fáar rannsóknir hafa prófað microdosing beint og þær eru stuttar og litlar. Við vitum ekki hvort fjórar stuttar æfingar eru betri en tvær langar yfir heilt tímabil. Það sem við vitum er að skiptingin virðist ekki kosta neitt og að ein regluleg þung æfing í viku er miklu betri en engin.`,
+      },
+      {
+        heading: `Heimildir`,
+        body: `Cuthbert, M. (2022). Micro-dosing of resistance training in soccer players [Doctoral thesis, University of Salford].
+
+Cuthbert, M., Haff, G. G., Arent, S. M., Ripley, N., McMahon, J. J., Evans, M., & Comfort, P. (2021). Effects of variations in resistance training frequency on strength development in well-trained populations and implications for in-season athlete training: A systematic review and meta-analysis. Sports Medicine, 51(9), 1967–1982. https://doi.org/10.1007/s40279-021-01460-7
+
+Cuthbert, M., Haff, G. G., McMahon, J. J., Evans, M., & Comfort, P. (2024). Microdosing: A conceptual framework for use as programming strategy for resistance training in team sports. Strength and Conditioning Journal, 46(2), 180–201. https://doi.org/10.1519/SSC.0000000000000786
+
+Liu, G., Wang, X., & Xu, Q. (2024). Microdosing plyometric training enhances jumping performance, reactive strength index, and acceleration among youth soccer players: A randomized controlled study design. Journal of Sports Science and Medicine, 23(2), 342–350. https://doi.org/10.52082/jssm.2024.342
+
+Rønnestad, B. R., Nymark, B. S., & Raastad, T. (2011). Effects of in-season strength maintenance training frequency in professional soccer players. Journal of Strength and Conditioning Research, 25(10), 2653–2660. https://doi.org/10.1519/JSC.0b013e31822dcd96
+
+Spiering, B. A., Mujika, I., Sharp, M. A., & Foulis, S. A. (2021). Maintaining physical performance: The minimal dose of exercise needed to preserve endurance and strength over time. Journal of Strength and Conditioning Research, 35(5), 1449–1458. https://doi.org/10.1519/JSC.0000000000003964
+
+Athugasemd: Heimildir eru settar fram í APA 7. útgáfu stíl; atriði voru sannreynd í gögnum útgefenda og PubMed. Greinin er fræðsluefni, ekki læknisráð.`,
+      },
+    ],
+    sectionsEN: [
+      {
+        heading: `The problem every coach knows`,
+        body: `The season starts. Matches come thick and fast, and the gym session is the first thing to go. A few weeks later the strength built in pre-season is fading.
+
+Microdosing is one answer. But the word is often misunderstood.`,
+      },
+      {
+        heading: `Microdosing is not the minimum dose`,
+        body: `Microdosing means dividing the week's total work into frequent, short sessions (Cuthbert et al., 2024). The total stays the same.
+
+The minimum effective dose is something else: the least you can do and still keep what you have.
+
+Both are useful. But if you cut the total and call it microdosing, you are doing less, and you should know that.`,
+      },
+      {
+        heading: `Does splitting the work cost strength?`,
+        body: `It does not look that way. A meta-analysis in well-trained people found no clear difference in strength between training frequencies over 6–12 weeks (Cuthbert et al., 2021). So you can move the work around to fit the match schedule.
+
+In football specifically, 20 academy players did the same strength programme as two or four sessions a week, five weeks of each. The four short sessions gave moderately larger gains in the pull test and in hamstring strength. The players also completed more of the planned work (Cuthbert, 2022).
+
+That last point may be the most important one. The best programme is the one that gets done.
+
+This was a small study from a doctoral thesis, so read it as a promising sign, not proof.`,
+      },
+      {
+        heading: `How little is enough to keep strength?`,
+        body: `Fourteen professional footballers trained strength twice a week in pre-season. In season, half of them did one session a week and the other half one every second week. After 12 weeks, one session a week had kept their strength and sprint speed. One every second week had not (Rønnestad et al., 2011).
+
+In the general population, strength can be kept for up to 32 weeks with one session a week and one set per exercise, as long as the weight stays heavy (Spiering et al., 2021). The authors say there is not enough data to give athletes exact numbers.
+
+The pattern is clear, though: cut sets and sessions if you must, but keep the weight.`,
+      },
+      {
+        heading: `What about jumps?`,
+        body: `52 boys from under-17 football teams did jump training for eight weeks. One group did 82 jumps a week in two sessions, another 41 jumps in four. Both improved their jumps and their 10-metre sprint more than the control group, with no difference between the two (Liu et al., 2024).
+
+Here the small group really did do half the work. That is both microdosing and a smaller dose, and for these young players it was enough.`,
+      },
+      {
+        heading: `What a week can look like`,
+        body: `This is an example of how I would set it up with one match a week. It is my coaching decision, not a protocol from a study. MD-4 means four days before the match. Each session is 20–25 minutes, before football training.
+
+MD-4: Heavy legs. One two-leg lift and one hamstring exercise.
+
+MD-3: Speed and power. A lift paired with jumps, and some upper body.
+
+MD-2: Maintenance. Light, fast leg work and upper body. Nothing heavy.
+
+MD-1: Activation. A few fast reps, fresh and short.
+
+Players who did not play much get more work the day after the match. Players with big minutes do not.`,
+      },
+      {
+        heading: `Three mistakes`,
+        body: `Too light. Short sessions easily turn into easy sessions. Keep at least one heavy lift in the week.
+
+Too much every day. If the player is tired after 20 minutes, it was not a microdose.
+
+No record. With many small sessions, it is easy to lose count. Add up the week.`,
+      },
+      {
+        heading: `How MicroPulse uses the idea`,
+        body: `In season, MicroPulse spreads the strength work over the match week as short sessions by default. The coach can switch to fewer, longer sessions. The day's session adapts to the player's readiness, and the coach has the last word.`,
+      },
+      {
+        heading: `What we don't know yet`,
+        body: `Few studies have tested microdosing directly, and they are short and small. We do not know whether four short sessions beat two long ones over a whole season. What we do know is that the split seems to cost nothing, and that one regular heavy session a week is far better than none.`,
+      },
+      {
+        heading: `References`,
+        body: `Cuthbert, M. (2022). Micro-dosing of resistance training in soccer players [Doctoral thesis, University of Salford].
+
+Cuthbert, M., Haff, G. G., Arent, S. M., Ripley, N., McMahon, J. J., Evans, M., & Comfort, P. (2021). Effects of variations in resistance training frequency on strength development in well-trained populations and implications for in-season athlete training: A systematic review and meta-analysis. Sports Medicine, 51(9), 1967–1982. https://doi.org/10.1007/s40279-021-01460-7
+
+Cuthbert, M., Haff, G. G., McMahon, J. J., Evans, M., & Comfort, P. (2024). Microdosing: A conceptual framework for use as programming strategy for resistance training in team sports. Strength and Conditioning Journal, 46(2), 180–201. https://doi.org/10.1519/SSC.0000000000000786
+
+Liu, G., Wang, X., & Xu, Q. (2024). Microdosing plyometric training enhances jumping performance, reactive strength index, and acceleration among youth soccer players: A randomized controlled study design. Journal of Sports Science and Medicine, 23(2), 342–350. https://doi.org/10.52082/jssm.2024.342
+
+Rønnestad, B. R., Nymark, B. S., & Raastad, T. (2011). Effects of in-season strength maintenance training frequency in professional soccer players. Journal of Strength and Conditioning Research, 25(10), 2653–2660. https://doi.org/10.1519/JSC.0b013e31822dcd96
+
+Spiering, B. A., Mujika, I., Sharp, M. A., & Foulis, S. A. (2021). Maintaining physical performance: The minimal dose of exercise needed to preserve endurance and strength over time. Journal of Strength and Conditioning Research, 35(5), 1449–1458. https://doi.org/10.1519/JSC.0000000000003964
+
+Note: References are formatted in APA 7th edition style; details verified against publisher and PubMed records. This article is educational, not medical advice.`,
+      },
+    ],
+  },
+  {
     slug: "rpe-og-srpe-innra-alag",
     date: "2026-08-05",
     readMin: 11,
