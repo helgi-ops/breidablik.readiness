@@ -34,6 +34,494 @@ export const AUDIENCE_LABELS: Record<BlogArticle["audience"], { is: string; en: 
 
 export const ARTICLES: BlogArticle[] = [
   {
+    slug: "reticulospinal-tract-and-strength",
+    date: "2026-12-26",
+    readMin: 6,
+    category: "thjalfunarfraedi",
+    author: "MicroPulse",
+    audience: "coaches",
+    titleIS: `Reticulospinal-brautin: gamla leiðin frá heilastofni að styrk`,
+    titleEN: `The reticulospinal tract: an old pathway behind strength`,
+    summaryIS: `Þegar þú verður sterkari breytist taugakerfið líka. Rannsóknir benda til þess að gömul braut úr heilastofninum eigi þar hlut að máli. Hér er hvað við vitum, hvað er óvíst og hvað það þýðir í lyftingasalnum.`,
+    summaryEN: `When you get stronger, your nervous system changes too. Research suggests that an old pathway from the brainstem plays a part. Here is what we know, what is uncertain and what it means in the gym.`,
+    sectionsIS: [
+      {
+        heading: `Tvær leiðir frá heila að vöðva`,
+        body: `Þegar þú ákveður að lyfta einhverju þarf boðið að berast frá heilanum niður að taugafrumunum í mænunni. Leiðirnar eru nokkrar. Tvær skipta mestu hér.
+
+Corticospinal-brautin liggur frá heilaberki niður í mænu. Hugsaðu um hana sem nákvæmu leiðina. Hún skiptir mestu í fínhreyfingum, til dæmis þegar þú hreyfir einn fingur í einu.
+
+Reticulospinal-brautin byrjar í heilastofninum, sem er gamall hluti heilans. Hugsaðu um hana sem breiðu leiðina. Hún er yfirleitt tengd við líkamsstöðu, göngu, teygingu eftir hlutum og stórar hreyfingar þar sem margir vöðvar vinna saman (Baker, 2011).
+
+Lengi vel skoðuðu styrktarrannsóknir nánast eingöngu þá fyrri.`,
+      },
+      {
+        heading: `Hvað gerist þegar apar lyfta lóðum?`,
+        body: `Árið 2020 þjálfuðu vísindamenn apa í að toga sífellt þyngri lóð í 8–9 vikur og prófuðu báðar brautirnar á leiðinni. Svörun við örvun reticulospinal-brautarinnar jókst. Svörun við örvun corticospinal-brautarinnar gerði það ekki (Glover og Baker, 2020).
+
+Í seinni rannsókn voru báðar brautirnar virkar þegar kraftur var framleiddur. Frumur í heilastofni gáfu einfalt boð: meiri kraftur, hraðari boð. Frumurnar frá heilaberkinum voru fjölbreyttari, eins og þær sæju um smáatriðin (Glover og Baker, 2022).`,
+      },
+      {
+        heading: `En hjá fólki?`,
+        body: `Við getum ekki sett rafskaut í heilastofn á heilbrigðri manneskju og því er brautin prófuð óbeint. Ein aðferð er skyndilegt hátt hljóð. Þegar þú ert tilbúinn að hreyfa þig verður viðbragðið hraðara við hátt hljóð. Talið er að sú hröðun fari um heilastofninn.
+
+Þjálfaðir bornir saman við óþjálfaða. Í einni rannsókn sýndi styrktarþjálfað fólk sterkari merki um virkni í reticulospinal-brautinni en óþjálfað (Akalu o.fl., 2024). Í annarri voru það hinir óþjálfuðu sem græddu meira á háa hljóðinu, og samt töldu höfundarnir að þjálfaði hópurinn nýtti brautina betur (Tanel o.fl., 2025). Sama próf má lesa á ólíka vegu.
+
+Þjálfunarrannsóknir. Ein rannsókn frá 2026 fann breytingar í brautinni þegar fólk lyfti á eigin hraða en ekki þegar það fylgdi taktmæli (Akalu o.fl., 2026). Önnur frá sama ári fann engin skýr merki um það eftir sex vikna ísómetríska þjálfun, þótt karlarnir yrðu 27% sterkari (Walker o.fl., 2026).`,
+      },
+      {
+        heading: `Hvað vitum við þá?`,
+        body: `Nokkuð traust: styrkur er að hluta færni taugakerfisins og heilastofninn tekur þátt í að framleiða kraft.
+
+Líklegt en ósannað hjá fólki: að styrktarþjálfun geri reticulospinal-brautina skilvirkari.
+
+Óþekkt: hvaða æfing þjálfar hana best. Ef einhver selur þér „reticulospinal-æfingu“ skaltu biðja um rannsóknina.`,
+      },
+      {
+        heading: `Hvað þýðir þetta í lyftingasalnum?`,
+        body: `Þetta eru mínar ákvarðanir sem þjálfari. Þær passa við rannsóknirnar en rannsóknirnar sanna þær ekki.
+
+Lyftu þungt og reglulega. Það er best prófaða leiðin til að verða sterkari, hvaða leið sem boðið fer.
+
+Notaðu stórar hreyfingar. Hnébeygjur, tog og klofbeygjur láta marga vöðva vinna saman, og það er einmitt það sem brautin er yfirleitt tengd við.
+
+Ekki stýra taktinum alltaf. Leyfðu leikmönnum að ýta stönginni upp af fullum ásetningi. Geymdu hægu talninguna þar til ástæða er til, til dæmis þegar verið er að læra hreyfingu.
+
+Settu þunga daginn þar sem taugakerfið hefur tíma til að jafna sig. Eftir þungar hnébeygjur getur drifið til vöðvans verið minna í allt að tvo daga. Með einum leik í viku set ég hann fjórum dögum fyrir leik.`,
+      },
+      {
+        heading: `Hvernig MicroPulse notar hugmyndina`,
+        body: `MicroPulse mælir ekki þessa braut og það getur enginn gert með stökki eða hraðamæli á stöng. Það sem kerfið gerir er að setja þungu lyftuna fjórum dögum fyrir leik og fylgjast með því hvernig stökk og styrkur leikmannsins bregðast við.`,
+      },
+      {
+        heading: `Það sem við vitum ekki enn`,
+        body: `Rannsóknir á fólki eru fáar, litlar og óbeinar og niðurstöðurnar stangast á. Flestar prófa handlegg, ekki fætur. Þess vegna lýsi ég þessu sem spennandi hugmynd en ekki sem þjálfunaraðferð.`,
+      },
+      {
+        heading: `Heimildir`,
+        body: `Akalu, Y., Tallent, J., Frazer, A. K., Siddique, U., Rostami, M., Howatson, G., Walker, S., & Kidgell, D. J. (2026). Resistance training tempo selectively modulates corticospinal and reticulospinal excitability in humans. The Journal of Physiology, 604(8), 3314–3343. https://doi.org/10.1113/JP289141
+
+Akalu, Y., Tallent, J., Frazer, A. K., Siddique, U., Rostami, M., Vallance, P., Howatson, G., Walker, S., & Kidgell, D. J. (2024). Strength-trained adults demonstrate greater corticoreticular activation versus untrained controls. European Journal of Neuroscience, 59(9), 2336–2352. https://doi.org/10.1111/ejn.16297
+
+Baker, S. N. (2011). The primate reticulospinal tract, hand function and functional recovery. The Journal of Physiology, 589(23), 5603–5612. https://doi.org/10.1113/jphysiol.2011.215160
+
+Glover, I. S., & Baker, S. N. (2020). Cortical, corticospinal, and reticulospinal contributions to strength training. Journal of Neuroscience, 40(30), 5820–5832. https://doi.org/10.1523/JNEUROSCI.1923-19.2020
+
+Glover, I. S., & Baker, S. N. (2022). Both corticospinal and reticulospinal tracts control force of contraction. Journal of Neuroscience, 42(15), 3150–3164. https://doi.org/10.1523/JNEUROSCI.0627-21.2022
+
+Tanel, M., Kidgell, D. J., Vekki, S., Ahtiainen, J. P., Gomez-Guerrero, G., Halonen, E. J., Baker, S. N., & Walker, S. (2025). Reticulospinal and corticospinal responses in long-term strength-trained and untrained adults. European Journal of Applied Physiology, 125(11), 3283–3297. https://doi.org/10.1007/s00421-025-05834-x
+
+Walker, S., Keogh, K. E. J., Tanel, M., Baker, A. S. W., Kidgell, D. J., Baker, A. M. E., & Baker, S. N. (2026). Six weeks of isometric resistance training led to evidence of corticospinal but not reticulospinal adaptation in previously untrained adult males. Experimental Brain Research, 244, 191. https://doi.org/10.1007/s00221-026-07391-x
+
+Athugasemd: Heimildir eru settar fram í APA 7. útgáfu stíl; atriði voru sannreynd í gögnum útgefenda og PubMed. Greinin er fræðsluefni, ekki læknisráð.`,
+      },
+    ],
+    sectionsEN: [
+      {
+        heading: `Two roads from the brain to the muscle`,
+        body: `When you decide to lift something, the signal has to travel from the brain down to the nerve cells in the spinal cord. There are several roads. Two matter most here.
+
+The corticospinal tract runs from the brain's surface to the spinal cord. Think of it as the precise road. It matters most for fine control, such as moving one finger at a time.
+
+The reticulospinal tract starts in the brainstem, an old part of the brain. Think of it as the wide road. It is usually linked to posture, walking, reaching and big movements that involve many muscles (Baker, 2011).
+
+For a long time, strength research looked almost only at the first one.`,
+      },
+      {
+        heading: `What happens when monkeys lift weights`,
+        body: `In 2020, researchers trained monkeys to pull heavier and heavier weights for 8–9 weeks, and tested both roads along the way. Responses to stimulating the reticulospinal tract grew. Responses to stimulating the corticospinal tract did not (Glover & Baker, 2020).
+
+In a later study, both roads were active during force production. Cells in the brainstem gave a simple signal: more force, more firing. The cells from the brain's surface were more varied, as if they handled the details (Glover & Baker, 2022).`,
+      },
+      {
+        heading: `What about people?`,
+        body: `We cannot place electrodes in a healthy person's brainstem, so researchers test it indirectly. One method is a sudden loud sound. When you are ready to move, a loud sound makes you react faster. That speed-up is thought to go through the brainstem.
+
+Trained compared with untrained. In one study, strength-trained people showed stronger signs of reticulospinal activity than untrained people (Akalu et al., 2024). In another, it was the untrained who gained more from the loud sound, and the researchers still thought the trained group used the pathway better (Tanel et al., 2025). The same test can be read in different ways.
+
+Training studies. One study from 2026 found changes in this pathway when people lifted at their own pace, but not when they followed a metronome (Akalu et al., 2026). Another from the same year found no clear sign of it after six weeks of isometric training, even though the men became 27% stronger (Walker et al., 2026).`,
+      },
+      {
+        heading: `So what do we know?`,
+        body: `Fairly solid: strength is partly a nervous-system skill, and the brainstem takes part in producing force.
+
+Likely, but not proven in humans: that strength training makes the reticulospinal tract more effective.
+
+Not known: which exercise trains it best. If someone sells you a "reticulospinal workout", ask for the study.`,
+      },
+      {
+        heading: `What this means in the gym`,
+        body: `These are my coaching decisions. They fit the research, but the research does not prove them.
+
+Lift heavy, regularly. This is the best-tested way to get stronger, whatever road the signal takes.
+
+Use big movements. Squats, pulls and split squats ask many muscles to work together, which is what this pathway is usually linked to.
+
+Do not control the tempo all the time. Let players push the bar up with full intent. Save the slow count for when there is a reason, such as learning a movement.
+
+Put the heavy day where the nervous system has time to recover. After heavy squats, the drive to the muscle can be lower for up to two days. With one match a week, I place it four days before the match.`,
+      },
+      {
+        heading: `How MicroPulse uses the idea`,
+        body: `MicroPulse does not measure this pathway, and nobody can do that with a jump or a bar-speed sensor. What it does is place the heavy lift four days before the match and follow how the player's jump and strength respond.`,
+      },
+      {
+        heading: `What we don't know yet`,
+        body: `Human studies are few, small and indirect, and their results do not agree. Most of them test the arm, not the legs. That is why I describe this as a promising idea and not as a training method.`,
+      },
+      {
+        heading: `References`,
+        body: `Akalu, Y., Tallent, J., Frazer, A. K., Siddique, U., Rostami, M., Howatson, G., Walker, S., & Kidgell, D. J. (2026). Resistance training tempo selectively modulates corticospinal and reticulospinal excitability in humans. The Journal of Physiology, 604(8), 3314–3343. https://doi.org/10.1113/JP289141
+
+Akalu, Y., Tallent, J., Frazer, A. K., Siddique, U., Rostami, M., Vallance, P., Howatson, G., Walker, S., & Kidgell, D. J. (2024). Strength-trained adults demonstrate greater corticoreticular activation versus untrained controls. European Journal of Neuroscience, 59(9), 2336–2352. https://doi.org/10.1111/ejn.16297
+
+Baker, S. N. (2011). The primate reticulospinal tract, hand function and functional recovery. The Journal of Physiology, 589(23), 5603–5612. https://doi.org/10.1113/jphysiol.2011.215160
+
+Glover, I. S., & Baker, S. N. (2020). Cortical, corticospinal, and reticulospinal contributions to strength training. Journal of Neuroscience, 40(30), 5820–5832. https://doi.org/10.1523/JNEUROSCI.1923-19.2020
+
+Glover, I. S., & Baker, S. N. (2022). Both corticospinal and reticulospinal tracts control force of contraction. Journal of Neuroscience, 42(15), 3150–3164. https://doi.org/10.1523/JNEUROSCI.0627-21.2022
+
+Tanel, M., Kidgell, D. J., Vekki, S., Ahtiainen, J. P., Gomez-Guerrero, G., Halonen, E. J., Baker, S. N., & Walker, S. (2025). Reticulospinal and corticospinal responses in long-term strength-trained and untrained adults. European Journal of Applied Physiology, 125(11), 3283–3297. https://doi.org/10.1007/s00421-025-05834-x
+
+Walker, S., Keogh, K. E. J., Tanel, M., Baker, A. S. W., Kidgell, D. J., Baker, A. M. E., & Baker, S. N. (2026). Six weeks of isometric resistance training led to evidence of corticospinal but not reticulospinal adaptation in previously untrained adult males. Experimental Brain Research, 244, 191. https://doi.org/10.1007/s00221-026-07391-x
+
+Note: References are formatted in APA 7th edition style; details verified against publisher and PubMed records. This article is educational, not medical advice.`,
+      },
+    ],
+  },
+  {
+    slug: "isometrics-for-tendons",
+    date: "2026-12-26",
+    readMin: 7,
+    category: "thjalfunarfraedi",
+    author: "MicroPulse",
+    audience: "coaches",
+    titleIS: `Ísómetría fyrir sinar: hvað hjálpar og hvað er ofmetið`,
+    titleEN: `Isometrics for tendons: what helps and what is oversold`,
+    summaryIS: `Sinar styrkjast þegar þær fá nógu mikið álag. Ísómetrísk höld eru góð leið til þess, en þau eru ekki töfralausn við verkjum. Hér er hvað rannsóknirnar sýna.`,
+    summaryEN: `Tendons get stronger when they are loaded hard enough. Isometric holds are a good way to do it, but they are not a magic painkiller. Here is what the research shows.`,
+    sectionsIS: [
+      {
+        heading: `Hvað þarf sin?`,
+        body: `Sin tengir vöðva við bein. Í spretti eða stökki teygist hún og sprettur til baka. Stífari sin skilar krafti hraðar áfram.
+
+Sinar aðlagast þjálfun, rétt eins og vöðvar. Í yfirliti á 61 rannsókn urðu þær greinilega stífari við álag. Efnið sjálft batnaði mikið en sinin þykknaði aðeins lítillega (Lazarczuk o.fl., 2022).`,
+      },
+      {
+        heading: `Álagið skiptir meira máli en tegund æfingar`,
+        body: `Þetta er kannski gagnlegasta niðurstaðan fyrir þjálfara. Safngreining á 27 rannsóknum fann að stærð álagsins ræður því hversu mikið sinin aðlagast. Ekki skipti máli hvort vöðvinn hélt, styttist eða lengdist (Bohm o.fl., 2015).
+
+Í einni rannsókn þjálfaði fólk annan fótinn með miklu togi á sinina en hinn með litlu, og heildarvinnan var sú sama. Aðeins sinin í fætinum með mikla togið varð stífari (Arampatzis o.fl., 2010).
+
+Létt höld í nokkrar mínútur eru því ekki leiðin til að styrkja sin. Þung eru það.`,
+      },
+      {
+        heading: `Hversu lengi á að halda?`,
+        body: `Í 14 vikna rannsókn á hásin gerði fólk þunga kálfaspennu fjórum sinnum í viku. Sinin varð 57% stífari þegar haldið var í 3 sekúndur og slakað í 3. Að halda í 12 sekúndur virkaði líka en minna: 25%. Hröð stökk á öðrum fæti gáfu enga skýra breytingu (Bohm o.fl., 2014).
+
+Talan er há og kemur úr litlum hópum, 12–14 manns. Það er stefnan sem skiptir máli: þungt, í nokkrar sekúndur, oft.`,
+      },
+      {
+        heading: `Taka ísómetrísk höld verkinn burt?`,
+        body: `Hér er sagan oft sögð of vel. Árið 2015 sýndi rannsókn á sex blakspilurum með verk í sininni neðan við hnéskel að þung höld tóku verkinn næstum alveg í að minnsta kosti 45 mínútur (Rio o.fl., 2015). Niðurstaðan fór um allan heim.
+
+Seinni rannsóknir voru hófstilltari. Hjá 21 manns minnkaði verkurinn um tæplega eitt stig af tíu strax eftir æfingu og var kominn aftur 45 mínútum síðar. Höldin voru ekki betri en venjulegar lyftur (Holden o.fl., 2020). Yfirlit á tíu rannsóknum komst að því sama: ísómetrísk þjálfun er ekki betri en venjuleg styrktarþjálfun við langvinnum sinaverkjum (Clifford o.fl., 2020).
+
+Góðu fréttirnar eru að hvort tveggja getur virkað. Hjá 29 stökkíþróttamönnum sem héldu áfram að spila að minnsta kosti þrisvar í viku drógu báðar leiðir úr verkjum á fjórum vikum (van Ark o.fl., 2016).`,
+      },
+      {
+        heading: `Hvers vegna nota ég þau samt?`,
+        body: `Ísómetrísk höld hafa hagnýta kosti þótt þau séu engin töfralausn. Þú stýrir bæði álagi og liðhorni. Mörgum leikmönnum finnst auðveldara að þola þau þegar sin er aum. Þau þreyta fæturna minna en þungar lyftur. Og það er hægt að gera þau nánast hvar sem er.
+
+Þetta eru ástæður til að velja þau á réttum degi, ekki til að nota þau í staðinn fyrir allt annað.`,
+      },
+      {
+        heading: `Svona geri ég þetta`,
+        body: `Svona set ég þetta upp fyrir heilbrigða leikmenn. Þetta er mín ákvörðun sem þjálfari, byggð á rannsóknunum hér að ofan.
+
+Álag: mikið, um 80–90% af því sem leikmaðurinn getur haldið eða ýtt.
+
+Tími: 3–5 sekúndur á, 3 sekúndur af.
+
+Magn: 4–5 sett með 4–5 höldum.
+
+Tíðni: tvisvar til fjórum sinnum í viku í að minnsta kosti 12 vikur. Sinar þurfa tíma.
+
+Æfingar: kálfahald með beinu hné og með bognu hné fyrir hásin. Klofbeygjuhald eða hald í fótaréttu fyrir sinina neðan við hnéskel.
+
+Haltu svo áfram. Höldin eru einn hluti. Sinin þarf líka þungar lyftur yfir alla hreyfinguna og síðar stökk og spretti.
+
+Aum sin er annað mál. Þá ætti sjúkraþjálfari, osteópati eða læknir að skoða hana áður en álagið er skipulagt.`,
+      },
+      {
+        heading: `Hvernig MicroPulse notar hugmyndina`,
+        body: `Í MicroPulse er safn af ísómetrískum æfingum og hver þeirra er merkt sem ýta eða halda, svo þjálfarinn getur valið eftir markmiði. Ef leikmaður merkir við verk sér þjálfarinn það áður en æfingin er skipulögð.`,
+      },
+      {
+        heading: `Það sem við vitum ekki enn`,
+        body: `Flestar rannsóknir á stífni sina voru gerðar á heilbrigðu fullorðnu fólki, ekki íþróttafólki á miðju tímabili. Við vitum ekki með vissu að stífari sin þýði færri meiðsli. Og við vitum enn ekki hvers vegna sumir fá góða verkjastillingu af höldum en aðrir enga.`,
+      },
+      {
+        heading: `Heimildir`,
+        body: `Arampatzis, A., Peper, A., Bierbaum, S., & Albracht, K. (2010). Plasticity of human Achilles tendon mechanical and morphological properties in response to cyclic strain. Journal of Biomechanics, 43(16), 3073–3079. https://doi.org/10.1016/j.jbiomech.2010.08.014
+
+Bohm, S., Mersmann, F., & Arampatzis, A. (2015). Human tendon adaptation in response to mechanical loading: A systematic review and meta-analysis of exercise intervention studies on healthy adults. Sports Medicine – Open, 1, 7. https://doi.org/10.1186/s40798-015-0009-9
+
+Bohm, S., Mersmann, F., Tettke, M., Kraft, M., & Arampatzis, A. (2014). Human Achilles tendon plasticity in response to cyclic strain: Effect of rate and duration. Journal of Experimental Biology, 217(22), 4010–4017. https://doi.org/10.1242/jeb.112268
+
+Clifford, C., Challoumas, D., Paul, L., Syme, G., & Millar, N. L. (2020). Effectiveness of isometric exercise in the management of tendinopathy: A systematic review and meta-analysis of randomised trials. BMJ Open Sport & Exercise Medicine, 6(1), e000760. https://doi.org/10.1136/bmjsem-2020-000760
+
+Holden, S., Lyng, K., Graven-Nielsen, T., Riel, H., Olesen, J. L., Larsen, L. H., & Rathleff, M. S. (2020). Isometric exercise and pain in patellar tendinopathy: A randomized crossover trial. Journal of Science and Medicine in Sport, 23(3), 208–214. https://doi.org/10.1016/j.jsams.2019.09.015
+
+Lazarczuk, S. L., Maniar, N., Opar, D. A., Duhig, S. J., Shield, A., Barrett, R. S., & Bourne, M. N. (2022). Mechanical, material and morphological adaptations of healthy lower limb tendons to mechanical loading: A systematic review and meta-analysis. Sports Medicine, 52(10), 2405–2429. https://doi.org/10.1007/s40279-022-01695-y
+
+Rio, E., Kidgell, D., Purdam, C., Gaida, J., Moseley, G. L., Pearce, A. J., & Cook, J. (2015). Isometric exercise induces analgesia and reduces inhibition in patellar tendinopathy. British Journal of Sports Medicine, 49(19), 1277–1283. https://doi.org/10.1136/bjsports-2014-094386
+
+van Ark, M., Cook, J. L., Docking, S. I., Zwerver, J., Gaida, J. E., van den Akker-Scheek, I., & Rio, E. (2016). Do isometric and isotonic exercise programs reduce pain in athletes with patellar tendinopathy in-season? A randomised clinical trial. Journal of Science and Medicine in Sport, 19(9), 702–706. https://doi.org/10.1016/j.jsams.2015.11.006
+
+Athugasemd: Heimildir eru settar fram í APA 7. útgáfu stíl; atriði voru sannreynd í gögnum útgefenda og PubMed. Greinin er fræðsluefni, ekki læknisráð.`,
+      },
+    ],
+    sectionsEN: [
+      {
+        heading: `What a tendon needs`,
+        body: `A tendon connects muscle to bone. In a sprint or a jump, it stretches and springs back. A stiffer tendon passes force on faster.
+
+Tendons adapt to training, just like muscles. In a review of 61 studies, loading made them clearly stiffer. The material itself improved a lot, while the tendon grew only a little thicker (Lazarczuk et al., 2022).`,
+      },
+      {
+        heading: `Load matters more than the type of exercise`,
+        body: `This may be the most useful finding for a coach. A meta-analysis of 27 studies found that the size of the load decides how much the tendon adapts. Whether the muscle holds, shortens or lengthens did not matter (Bohm et al., 2015).
+
+In one study, people trained one leg with high strain and the other with low, with the same total work. Only the high-strain leg got a stiffer tendon (Arampatzis et al., 2010).
+
+So light holds for minutes are not the way to build a tendon. Heavy is.`,
+      },
+      {
+        heading: `How long should you hold?`,
+        body: `In a 14-week study of the Achilles tendon, people did heavy calf contractions four times a week. Holding for 3 seconds and relaxing for 3 made the tendon 57% stiffer. Holding for 12 seconds also worked, but less: 25%. Fast one-legged jumps gave no clear change (Bohm et al., 2014).
+
+The number is large, and it comes from small groups of 12–14 people. The direction is what counts: heavy, a few seconds, many times.`,
+      },
+      {
+        heading: `Do isometrics take away pain?`,
+        body: `Here the story is often told too well. In 2015, a study of six volleyball players with pain in the tendon below the kneecap found that heavy holds almost removed the pain for at least 45 minutes (Rio et al., 2015). The result travelled around the world.
+
+Later studies were less dramatic. In 21 people, pain fell by about one point out of ten right after training, and it was back 45 minutes later. Holds were no better than ordinary lifting (Holden et al., 2020). A review of ten trials reached the same conclusion: isometric exercise is not better than ordinary strength training for long-lasting tendon pain (Clifford et al., 2020).
+
+The good news is that both can work. In 29 jumping athletes who kept playing at least three times a week, four weeks of either type reduced pain (van Ark et al., 2016).`,
+      },
+      {
+        heading: `Why I still use them`,
+        body: `Isometrics have practical strengths, even if they are not magic. You control the load and the joint angle. Many players find them easier to tolerate when a tendon is sore. They tire the legs less than heavy lifting. And you can do them almost anywhere.
+
+These are reasons to choose them on the right day, not to use them instead of everything else.`,
+      },
+      {
+        heading: `How to do it`,
+        body: `This is how I set it up for healthy players. It is my coaching decision, built on the studies above.
+
+Load: hard, about 80–90% of what the player can hold or push.
+
+Time: 3–5 seconds on, 3 seconds off.
+
+Amount: 4–5 sets of 4–5 holds.
+
+How often: two to four times a week, for at least 12 weeks. Tendons take time.
+
+Exercises: calf hold with a straight knee and with a bent knee for the Achilles. Split squat or leg extension hold for the tendon below the kneecap.
+
+Then move on. Holds are one part. The tendon also needs heavy lifting through the full movement, and later jumps and sprints.
+
+A painful tendon is a different matter. Then a physiotherapist, an osteopath or a doctor should look at it before you plan the load.`,
+      },
+      {
+        heading: `How MicroPulse uses the idea`,
+        body: `MicroPulse has a library of isometric protocols and marks each one as a push or a hold, so the coach can choose by goal. If a player reports pain, the coach sees it before the session is planned.`,
+      },
+      {
+        heading: `What we don't know yet`,
+        body: `Most of the studies on tendon stiffness used healthy adults, not athletes in the middle of a season. We do not know for certain that a stiffer tendon means fewer injuries. And we still do not know why some people get good pain relief from holds while others get none.`,
+      },
+      {
+        heading: `References`,
+        body: `Arampatzis, A., Peper, A., Bierbaum, S., & Albracht, K. (2010). Plasticity of human Achilles tendon mechanical and morphological properties in response to cyclic strain. Journal of Biomechanics, 43(16), 3073–3079. https://doi.org/10.1016/j.jbiomech.2010.08.014
+
+Bohm, S., Mersmann, F., & Arampatzis, A. (2015). Human tendon adaptation in response to mechanical loading: A systematic review and meta-analysis of exercise intervention studies on healthy adults. Sports Medicine – Open, 1, 7. https://doi.org/10.1186/s40798-015-0009-9
+
+Bohm, S., Mersmann, F., Tettke, M., Kraft, M., & Arampatzis, A. (2014). Human Achilles tendon plasticity in response to cyclic strain: Effect of rate and duration. Journal of Experimental Biology, 217(22), 4010–4017. https://doi.org/10.1242/jeb.112268
+
+Clifford, C., Challoumas, D., Paul, L., Syme, G., & Millar, N. L. (2020). Effectiveness of isometric exercise in the management of tendinopathy: A systematic review and meta-analysis of randomised trials. BMJ Open Sport & Exercise Medicine, 6(1), e000760. https://doi.org/10.1136/bmjsem-2020-000760
+
+Holden, S., Lyng, K., Graven-Nielsen, T., Riel, H., Olesen, J. L., Larsen, L. H., & Rathleff, M. S. (2020). Isometric exercise and pain in patellar tendinopathy: A randomized crossover trial. Journal of Science and Medicine in Sport, 23(3), 208–214. https://doi.org/10.1016/j.jsams.2019.09.015
+
+Lazarczuk, S. L., Maniar, N., Opar, D. A., Duhig, S. J., Shield, A., Barrett, R. S., & Bourne, M. N. (2022). Mechanical, material and morphological adaptations of healthy lower limb tendons to mechanical loading: A systematic review and meta-analysis. Sports Medicine, 52(10), 2405–2429. https://doi.org/10.1007/s40279-022-01695-y
+
+Rio, E., Kidgell, D., Purdam, C., Gaida, J., Moseley, G. L., Pearce, A. J., & Cook, J. (2015). Isometric exercise induces analgesia and reduces inhibition in patellar tendinopathy. British Journal of Sports Medicine, 49(19), 1277–1283. https://doi.org/10.1136/bjsports-2014-094386
+
+van Ark, M., Cook, J. L., Docking, S. I., Zwerver, J., Gaida, J. E., van den Akker-Scheek, I., & Rio, E. (2016). Do isometric and isotonic exercise programs reduce pain in athletes with patellar tendinopathy in-season? A randomised clinical trial. Journal of Science and Medicine in Sport, 19(9), 702–706. https://doi.org/10.1016/j.jsams.2015.11.006
+
+Note: References are formatted in APA 7th edition style; details verified against publisher and PubMed records. This article is educational, not medical advice.`,
+      },
+    ],
+  },
+  {
+    slug: "velocity-loss-stop-before-you-slow-down",
+    date: "2026-12-26",
+    readMin: 6,
+    category: "thjalfunarfraedi",
+    author: "MicroPulse",
+    audience: "coaches",
+    titleIS: `Hraðatap: hættu settinu áður en þú hægir of mikið á þér`,
+    titleEN: `Velocity loss: stop the set before you slow down`,
+    summaryIS: `Þú þarft ekki að klára þig í hverju setti til að verða sterkari. Hraðatap segir þér hvenær settið hefur skilað sínu, og fyrir stökk og spretti er minna oft betra.`,
+    summaryEN: `You do not have to empty the tank in every set to get stronger. Velocity loss tells you when the set has done its job, and for jumping and sprinting, less is often better.`,
+    sectionsIS: [
+      {
+        heading: `Hvað er hraðatap?`,
+        body: `Lyftu þyngd eins hratt og þú getur. Fyrsta eða önnur endurtekning er yfirleitt hröðust. Svo hægir á stönginni, endurtekningu fyrir endurtekningu, þegar þú þreytist.
+
+Hraðatap segir hversu miklu hægari stöngin er orðin. Ef besta endurtekningin fór á 0,80 metrum á sekúndu og sú síðasta á 0,64 hefur þú tapað 20%.
+
+Í stað þess að skrifa „3 sett af 6“ getur þjálfarinn skrifað „3 sett, hættu við 15% tap“. Á góðum degi nær leikmaðurinn fleiri endurtekningum. Á þreyttum degi færri.`,
+      },
+      {
+        heading: `Færri endurtekningar, sami styrkur`,
+        body: `Í þekktri rannsókn tóku 22 ungir karlar hnébeygju í átta vikur. Annar hópurinn hætti hverju setti við 20% tap en hinn við 40%. Fyrri hópurinn gerði 40% færri endurtekningar. Báðir urðu jafn sterkir. Hópurinn sem hætti fyrr bætti stökkið meira: 9,5% á móti 3,5% (Pareja-Blanco o.fl., 2017).
+
+Safngreining bendir í sömu átt. Það virðist ekki breyta styrktarframförum hversu miklum hraða þú tapar. Að hætta fyrr er aðeins betra fyrir stökk og spretti. Að fara lengra er aðeins betra fyrir vöðvavöxt (Jukic o.fl., 2023).
+
+Þetta er ekki alltaf svona skýrt. Í seinni rannsókn með fjórum hópum, frá 0 til 40% tapi, bættu allir sig svipað í styrk, stökki og spretti (Pareja-Blanco o.fl., 2020). Minna tap er því sjaldan verra og það kostar minna.`,
+      },
+      {
+        heading: `Hvers vegna að spara þreytuna?`,
+        body: `Af því að leikmaðurinn þarf að æfa fótbolta á morgun. Sett að uppgjöf valda meiri þreytu og meiri vöðvaskemmdum dagana á eftir (Vieira o.fl., 2022).
+
+Það gæti líka kostað snerpu. Í rannsókninni með hópunum fjórum urðu þeir sem töpuðu 40% lengur að byggja upp kraft á fyrstu augnablikunum (Pareja-Blanco o.fl., 2020).
+
+Ef markmiðið er stærri vöðvar er þetta öðruvísi. Þá virka sett nær uppgjöf betur (Robinson o.fl., 2024). Þau eiga heima utan tímabils, ekki tveimur dögum fyrir leik.`,
+      },
+      {
+        heading: `Hvaða tölu á að nota?`,
+        body: `Þetta eru mínar reglur. Þær passa við rannsóknirnar en engin rannsókn segir að nákvæmlega þessar tölur séu réttar.
+
+Þungur styrktardagur, langt frá leik: hættu við um 15% tap.
+
+Sprengikraftsdagur: hættu við um 10%.
+
+Nálægt leik: hættu við um 10%, með léttar og hraðar þyngdir.
+
+Vöðvauppbygging utan tímabils: 20–30% er í lagi.
+
+Mikilvægasta reglan er sú sama alls staðar: hver endurtekning á að vera eins hröð og hægt er. Ef leikmaðurinn reynir ekki segir talan ekkert.`,
+      },
+      {
+        heading: `Ekkert tæki? Notaðu þetta`,
+        body: `Þú þarft almennilegan hraðamæli á stöngina til að mæla hraðatap. Án hans geturðu samt notað hugmyndina:
+
+Hættu settinu þegar endurtekningin er greinilega hægari en sú fyrsta.
+
+Skildu eftir 2–3 góðar endurtekningar.
+
+Spurðu leikmanninn: „Hvað hefðirðu getað tekið margar í viðbót?“ Það er ekki fullkomið en miklu betra en að fara að uppgjöf í hvert skipti.`,
+      },
+      {
+        heading: `Hvernig MicroPulse notar hugmyndina`,
+        body: `Í MicroPulse hefur hver dagur leikvikunnar sitt þak: 15% á þunga deginum fjórum dögum fyrir leik og 10% á sprengikraftsdeginum og nær leik. Hraðinn kemur úr URU-mæli, ekki úr síma. Þjálfarinn á síðasta orðið.`,
+      },
+      {
+        heading: `Það sem við vitum ekki enn`,
+        body: `Flestar rannsóknir nota unga karla og eina æfingu, yfirleitt hnébeygju eða bekkpressu, í um átta vikur. Við vitum minna um konur, um heil tímabil og um leikmenn sem hlaupa líka mikið. Besta talan er líklega ekki sú sama fyrir alla.`,
+      },
+      {
+        heading: `Heimildir`,
+        body: `Jukic, I., Castilla, A. P., Ramos, A. G., Van Hooren, B., McGuigan, M. R., & Helms, E. R. (2023). The acute and chronic effects of implementing velocity loss thresholds during resistance training: A systematic review, meta-analysis, and critical evaluation of the literature. Sports Medicine, 53(1), 177–214. https://doi.org/10.1007/s40279-022-01754-4
+
+Pareja-Blanco, F., Alcazar, J., Sánchez-Valdepeñas, J., Cornejo-Daza, P. J., Piqueras-Sanchiz, F., Mora-Vela, R., Sánchez-Moreno, M., Bachero-Mena, B., Ortega-Becerra, M., & Alegre, L. M. (2020). Velocity loss as a critical variable determining the adaptations to strength training. Medicine & Science in Sports & Exercise, 52(8), 1752–1762. https://doi.org/10.1249/MSS.0000000000002295
+
+Pareja-Blanco, F., Rodríguez-Rosell, D., Sánchez-Medina, L., Sanchis-Moysi, J., Dorado, C., Mora-Custodio, R., Yáñez-García, J. M., Morales-Alamo, D., Pérez-Suárez, I., Calbet, J. A. L., & González-Badillo, J. J. (2017). Effects of velocity loss during resistance training on athletic performance, strength gains and muscle adaptations. Scandinavian Journal of Medicine & Science in Sports, 27(7), 724–735. https://doi.org/10.1111/sms.12678
+
+Robinson, Z. P., Pelland, J. C., Remmert, J. F., Refalo, M. C., Jukic, I., Steele, J., & Zourdos, M. C. (2024). Exploring the dose-response relationship between estimated resistance training proximity to failure, strength gain, and muscle hypertrophy: A series of meta-regressions. Sports Medicine, 54(9), 2209–2231. https://doi.org/10.1007/s40279-024-02069-2
+
+Vieira, J. G., Sardeli, A. V., Dias, M. R., Filho, J. E., Campos, Y., Sant'Ana, L., Leitão, L., Reis, V., Wilk, M., Novaes, J., & Vianna, J. (2022). Effects of resistance training to muscle failure on acute fatigue: A systematic review and meta-analysis. Sports Medicine, 52(5), 1103–1125. https://doi.org/10.1007/s40279-021-01602-x
+
+Athugasemd: Heimildir eru settar fram í APA 7. útgáfu stíl; atriði voru sannreynd í gögnum útgefenda og PubMed. Greinin er fræðsluefni, ekki læknisráð.`,
+      },
+    ],
+    sectionsEN: [
+      {
+        heading: `What velocity loss is`,
+        body: `Lift a weight as fast as you can. The first or second rep is usually the fastest. Then the bar slows down, rep by rep, as you get tired.
+
+Velocity loss is how much slower the bar has become. If your best rep moved at 0.80 metres per second and the last one at 0.64, you have lost 20%.
+
+Instead of writing "3 sets of 6", the coach can write "3 sets, stop at 15% loss". On a good day the player gets more reps. On a tired day, fewer.`,
+      },
+      {
+        heading: `Fewer reps, same strength`,
+        body: `In a well-known study, 22 young men squatted for eight weeks. One group stopped each set at 20% loss, the other at 40%. The first group did 40% fewer reps. Both became equally strong. The group that stopped earlier improved the jump more: 9.5% compared with 3.5% (Pareja-Blanco et al., 2017).
+
+A meta-analysis points the same way. How much speed you lose does not seem to change strength gains. Stopping earlier is slightly better for jumps and sprints. Going further is slightly better for building muscle (Jukic et al., 2023).
+
+It is not always that clear. In a later study with four groups, from 0 to 40% loss, all improved about the same in strength, jump and sprint (Pareja-Blanco et al., 2020). So lower loss is rarely worse, and it costs less.`,
+      },
+      {
+        heading: `Why go lighter on the fatigue?`,
+        body: `Because the player has to train football tomorrow. Sets to failure cause more tiredness and more muscle damage in the days after (Vieira et al., 2022).
+
+There may also be a cost for speed. In the study with four groups, those who lost 40% became slower at building force in the first moments (Pareja-Blanco et al., 2020).
+
+If the goal is bigger muscles, it is different. Then sets closer to failure work better (Robinson et al., 2024). That belongs in the off-season, not two days before a match.`,
+      },
+      {
+        heading: `Which number should you use?`,
+        body: `These are my rules. They fit the research, but no study says that exactly these numbers are right.
+
+Heavy strength day, far from the match: stop at about 15% loss.
+
+Power day: stop at about 10%.
+
+Close to the match: stop at about 10%, with light and fast weights.
+
+Muscle building in the off-season: 20–30% is fine.
+
+The most important rule is the same for all of them: every rep should be done as fast as possible. If the player does not try, the number means nothing.`,
+      },
+      {
+        heading: `No device? Use this`,
+        body: `You need a proper bar-speed sensor to measure velocity loss. Without one, you can still use the idea:
+
+Stop the set when the rep looks clearly slower than the first one.
+
+Leave 2–3 good reps in the tank.
+
+Ask the player: "How many more could you have done?" It is not perfect, but it is much better than going to failure every time.`,
+      },
+      {
+        heading: `How MicroPulse uses the idea`,
+        body: `In MicroPulse, each day of the match week has its own limit: 15% on the heavy day four days before the match, and 10% on the power day and closer to the match. Bar speed comes from a URU sensor, not from a phone. The coach has the last word.`,
+      },
+      {
+        heading: `What we don't know yet`,
+        body: `Most studies use young men and one exercise, usually the squat or bench press, for about eight weeks. We know less about women, about whole seasons and about players who also run a lot. The best number is probably not the same for everyone.`,
+      },
+      {
+        heading: `References`,
+        body: `Jukic, I., Castilla, A. P., Ramos, A. G., Van Hooren, B., McGuigan, M. R., & Helms, E. R. (2023). The acute and chronic effects of implementing velocity loss thresholds during resistance training: A systematic review, meta-analysis, and critical evaluation of the literature. Sports Medicine, 53(1), 177–214. https://doi.org/10.1007/s40279-022-01754-4
+
+Pareja-Blanco, F., Alcazar, J., Sánchez-Valdepeñas, J., Cornejo-Daza, P. J., Piqueras-Sanchiz, F., Mora-Vela, R., Sánchez-Moreno, M., Bachero-Mena, B., Ortega-Becerra, M., & Alegre, L. M. (2020). Velocity loss as a critical variable determining the adaptations to strength training. Medicine & Science in Sports & Exercise, 52(8), 1752–1762. https://doi.org/10.1249/MSS.0000000000002295
+
+Pareja-Blanco, F., Rodríguez-Rosell, D., Sánchez-Medina, L., Sanchis-Moysi, J., Dorado, C., Mora-Custodio, R., Yáñez-García, J. M., Morales-Alamo, D., Pérez-Suárez, I., Calbet, J. A. L., & González-Badillo, J. J. (2017). Effects of velocity loss during resistance training on athletic performance, strength gains and muscle adaptations. Scandinavian Journal of Medicine & Science in Sports, 27(7), 724–735. https://doi.org/10.1111/sms.12678
+
+Robinson, Z. P., Pelland, J. C., Remmert, J. F., Refalo, M. C., Jukic, I., Steele, J., & Zourdos, M. C. (2024). Exploring the dose-response relationship between estimated resistance training proximity to failure, strength gain, and muscle hypertrophy: A series of meta-regressions. Sports Medicine, 54(9), 2209–2231. https://doi.org/10.1007/s40279-024-02069-2
+
+Vieira, J. G., Sardeli, A. V., Dias, M. R., Filho, J. E., Campos, Y., Sant'Ana, L., Leitão, L., Reis, V., Wilk, M., Novaes, J., & Vianna, J. (2022). Effects of resistance training to muscle failure on acute fatigue: A systematic review and meta-analysis. Sports Medicine, 52(5), 1103–1125. https://doi.org/10.1007/s40279-021-01602-x
+
+Note: References are formatted in APA 7th edition style; details verified against publisher and PubMed records. This article is educational, not medical advice.`,
+      },
+    ],
+  },
+  {
     slug: "strong-isnt-fast-rate-of-force-development",
     date: "2026-12-25",
     readMin: 7,
