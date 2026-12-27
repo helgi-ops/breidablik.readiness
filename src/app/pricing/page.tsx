@@ -18,13 +18,13 @@ const COPY = {
       getStarted: "Start free",
     },
     hero: {
-      title: "Performance intelligence pricing for coaching, performance, and medical teams.",
-      sub: "Choose the operational depth your environment needs, from daily monitoring to full decision support and multi-team intelligence.",
-      chips: ["Coaching staff", "Performance teams", "Medical staff"],
+      title: "Know who is ready to train today, and why.",
+      sub: "Simple plans for clubs of every size. Pay monthly, or pay yearly and get two months free.",
+      chips: ["Head coaches", "S&C and performance staff", "Medical staff"],
     },
     positioning: {
       line1: "MicroPulse is more than monitoring.",
-      line2: "It converts monitoring data into training decisions.",
+      line2: "It turns your daily data into a clear training decision for every player, with the reasons shown.",
     },
     sportToggle: {
       label: "Sport environment",
@@ -33,113 +33,127 @@ const COPY = {
     },
     plans: {
       title: "Choose the MicroPulse plan that fits your team",
-      sub: "MicroPulse scales from simple daily monitoring to full performance intelligence for coaching, performance, and medical staff.",
+      sub: "Start free. Upgrade when you need more. Every plan shows the reasons behind each verdict.",
       recommended: "Most popular",
+      detailsLabel: "Show details",
+      hideDetailsLabel: "Hide details",
+      founding: {
+        title: "Founding clubs",
+        body: "The first 5 clubs get 50% off their first year, in return for a written reference and permission to use anonymised usage data. Ask us in the demo form.",
+      },
       free: {
         name: "Free",
         pricePrimary: "€0 / month",
-        priceSecondary: "Best for small teams and academies",
-        note: "Start with daily monitoring and basic team visibility.",
+        priceSecondary: "For small teams and academies",
+        note: "Start with a daily check-in and a readiness colour for every player.",
         bullets: [
           "Daily player check-in",
-          "Basic readiness score",
-          "Player monitoring dashboard",
-          "Individual player status",
+          "A readiness colour for every player",
+          "Team overview",
           "Up to 15 players",
-          "Basic monitoring insights",
         ],
         cta: "Start Free",
       },
-      pro: {
-        name: "Pro (Team)",
-        pricePrimary: "€349 / month",
-        priceLocal: "49.990 kr / mánuð",
-        priceSecondary: "Best for clubs on Premium Catapult plans (B2-3 efforts or IMU bands) — any sport",
-        note: "Adds Decel Intelligence, Indoor Load, the Quadrant view (Vanrenterghem 2017) with a B2-3 axis, Sharp Cut, MPE Recovery — MicroPulse's braking-load tools (built on McBurnie 2022) on top of everything in Lite. A Lite team auto-upgrades here the moment genuine IMA data starts flowing.",
-        bullets: [
-          "Everything in Free plus:",
-          "Unlimited squad size",
-          "Coach dashboard & team readiness overview",
-          "Adaptive Training Engine",
-          "Neural Fatigue Model",
-          "Decel Intelligence — 5-dim braking-load read vs each player's own norm",
-          "Sharp Cut load — cutting volume vs personal norm",
-          "MPE Recovery — early fatigue from recovery-time drift",
-          "GPS Load Monitoring — 7D / 28D / ACWR per player + team",
-          "Mechanical Load Index (MLI) — decel, accel, CoD, PlayerLoad density",
-          "Metabolic Load Score — power-corrected, HMLD, fatigue type",
-          "Quadrant View — readiness × load sweet-spot tracking with B2-3 axis",
-          "Indoor Load page (FMP-driven, IMU-only for indoor sports)",
-          "Bidirectional notifications — over- AND undertraining detection",
-          "GPS integrations: Catapult API + Catapult CSV upload (no-API option)",
-          "VALD integrations: ForceFrame (groin) + NordBord (hamstring)",
-          "Yesterday Load — auto-populated from Catapult",
-          "Match-week operations (Week setup, TV view, Messages)",
-          "Player volatility tracking",
-          "Explainable readiness decisions with counterfactuals",
-          "Session adjustment suggestions",
-          "Multi-day rehab assignments + evidence-based templates",
-          "Team workflow tools",
-        ],
-        cta: "Start Pro",
-      },
       lite: {
         name: "Lite (Club)",
-        pricePrimary: "€129 / month",
-        priceLocal: "18.900 kr / mánuð",
-        priceSecondary: "Best for lower-division clubs and indoor sports without IMU vests",
-        note: "Standalone sport-science suite for clubs on standard Catapult Activity Reports — or no GPS at all. Built on Gabbett 2016, Malone 2017, Foster 1998. Add Catapult IMA later and the team auto-upgrades to Pro — MicroPulse detects the data and unlocks the indoor pages; you just set up Catapult once.",
+        pricePrimary: "€79 / month",
+        priceLocal: "11.900 kr / mánuð",
+        priceAnnual: "or €790 / year (2 months free)",
+        priceSecondary: "For lower-division clubs and indoor teams",
+        note: "Works with session RPE alone, or with standard Catapult reports. Moves up to Pro automatically when richer GPS data arrives.",
         bullets: [
-          "Everything in Free plus:",
-          "Unlimited squad size",
-          "Coach dashboard & team readiness overview",
-          "Quadrant view — volume-axis ACWR per player",
-          "HSR Intelligence — hamstring/soft-tissue load & exposure per player",
-          "Foster Monotony + Strain — weekly monotony & strain from sRPE × duration",
-          "MD HSR Comparison — periodization helper, % of MD HSR reached",
-          "Squad Load 7d/28d/ACWR table — per-player workload trends",
+          "Everything in Free, plus:",
+          "Unlimited players",
+          "Coach dashboard: who is ready today, and why",
+          "Training load per player, with or without GPS",
+          "Session suggestions that adapt to readiness",
+          "Jump (CMJ) tracking and alerts",
+          "Rehab programmes and messages to players",
+        ],
+        detailsNote: "Built on Gabbett 2016, Malone 2017 and Foster 1998.",
+        details: [
+          "Adaptive Training Engine",
+          "Quadrant view: volume-axis ACWR per player",
+          "HSR Intelligence: hamstring and soft-tissue load and exposure per player",
+          "Foster monotony and strain from sRPE × duration",
+          "MD HSR comparison: % of match-day HSR reached",
+          "Squad load 7d / 28d / ACWR table",
           "Catapult CSV upload (any standard Activity Report)",
           "VALD / CMJ monitoring tab",
-          "Bidirectional notifications — over- AND undertraining detection",
-          "Match-week operations (Week setup, TV view, Messages)",
+          "Two-way alerts: over- and under-training",
+          "Match-week operations (week setup, TV view, messages)",
           "Player volatility tracking",
           "Explainable readiness decisions with counterfactuals",
-          "Session adjustment suggestions",
-          "Multi-day rehab assignments + evidence-based templates",
-          "Team workflow tools",
+          "Multi-day rehab assignments with evidence-based templates",
         ],
         cta: "Start Lite",
       },
+      pro: {
+        name: "Pro (Team)",
+        pricePrimary: "€199 / month",
+        priceLocal: "29.900 kr / mánuð",
+        priceAnnual: "or €1.990 / year (2 months free)",
+        priceSecondary: "For clubs with Premium Catapult GPS, any sport",
+        note: "Adds braking and change-of-direction load, so you see the hidden cost of each session, not just the distance.",
+        bullets: [
+          "Everything in Lite, plus:",
+          "Live Catapult sync: yesterday's load appears by itself",
+          "Braking and change-of-direction load per player",
+          "Early fatigue warnings from GPS data",
+          "Indoor load for sports with IMU units",
+          "VALD groin and hamstring tests",
+        ],
+        detailsNote: "Braking-load tools built on McBurnie 2022; quadrant view after Vanrenterghem 2017.",
+        details: [
+          "Decel Intelligence: 5-dimension braking-load read vs each player's own norm",
+          "Sharp Cut load: cutting volume vs personal norm",
+          "MPE Recovery: early fatigue from recovery-time drift",
+          "Neural fatigue model",
+          "GPS load monitoring: 7D / 28D / ACWR per player and team",
+          "Mechanical Load Index (MLI): decel, accel, change of direction, PlayerLoad density",
+          "Metabolic Load Score: power-corrected, HMLD, fatigue type",
+          "Quadrant view with B2-3 axis",
+          "Indoor Load page (FMP-driven, IMU only)",
+          "Catapult API + CSV upload (no-API option)",
+          "VALD ForceFrame (groin) + NordBord (hamstring)",
+          "Yesterday Load auto-filled from Catapult",
+        ],
+        cta: "Start Pro",
+      },
       elite: {
         name: "Elite (Academy)",
-        pricePrimary: "From €1.050 / month",
-        priceLocal: "149.990 kr / mánuð",
-        priceSecondary: "Best for professional clubs and multi-team organizations",
-        note: "Adds match & player analytics (StatsBomb / Wyscout), the VALD assessment suite, and the AI translation layer on top of Pro.",
+        pricePrimary: "From €590 / month",
+        priceLocal: "84.900 kr / mánuð",
+        priceAnnual: "or from €5.900 / year (2 months free)",
+        priceSecondary: "For professional clubs and multi-team organisations",
+        note: "Three teams on one account, plus match analysis and AI summaries that explain each player in plain words.",
         bullets: [
-          "Everything in Pro plus:",
-          "📊 Match & opponent analytics (StatsBomb / Wyscout) — single-match, season, best-match & opponent scouting",
-          "👤 Player season & transfer analytics (StatsBomb / Wyscout) — stat explorer, season profiles, transfer reports, form-vs-state",
-          "🩺 VALD assessment suite — Return-to-Play, ForceFrame benchmark bands, Load-Velocity profiling",
-          "🧠 AI Player Summary — daily plain-language readiness narrative per player",
-          "💬 AI Q&A — ask the system 8 curated questions per player (last match cost, biggest risk, minute capacity, safest drill today, etc.)",
-          "🧠 Decel Narrative AI — plain-language explanation of decel intelligence numbers",
-          "Counterfactual explanations — \"if X had been Y, today would be GREEN\"",
-          "Tomorrow's verdict forecast — predictive readiness from streak + trajectory",
-          "3 teams included (men + women + 1 youth)",
-          "Additional teams: 25.000 kr/mo per team",
-          "Cross-team performance analytics",
-          "Organization dashboards",
-          "Executive reporting",
+          "Everything in Pro, plus:",
+          "3 teams included (men, women and one youth team)",
+          "Match and opponent analysis (StatsBomb / Wyscout)",
+          "Return-to-play testing with VALD",
+          "AI summaries in plain words, always labelled as AI",
+          "Organisation dashboards and priority support",
+          "Extra team: €99 / month (14.900 kr)",
+        ],
+        detailsNote: "Rules decide every verdict. AI only explains it and cites the signals it used.",
+        details: [
+          "Single-match, season, best-match and opponent scouting reports",
+          "Player season and transfer analytics: stat explorer, season profiles, transfer reports, form vs state",
+          "VALD suite: return-to-play, ForceFrame benchmark bands, load-velocity profiling",
+          "AI player summary: daily plain-language readiness note per player",
+          "AI Q&A: 8 curated questions per player (last match cost, biggest risk, minute capacity, safest drill today…)",
+          "Decel narrative AI",
+          "Tomorrow's verdict forecast from streak and trajectory",
+          "Cross-team analytics and executive reporting",
           "Automation and smart alerts",
-          "Multiple data source integrations (GPS, VALD, internal load, and more)",
-          "Medical + performance oversight",
-          "Multi-team management",
-          "Dedicated onboarding & priority support",
+          "Multiple data-source integrations (GPS, VALD, internal load and more)",
+          "Medical and performance oversight across teams",
+          "Dedicated onboarding",
         ],
         cta: "Talk to us",
       },
-      trustLine: "Run monitoring, decision support, and performance intelligence from one platform.",
+      trustLine: "One platform for monitoring, training decisions and performance insight.",
     },
     compare: {
       title: "Quick compare",
@@ -221,13 +235,13 @@ const COPY = {
       getStarted: "Byrja frítt",
     },
     hero: {
-      title: "Verðlagning fyrir performance intelligence hjá þjálfara-, performance- og medical teymum.",
-      sub: "Veldu rekstrardýpt sem hentar þínu umhverfi: frá daglegu monitoring yfir í fullan ákvörðunarstuðning og multi-team yfirsýn.",
-      chips: ["Þjálfarateymi", "Performance teymi", "Medical staff"],
+      title: "Sjáðu hver er tilbúinn að æfa í dag, og af hverju.",
+      sub: "Einfaldar leiðir fyrir félög af öllum stærðum. Greiddu mánaðarlega, eða árlega og fáðu tvo mánuði frítt.",
+      chips: ["Aðalþjálfarar", "Styrktar- og frammistöðuteymi", "Heilbrigðisteymi"],
     },
     positioning: {
-      line1: "MicroPulse er meira en monitoring.",
-      line2: "Kerfið breytir monitoring gögnum í æfingaákvarðanir.",
+      line1: "MicroPulse er meira en mælingar.",
+      line2: "Kerfið breytir daglegum gögnum í skýra æfingaákvörðun fyrir hvern leikmann, með ástæðunum.",
     },
     sportToggle: {
       label: "Umhverfi íþróttar",
@@ -236,113 +250,127 @@ const COPY = {
     },
     plans: {
       title: "Leiðir",
-      sub: "Skipulagt eftir þroska teymis: monitoring, decision support og organization-level intelligence.",
+      sub: "Byrjaðu frítt og bættu við þegar þú þarft meira. Allar leiðir sýna ástæðurnar á bak við hverja niðurstöðu.",
       recommended: "Mælt með",
+      detailsLabel: "Sýna nánar",
+      hideDetailsLabel: "Fela nánar",
+      founding: {
+        title: "Stofnfélög",
+        body: "Fyrstu 5 félögin fá 50% afslátt fyrsta árið gegn skriflegum meðmælum og leyfi til að nota nafnlaus notkunargögn. Nefndu það í demo-beiðninni.",
+      },
       free: {
         name: "Free",
-        pricePrimary: "€0 / month",
-        priceSecondary: "Fyrir smærri lið, akademíur og þjálfara sem vilja prófa kerfið.",
-        note: "Byrjaðu með daglegu monitoring og grunn liðsyfirsýn.",
+        pricePrimary: "€0 / mánuð",
+        priceSecondary: "Fyrir smærri lið og akademíur",
+        note: "Byrjaðu með daglegri skráningu og readiness-lit fyrir hvern leikmann.",
         bullets: [
-          "Dagleg player check-in",
-          "Grunn readiness score",
-          "Player monitoring dashboard",
-          "Einstaklingsstaða leikmanna",
+          "Dagleg skráning leikmanna",
+          "Readiness-litur fyrir hvern leikmann",
+          "Yfirsýn yfir liðið",
           "Allt að 15 leikmenn",
-          "Grunn monitoring insights",
         ],
         cta: "Byrja með Free",
       },
-      pro: {
-        name: "Pro (Team)",
-        pricePrimary: "€349 / month",
-        priceLocal: "49.990 kr / mánuð",
-        priceSecondary: "Fyrir lið með Premium Catapult áskrift (B2-3 efforts eða IMU bands) — hvaða íþrótt sem er",
-        note: "Bætir við Decel Intelligence, Indoor Load, Quadrant-yfirlitið (Vanrenterghem 2017) með B2-3 ás, Sharp Cut, MPE Recovery — hemlunarverkfæri MicroPulse (byggð á McBurnie 2022) ofan á allt í Lite. Lið á Lite færist sjálfkrafa hingað um leið og raunveruleg IMA-gögn fara að berast.",
-        bullets: [
-          "Allt í Free +",
-          "Ótakmarkaður hópur",
-          "Coach dashboard & liðsyfirsýn readiness",
-          "Adaptive Training Engine",
-          "Neural Fatigue Model",
-          "Decel Intelligence — 5-vídda lestur á hemlunarálagi miðað við eigið norm leikmanns",
-          "Sharp Cut load — skerping vs persónulegt norm",
-          "MPE Recovery — snemma þreyta úr endurheimt-tíma",
-          "GPS Load Monitoring — 7D / 28D / ACWR per leikmaður + lið",
-          "Mechanical Load Index (MLI) — hæðnun, hægðun, snúningur, PlayerLoad",
-          "Metabolic Load Score — power-corrected, HMLD, þreytugerð",
-          "Quadrant View — readiness × álag sweet-spot með B2-3 axis",
-          "Indoor Load síða (FMP-driven, IMU-only fyrir innanhúss íþróttir)",
-          "Tvíátta tilkynningar — yfir- OG undirálag detection",
-          "GPS tengingar: Catapult API + Catapult CSV upload (no-API leið)",
-          "VALD tengingar: ForceFrame (nári) + NordBord (aftanlæri)",
-          "Yesterday Load — sótt sjálfkrafa frá Catapult",
-          "Leikjaviku rekstur (Week setup, TV view, Messages)",
-          "Player volatility tracking",
-          "Útskýranleg readiness decisions með counterfactuals",
-          "Session adjustment suggestions",
-          "Multi-day rehab assignments + evidence-based templates",
-          "Team workflow tools",
-        ],
-        cta: "Bóka demo",
-      },
       lite: {
         name: "Lite (Club)",
-        pricePrimary: "€129 / month",
-        priceLocal: "18.900 kr / mánuð",
-        priceSecondary: "Fyrir neðri-deildar lið og innanhúss íþróttir án IMU vesta",
-        note: "Sjálfstæð sport-science suite fyrir lið með standard Catapult Activity Reports — eða engan GPS yfirleitt. Byggð á Gabbett 2016, Malone 2017, Foster 1998. Bætir þú Catapult IMA við síðar færist liðið sjálfkrafa upp í Pro — MicroPulse skynjar gögnin og opnar innanhúss-flötina; þú setur Catapult bara upp einu sinni.",
+        pricePrimary: "€79 / mánuð",
+        priceLocal: "11.900 kr / mánuð",
+        priceAnnual: "eða 118.900 kr / ár (2 mánuðir frítt)",
+        priceSecondary: "Fyrir lið í neðri deildum og innanhússlið",
+        note: "Virkar með RPE eingöngu eða með venjulegum Catapult-skýrslum. Færist sjálfkrafa upp í Pro þegar ítarlegri GPS-gögn berast.",
         bullets: [
-          "Allt í Free +",
-          "Ótakmarkaður hópur",
-          "Coach dashboard & liðsyfirsýn readiness",
-          "Quadrant view — volume-axis ACWR per leikmann",
-          "HSR Intelligence — hamstring/soft-tissue álag og útsetning per leikmann",
-          "Foster Monotony + Strain — einhæfni og álag (strain) vikunnar úr sRPE × tíma",
-          "MD HSR Comparison — periodization helper, % af MD HSR náð",
-          "Squad Load 7d/28d/ACWR tafla — per-leikmanns álagsþróun",
-          "Catapult CSV upload (hvaða standard Activity Report sem er)",
-          "VALD / CMJ monitoring flipi",
-          "Tvíátta tilkynningar — yfir- OG undirálag detection",
-          "Leikjaviku rekstur (Week setup, TV view, Messages)",
-          "Player volatility tracking",
-          "Útskýranleg readiness decisions með counterfactuals",
-          "Session adjustment suggestions",
-          "Multi-day rehab assignments + evidence-based templates",
-          "Team workflow tools",
+          "Allt í Free, og að auki:",
+          "Ótakmarkaður fjöldi leikmanna",
+          "Þjálfarayfirlit: hver er tilbúinn í dag og af hverju",
+          "Álag hvers leikmanns, með eða án GPS",
+          "Tillögur að æfingu sem taka mið af readiness",
+          "Stökkmælingar (CMJ) og viðvaranir",
+          "Endurhæfingaráætlanir og skilaboð til leikmanna",
+        ],
+        detailsNote: "Byggt á Gabbett 2016, Malone 2017 og Foster 1998.",
+        details: [
+          "Adaptive Training Engine",
+          "Quadrant-yfirlit: ACWR á magnás fyrir hvern leikmann",
+          "HSR Intelligence: álag á aftanlæri og mjúkvefi fyrir hvern leikmann",
+          "Einhæfni og álag (Foster) úr sRPE × tíma",
+          "MD HSR samanburður: % af HSR leikdags",
+          "Álagstafla hópsins 7d / 28d / ACWR",
+          "Catapult CSV upphleðsla (hvaða Activity Report sem er)",
+          "VALD / CMJ flipi",
+          "Tvíátta viðvaranir: of mikið og of lítið álag",
+          "Leikjavika (uppsetning viku, sjónvarpsskjár, skilaboð)",
+          "Sveiflur leikmanna",
+          "Útskýranlegar niðurstöður með „hvað ef“",
+          "Endurhæfing yfir marga daga með gagnreyndum sniðmátum",
         ],
         cta: "Byrja Lite",
       },
+      pro: {
+        name: "Pro (Team)",
+        pricePrimary: "€199 / mánuð",
+        priceLocal: "29.900 kr / mánuð",
+        priceAnnual: "eða 299.000 kr / ár (2 mánuðir frítt)",
+        priceSecondary: "Fyrir lið með Premium Catapult GPS, hvaða íþrótt sem er",
+        note: "Bætir við hemlunar- og stefnubreytingaálagi, svo þú sérð falinn kostnað hverrar æfingar, ekki bara vegalengdina.",
+        bullets: [
+          "Allt í Lite, og að auki:",
+          "Bein tenging við Catapult: álag gærdagsins birtist sjálfkrafa",
+          "Hemlunar- og stefnubreytingaálag hvers leikmanns",
+          "Snemmbúnar þreytuviðvaranir úr GPS-gögnum",
+          "Innanhússálag fyrir íþróttir með IMU-búnað",
+          "VALD-próf fyrir nára og aftanlæri",
+        ],
+        detailsNote: "Hemlunarverkfærin byggja á McBurnie 2022; quadrant-yfirlit eftir Vanrenterghem 2017.",
+        details: [
+          "Decel Intelligence: 5-vídda hemlunarálag miðað við eigið norm",
+          "Sharp Cut: magn snöggra stefnubreytinga miðað við eigið norm",
+          "MPE Recovery: snemmbúin þreyta úr endurheimtartíma",
+          "Taugaþreytulíkan",
+          "GPS-álag: 7D / 28D / ACWR fyrir leikmann og lið",
+          "Mechanical Load Index (MLI): hemlun, hröðun, stefnubreytingar, PlayerLoad",
+          "Metabolic Load Score: HMLD og tegund þreytu",
+          "Quadrant-yfirlit með B2-3 ás",
+          "Innanhússálag (FMP, aðeins IMU)",
+          "Catapult API + CSV upphleðsla",
+          "VALD ForceFrame (nári) + NordBord (aftanlæri)",
+          "Álag gærdagsins sótt sjálfkrafa frá Catapult",
+        ],
+        cta: "Bóka demo",
+      },
       elite: {
         name: "Elite (Academy)",
-        pricePrimary: "From €1.050 / month",
-        priceLocal: "149.990 kr / mánuð",
-        priceSecondary: "Fyrir atvinnuklúbba, multi-team skipulag og leiðtogateymi.",
-        note: "Bætir leik- & leikmannagreiningu (StatsBomb / Wyscout), VALD mælingapakka og AI túlkunarlagi ofan á Pro.",
+        pricePrimary: "Frá €590 / mánuð",
+        priceLocal: "84.900 kr / mánuð",
+        priceAnnual: "eða frá 849.000 kr / ár (2 mánuðir frítt)",
+        priceSecondary: "Fyrir atvinnufélög og félög með mörg lið",
+        note: "Þrjú lið á einum aðgangi, auk leikgreiningar og gervigreindarsamantekta sem útskýra hvern leikmann á mannamáli.",
         bullets: [
-          "Allt í Pro +",
-          "📊 Leik- & andstæðingagreining (StatsBomb / Wyscout) — stakur leikur, tímabil, bestu leikir & andstæðinga-skátun",
-          "👤 Leikmanna-tímabils- & félagaskiptagreining (StatsBomb / Wyscout) — tölfræði, tímabilsprófílar, félagaskiptaskýrslur, form-vs-ástand",
-          "🩺 VALD mælingapakki — Return-to-Play, ForceFrame viðmiðunarbönd, kraft-/hraðaprófun",
-          "🧠 AI Player Summary — daglegt readiness yfirlit á coach máli per leikmann",
-          "💬 AI Q&A — spyrðu kerfið 8 spurninga per leikmann (síðasti leikur, mesta áhætta, mín-getu, öruggasta æfing í dag o.fl.)",
-          "🧠 Decel Narrative AI — túlkun á decel-tölum á coach máli",
-          "Counterfactual útskýringar — \"ef X hefði verið Y, dagurinn væri GREEN\"",
-          "Spá fyrir morgundag — fyrirsjáanlegt readiness úr trend + streak",
-          "3 lið innifalin (karlar + konur + 1 yngri flokkur)",
-          "Auka lið: 25.000 kr/mán per lið",
-          "Cross-team analytics",
-          "Organization dashboards",
-          "Executive reporting",
-          "Automation and smart alerts",
-          "Margar gagnauppsprettur (GPS, VALD, internal load o.fl.)",
-          "Medical + performance oversight",
-          "Multi-team management",
-          "Sérsniðin innleiðing & forgangsþjónusta",
+          "Allt í Pro, og að auki:",
+          "3 lið innifalin (karlar, konur og einn yngri flokkur)",
+          "Leik- og andstæðingagreining (StatsBomb / Wyscout)",
+          "Endurkomupróf með VALD",
+          "Samantektir á mannamáli, alltaf merktar sem gervigreind",
+          "Yfirlit fyrir félagið og forgangsþjónusta",
+          "Aukalið: 14.900 kr / mánuð",
+        ],
+        detailsNote: "Reglur ákveða hverja niðurstöðu. Gervigreind útskýrir hana aðeins og vísar í gögnin.",
+        details: [
+          "Skýrslur um stakan leik, tímabil, bestu leiki og andstæðinga",
+          "Greining á leikmönnum yfir tímabil og vegna félagaskipta",
+          "VALD-pakki: endurkoma, ForceFrame viðmið, kraft-/hraðaprófíll",
+          "Dagleg samantekt fyrir hvern leikmann (gervigreind)",
+          "8 spurningar um hvern leikmann (síðasti leikur, mesta áhætta, mínútugeta, öruggasta æfing í dag…)",
+          "Túlkun á hemlunartölum (gervigreind)",
+          "Spá um niðurstöðu morgundagsins",
+          "Greining þvert á lið og skýrslur fyrir stjórnendur",
+          "Sjálfvirkni og snjallar viðvaranir",
+          "Margar gagnalindir (GPS, VALD, innra álag o.fl.)",
+          "Yfirsýn heilbrigðis- og frammistöðuteymis yfir öll lið",
+          "Sérsniðin innleiðing",
         ],
         cta: "Tala við okkur um Elite",
       },
-      trustLine: "Einn vettvangur fyrir monitoring, decision support og performance intelligence.",
+      trustLine: "Einn vettvangur fyrir mælingar, æfingaákvarðanir og frammistöðu.",
     },
     compare: {
       title: "Stutt samanburður",
@@ -552,9 +580,12 @@ export default function PricingPage() {
         name: t.plans.lite.name,
         pricePrimary: t.plans.lite.pricePrimary,
         priceLocal: t.plans.lite.priceLocal,
+        priceAnnual: t.plans.lite.priceAnnual,
         priceSecondary: t.plans.lite.priceSecondary,
         note: t.plans.lite.note,
         bullets: t.plans.lite.bullets,
+        details: t.plans.lite.details,
+        detailsNote: t.plans.lite.detailsNote,
         cta: { label: t.plans.lite.cta, href: "/signup" },
       },
       {
@@ -564,9 +595,12 @@ export default function PricingPage() {
         name: t.plans.pro.name,
         pricePrimary: t.plans.pro.pricePrimary,
         priceLocal: t.plans.pro.priceLocal,
+        priceAnnual: t.plans.pro.priceAnnual,
         priceSecondary: t.plans.pro.priceSecondary,
         note: t.plans.pro.note,
         bullets: t.plans.pro.bullets,
+        details: t.plans.pro.details,
+        detailsNote: t.plans.pro.detailsNote,
         cta: { label: t.plans.pro.cta, href: "#demo" },
       },
       {
@@ -576,10 +610,13 @@ export default function PricingPage() {
         name: t.plans.elite.name,
         pricePrimary: t.plans.elite.pricePrimary,
         priceLocal: t.plans.elite.priceLocal,
+        priceAnnual: t.plans.elite.priceAnnual,
         priceSecondary: t.plans.elite.priceSecondary,
         note: t.plans.elite.note,
         indoorNote: sportEnv === "indoor" ? (lang === "IS" ? "GPS tengingar eiga ekki við innanhúss — allir aðrir Elite eiginleikar að fullu tiltækir." : "GPS provider integrations not applicable for indoor sports — all other Elite features fully available.") : undefined,
         bullets: t.plans.elite.bullets,
+        details: t.plans.elite.details,
+        detailsNote: t.plans.elite.detailsNote,
         cta: { label: t.plans.elite.cta, href: "#demo" },
       },
     ];
@@ -790,8 +827,11 @@ export default function PricingPage() {
                     {p.priceLocal}
                   </div>
                 ) : null}
-                {/* Savings badge removed in May 2026 restructure — was tied to
-                    Pro Indoor's GPS discount which no longer exists. */}
+                {"priceAnnual" in p && p.priceAnnual ? (
+                  <div className={classNames("mt-0.5 text-xs font-medium", p.dark ? "text-white/80" : "text-emerald-700")}>
+                    {p.priceAnnual}
+                  </div>
+                ) : null}
                 <div className={classNames("mt-1 text-sm", p.dark ? "text-white/70" : "text-neutral-500")}>
                   {p.priceSecondary}
                 </div>
@@ -824,6 +864,28 @@ export default function PricingPage() {
                   ))}
                 </ul>
 
+                {"details" in p && p.details ? (
+                  <details className="group mt-4">
+                    <summary
+                      className={classNames(
+                        "cursor-pointer select-none text-xs font-medium underline-offset-2 hover:underline",
+                        p.dark ? "text-white/70" : "text-neutral-500"
+                      )}
+                    >
+                      <span className="group-open:hidden">{t.plans.detailsLabel}</span>
+                      <span className="hidden group-open:inline">{t.plans.hideDetailsLabel}</span>
+                    </summary>
+                    {p.detailsNote ? (
+                      <p className={classNames("mt-2 text-xs italic", p.dark ? "text-white/60" : "text-neutral-500")}>{p.detailsNote}</p>
+                    ) : null}
+                    <ul className={classNames("mt-2 list-disc space-y-1 pl-4 text-xs", p.dark ? "text-white/70" : "text-neutral-600")}>
+                      {p.details.map((d) => (
+                        <li key={d}>{d}</li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : null}
+
                 <div className="mt-7">
                   {p.cta.href.startsWith("#") ? (
                     <a
@@ -851,6 +913,10 @@ export default function PricingPage() {
             ))}
           </div>
 
+          <div className="mt-8 rounded-3xl border border-emerald-200 bg-emerald-50 px-6 py-5 text-sm text-emerald-900">
+            <span className="font-semibold">{t.plans.founding.title}:</span> {t.plans.founding.body}
+          </div>
+
           <div className="mt-10 text-center text-sm text-neutral-500">{t.plans.trustLine}</div>
 
           <div className="mt-8 rounded-3xl border bg-neutral-50 p-6 text-center">
@@ -873,8 +939,8 @@ export default function PricingPage() {
           </div>
 
           {/* Compare — 5-column 4-tier grid (May 2026) */}
-          <div className="mt-10 rounded-3xl border bg-neutral-50 p-6 md:p-8">
-            <h3 className="text-lg font-semibold">{t.compare.title}</h3>
+          <details className="mt-10 rounded-3xl border bg-neutral-50 p-6 md:p-8">
+            <summary className="cursor-pointer select-none text-lg font-semibold">{t.compare.title}</summary>
             <div className="mt-5 overflow-hidden rounded-2xl border bg-white">
               <div className="grid grid-cols-5 gap-0 border-b bg-neutral-50 px-4 py-3 text-xs font-semibold text-neutral-600">
                 <div>Feature</div>
@@ -893,7 +959,7 @@ export default function PricingPage() {
                 </div>
               ))}
             </div>
-          </div>
+          </details>
         </div>
       </section>
 
