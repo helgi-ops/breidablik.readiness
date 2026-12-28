@@ -49,8 +49,8 @@ export const PLAN_DEFINITIONS: Record<PlanDefinition["key"], PlanDefinition> = {
   ELITE: {
     key: "ELITE",
     displayName: "Elite (Academy)",
-    monthlyPriceLabel: "From €590 / month · 84.900 kr / mán.",
-    annualPriceLabel: "From €5.900 / year · 849.000 kr / ár",
+    monthlyPriceLabel: "From €590 / month · 88.500 kr / mán.",
+    annualPriceLabel: "From €5.900 / year · 885.000 kr / ár",
     targetAudience: ["Professional clubs", "Multi-team organizations", "Performance directors", "Medical and leadership staff"],
     summary: "Scale performance intelligence across teams, departments, and leadership.",
     featureKeys: PLAN_FEATURES.ELITE,

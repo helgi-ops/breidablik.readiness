@@ -123,7 +123,7 @@ const COPY = {
       elite: {
         name: "Elite (Academy)",
         pricePrimary: "From €590 / month",
-        priceLocal: "84.900 kr / mánuð",
+        priceLocal: "88.500 kr / mánuð",
         priceAnnual: "or from €5.900 / year (2 months free)",
         priceSecondary: "For professional clubs and multi-team organisations",
         note: "Three teams on one account, plus match analysis and AI summaries that explain each player in plain words.",
@@ -340,8 +340,8 @@ const COPY = {
       elite: {
         name: "Elite (Academy)",
         pricePrimary: "Frá €590 / mánuð",
-        priceLocal: "84.900 kr / mánuð",
-        priceAnnual: "eða frá 849.000 kr / ár (2 mánuðir frítt)",
+        priceLocal: "88.500 kr / mánuð",
+        priceAnnual: "eða frá 885.000 kr / ár (2 mánuðir frítt)",
         priceSecondary: "Fyrir atvinnufélög og félög með mörg lið",
         note: "Þrjú lið á einum aðgangi, auk leikgreiningar og gervigreindarsamantekta sem útskýra hvern leikmann á mannamáli.",
         bullets: [
