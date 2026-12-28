@@ -265,7 +265,7 @@ export function computePlayerSpike(
 
   let band: SpikeBand = "building";
   if (scored.length) band = scored.reduce((b, m) => (BAND_RANK[m.band] > BAND_RANK[b] ? m.band : b), "low" as SpikeBand);
-  // Two or more metrics merely "rising" together = the whole week went up → treat as a spike.
+  // Three or more metrics merely "rising" (outside their own swing) together = the whole week went up → treat as a spike.
   if (band === "rising" && scored.filter((m) => m.band === "rising" && !m.withinOwnSwing).length >= 3) band = "spike";
 
   const drivers = per
