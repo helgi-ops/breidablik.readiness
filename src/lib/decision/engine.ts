@@ -484,7 +484,9 @@ export function computeTeamDecision(
     };
   }
 
-  let score = r.score * 0.55 + l.score * 0.3 + (d.dropFlag ? 15 : 0);
+  // A fast team-wide drop (median Δz ≤ −0.8) LOWERS the score by 12. Until 2026-12-22 the drop also added +15 here
+  // and took −12 below, so a dropping team scored +3 higher than a steady one (found while writing the method book).
+  let score = r.score * 0.55 + l.score * 0.3;
 
   if (teamFatigueSummary.dominantType === "SYSTEMIC") score -= cfg.decision.fatigueDominantPenalties.SYSTEMIC;
   else if (teamFatigueSummary.dominantType === "NEURAL") score -= cfg.decision.fatigueDominantPenalties.NEURAL;
