@@ -28,7 +28,7 @@ export const PLAN_DEFINITIONS: Record<PlanDefinition["key"], PlanDefinition> = {
     key: "LITE",
     displayName: "Lite (Club)",
     monthlyPriceLabel: "€79 / month · 11.900 kr / mán.",
-    annualPriceLabel: "€790 / year · 118.900 kr / ár",
+    annualPriceLabel: "€790 / year · 119.000 kr / ár",
     targetAudience: ["Lower-division clubs", "Indoor sports without IMU vests", "Clubs on standard Catapult plans", "Academies graduating from Free"],
     summary: "Standalone sport-science suite built on Gabbett 2016, Malone 2017, Foster 1998 — works on RPE + wellness alone, or RPE + standard Catapult Activity Reports.",
     featureKeys: PLAN_FEATURES.LITE,

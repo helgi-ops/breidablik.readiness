@@ -275,7 +275,7 @@ const COPY = {
         name: "Lite (Club)",
         pricePrimary: "€79 / mánuð",
         priceLocal: "11.900 kr / mánuð",
-        priceAnnual: "eða 118.900 kr / ár (2 mánuðir frítt)",
+        priceAnnual: "eða 119.000 kr / ár (2 mánuðir frítt)",
         priceSecondary: "Fyrir lið í neðri deildum og innanhússlið",
         note: "Virkar með RPE eingöngu eða með venjulegum Catapult-skýrslum. Færist sjálfkrafa upp í Pro þegar ítarlegri GPS-gögn berast.",
         bullets: [
