@@ -39,7 +39,7 @@ const COPY = {
       hideDetailsLabel: "Hide details",
       founding: {
         title: "Founding clubs",
-        body: "The first 5 clubs get 50% off their first year, in return for a written reference and permission to use anonymised usage data. Ask us in the demo form.",
+        body: "The first 10 clubs get full Elite access at the Pro price (€199 / 29.900 kr per month), locked for 24 months, in return for monthly feedback and a short case study. Ask us in the demo form.",
       },
       free: {
         name: "Free",
@@ -256,7 +256,7 @@ const COPY = {
       hideDetailsLabel: "Fela nánar",
       founding: {
         title: "Stofnfélög",
-        body: "Fyrstu 5 félögin fá 50% afslátt fyrsta árið gegn skriflegum meðmælum og leyfi til að nota nafnlaus notkunargögn. Nefndu það í demo-beiðninni.",
+        body: "Fyrstu 10 félögin fá fullan Elite-aðgang á Pro-verði (29.900 kr. á mánuði), fastlæst í 24 mánuði, gegn mánaðarlegri endurgjöf og stuttri reynslusögu. Nefndu það í demo-beiðninni.",
       },
       free: {
         name: "Free",
